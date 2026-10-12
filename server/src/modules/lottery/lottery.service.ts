@@ -946,23 +946,31 @@ export class LotteryService {
     if (error) throw new Error(`查询记录失败: ${error.message}`);
 
     let r: any = record;
+    let teamPrizeVoided = false;
     if (!r) {
       const { data: member, error: memberError } = await this.client
         .from('team_lottery_members')
-        .select('id, redemption_code, prize_name, prize_id, is_winner, refund_status, drew_at, created_at')
+        .select('id, group_id, redemption_code, prize_name, prize_id, is_winner, drew_at, created_at')
         .eq('id', recordId)
         .maybeSingle();
       if (memberError) throw new Error(`查询记录失败: ${memberError.message}`);
       if (member) {
         const m = member as any;
         r = { ...m, created_at: m.created_at || m.drew_at };
+        // 团长退款 → 整队奖品作废（team_lottery_members 无 refund_status 列，改用队伍 leader_refunded 判断）
+        const { data: grp } = await this.client
+          .from('team_lottery_groups')
+          .select('leader_refunded')
+          .eq('id', m.group_id)
+          .maybeSingle();
+        teamPrizeVoided = !!(grp as any)?.leader_refunded;
       }
     }
     if (!r) throw new NotFoundException('抽奖记录不存在');
 
     if (!r.is_winner) throw new BadRequestException('未中奖，无法生成核销码');
     if (!r.redemption_code) throw new BadRequestException('该奖品无核销码（仅商品类奖品支持核销）');
-    if (r.refund_status === 'voided') throw new BadRequestException('该奖品已作废，无法查看核销码');
+    if (r.refund_status === 'voided' || teamPrizeVoided) throw new BadRequestException('该奖品已作废，无法查看核销码');
 
     // 生成 QR code PNG buffer
     const qrBuffer = await QRCode.toBuffer(r.redemption_code, {
