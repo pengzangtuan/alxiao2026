@@ -191,9 +191,16 @@ export default function OrderDetail() {
       loadPrepay(true)
       startCountdown(order.pay_expire_at)
       loadOrchardCoupons()
-      loadDiscountCoupons()
     }
   }, [order?.status, order?.pay_expire_at])
+
+  // 优惠券按门店过滤：依赖门店 id，确保 packageInfo 异步加载完成后重新过滤
+  useEffect(() => {
+    if (order?.status === 'created') {
+      setDiscountCoupons([])
+      loadDiscountCoupons()
+    }
+  }, [order?.status, packageInfo?.merchant_id, order?.merchant_id])
 
   /** 果园满减券：按订单金额过滤门槛，仅取未使用的券 */
   const loadOrchardCoupons = async () => {
@@ -215,18 +222,24 @@ export default function OrderDetail() {
     try {
       const userId = Taro.getStorageSync('user_id')
       if (!userId || !order) return
+      const merchantId = Number(packageInfo?.merchant_id || order?.merchant_id || 0)
+      // 无有效门店时不展示优惠券入口（避免跨门店误显示）
+      if (!merchantId) {
+        setDiscountCoupons([])
+        return
+      }
       const res = await Network.request({ url: `/api/coupons/${userId}` })
       console.log('[OrderDetail] 优惠券列表响应:', res.data)
       const data = (res.data?.data || res.data) as DiscountCoupon[]
-      const merchantId = Number(packageInfo?.merchant_id || order?.merchant_id || 0)
       if (Array.isArray(data)) {
         const usable = data.filter(
-          (c) => (c.status === 'unused' || c.status === 'locked') && (!merchantId || Number(c.merchant_id) === merchantId),
+          (c) => (c.status === 'unused' || c.status === 'locked') && Number(c.merchant_id) === merchantId,
         )
         setDiscountCoupons(usable)
       }
     } catch (e) {
       console.warn('[OrderDetail] 优惠券加载失败:', e)
+      setDiscountCoupons([])
     }
   }
 
