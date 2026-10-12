@@ -194,6 +194,63 @@ export class SettlementService {
     return records.map((r: any) => ({ ...r, revocations: map[r.order_id] || [] }));
   }
 
+  /**
+   * 为结算记录附加「优惠券使用情况」：顾客下单时使用的组队优惠券名称与抵扣金额。
+   * 数据源：discount_coupons.used_order_id（支付成功核销后 status='used'）关联订单；
+   * 抵扣金额按订单原价 × (10 − 折扣率) / 10 计算并受封顶金额约束（与下单侧 calculateDiscount 口径一致），容错不阻断主流程。
+   */
+  private async attachCoupons(records: any[]): Promise<any[]> {
+    if (!records || records.length === 0) return records || [];
+    const orderIds = Array.from(new Set(records.map((r: any) => r.order_id).filter(Boolean)));
+    if (orderIds.length === 0) {
+      return records.map((r: any) => ({ ...r, coupon_used: '', coupon_amount: 0 }));
+    }
+
+    const [couponRes, orderRes] = await Promise.all([
+      this.supabase
+        .from('discount_coupons')
+        .select('used_order_id, title, discount_rate, discount_cap')
+        .in('used_order_id', orderIds)
+        .eq('status', 'used'),
+      this.supabase
+        .from('orders')
+        .select('id, original_amount, price, quantity')
+        .in('id', orderIds),
+    ]);
+
+    const orderMap: Record<string, any> = {};
+    (orderRes.data || []).forEach((o: any) => { orderMap[o.id] = o; });
+
+    // 同一订单仅一张有效组队优惠券，取首条即可
+    const couponMap: Record<string, any> = {};
+    (couponRes.data || []).forEach((c: any) => {
+      if (!couponMap[c.used_order_id]) couponMap[c.used_order_id] = c;
+    });
+
+    return records.map((r: any) => {
+      const coupon = couponMap[r.order_id];
+      if (!coupon) return { ...r, coupon_used: '', coupon_amount: 0 };
+
+      const order = orderMap[r.order_id];
+      const originalAmount =
+        Number(order?.original_amount || 0) ||
+        Number(order?.price || 0) * Number(order?.quantity || 1) ||
+        0;
+      const rate = parseFloat(coupon.discount_rate || '0');
+      const cap = parseFloat(coupon.discount_cap || '0');
+      let amount = Math.round((originalAmount * (10 - rate) / 10) * 100) / 100;
+      if (cap > 0 && amount > cap) amount = Math.round(cap * 100) / 100;
+      amount = Math.min(amount, Math.max(originalAmount - 0.01, 0));
+      amount = Math.round(amount * 100) / 100;
+
+      return {
+        ...r,
+        coupon_used: coupon.title || '优惠券',
+        coupon_amount: amount,
+      };
+    });
+  }
+
   /** 获取商家结算记录列表 */
   async getRecords(options: {
     merchantId?: string;
@@ -256,7 +313,7 @@ export class SettlementService {
       }
     });
 
-    const list = await this.attachRevocations(this.stripConfigFields(data) || []);
+    const list = await this.attachCoupons(await this.attachRevocations(this.stripConfigFields(data) || []));
 
     return {
       list,
@@ -313,7 +370,7 @@ export class SettlementService {
 
     if (error) throw error;
     // 导出保留完整字段（含 commission_rate，与平台端导出维度一致）并附带撤销流水，撤销记录有据可循
-    return this.attachRevocations(data || []);
+    return this.attachCoupons(await this.attachRevocations(data || []));
   }
 
   // ==================== 提现 ====================
@@ -626,7 +683,7 @@ export class SettlementService {
     if (error) throw error;
 
     return {
-      list: await this.attachRevocations(data || []),
+      list: await this.attachCoupons(await this.attachRevocations(data || [])),
       total: count || 0,
       page,
       pageSize,
@@ -661,7 +718,7 @@ export class SettlementService {
 
     if (error) throw error;
     // 导出附带撤销流水，与商家端导出维度保持一致
-    return this.attachRevocations(data || []);
+    return this.attachCoupons(await this.attachRevocations(data || []));
   }
 
   /** 获取平台佣金统计 */

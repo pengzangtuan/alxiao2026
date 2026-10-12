@@ -22,6 +22,10 @@ export interface SettlementExportRecord {
   order_amount: number;
   /** 中奖返现（已从商家应得中扣除） */
   rebate_amount?: number;
+  /** 优惠券使用情况：名称（未使用时为空字符串） */
+  coupon_used?: string;
+  /** 优惠券抵扣金额 */
+  coupon_amount?: number;
   commission_rate?: number | null;
   commission_amount: number;
   settlement_amount: number;
@@ -41,9 +45,9 @@ export interface SettlementExportRecord {
   packages?: { name?: string } | null;
 }
 
-/** 双端统一导出表头（共 18 列，顺序固定） */
+/** 双端统一导出表头（共 20 列，顺序固定） */
 export const SETTLEMENT_EXPORT_HEADERS = [
-  '记录类型', '订单号', '商家', '套餐', '核销份数', '订单金额', '中奖返现', '佣金率(%)',
+  '记录类型', '订单号', '商家', '套餐', '核销份数', '订单金额', '中奖返现', '优惠券名称', '优惠券抵扣', '佣金率(%)',
   '平台佣金', '商家应得', '核销码', '状态', '下单时间', '支付时间', '核销时间',
   '结算日期', '撤销时间', '操作人',
 ];
@@ -81,6 +85,8 @@ export function buildSettlementExportRows(records: SettlementExportRecord[]): (s
       r.verified_qty ?? 0,
       Number(r.order_amount || 0).toFixed(2),
       Number(r.rebate_amount || 0).toFixed(2),
+      r.coupon_used || '未使用',
+      Number(r.coupon_amount || 0).toFixed(2),
       r.commission_rate ?? 0,
       Number(r.commission_amount || 0).toFixed(2),
       Number(r.settlement_amount || 0).toFixed(2),
@@ -102,6 +108,8 @@ export function buildSettlementExportRows(records: SettlementExportRecord[]): (s
         merchantName,
         packageName,
         -Math.abs(Number(rv.revoke_count) || 0),
+        '',
+        '',
         '',
         '',
         '',

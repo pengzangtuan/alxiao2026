@@ -20,6 +20,8 @@ interface SettlementRecord {
   created_at: string;
   verified_qty?: number;
   revocations?: SettlementRevocation[];
+  coupon_used?: string;
+  coupon_amount?: number;
   orders?: any;
   packages?: any;
 }
@@ -158,6 +160,15 @@ export default function SettlementRecordsPage() {
                     <View className="flex justify-between border-t border-gray-100 pt-2">
                       <Text className="block text-xs text-gray-500">订单金额</Text>
                       <Text className="block text-sm font-semibold text-gray-800">¥{record.order_amount.toFixed(2)}</Text>
+                    </View>
+                    {/* 优惠券使用情况：顾客下单时抵扣的组队优惠券（名称 + 金额），未使用则标注"未使用" */}
+                    <View className="flex justify-between">
+                      <Text className="block text-xs text-gray-500">优惠券</Text>
+                      <Text className={`block text-sm ${record.coupon_used ? 'text-blue-600' : 'text-gray-400'}`}>
+                        {record.coupon_used
+                          ? `${record.coupon_used} -¥${Number(record.coupon_amount ?? 0).toFixed(2)}`
+                          : '未使用'}
+                      </Text>
                     </View>
                     {/* 中奖返现：消费者中奖后平台已即时返还的金额，从商家应得中扣除 */}
                     {Number(record.rebate_amount ?? 0) > 0 && (
