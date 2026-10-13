@@ -104,6 +104,7 @@ export default function TeamLotteryPage() {
   const [previewError, setPreviewError] = useState<string>('')
   // 邀请链接预览：仅通过 invite_code 拉到的未加入队伍
   const [previewGroup, setPreviewGroup] = useState<Group | null>(null)
+  const loginPromptShownRef = useRef(false)
 
   // 盲盒动画统一在 lottery/index 页实现，本页仅展示队伍状态
 
@@ -121,11 +122,12 @@ export default function TeamLotteryPage() {
     const pid = String(params.package_id || params.packageId || '')
     const code = String(params.invite_code || params.inviteCode || '').toUpperCase()
     const oid = String(params.order_id || params.orderId || '')
-    let uid = Taro.getStorageSync('user_id') || ''
-    // 冷启动直接进入本页（未经首页）时，兜底生成游客 user_id，确保入队/登录态判断正确
+    const isLoggedIn = !!Taro.getStorageSync('is_logged_in')
+    const storedUserId = Taro.getStorageSync('user_id') || ''
+    // 游客 user_id 仅用于浏览邀请队伍，不得视为已登录或用于入队。
+    let uid = isLoggedIn ? storedUserId : ''
     if (!uid) {
-      uid = `user_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
-      Taro.setStorageSync('user_id', uid)
+      Taro.removeStorageSync('user_id')
     }
     if (pid) setPackageId((prev) => prev || pid)
     // 分享进入时 invite_code 只在有值时更新，避免 onShow 空参数把它覆盖掉
@@ -163,7 +165,8 @@ export default function TeamLotteryPage() {
       setPreviewError('')
       setPreviewGroup(null)
       try {
-        const uid = Taro.getStorageSync('user_id') || ''
+        const isLoggedIn = !!Taro.getStorageSync('is_logged_in')
+        const uid = isLoggedIn ? (Taro.getStorageSync('user_id') || '') : ''
         const res = await Network.request({ url: `/api/team-lottery/groups/by-code/${inviteCode}${uid ? `?user_id=${encodeURIComponent(uid)}` : ''}` })
         const preview = res.data?.data as Group | null
         const memberIds = (preview?.members || []).map((m) => m.user_id)
@@ -252,7 +255,13 @@ export default function TeamLotteryPage() {
   }
 
   const requireLogin = (action: string): boolean => {
-    if (userId) return true
+    const isLoggedIn = !!Taro.getStorageSync('is_logged_in')
+    const storedUserId = Taro.getStorageSync('user_id') || ''
+    if (isLoggedIn && storedUserId) {
+      setUserId(storedUserId)
+      return true
+    }
+    setUserId('')
     setLoginTip(action)
     return false
   }
@@ -336,9 +345,38 @@ export default function TeamLotteryPage() {
     // 已登录但还没进队伍：保持在预览页，用户点按钮再加入
   }, [userId, previewGroup])
 
+  // 未登录点开邀请链接：自动提示先登录（每次进入页面只弹一次）
+  useEffect(() => {
+    if (!inviteCode || !previewGroup || userId) return
+    if (previewGroup.members?.some((m) => m.user_id === userId)) return
+    if (loginPromptShownRef.current) return
+    loginPromptShownRef.current = true
+    setLoginTip('好友邀请你加入队伍，请先登录')
+    Taro.showModal({
+      title: '需要登录',
+      content: '请先登录账号，登录后才能加入组队。',
+      confirmText: '去登录',
+      cancelText: '暂不登录',
+      success: (result) => {
+        if (result.confirm) goLogin()
+      },
+    })
+  }, [inviteCode, previewGroup, userId])
+
   const handleJoinInvite = async () => {
     if (!previewGroup) return
-    if (!requireLogin('请登录账号再入队')) return
+    if (!requireLogin('请先登录，登录后才能加入队伍')) {
+      Taro.showModal({
+        title: '需要登录',
+        content: '请先登录账号，登录后才能加入组队。',
+        confirmText: '去登录',
+        cancelText: '暂不登录',
+        success: (result) => {
+          if (result.confirm) goLogin()
+        },
+      })
+      return
+    }
     setJoining(true)
     try {
       const res = await Network.request({

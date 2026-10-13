@@ -120,7 +120,7 @@ export class TeamLotteryController {
   @Post('groups/:id/join')
   @HttpCode(HttpStatus.OK)
   async joinGroup(@Param('id') id: string, @Body() dto: JoinGroupDto) {
-    if (!dto.user_id) throw new BadRequestException('缺少 user_id');
+    if (!dto.user_id) throw new BadRequestException('请先登录后再加入队伍');
     const data = await this.teamLotteryService.joinGroup(id, dto);
     return { code: 200, msg: 'success', data };
   }

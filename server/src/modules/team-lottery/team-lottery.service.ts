@@ -687,6 +687,16 @@ export class TeamLotteryService {
 
   /** 创建队伍（团长） */
   async createGroup(dto: CreateGroupDto) {
+    if (!dto.user_id) throw new BadRequestException('请先登录后再开团');
+    const { data: loginUser, error: loginUserError } = await this.client
+      .from('users')
+      .select('user_id, is_active')
+      .eq('user_id', dto.user_id)
+      .maybeSingle();
+    if (loginUserError) throw new BadRequestException('登录状态校验失败，请重试');
+    if (!loginUser || (loginUser as any).is_active === false) {
+      throw new BadRequestException('请先登录后再开团');
+    }
     const merchant = await this.getMerchant(dto.merchant_id);
     const features = (merchant.marketing_features as Record<string, boolean>) || {};
     if (!features.team_lottery) {
@@ -895,6 +905,16 @@ export class TeamLotteryService {
 
   /** 加入队伍（支持 groupId 或 invite_code） */
   async joinGroup(groupId: string, dto: JoinGroupDto) {
+    if (!dto.user_id) throw new BadRequestException('请先登录后再加入队伍');
+    const { data: loginUser, error: loginUserError } = await this.client
+      .from('users')
+      .select('user_id, is_active')
+      .eq('user_id', dto.user_id)
+      .maybeSingle();
+    if (loginUserError) throw new BadRequestException('登录状态校验失败，请重试');
+    if (!loginUser || (loginUser as any).is_active === false) {
+      throw new BadRequestException('请先登录后再加入队伍');
+    }
     let group = await this.refreshGroupStatus(groupId);
     if (!group) {
       // 尝试按邀请码查询
@@ -1094,6 +1114,16 @@ export class TeamLotteryService {
 
   /** 队员抽奖 */
   async drawPrize(groupId: string, dto: DrawPrizeDto) {
+    if (!dto.user_id) throw new BadRequestException('请先登录后再抽奖');
+    const { data: loginUser, error: loginUserError } = await this.client
+      .from('users')
+      .select('user_id, is_active')
+      .eq('user_id', dto.user_id)
+      .maybeSingle();
+    if (loginUserError) throw new BadRequestException('登录状态校验失败，请重试');
+    if (!loginUser || (loginUser as any).is_active === false) {
+      throw new BadRequestException('请先登录后再抽奖');
+    }
     let group = await this.refreshGroupStatus(groupId);
     if (!group) throw new NotFoundException('队伍不存在');
     const g = group as any;
