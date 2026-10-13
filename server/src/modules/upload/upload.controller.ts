@@ -4,7 +4,17 @@ import { getSupabaseClient } from '@/storage/database/supabase-client'
 import { UploadService } from './upload.service'
 
 // 分片上传暂存（uploadId -> 分片数组），收齐后合并并删除；真机 wx.request 单次 body 受限，用分片绕开
-const chunkStore = new Map<string, { chunks: string[]; received: number; filename: string }>()
+const chunkStore = new Map<string, { chunks: string[]; received: number; filename: string; updatedAt: number }>()
+
+// 分片缓存过期时间：超时未收齐的分片自动清理，避免半途中断的上传常驻内存
+const CHUNK_TTL_MS = 10 * 60 * 1000
+
+function sweepStaleChunks() {
+  const now = Date.now()
+  for (const [key, entry] of chunkStore.entries()) {
+    if (now - entry.updatedAt > CHUNK_TTL_MS) chunkStore.delete(key)
+  }
+}
 
 @Controller('upload')
 export class UploadController {
@@ -12,10 +22,13 @@ export class UploadController {
 
   @Post()
   @HttpCode(200)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 8 * 1024 * 1024 } }))
   async uploadFile(@UploadedFile() file: Express.Multer.File) {
     if (!file) {
       throw new BadRequestException('文件未上传或格式不支持')
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      throw new BadRequestException('图片超过大小限制')
     }
 
     console.log('Upload file:', {
@@ -79,15 +92,20 @@ export class UploadController {
       throw new BadRequestException('分片参数不完整')
     }
     if (total < 1 || total > 200) throw new BadRequestException('分片数量异常')
+    if (index < 0 || index >= total) throw new BadRequestException('分片序号异常')
+    sweepStaleChunks()
     let entry = chunkStore.get(uploadId)
     if (!entry) {
-      entry = { chunks: new Array(total).fill(''), received: 0, filename: filename || 'upload.jpg' }
+      entry = { chunks: new Array(total).fill(''), received: 0, filename: filename || 'upload.jpg', updatedAt: Date.now() }
       chunkStore.set(uploadId, entry)
     }
+    // 同一 uploadId 的分片总数必须一致，防止分片数量被篡改导致合并错位
+    if (entry.chunks.length !== total) throw new BadRequestException('分片总数不一致')
     if (entry.chunks[index] === '') {
       entry.chunks[index] = chunk
       entry.received++
     }
+    entry.updatedAt = Date.now()
     if (entry.received < entry.chunks.length) {
       return { code: 200, msg: 'chunk_received', data: { received: entry.received, total: entry.chunks.length } }
     }

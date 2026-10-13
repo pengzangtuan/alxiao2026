@@ -653,7 +653,9 @@ export class TeamLotteryService {
     const weights = pool.map((p: any) => Math.max(0, Number(p.probability || 0)));
     const total = weights.reduce((a, b) => a + b, 0);
     if (total <= 0) return pool[crypto.randomInt(0, pool.length)];
-    let r = Math.random() * total;
+    // 与普通抽奖保持一致：使用 CSPRNG，避免 Math.random 可预测导致概率被刷
+    const r0 = crypto.randomBytes(4).readUInt32BE(0) / 0x100000000;
+    let r = r0 * total;
     for (let i = 0; i < pool.length; i++) {
       r -= weights[i];
       if (r <= 0) return pool[i] as any;
@@ -671,8 +673,9 @@ export class TeamLotteryService {
       if (config?.leader_prize_id) leaderIds.push(config.leader_prize_id);
       const bonusRate = Number(config?.leader_bonus_rate ?? 0);
       const bonusIds = (config?.leader_bonus_prize_ids as string[]) || [];
-      // 加码池按概率是否命中加入
-      if (bonusRate > 0 && bonusIds.length > 0 && Math.random() * 100 < bonusRate) {
+      // 加码池按概率是否命中加入（使用 CSPRNG，与抽奖随机源一致）
+      const bonusRoll = crypto.randomBytes(4).readUInt32BE(0) / 0x100000000 * 100;
+      if (bonusRate > 0 && bonusIds.length > 0 && bonusRoll < bonusRate) {
         return [...bonusIds, ...leaderIds];
       }
       return leaderIds.length ? leaderIds : memberIds;

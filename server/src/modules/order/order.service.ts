@@ -3,6 +3,7 @@ import { getSupabaseClient } from '@/storage/database/supabase-client';
 import * as QRCode from 'qrcode';
 import { NotificationService } from '../notification/notification.service';
 import { SettlementService } from '../settlement/settlement.service';
+import { DistributionService } from '../distribution/distribution.service';
 
 export interface Order {
   id: string;
@@ -77,6 +78,7 @@ export class OrderService {
   constructor(
     private readonly notificationService: NotificationService,
     private readonly settlementService: SettlementService,
+    private readonly distributionService: DistributionService,
   ) {}
 
   /**
@@ -1269,6 +1271,15 @@ export class OrderService {
         .eq('leader_refunded', false);
     } catch (e) {
       console.error(`[autoRefundOrder] 组队抽奖联动失败 order=${order.id}:`, e);
+    }
+
+    // 分销联动：订单退款后回收该订单未结算佣金，避免「已退款订单仍发佣金/可提现」的财务漏损
+    if (order.order_no) {
+      try {
+        await this.distributionService.revokeByOrder(order.order_no, '订单过期自动退款回收');
+      } catch (e) {
+        console.error(`[autoRefundOrder] 分销佣金回收失败 order=${order.id}:`, e);
+      }
     }
   }
 

@@ -1,7 +1,7 @@
 import { pgTable, text, timestamp, serial, index, unique, varchar, numeric, integer, boolean, foreignKey, uuid, jsonb, uniqueIndex, check, date, smallint } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
-const gen_random_uuid = () => sql`gen_random_uuid()`;
+declare const gen_random_uuid: () => string
 
 
 
@@ -411,21 +411,6 @@ export const prizes = pgTable("prizes", {
 	index("prizes_stock_idx").using("btree", table.stock.asc().nullsLast().op("int4_ops")),
 ]);
 
-export const customerServiceConfig = pgTable("customer_service_config", {
-	id: serial().primaryKey().notNull(),
-	enabled: boolean().default(true),
-	qrcodeUrl: varchar("qrcode_url", { length: 500 }),
-	title: varchar({ length: 64 }).default('联系客服'),
-	welcomeText: varchar("welcome_text", { length: 255 }).default('扫码添加客服企业微信，有问题随时找我们'),
-	serviceId: varchar("service_id", { length: 64 }),
-	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow(),
-	communityEnabled: boolean("community_enabled").default(false),
-	communityTitle: varchar("community_title").default('加店长领券享88折'),
-	communitySubtitle: varchar("community_subtitle").default('进群抽免单，天天享9折'),
-	communityButtonText: varchar("community_button_text").default('长按识别二维码加店长'),
-	communityQrcodeUrl: varchar("community_qrcode_url"),
-});
-
 export const distributionConfigs = pgTable("distribution_configs", {
 	id: serial().primaryKey().notNull(),
 	enabled: boolean().default(true),
@@ -442,8 +427,24 @@ export const distributionConfigs = pgTable("distribution_configs", {
 	coolingDays: integer("cooling_days").default(7),
 	merchantId: integer("merchant_id"),
 }, (table) => [
-	uniqueIndex("distribution_configs_merchant_id_key").using("btree", table.merchantId.asc().nullsLast().op("int4_ops")),
+	uniqueIndex("distribution_configs_merchant_id_key").using("btree", table.merchantId.asc().nullsLast().op("int4_ops")).where(sql`(merchant_id IS NOT NULL)`),
+	uniqueIndex("distribution_configs_merchant_id_uidx").using("btree", table.merchantId.asc().nullsLast().op("int4_ops")),
 ]);
+
+export const customerServiceConfig = pgTable("customer_service_config", {
+	id: serial().primaryKey().notNull(),
+	enabled: boolean().default(true),
+	qrcodeUrl: varchar("qrcode_url", { length: 500 }),
+	title: varchar({ length: 64 }).default('联系客服'),
+	welcomeText: varchar("welcome_text", { length: 255 }).default('扫码添加客服企业微信，有问题随时找我们'),
+	serviceId: varchar("service_id", { length: 64 }),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow(),
+	communityEnabled: boolean("community_enabled").default(false),
+	communityTitle: varchar("community_title").default('加店长领券享88折'),
+	communitySubtitle: varchar("community_subtitle").default('进群抽免单，天天享9折'),
+	communityButtonText: varchar("community_button_text").default('长按识别二维码加店长'),
+	communityQrcodeUrl: varchar("community_qrcode_url"),
+});
 
 export const withdrawalRecords = pgTable("withdrawal_records", {
 	id: uuid().defaultRandom().primaryKey().notNull(),
@@ -478,7 +479,7 @@ export const settlementRecords = pgTable("settlement_records", {
 	verifiedQty: integer("verified_qty").default(0).notNull(),
 	rebateAmount: numeric("rebate_amount", { precision: 10, scale:  2 }).default('0').notNull(),
 	distributionRate: numeric("distribution_rate", { precision: 5, scale:  2 }).default('0'),
-	distributionAmount: numeric("distribution_amount", { precision: 10, scale:  2 }).default('0').notNull(),
+	distributionAmount: numeric("distribution_amount", { precision: 10, scale:  2 }).default('0'),
 }, (table) => [
 	foreignKey({
 			columns: [table.orderId],
@@ -531,20 +532,6 @@ export const notificationRemindLogs = pgTable("notification_remind_logs", {
 	unique("notification_remind_logs_remind_type_target_id_remind_point_key").on(table.remindType, table.targetId, table.remindPoint),
 ]);
 
-export const notifications = pgTable("notifications", {
-	id: uuid().defaultRandom().primaryKey().notNull(),
-	userId: varchar("user_id").notNull(),
-	type: varchar().notNull(),
-	title: varchar().notNull(),
-	content: text().notNull(),
-	data: jsonb(),
-	isRead: boolean("is_read").default(false),
-	wechatSent: boolean("wechat_sent").default(false),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow(),
-}, (table) => [
-	index("idx_notifications_user").using("btree", table.userId.asc().nullsLast().op("text_ops"), table.isRead.asc().nullsLast().op("bool_ops"), table.createdAt.desc().nullsFirst().op("bool_ops")),
-]);
-
 export const distributionCommissions = pgTable("distribution_commissions", {
 	id: uuid().defaultRandom().primaryKey().notNull(),
 	orderNo: varchar("order_no", { length: 64 }).notNull(),
@@ -560,8 +547,23 @@ export const distributionCommissions = pgTable("distribution_commissions", {
 	availableAt: timestamp("available_at", { withTimezone: true, mode: 'string' }).defaultNow(),
 	merchantId: integer("merchant_id"),
 }, (table) => [
+	index("distribution_commissions_merchant_id_idx").using("btree", table.merchantId.asc().nullsLast().op("int4_ops")),
 	index("idx_dist_commissions_beneficiary").using("btree", table.beneficiaryId.asc().nullsLast().op("text_ops"), table.status.asc().nullsLast().op("text_ops")),
-	uniqueIndex("uq_dist_commissions_order_level").using("btree", table.orderNo.asc().nullsLast().op("int2_ops"), table.beneficiaryId.asc().nullsLast().op("int2_ops"), table.level.asc().nullsLast().op("int2_ops")),
+	uniqueIndex("uq_dist_commissions_order_level").using("btree", table.orderNo.asc().nullsLast().op("text_ops"), table.beneficiaryId.asc().nullsLast().op("int2_ops"), table.level.asc().nullsLast().op("int2_ops")),
+]);
+
+export const notifications = pgTable("notifications", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	userId: varchar("user_id").notNull(),
+	type: varchar().notNull(),
+	title: varchar().notNull(),
+	content: text().notNull(),
+	data: jsonb(),
+	isRead: boolean("is_read").default(false),
+	wechatSent: boolean("wechat_sent").default(false),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow(),
+}, (table) => [
+	index("idx_notifications_user").using("btree", table.userId.asc().nullsLast().op("text_ops"), table.isRead.asc().nullsLast().op("bool_ops"), table.createdAt.desc().nullsFirst().op("bool_ops")),
 ]);
 
 export const distributionMembers = pgTable("distribution_members", {
