@@ -522,9 +522,9 @@ export class TeamLotteryService {
         ? `组队抽奖优惠券中奖返现（${prize.discount_rate}折）`
         : '组队抽奖霸王餐中奖全额退款';
       try {
+        // 微信退款接口返回代表已受理，最终到账以回调/查询确认为准；保持处理中状态，避免提前展示已返现
         await this.autoRefund(memberOrder.id, refundAmount, reason);
-        result.refund_status = 'refunded';
-        result.refunded_at = this.now();
+        result.refund_status = 'pending';
       } catch (e: any) {
         result.refund_status = 'refund_failed';
         this.logger.error(`组队抽奖自动返现失败（需人工介入补退） order=${memberOrder.id} refund=¥${refundAmount}: ${e?.message}`);

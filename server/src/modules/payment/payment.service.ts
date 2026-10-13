@@ -780,11 +780,25 @@ export class PaymentService {
 
     // 组队抽奖联动：团长订单全额退款 → 队伍自动结束并打退款标记（不再开奖、无法再进人；队员已中奖奖品由核销接口按 leader_refunded 判断作废）
     if (fullyRefunded) {
-      const { error: teamErr } = await this.client
-        .from('team_lottery_groups')
-        .update({ status: 'expired', leader_refunded: true, updated_at: now })
-        .eq('leader_order_id', order.id)
-        .eq('leader_refunded', false);
+        const { data: groups, error: groupsError } = await this.client
+          .from('team_lottery_groups')
+          .select('id')
+          .eq('leader_order_id', order.id);
+        if (groupsError) throw groupsError;
+        const groupIds = (groups || []).map((group: any) => group.id);
+        if (groupIds.length) {
+          const { error: membersError } = await this.client
+            .from('team_lottery_members')
+            .update({ refund_status: 'voided', redemption_code: null })
+            .in('group_id', groupIds)
+            .eq('is_winner', true);
+          if (membersError) throw membersError;
+        }
+        const { error: teamErr } = await this.client
+          .from('team_lottery_groups')
+          .update({ status: 'expired', leader_refunded: true, updated_at: now })
+          .eq('leader_order_id', order.id)
+          .eq('leader_refunded', false);
       if (teamErr) {
         console.error(`[refundOrder] 组队抽奖联动失败 order=${order.id}:`, teamErr.message);
       }

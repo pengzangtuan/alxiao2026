@@ -126,11 +126,11 @@ export default function LotteryRecordsPage() {
   // 打开核销码弹窗并加载二维码
   const handleViewQRCode = async (record: LotteryRecord) => {
     if (record.refund_status === 'voided' || record.leader_refunded) {
-      Taro.showToast({ title: '团长已退款，该奖品已作废', icon: 'none' })
+      Taro.showToast({ title: '团长已发起返现，本队奖品已作废', icon: 'none' })
       return
     }
     if (hidesPrizeRedemption(record)) {
-      Taro.showToast({ title: '霸王餐中奖已退款，无需核销', icon: 'none' })
+      Taro.showToast({ title: '霸王餐中奖已返现，无需核销', icon: 'none' })
       return
     }
     setCurrentRecord(record)
@@ -262,7 +262,7 @@ export default function LotteryRecordsPage() {
 
   const getRecordBadge = (record: LotteryRecord) => {
     if (isVoidedByLeader(record)) {
-      return { label: '团长退款不可用', className: 'bg-red-100 text-red-600' }
+      return { label: '团长返现后不可用', className: 'bg-red-100 text-red-600' }
     }
     if (isTeamFailed(record)) {
       return { label: '活动已结束', className: 'bg-gray-200 text-gray-600' }
@@ -282,12 +282,12 @@ export default function LotteryRecordsPage() {
     if (record.prize_type === 'free_meal') {
       if (record.lottery_type !== 'team' || record.team_role !== 'member') {
         if (record.refund_status === 'refunded') {
-          return { label: '已原路退款', className: 'bg-green-100 text-green-700' }
+          return { label: '已返现', className: 'bg-green-100 text-green-700' }
         }
         if (record.refund_status === 'refund_failed') {
-          return { label: '退款失败，请联系客服', className: 'bg-red-100 text-red-700' }
+          return { label: '返现失败，请联系客服', className: 'bg-red-100 text-red-700' }
         }
-        return { label: '退款处理中', className: 'bg-yellow-100 text-yellow-700' }
+        return { label: '返现中', className: 'bg-yellow-100 text-yellow-700' }
       }
       return isRedeemed(record)
         ? { label: '已返现', className: 'bg-green-100 text-green-700' }
@@ -400,9 +400,9 @@ export default function LotteryRecordsPage() {
                             {record.lottery_type === 'team' && isTeamFailed(record) && (
                               <Text className={`block text-xs mb-1 ${isVoidedByLeader(record) ? 'text-red-500 font-medium' : 'text-gray-500'}`}>
                                 {isVoidedByLeader(record)
-                                  ? '团长已退款，本队奖品已作废，不可核销'
+                                  ? '团长已发起返现，本队奖品已作废，不可核销'
                                   : record.leader_refunded
-                                    ? '团长已退款，本次活动已结束'
+                                    ? '团长已发起返现，本次活动已结束'
                                     : '本次活动已结束，期待下次与你组队'}
                               </Text>
                             )}
@@ -425,13 +425,13 @@ export default function LotteryRecordsPage() {
                             )}
                             {(record.prize_type === 'free_meal' || record.prize_type === 'coupon') && Number(record.refund_amount) > 0 && (
                               <Text className="block text-sm text-green-500 font-medium">
-                                返现金额：¥{record.refund_amount}{record.prize_type === 'coupon' ? '（已原路退回支付账户）' : ''}
+                                返现金额：¥{record.refund_amount}{record.prize_type === 'coupon' ? '（已返还至支付账户）' : ''}
                               </Text>
                             )}
                             {/* 团长退款：奖品作废提示 */}
                             {isVoidedByLeader(record) && (
                               <View className="mt-1">
-                                <Text className="block text-sm text-red-500 font-medium">团长退款不可用</Text>
+                                <Text className="block text-sm text-red-500 font-medium">团长返现后不可用</Text>
                               </View>
                             )}
                             {/* 兑换码与有效期（已作废奖品不展示） */}

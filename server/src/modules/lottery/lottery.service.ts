@@ -1000,11 +1000,18 @@ export class LotteryService {
       if (memberError) throw new Error(`查询记录失败: ${memberError.message}`);
       if (member) {
         const m = member as any;
-        r = { ...m, created_at: m.created_at || m.drew_at };
+        const { data: group, error: groupError } = await this.client
+          .from('team_lottery_groups')
+          .select('leader_refunded')
+          .eq('id', m.group_id)
+          .maybeSingle();
+        if (groupError) throw new Error(`查询队伍状态失败: ${groupError.message}`);
+        r = { ...m, leader_refunded: !!(group as any)?.leader_refunded, created_at: m.created_at || m.drew_at };
       }
     }
     if (!r) throw new NotFoundException('抽奖记录不存在');
 
+    if (r.leader_refunded) throw new BadRequestException('队长已发起返现，本队奖品均已失效');
     if (!r.is_winner) throw new BadRequestException('未中奖，无法生成核销码');
     if (!r.redemption_code) throw new BadRequestException('该奖品无核销码（仅商品类奖品支持核销）');
     if (r.refund_status === 'voided') throw new BadRequestException('该奖品已作废，无法查看核销码');

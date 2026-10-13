@@ -873,7 +873,17 @@ export default function TeamLotteryPage() {
             {!isPreviewMode && g.status === 'active' && !teamFailed && (
               <View className="mt-4">
                 <Button
-                  openType="share"
+                  onClick={() => {
+                    const share = shareDataRef.current
+                    if (!share.inviteCode) {
+                      showToast('队伍邀请码加载中，请稍后再试')
+                      return
+                    }
+                    const params = [`merchant_id=${share.merchantId}`]
+                    if (share.packageId) params.push(`package_id=${share.packageId}`)
+                    params.push(`invite_code=${share.inviteCode}`)
+                    Taro.navigateTo({ url: `/pages/team-lottery/index?${params.join('&')}` })
+                  }}
                   className="w-full bg-[#FF6B1A] text-white rounded-full h-12 text-base font-extrabold border-0"
                 >
                   <View className="flex flex-row items-center justify-center gap-2">
