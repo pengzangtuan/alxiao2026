@@ -929,9 +929,9 @@ export class TeamLotteryService {
     const g = group as any;
     if (g.status !== 'active') {
       if (g.status === 'expired' && g.leader_refunded) {
-        throw new BadRequestException('团长的订单已退款，该队伍已解散，无法加入');
+        throw new BadRequestException('团长已退款，本次活动已结束，无法加入');
       }
-      throw new BadRequestException(g.status === 'expired' ? '队伍已过期解散' : '队伍已满');
+      throw new BadRequestException(g.status === 'expired' ? '本次活动已结束' : '队伍已满');
     }
     if (g.leader_user_id === dto.user_id) {
       throw new BadRequestException('你是团长，不能加入自己的队伍');

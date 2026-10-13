@@ -1352,10 +1352,10 @@ export class LotteryService {
           (m as any).refund_status === 'refunded' || (m as any).refund_status === 'refund_failed' ? (m as any).refund_status : null;
         const hideMemberRedemptionCode = memberIsFreeMeal && memberRefundStatus !== null;
         let teamStatusText = '';
-        if (g?.leader_refunded) teamStatusText = '订单已退款，队伍已解散';
+        if (g?.leader_refunded) teamStatusText = '团长已退款，本次活动已结束';
         else if (g?.status === 'active') teamStatusText = `组队中 ${g.current_count || 0}/${g.team_size || 0} 人`;
         else if (g?.status === 'full') teamStatusText = m.is_winner ? '已成团，已开奖' : '已成团';
-        else if (g?.status === 'expired') teamStatusText = '队伍已过期';
+        else if (g?.status === 'expired') teamStatusText = '本次活动已结束';
         return {
           id: m.id,
           order_id: m.order_id || null,

@@ -269,7 +269,7 @@ export default function LotteryRecordsPage() {
       return { label: '团长退款不可用', className: 'bg-red-100 text-red-600' }
     }
     if (isTeamFailed(record)) {
-      return { label: '组队失败', className: 'bg-gray-200 text-gray-600' }
+      return { label: '活动已结束', className: 'bg-gray-200 text-gray-600' }
     }
     if (!record.is_winner || !record.prize_id) {
       if (isTeamPendingDraw(record)) {
@@ -350,7 +350,7 @@ export default function LotteryRecordsPage() {
                             <View className="flex items-center gap-2 mb-2 overflow-hidden">
                               <Text className="text-base font-semibold text-gray-900 truncate">
                                 {isTeamFailed(record) && !isVoidedByLeader(record)
-                                  ? '组队失败'
+                                  ? '活动已结束'
                                   : isTeamPendingDraw(record)
                                   ? '未开奖'
                                   : record.prize_name || (isTeamDrawed(record) ? '已开奖' : '未中奖')}
@@ -403,8 +403,8 @@ export default function LotteryRecordsPage() {
                                 {isVoidedByLeader(record)
                                   ? '团长已退款，本队奖品已作废，不可核销'
                                   : record.leader_refunded
-                                    ? '团长已退款，队伍自动解散'
-                                    : '超时未成团，队伍已解散'}
+                                    ? '团长已退款，本次活动已结束'
+                                    : '本次活动已结束，期待下次与你组队'}
                               </Text>
                             )}
                             {record.prize_type === 'coupon' && record.discount_rate ? (

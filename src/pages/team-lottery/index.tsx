@@ -504,7 +504,7 @@ export default function TeamLotteryPage() {
       return
     }
     if (group.leader_refunded) {
-      showToast('团长订单已退款，队伍已解散')
+      showToast('团长订单已退款，本次活动已结束')
       return
     }
     // 跳转到普通盲盒页，带 team_group_id 参数走组队模式
@@ -725,11 +725,11 @@ export default function TeamLotteryPage() {
                   }`}
                 >
                   {previewFailed
-                    ? '队伍已结束'
+                    ? '活动已结束'
                     : isPreviewMode
                     ? '等待加入'
                     : teamFailed
-                    ? '组队失败'
+                    ? '活动已结束'
                     : g.status === 'active'
                     ? '组队中'
                     : g.status === 'full'
@@ -806,9 +806,9 @@ export default function TeamLotteryPage() {
               <View className="bg-gray-100 rounded-2xl p-4 mb-4 text-center">
                 <Text className="block text-sm text-gray-500 font-semibold">
                   {previewFailed
-                    ? (g.status === 'expired' ? '该队伍已过期' : g.leader_refunded ? '团长已退款，队伍已解散' : '该队伍已结束开奖')
+                    ? (g.status === 'expired' ? '本次活动已结束，感谢参与' : g.leader_refunded ? '团长已退款，本次活动已结束' : '本次活动已结束，感谢参与')
                     : teamFailed
-                    ? (g.leader_refunded ? '团长已退款，队伍自动解散' : `超过 ${teamStatus?.duration_hours || 24} 小时未成团，队伍已解散`)
+                    ? (g.leader_refunded ? '团长已退款，本次活动已结束' : '本次活动已结束，期待下次与你组队')
                     : ''}
                 </Text>
               </View>
@@ -1026,7 +1026,7 @@ export default function TeamLotteryPage() {
           1. 团长下单后即可发起组队，好友无需下单、免费入队抽一次奖{'\n'}
           2. 分享邀请链接给好友，好友点击授权登录即可加入队伍{'\n'}
           3. 满 {displayGroup?.team_size || teamStatus?.team_size || 2} 人成团后团长直接获得团长奖，队员点击「立即开盲盒」抽盲盒{'\n'}
-          4. 队伍 {teamStatus?.duration_hours || 24} 小时内未满员将自动解散
+          4. 队伍有效期 {teamStatus?.duration_hours || 24} 小时，记得邀请好友及时加入
         </Text>
       </View>
 
