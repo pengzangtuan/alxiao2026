@@ -22,6 +22,8 @@ interface SettlementRecord {
   revocations?: SettlementRevocation[];
   coupon_used?: string;
   coupon_amount?: number;
+  distribution_rate?: number | null;
+  distribution_amount?: number;
   orders?: any;
   packages?: any;
 }
@@ -181,8 +183,15 @@ export default function SettlementRecordsPage() {
                       <Text className="block text-xs text-gray-500">平台佣金</Text>
                       <Text className="block text-sm text-gray-600">¥{record.commission_amount.toFixed(2)}</Text>
                     </View>
+                    <View className="flex justify-between">
+                      <Text className="block text-xs text-gray-500">分销佣金</Text>
+                      <Text className="block text-sm text-purple-600">
+                        {Number(record.distribution_amount ?? 0) > 0
+                          ? `-¥${Number(record.distribution_amount).toFixed(2)}（${Number(record.distribution_rate ?? 0).toFixed(1)}%）`
+                          : '未产生'}
+                      </Text>
+                    </View>
                     <View className="flex justify-between border-t border-gray-100 pt-2">
-                      <Text className="block text-xs text-gray-500">商家应得</Text>
                       <Text className="block text-sm font-bold text-green-600">¥{record.settlement_amount.toFixed(2)}</Text>
                     </View>
                     {/* 退款标记：退款份数为未核销部分，未计入本账单，仅作标记 */}

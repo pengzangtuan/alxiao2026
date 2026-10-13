@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Network } from '@/network'
-import { Wifi, LoaderCircle, Users, ImagePlus, RefreshCw, Gift, ChevronLeft } from 'lucide-react-taro'
+import { Wifi, LoaderCircle, Users, ImagePlus, RefreshCw, Gift, ChevronLeft, Share2 } from 'lucide-react-taro'
 import { cn } from '@/lib/utils'
 import { uploadLocalImage, chooseImageH5, isMiniAppEnv, ensurePrivacyAuthorized } from '@/lib/upload-image'
 
@@ -71,10 +71,35 @@ const DEFAULT_TEAM_LOTTERY: TeamLotteryConfig = {
   logo_image_url: null,
 }
 
+interface DistributionConfig {
+  enabled: boolean
+  level1_rate: number
+  level2_rate: number
+  merchant_rate: number
+  pool_rate: number
+  platform_rate: number
+  cooling_days: number
+  min_withdraw: number
+  bind_expire_days: number
+}
+
+const DEFAULT_DISTRIBUTION: DistributionConfig = {
+  enabled: false,
+  level1_rate: 60,
+  level2_rate: 40,
+  merchant_rate: 70,
+  pool_rate: 20,
+  platform_rate: 10,
+  cooling_days: 7,
+  min_withdraw: 1,
+  bind_expire_days: 0,
+}
+
 const MODULE_META: Record<string, { name: string; icon: typeof Wifi; color: string }> = {
   wifi: { name: '门店WiFi链接模块', icon: Wifi, color: '#ef4444' },
   community: { name: '社群营销配置', icon: Users, color: '#ef4444' },
   team_lottery: { name: '组队抽奖营销配置', icon: Gift, color: '#ef4444' },
+  distribution: { name: '门店分销参数', icon: Share2, color: '#ef4444' },
 }
 
 export default function MarketingConfigPage() {
@@ -97,6 +122,9 @@ export default function MarketingConfigPage() {
   const [teamLotteryConfig, setTeamLotteryConfig] = useState<TeamLotteryConfig>({ ...DEFAULT_TEAM_LOTTERY })
   const [teamLotteryPrizes, setTeamLotteryPrizes] = useState<PrizeOption[]>([])
   const [teamLotteryUploading, setTeamLotteryUploading] = useState(false)
+
+  // distribution
+  const [distributionConfig, setDistributionConfig] = useState<DistributionConfig>({ ...DEFAULT_DISTRIBUTION })
 
   useEffect(() => {
     const instance = Taro.getCurrentInstance()
@@ -160,6 +188,23 @@ export default function MarketingConfigPage() {
         }
         const list = prizesRes?.data?.data || []
         setTeamLotteryPrizes(list as PrizeOption[])
+      } else if (key === 'distribution') {
+        const res = await Network.request({ url: `/api/distribution/config?merchant_id=${id}`, method: 'GET' })
+        console.log('loadDistributionConfig res', res)
+        const data = res?.data?.data
+        if (data) {
+          setDistributionConfig({
+            enabled: !!data.enabled,
+            level1_rate: Number(data.level1_rate ?? DEFAULT_DISTRIBUTION.level1_rate),
+            level2_rate: Number(data.level2_rate ?? DEFAULT_DISTRIBUTION.level2_rate),
+            merchant_rate: Number(data.merchant_rate ?? DEFAULT_DISTRIBUTION.merchant_rate),
+            pool_rate: Number(data.pool_rate ?? DEFAULT_DISTRIBUTION.pool_rate),
+            platform_rate: Number(data.platform_rate ?? DEFAULT_DISTRIBUTION.platform_rate),
+            cooling_days: Number(data.cooling_days ?? DEFAULT_DISTRIBUTION.cooling_days),
+            min_withdraw: Number(data.min_withdraw ?? DEFAULT_DISTRIBUTION.min_withdraw),
+            bind_expire_days: Number(data.bind_expire_days ?? DEFAULT_DISTRIBUTION.bind_expire_days),
+          })
+        }
       }
     } catch (err) {
       console.error('loadModuleData err', err)
@@ -315,6 +360,33 @@ export default function MarketingConfigPage() {
             share_desc: teamLotteryConfig.share_desc.trim(),
             share_image_url: teamLotteryConfig.share_image_url,
             logo_image_url: teamLotteryConfig.logo_image_url,
+          },
+        })
+      } else if (moduleKey === 'distribution') {
+        const { enabled, level1_rate, level2_rate, merchant_rate, pool_rate, platform_rate, cooling_days, min_withdraw, bind_expire_days } = distributionConfig
+        if (Math.abs(level1_rate + level2_rate - 100) > 0.001) {
+          Taro.showToast({ title: '一级与二级比例合计须为 100%', icon: 'none' })
+          setSaving(false)
+          return
+        }
+        if (Math.abs(merchant_rate + pool_rate + platform_rate - 100) > 0.001) {
+          Taro.showToast({ title: '商家/分销池/平台比例合计须为 100%', icon: 'none' })
+          setSaving(false)
+          return
+        }
+        await Network.request({
+          url: `/api/distribution/config?merchant_id=${merchantId}`,
+          method: 'PUT',
+          data: {
+            enabled,
+            level1_rate,
+            level2_rate,
+            merchant_rate,
+            pool_rate,
+            platform_rate,
+            cooling_days,
+            min_withdraw,
+            bind_expire_days,
           },
         })
       }
@@ -882,6 +954,166 @@ export default function MarketingConfigPage() {
                           </View>
                         </Button>
                       </View>
+                    </View>
+                  </View>
+                </>
+              )}
+
+              {moduleKey === 'distribution' && (
+                <>
+                  <View className="bg-red-50 rounded-xl p-3 mb-4">
+                    <View className="flex flex-row items-center mb-1">
+                      <Share2 size={16} color="#ef4444" />
+                      <Text className="block text-sm font-medium text-gray-800 ml-1">门店分销参数</Text>
+                      <View className="ml-2 px-2 py-1 bg-red-500 rounded">
+                        <Text className="text-xs font-bold text-white">独立生效</Text>
+                      </View>
+                    </View>
+                    <Text className="block text-xs text-gray-500 leading-relaxed">
+                      仅对本门店订单生效，不影响其他门店。开启后顾客通过分享链接下单，邀请人可获得佣金
+                    </Text>
+                  </View>
+
+                  <View className="mb-4">
+                    <Text className="block text-sm font-medium text-gray-800 mb-2">启用门店分销</Text>
+                    <View className="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-3">
+                      <Text className="text-sm text-gray-600">开启后本门店订单参与分销分佣</Text>
+                      <Switch
+                        checked={distributionConfig.enabled}
+                        onCheckedChange={(checked) => setDistributionConfig((prev) => ({ ...prev, enabled: checked }))}
+                      />
+                    </View>
+                  </View>
+
+                  <View className="mb-4">
+                    <Text className="block text-sm font-medium text-gray-800 mb-2">
+                      一级佣金比例（%）
+                    </Text>
+                    <View className="bg-gray-50 rounded-xl px-4 py-3">
+                      <Input
+                        className="w-full bg-transparent border-0 focus-visible:ring-0 p-0"
+                        type="digit"
+                        placeholder="60"
+                        value={String(distributionConfig.level1_rate)}
+                        onInput={(e) =>
+                          setDistributionConfig((prev) => ({ ...prev, level1_rate: Number(e.detail.value) || 0 }))
+                        }
+                      />
+                    </View>
+                    <Text className="block text-xs text-gray-400 mt-2">分销池中一级邀请人所得比例</Text>
+                  </View>
+
+                  <View className="mb-4">
+                    <Text className="block text-sm font-medium text-gray-800 mb-2">
+                      二级佣金比例（%）
+                    </Text>
+                    <View className="bg-gray-50 rounded-xl px-4 py-3">
+                      <Input
+                        className="w-full bg-transparent border-0 focus-visible:ring-0 p-0"
+                        type="digit"
+                        placeholder="40"
+                        value={String(distributionConfig.level2_rate)}
+                        onInput={(e) =>
+                          setDistributionConfig((prev) => ({ ...prev, level2_rate: Number(e.detail.value) || 0 }))
+                        }
+                      />
+                    </View>
+                    <Text className="block text-xs text-gray-400 mt-2">一级 + 二级比例合计须为 100%</Text>
+                  </View>
+
+                  <View className="mb-4">
+                    <Text className="block text-sm font-medium text-gray-800 mb-2">商家留存比例（%）</Text>
+                    <View className="bg-gray-50 rounded-xl px-4 py-3">
+                      <Input
+                        className="w-full bg-transparent border-0 focus-visible:ring-0 p-0"
+                        type="digit"
+                        placeholder="70"
+                        value={String(distributionConfig.merchant_rate)}
+                        onInput={(e) =>
+                          setDistributionConfig((prev) => ({ ...prev, merchant_rate: Number(e.detail.value) || 0 }))
+                        }
+                      />
+                    </View>
+                  </View>
+
+                  <View className="mb-4">
+                    <Text className="block text-sm font-medium text-gray-800 mb-2">分销池比例（%）</Text>
+                    <View className="bg-gray-50 rounded-xl px-4 py-3">
+                      <Input
+                        className="w-full bg-transparent border-0 focus-visible:ring-0 p-0"
+                        type="digit"
+                        placeholder="20"
+                        value={String(distributionConfig.pool_rate)}
+                        onInput={(e) =>
+                          setDistributionConfig((prev) => ({ ...prev, pool_rate: Number(e.detail.value) || 0 }))
+                        }
+                      />
+                    </View>
+                  </View>
+
+                  <View className="mb-4">
+                    <Text className="block text-sm font-medium text-gray-800 mb-2">平台服务费比例（%）</Text>
+                    <View className="bg-gray-50 rounded-xl px-4 py-3">
+                      <Input
+                        className="w-full bg-transparent border-0 focus-visible:ring-0 p-0"
+                        type="digit"
+                        placeholder="10"
+                        value={String(distributionConfig.platform_rate)}
+                        onInput={(e) =>
+                          setDistributionConfig((prev) => ({ ...prev, platform_rate: Number(e.detail.value) || 0 }))
+                        }
+                      />
+                    </View>
+                    <Text className="block text-xs text-gray-400 mt-2">
+                      商家留存 + 分销池 + 平台服务费合计须为 100%
+                    </Text>
+                  </View>
+
+                  <View className="mb-4">
+                    <Text className="block text-sm font-medium text-gray-800 mb-2">佣金冷静期（天）</Text>
+                    <View className="bg-gray-50 rounded-xl px-4 py-3">
+                      <Input
+                        className="w-full bg-transparent border-0 focus-visible:ring-0 p-0"
+                        type="number"
+                        placeholder="7"
+                        value={String(distributionConfig.cooling_days)}
+                        onInput={(e) =>
+                          setDistributionConfig((prev) => ({ ...prev, cooling_days: Number(e.detail.value) || 0 }))
+                        }
+                      />
+                    </View>
+                    <Text className="block text-xs text-gray-400 mt-2">冷静期内订单退款将自动收回佣金</Text>
+                  </View>
+
+                  <View className="mb-4">
+                    <Text className="block text-sm font-medium text-gray-800 mb-2">最低提现金额（元）</Text>
+                    <View className="bg-gray-50 rounded-xl px-4 py-3">
+                      <Input
+                        className="w-full bg-transparent border-0 focus-visible:ring-0 p-0"
+                        type="digit"
+                        placeholder="1"
+                        value={String(distributionConfig.min_withdraw)}
+                        onInput={(e) =>
+                          setDistributionConfig((prev) => ({ ...prev, min_withdraw: Number(e.detail.value) || 0 }))
+                        }
+                      />
+                    </View>
+                  </View>
+
+                  <View className="mb-4">
+                    <Text className="block text-sm font-medium text-gray-800 mb-2">
+                      邀请关系有效期（天，0 表示永久）
+                    </Text>
+                    <View className="bg-gray-50 rounded-xl px-4 py-3">
+                      <Input
+                        className="w-full bg-transparent border-0 focus-visible:ring-0 p-0"
+                        type="number"
+                        placeholder="0"
+                        value={String(distributionConfig.bind_expire_days)}
+                        onInput={(e) =>
+                          setDistributionConfig((prev) => ({ ...prev, bind_expire_days: Number(e.detail.value) || 0 }))
+                        }
+                      />
                     </View>
                   </View>
                 </>

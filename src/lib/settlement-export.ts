@@ -26,6 +26,10 @@ export interface SettlementExportRecord {
   coupon_used?: string;
   /** 优惠券抵扣金额 */
   coupon_amount?: number;
+  /** 分销池比例（%） */
+  distribution_rate?: number | null;
+  /** 分销佣金支出（从订单金额中分出给分销员的部分） */
+  distribution_amount?: number;
   commission_rate?: number | null;
   commission_amount: number;
   settlement_amount: number;
@@ -45,10 +49,10 @@ export interface SettlementExportRecord {
   packages?: { name?: string } | null;
 }
 
-/** 双端统一导出表头（共 20 列，顺序固定） */
+/** 双端统一导出表头（共 22 列，顺序固定） */
 export const SETTLEMENT_EXPORT_HEADERS = [
   '记录类型', '订单号', '商家', '套餐', '核销份数', '订单金额', '中奖返现', '优惠券名称', '优惠券抵扣', '佣金率(%)',
-  '平台佣金', '商家应得', '核销码', '状态', '下单时间', '支付时间', '核销时间',
+  '平台佣金', '分销池比例(%)', '分销佣金', '商家应得', '核销码', '状态', '下单时间', '支付时间', '核销时间',
   '结算日期', '撤销时间', '操作人',
 ];
 
@@ -89,6 +93,8 @@ export function buildSettlementExportRows(records: SettlementExportRecord[]): (s
       Number(r.coupon_amount || 0).toFixed(2),
       r.commission_rate ?? 0,
       Number(r.commission_amount || 0).toFixed(2),
+      r.distribution_rate ?? 0,
+      Number(r.distribution_amount || 0).toFixed(2),
       Number(r.settlement_amount || 0).toFixed(2),
       verificationCode,
       STATUS_TEXT[r.status] || r.status || '',
@@ -114,6 +120,8 @@ export function buildSettlementExportRows(records: SettlementExportRecord[]): (s
         '',
         '',
         (-Math.abs(Number(rv.rollback_commission) || 0)).toFixed(2),
+        '',
+        '',
         (-Math.abs(Number(rv.rollback_amount) || 0)).toFixed(2),
         verificationCode,
         '已撤销',

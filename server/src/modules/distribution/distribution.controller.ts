@@ -5,26 +5,27 @@ import { DistributionService } from './distribution.service';
 export class DistributionController {
   constructor(private readonly distributionService: DistributionService) {}
 
-  /** 分销配置（公开读：前端展示佣金比例） */
+  /** 门店读取分销配置（未配置的门店默认关闭） */
   @Get('config')
-  async getConfig() {
-    const data = await this.distributionService.getConfig();
+  async getConfig(@Query('merchant_id') merchantId?: string) {
+    const data = await this.distributionService.getConfig(merchantId);
     return { code: 200, msg: 'success', data };
   }
 
-  /** 管理员：修改分销配置 */
+  /** 商家更新自己门店的分销配置 */
   @Put('config')
-  async updateConfig(@Body() body: any) {
-    const data = await this.distributionService.updateConfig(body || {});
+  async updateConfig(@Body() body: any, @Query('merchant_id') merchantId?: string) {
+    const id = merchantId || body?.merchant_id;
+    const data = await this.distributionService.updateConfig(id, body || {});
     return { code: 200, msg: 'success', data };
   }
 
-  /** 绑定邀请人 */
+  /** 绑定邀请人（需带门店 ID，按门店判断分销是否开启） */
   @Post('bind')
   @HttpCode(200)
-  async bind(@Body() body: { user_id?: string; inviter_id?: string }) {
+  async bind(@Body() body: { user_id?: string; inviter_id?: string; merchant_id?: number | string }) {
     if (!body?.user_id || !body?.inviter_id) throw new BadRequestException('user_id 与 inviter_id 均不能为空');
-    const data = await this.distributionService.bindInviter(body.user_id, body.inviter_id);
+    const data = await this.distributionService.bindInviter(body.user_id, body.inviter_id, body.merchant_id);
     return { code: 200, msg: 'success', data };
   }
 
@@ -39,8 +40,8 @@ export class DistributionController {
 
   /** 我的分销概览 */
   @Get('my/:userId/overview')
-  async overview(@Param('userId') userId: string) {
-    const data = await this.distributionService.getOverview(userId);
+  async overview(@Param('userId') userId: string, @Query('merchant_id') merchantId?: string) {
+    const data = await this.distributionService.getOverview(userId, merchantId);
     return { code: 200, msg: 'success', data };
   }
 

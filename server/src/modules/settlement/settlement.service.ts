@@ -830,6 +830,36 @@ export class SettlementService {
     const settlementDate = new Date();
     settlementDate.setDate(settlementDate.getDate() + 7);
 
+    // 分销成本：按该笔订单实际产生的分销佣金汇总，避免无邀请关系订单被多扣
+    let distributionRate = 0;
+    let distributionAmount = 0;
+    const { data: distConfig } = merchantId
+      ? await this.supabase
+          .from('distribution_configs')
+          .select('enabled, pool_rate')
+          .eq('merchant_id', merchantId)
+          .maybeSingle()
+      : { data: null };
+    if (distConfig?.enabled) {
+      distributionRate = Number(distConfig.pool_rate) || 0;
+    }
+
+    const { data: commissionRows } = await this.supabase
+      .from('distribution_commissions')
+      .select('commission_amount, status')
+      .eq('order_id', orderId);
+    const validCommissions = (commissionRows || []).filter(
+      (row) => row.status !== 'cancelled' && row.status !== 'revoked',
+    );
+    if (validCommissions.length > 0) {
+      distributionAmount = validCommissions.reduce(
+        (sum, row) => sum + (Number(row.commission_amount) || 0),
+        0,
+      );
+    }
+    distributionAmount = Math.round(distributionAmount * 100) / 100;
+    settlementAmount = Math.max(0, settlementAmount - distributionAmount);
+
     // 创建结算记录
     const { data: record, error: recordError } = await this.supabase
       .from('settlement_records')
@@ -842,6 +872,8 @@ export class SettlementService {
         commission_rate: commissionRate,
         commission_amount: commissionAmount,
         settlement_amount: settlementAmount,
+        distribution_rate: distributionRate,
+        distribution_amount: distributionAmount,
         settlement_date: settlementDate.toISOString().split('T')[0],
         status: 'pending',
       })

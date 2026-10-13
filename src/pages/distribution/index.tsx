@@ -67,6 +67,7 @@ const LEVEL_COLOR: Record<number, string> = { 1: '#FBBF24', 2: '#F97316' }
 
 export default function DistributionCenter() {
   const [userId, setUserId] = useState('')
+  const [merchantId, setMerchantId] = useState('')
   const [overview, setOverview] = useState<Overview | null>(null)
   const [loading, setLoading] = useState(true)
   const [teamLevel, setTeamLevel] = useState('1')
@@ -91,7 +92,7 @@ export default function DistributionCenter() {
 
   const fetchOverview = useCallback(async (uid: string) => {
     try {
-      const res = await Network.request({ url: `/api/distribution/my/${uid}/overview` })
+      const res = await Network.request({ url: `/api/distribution/my/${uid}/overview${merchantId ? `?merchant_id=${merchantId}` : ''}` })
       console.log('[Distribution] 概览:', res.data)
       setOverview(res.data?.data || null)
     } catch (err) {
@@ -142,6 +143,9 @@ export default function DistributionCenter() {
   }
 
   useDidShow(() => {
+    const instance = Taro.getCurrentInstance()
+    const routeMerchantId = instance.router?.params?.merchant_id || ''
+    if (routeMerchantId) setMerchantId(routeMerchantId)
     const uid = Taro.getStorageSync('user_id')
     if (!uid) {
       // 未登录：先尝试微信静默登录，失败再引导去登录页
@@ -204,7 +208,7 @@ export default function DistributionCenter() {
           await Network.request({
             url: '/api/distribution/withdraw',
             method: 'POST',
-            data: { user_id: userId, amount: overview.available_commission },
+            data: { user_id: userId, amount: overview.available_commission, merchant_id: merchantId || undefined },
           })
           Taro.showToast({ title: '已提交，坐等打款', icon: 'success' })
           fetchOverview(userId)

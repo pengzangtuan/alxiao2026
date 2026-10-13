@@ -37,82 +37,52 @@ import { getSupabaseClient } from '@/storage/database/supabase-client';
 export class DistributionService {
   private readonly logger = new Logger(DistributionService.name);
 
-  /** 获取分销/分账配置（无记录时返回默认） */
-  async getConfig() {
+  /** 获取指定门店的分销配置；不存在时返回关闭状态，禁止回退到系统全局配置 */
+  async getConfig(merchantId?: number | string | null) {
     const supabase = getSupabaseClient();
-    const { data } = await supabase
+    const normalizedMerchantId = Number(merchantId);
+    if (!Number.isInteger(normalizedMerchantId) || normalizedMerchantId <= 0) {
+      return this.defaultConfig(false);
+    }
+    const { data, error } = await supabase
       .from('distribution_configs')
-      .select('id, enabled, level1_rate, level2_rate, min_withdraw, bind_expire_days, merchant_rate, pool_rate, platform_rate, cooling_days')
-      .order('id', { ascending: true })
-      .limit(1)
+      .select('id, merchant_id, enabled, level1_rate, level2_rate, min_withdraw, bind_expire_days, merchant_rate, pool_rate, platform_rate, cooling_days')
+      .eq('merchant_id', normalizedMerchantId)
       .maybeSingle();
+    if (error) throw error;
     return {
-      enabled: data?.enabled ?? true,
-      // 一级/二级：占「分销激励池」的比例（默认 60/40）
+      merchant_id: normalizedMerchantId,
+      enabled: data?.enabled === true,
       level1_rate: Number(data?.level1_rate ?? 60),
       level2_rate: Number(data?.level2_rate ?? 40),
-      // 订单金额三分：商家/分销池/平台（默认 70/20/10）
       merchant_rate: Number(data?.merchant_rate ?? 70),
       pool_rate: Number(data?.pool_rate ?? 20),
       platform_rate: Number(data?.platform_rate ?? 10),
-      // 冷静期天数（防退款），默认 7
       cooling_days: Number(data?.cooling_days ?? 7),
       min_withdraw: Number(data?.min_withdraw ?? 1),
       bind_expire_days: Number(data?.bind_expire_days ?? 0),
     };
   }
 
-  async updateConfig(body: {
-    enabled?: boolean;
-    level1_rate?: number;
-    level2_rate?: number;
-    merchant_rate?: number;
-    pool_rate?: number;
-    platform_rate?: number;
-    cooling_days?: number;
-    min_withdraw?: number;
-    bind_expire_days?: number;
-  }) {
-    const supabase = getSupabaseClient();
-    const current = await this.getConfig();
-    const merged = { ...current, ...body };
-
-    // 池内占比校验：一级 + 二级 = 100
-    const l1 = Number(merged.level1_rate);
-    const l2 = Number(merged.level2_rate);
-    if ([l1, l2].some((v) => isNaN(v) || v < 0 || v > 100)) {
-      throw new BadRequestException('一级/二级比例须在 0-100 之间');
-    }
-    if (Math.abs(l1 + l2 - 100) > 0.001) {
-      throw new BadRequestException(`一级 + 二级比例须等于 100%（当前 ${l1 + l2}%）`);
-    }
-    // 订单三分校验：商家 + 分销池 + 平台 = 100
-    const mr = Number(merged.merchant_rate);
-    const pr = Number(merged.pool_rate);
-    const pfr = Number(merged.platform_rate);
-    if ([mr, pr, pfr].some((v) => isNaN(v) || v < 0 || v > 100)) {
-      throw new BadRequestException('商家/分销池/平台比例须在 0-100 之间');
-    }
-    if (Math.abs(mr + pr + pfr - 100) > 0.001) {
-      throw new BadRequestException(`商家 + 分销池 + 平台比例须等于 100%（当前 ${mr + pr + pfr}%）`);
-    }
-    if (merged.cooling_days !== undefined && (isNaN(Number(merged.cooling_days)) || Number(merged.cooling_days) < 0)) {
-      throw new BadRequestException('冷静期天数必须为不小于 0 的整数');
-    }
-    if (merged.bind_expire_days !== undefined && (isNaN(Number(merged.bind_expire_days)) || Number(merged.bind_expire_days) < 0)) {
-      throw new BadRequestException('绑定有效天数必须为不小于 0 的整数（0 表示永久有效）');
-    }
-
-    const payload = { ...merged, updated_at: new Date().toISOString() };
-    const { data: existing } = await supabase.from('distribution_configs').select('id').limit(1).maybeSingle();
-    if (existing?.id) {
-      await supabase.from('distribution_configs').update(payload).eq('id', existing.id);
-    } else {
-      await supabase.from('distribution_configs').insert(payload);
-    }
-    return this.getConfig();
+  private defaultConfig(enabled = false) {
+    return { merchant_id: null, enabled, level1_rate: 60, level2_rate: 40, merchant_rate: 70, pool_rate: 20, platform_rate: 10, cooling_days: 7, min_withdraw: 1, bind_expire_days: 0 };
   }
 
+  async updateConfig(merchantId: number | string, body: any) {
+    const normalizedMerchantId = Number(merchantId);
+    if (!Number.isInteger(normalizedMerchantId) || normalizedMerchantId <= 0) throw new BadRequestException('门店 ID 无效');
+    const supabase = getSupabaseClient();
+    const current = await this.getConfig(normalizedMerchantId);
+    const merged = { ...current, ...body, merchant_id: normalizedMerchantId };
+    const l1 = Number(merged.level1_rate), l2 = Number(merged.level2_rate);
+    const mr = Number(merged.merchant_rate), pr = Number(merged.pool_rate), pfr = Number(merged.platform_rate);
+    if ([l1, l2].some((v) => !Number.isFinite(v) || v < 0 || v > 100) || Math.abs(l1 + l2 - 100) > 0.001) throw new BadRequestException('一级/二级比例须在 0-100 之间且合计 100%');
+    if ([mr, pr, pfr].some((v) => !Number.isFinite(v) || v < 0 || v > 100) || Math.abs(mr + pr + pfr - 100) > 0.001) throw new BadRequestException('商家/分销池/平台比例须在 0-100 之间且合计 100%');
+    const payload = { merchant_id: normalizedMerchantId, enabled: !!merged.enabled, level1_rate: l1, level2_rate: l2, merchant_rate: mr, pool_rate: pr, platform_rate: pfr, cooling_days: Math.max(0, Math.floor(Number(merged.cooling_days) || 0)), min_withdraw: Math.max(0, Number(merged.min_withdraw) || 0), bind_expire_days: Math.max(0, Math.floor(Number(merged.bind_expire_days) || 0)), updated_at: new Date().toISOString() };
+    const { data, error } = await supabase.from('distribution_configs').upsert(payload, { onConflict: 'merchant_id' }).select().single();
+    if (error) throw error;
+    return data;
+  }
   /** 确保成员记录存在（首次接触分销体系时建档） */
   private async ensureMember(userId: string, inviterId?: string | null) {
     const supabase = getSupabaseClient();
@@ -148,14 +118,15 @@ export class DistributionService {
    * 绑定上级（一级邀请人）
    * 规则：① 不能绑定自己 ② 已绑定不可改（过期可重绑）③ 不能形成环
    */
-  async bindInviter(userId: string, inviterId: string) {
+  /** 绑定上级（一级邀请人） */
+  async bindInviter(userId: string, inviterId: string, merchantId?: number | string) {
     if (!userId || !inviterId) throw new BadRequestException('user_id 与 inviter_id 均不能为空');
     if (userId === inviterId) throw new BadRequestException('不能邀请自己');
+    const config = await this.getConfig(merchantId);
+    if (!config.enabled) throw new BadRequestException('该门店暂未开启分销');
 
     const existing = await this.ensureMember(userId);
     if (existing?.inviter_id) {
-      // 已绑定且在有效期内 → 幂等返回；已过期 → 允许重新绑定新上级
-      const config = await this.getConfig();
       if (this.isBindingActive((existing as any).bound_at, config.bind_expire_days)) {
         return { bound: false, inviter_id: existing.inviter_id, message: '已绑定过邀请人，不可更改' };
       }
@@ -185,9 +156,11 @@ export class DistributionService {
    * 向上取两级有效上级链（合规：严格两级）。
    * 绑定已过期（超过 bind_expire_days）则断链，不再向上分佣。
    */
-  private async getUplineChain(userId: string): Promise<{ level: number; userId: string }[]> {
+  private async getUplineChain(
+    userId: string,
+    config: { bind_expire_days: number },
+  ): Promise<{ level: number; userId: string }[]> {
     const supabase = getSupabaseClient();
-    const config = await this.getConfig();
     const expireDays = config.bind_expire_days;
     const chain: { level: number; userId: string }[] = [];
     let cursor: string | null = userId;
@@ -216,7 +189,7 @@ export class DistributionService {
     const supabase = getSupabaseClient();
     const { data: order } = await supabase
       .from('orders')
-      .select('id, order_no, user_id, pay_amount, status')
+      .select('id, order_no, user_id, pay_amount, status, package_id')
       .eq('order_no', orderNo)
       .maybeSingle();
     if (!order) throw new BadRequestException('订单不存在');
@@ -224,15 +197,22 @@ export class DistributionService {
       return { settled: false, message: `订单状态 ${order.status} 不参与分佣` };
     }
 
-    const config = await this.getConfig();
-    if (!config.enabled) return { settled: false, message: '分销功能未启用' };
+    // 订单归属门店：orders 无 merchant_id 列，须从套餐反查（packages.merchant_id 为 varchar）
+    const merchantId = await this.resolveMerchantId(order.package_id);
+    const base = Number(order.pay_amount || 0);
+    if (base <= 0) throw new BadRequestException('订单实付金额无效');
+
+    // 门店级分销开关：仅该门店配置并启用后才分佣，不影响其他门店
+    const config = await this.getConfig(merchantId);
+    if (!config.enabled) {
+      return { settled: false, message: merchantId ? `门店 ${merchantId} 未启用分销` : '订单未关联门店，不参与分佣' };
+    }
 
     const buyerId = order.user_id;
     await this.ensureMember(buyerId);
-    const chain = await this.getUplineChain(buyerId);
+    const chain = await this.getUplineChain(buyerId, config);
 
-    const base = Math.round((Number(order.pay_amount) || 0) * 100) / 100;
-    // 订单金额三分
+    // 订单金额三分（比例来自该门店自己的配置）
     const merchantShare = Math.round(base * config.merchant_rate) / 100;
     const pool = Math.round(base * config.pool_rate) / 100;
     const platformShare = Math.round(base * config.platform_rate) / 100;
@@ -240,6 +220,7 @@ export class DistributionService {
     const availableAt = new Date(Date.now() + config.cooling_days * 86400000).toISOString();
     const rateMap: Record<number, number> = { 1: config.level1_rate, 2: config.level2_rate };
     const results: any[] = [];
+    let totalCommission = 0;
 
     for (const { level, userId } of chain) {
       const rate = rateMap[level] || 0;
@@ -249,6 +230,7 @@ export class DistributionService {
       // 唯一索引 (order_no, beneficiary_id, level) 保证幂等
       const { error } = await supabase.from('distribution_commissions').insert({
         order_no: orderNo,
+        merchant_id: merchantId,
         buyer_id: buyerId,
         beneficiary_id: userId,
         level,
@@ -279,13 +261,66 @@ export class DistributionService {
           })
           .eq('user_id', userId);
       }
+      totalCommission = Math.round((totalCommission + commission) * 100) / 100;
       results.push({ level, beneficiary_id: userId, commission, available_at: availableAt });
     }
 
+    // 回写订单：把本单产生的分销佣金落到订单上，供商家结算/对账读取
+    await this.syncOrderDistributionCost(orderNo, merchantId, totalCommission, config.pool_rate);
+
     this.logger.log(
-      `订单分账完成: ${orderNo} 实付¥${base} 商家¥${merchantShare} 分销池¥${pool} 平台¥${platformShare} 佣金 ${results.length} 笔`,
+      `订单分账完成: ${orderNo} 门店${merchantId ?? '-'} 实付¥${base} 商家¥${merchantShare} 分销池¥${pool} 平台¥${platformShare} 佣金 ${results.length} 笔`,
     );
-    return { settled: true, base, merchant_share: merchantShare, pool, platform_share: platformShare, commissions: results };
+    return {
+      settled: true,
+      merchant_id: merchantId,
+      base,
+      merchant_share: merchantShare,
+      pool,
+      platform_share: platformShare,
+      distribution_commission: totalCommission,
+      commissions: results,
+    };
+  }
+
+  /** 由套餐反查订单归属门店（orders 无 merchant_id 列） */
+  private async resolveMerchantId(packageId?: string | null): Promise<number | null> {
+    if (!packageId) return null;
+    const supabase = getSupabaseClient();
+    const { data } = await supabase.from('packages').select('merchant_id').eq('id', packageId).maybeSingle();
+    const id = Number((data as any)?.merchant_id);
+    return Number.isInteger(id) && id > 0 ? id : null;
+  }
+
+  /** 将订单产生的分销佣金回写到订单，便于商家结算体现分销成本（容错，不阻断分佣） */
+  private async syncOrderDistributionCost(
+    orderNo: string,
+    merchantId: number | null,
+    commissionAmount: number,
+    poolRate: number,
+  ) {
+    try {
+      const supabase = getSupabaseClient();
+      const existing = await supabase
+        .from('orders')
+        .select('id, distribution_commission, distribution_rate')
+        .eq('order_no', orderNo)
+        .maybeSingle();
+      const row: any = existing?.data;
+      if (!row?.id) return;
+      // 同一订单重复结算不累加，直接覆盖为最新值（幂等）
+      await supabase
+        .from('orders')
+        .update({
+          distribution_commission: commissionAmount,
+          distribution_rate: commissionAmount > 0 ? poolRate : 0,
+          distribution_merchant_id: merchantId,
+          distribution_settled_at: new Date().toISOString(),
+        })
+        .eq('id', row.id);
+    } catch (err: any) {
+      this.logger.warn(`订单分销成本回写失败(已忽略): ${orderNo} ${err?.message || err}`);
+    }
   }
 
   /**
@@ -381,7 +416,7 @@ export class DistributionService {
   }
 
   /** 我的分销概览（两级） */
-  async getOverview(userId: string) {
+  async getOverview(userId: string, merchantId?: number | string) {
     if (!userId) throw new BadRequestException('userId 不能为空');
     // 懒释放到期佣金，保证展示的是最新可提余额
     await this.releaseMatured(userId);
@@ -408,7 +443,7 @@ export class DistributionService {
       .gte('created_at', todayStart.toISOString());
     const todayCommission = (todayRows || []).reduce((s: number, r: any) => s + Number(r.commission_amount || 0), 0);
 
-    const config = await this.getConfig();
+    const config = await this.getConfig(merchantId);
     return {
       user_id: userId,
       inviter_id: member?.inviter_id || null,

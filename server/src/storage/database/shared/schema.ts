@@ -1,5 +1,7 @@
-import { pgTable, text, timestamp, serial, index, unique, varchar, numeric, integer, boolean, foreignKey, uuid, jsonb, check, date, uniqueIndex, smallint } from "drizzle-orm/pg-core"
+import { pgTable, text, timestamp, serial, index, unique, varchar, numeric, integer, boolean, foreignKey, uuid, jsonb, uniqueIndex, check, date, smallint } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
+
+const gen_random_uuid = () => sql`gen_random_uuid()`;
 
 
 
@@ -16,7 +18,7 @@ export const healthCheck = pgTable("health_check", {
 });
 
 export const orchardCoupons = pgTable("orchard_coupons", {
-	id: varchar({ length: 36 }).default(sql`(gen_random_uuid())::text`).primaryKey().notNull(),
+	id: varchar({ length: 36 }).default((gen_random_uuid())).primaryKey().notNull(),
 	code: varchar({ length: 32 }).notNull(),
 	userId: varchar("user_id", { length: 128 }).notNull(),
 	defId: varchar("def_id", { length: 20 }).notNull(),
@@ -38,7 +40,7 @@ export const orchardCoupons = pgTable("orchard_coupons", {
 ]);
 
 export const orchardHelps = pgTable("orchard_helps", {
-	id: varchar({ length: 36 }).default(sql`(gen_random_uuid())::text`).primaryKey().notNull(),
+	id: varchar({ length: 36 }).default((gen_random_uuid())).primaryKey().notNull(),
 	shareUserId: varchar("share_user_id", { length: 128 }).notNull(),
 	helperUserId: varchar("helper_user_id", { length: 128 }).notNull(),
 	helperName: varchar("helper_name", { length: 128 }),
@@ -51,7 +53,7 @@ export const orchardHelps = pgTable("orchard_helps", {
 ]);
 
 export const lotteryRecords = pgTable("lottery_records", {
-	id: varchar({ length: 36 }).default(sql`gen_random_uuid()`).primaryKey().notNull(),
+	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
 	orderId: varchar("order_id", { length: 36 }).notNull(),
 	userId: varchar("user_id", { length: 128 }).notNull(),
 	prizeId: varchar("prize_id", { length: 36 }),
@@ -112,6 +114,30 @@ export const orchardConfig = pgTable("orchard_config", {
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow(),
 });
 
+export const discountCoupons = pgTable("discount_coupons", {
+	id: varchar({ length: 36 }).default((gen_random_uuid())).primaryKey().notNull(),
+	code: varchar({ length: 32 }).notNull(),
+	userId: varchar("user_id", { length: 128 }).notNull(),
+	merchantId: integer("merchant_id").notNull(),
+	packageId: varchar("package_id", { length: 36 }),
+	title: varchar({ length: 128 }).notNull(),
+	discountRate: numeric("discount_rate", { precision: 4, scale:  1 }).default('0').notNull(),
+	discountCap: numeric("discount_cap", { precision: 10, scale:  2 }).default('0').notNull(),
+	minSpend: numeric("min_spend", { precision: 10, scale:  2 }).default('0').notNull(),
+	status: varchar({ length: 20 }).default('unused').notNull(),
+	source: varchar({ length: 20 }).default('team_lottery').notNull(),
+	groupId: varchar("group_id", { length: 36 }),
+	usedOrderId: varchar("used_order_id", { length: 36 }),
+	lockedAt: timestamp("locked_at", { withTimezone: true, mode: 'string' }),
+	usedAt: timestamp("used_at", { withTimezone: true, mode: 'string' }),
+	expireAt: timestamp("expire_at", { withTimezone: true, mode: 'string' }),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	uniqueIndex("discount_coupons_code_key").using("btree", table.code.asc().nullsLast().op("text_ops")),
+	index("discount_coupons_merchant_idx").using("btree", table.merchantId.asc().nullsLast().op("int4_ops")),
+	index("discount_coupons_user_idx").using("btree", table.userId.asc().nullsLast().op("text_ops")),
+]);
+
 export const payments = pgTable("payments", {
 	id: uuid().defaultRandom().primaryKey().notNull(),
 	orderId: uuid("order_id").notNull(),
@@ -132,9 +158,9 @@ export const payments = pgTable("payments", {
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	orchardCouponCode: varchar("orchard_coupon_code", { length: 32 }),
 	discountCouponCode: varchar("discount_coupon_code", { length: 32 }),
+	outTradeNo: text("out_trade_no"),
 }, (table) => [
 	index("payments_orchard_coupon_idx").using("btree", table.orchardCouponCode.asc().nullsLast().op("text_ops")),
-	index("payments_discount_coupon_idx").using("btree", table.discountCouponCode.asc().nullsLast().op("text_ops")),
 	unique("payments_prepay_id_key").on(table.prepayId),
 	unique("payments_transaction_id_key").on(table.transactionId),
 ]);
@@ -180,7 +206,7 @@ export const settlementRevocations = pgTable("settlement_revocations", {
 ]);
 
 export const lotteryLogs = pgTable("lottery_logs", {
-	id: varchar({ length: 36 }).default(sql`gen_random_uuid()`).primaryKey().notNull(),
+	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
 	userId: varchar("user_id", { length: 128 }).notNull(),
 	orderId: varchar("order_id", { length: 36 }),
 	action: varchar({ length: 64 }).notNull(),
@@ -205,7 +231,7 @@ export const lotterySettings = pgTable("lottery_settings", {
 });
 
 export const orders = pgTable("orders", {
-	id: varchar({ length: 36 }).default(sql`gen_random_uuid()`).primaryKey().notNull(),
+	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
 	userId: varchar("user_id", { length: 128 }).notNull(),
 	nickName: varchar("nick_name", { length: 128 }),
 	avatarUrl: varchar("avatar_url", { length: 512 }),
@@ -274,7 +300,7 @@ export const merchants = pgTable("merchants", {
 ]);
 
 export const packages = pgTable("packages", {
-	id: varchar({ length: 36 }).default(sql`gen_random_uuid()`).primaryKey().notNull(),
+	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
 	merchantId: varchar("merchant_id", { length: 36 }),
 	name: varchar({ length: 128 }).notNull(),
 	description: text(),
@@ -328,7 +354,7 @@ export const packages = pgTable("packages", {
 ]);
 
 export const users = pgTable("users", {
-	id: varchar({ length: 36 }).default(sql`gen_random_uuid()`).primaryKey().notNull(),
+	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
 	userId: varchar("user_id", { length: 128 }).notNull(),
 	nickName: varchar("nick_name", { length: 128 }),
 	avatarUrl: varchar("avatar_url", { length: 512 }),
@@ -359,7 +385,7 @@ export const users = pgTable("users", {
 ]);
 
 export const prizes = pgTable("prizes", {
-	id: varchar({ length: 36 }).default(sql`gen_random_uuid()`).primaryKey().notNull(),
+	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
 	name: varchar({ length: 128 }).notNull(),
 	description: text(),
 	probability: numeric({ precision: 10, scale:  4 }).default('0').notNull(),
@@ -414,7 +440,10 @@ export const distributionConfigs = pgTable("distribution_configs", {
 	poolRate: numeric("pool_rate").default('20'),
 	platformRate: numeric("platform_rate").default('10'),
 	coolingDays: integer("cooling_days").default(7),
-});
+	merchantId: integer("merchant_id"),
+}, (table) => [
+	uniqueIndex("distribution_configs_merchant_id_key").using("btree", table.merchantId.asc().nullsLast().op("int4_ops")),
+]);
 
 export const withdrawalRecords = pgTable("withdrawal_records", {
 	id: uuid().defaultRandom().primaryKey().notNull(),
@@ -430,29 +459,6 @@ export const withdrawalRecords = pgTable("withdrawal_records", {
 	paymentTransactionNo: varchar("payment_transaction_no", { length: 100 }),
 	paymentProofNote: text("payment_proof_note"),
 });
-
-export const distributionWithdraws = pgTable("distribution_withdraws", {
-	id: uuid().defaultRandom().primaryKey().notNull(),
-	userId: varchar("user_id", { length: 64 }).notNull(),
-	amount: numeric({ precision: 12, scale:  2 }).notNull(),
-	status: varchar({ length: 16 }).default('pending'),
-	rejectReason: varchar("reject_reason", { length: 255 }),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow(),
-	processedAt: timestamp("processed_at", { withTimezone: true, mode: 'string' }),
-}, (table) => [
-	index("idx_dist_withdraws_user").using("btree", table.userId.asc().nullsLast().op("text_ops")),
-]);
-
-export const orchardRecords = pgTable("orchard_records", {
-	id: varchar({ length: 36 }).default(sql`(gen_random_uuid())::text`).primaryKey().notNull(),
-	userId: varchar("user_id", { length: 128 }).notNull(),
-	amount: integer().default(0).notNull(),
-	reason: varchar({ length: 30 }).notNull(),
-	remark: varchar({ length: 255 }),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow(),
-}, (table) => [
-	index("orchard_records_user_idx").using("btree", table.userId.asc().nullsLast().op("text_ops")),
-]);
 
 export const settlementRecords = pgTable("settlement_records", {
 	id: uuid().defaultRandom().primaryKey().notNull(),
@@ -471,6 +477,8 @@ export const settlementRecords = pgTable("settlement_records", {
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow(),
 	verifiedQty: integer("verified_qty").default(0).notNull(),
 	rebateAmount: numeric("rebate_amount", { precision: 10, scale:  2 }).default('0').notNull(),
+	distributionRate: numeric("distribution_rate", { precision: 5, scale:  2 }).default('0'),
+	distributionAmount: numeric("distribution_amount", { precision: 10, scale:  2 }).default('0').notNull(),
 }, (table) => [
 	foreignKey({
 			columns: [table.orderId],
@@ -488,6 +496,29 @@ export const settlementRecords = pgTable("settlement_records", {
 			name: "settlement_records_merchant_id_fkey"
 		}),
 	unique("settlement_records_order_id_key").on(table.orderId),
+]);
+
+export const distributionWithdraws = pgTable("distribution_withdraws", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	userId: varchar("user_id", { length: 64 }).notNull(),
+	amount: numeric({ precision: 12, scale:  2 }).notNull(),
+	status: varchar({ length: 16 }).default('pending'),
+	rejectReason: varchar("reject_reason", { length: 255 }),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow(),
+	processedAt: timestamp("processed_at", { withTimezone: true, mode: 'string' }),
+}, (table) => [
+	index("idx_dist_withdraws_user").using("btree", table.userId.asc().nullsLast().op("text_ops")),
+]);
+
+export const orchardRecords = pgTable("orchard_records", {
+	id: varchar({ length: 36 }).default((gen_random_uuid())).primaryKey().notNull(),
+	userId: varchar("user_id", { length: 128 }).notNull(),
+	amount: integer().default(0).notNull(),
+	reason: varchar({ length: 30 }).notNull(),
+	remark: varchar({ length: 255 }),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow(),
+}, (table) => [
+	index("orchard_records_user_idx").using("btree", table.userId.asc().nullsLast().op("text_ops")),
 ]);
 
 export const notificationRemindLogs = pgTable("notification_remind_logs", {
@@ -527,33 +558,10 @@ export const distributionCommissions = pgTable("distribution_commissions", {
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow(),
 	settleStatus: varchar("settle_status").default('settled'),
 	availableAt: timestamp("available_at", { withTimezone: true, mode: 'string' }).defaultNow(),
+	merchantId: integer("merchant_id"),
 }, (table) => [
 	index("idx_dist_commissions_beneficiary").using("btree", table.beneficiaryId.asc().nullsLast().op("text_ops"), table.status.asc().nullsLast().op("text_ops")),
 	uniqueIndex("uq_dist_commissions_order_level").using("btree", table.orderNo.asc().nullsLast().op("int2_ops"), table.beneficiaryId.asc().nullsLast().op("int2_ops"), table.level.asc().nullsLast().op("int2_ops")),
-]);
-
-export const merchantMarketingActivities = pgTable("merchant_marketing_activities", {
-	id: uuid().defaultRandom().primaryKey().notNull(),
-	merchantId: integer("merchant_id").notNull(),
-	type: varchar({ length: 50 }).default('coupon').notNull(),
-	title: varchar({ length: 200 }).notNull(),
-	status: varchar({ length: 20 }).default('draft').notNull(),
-	startTime: timestamp("start_time", { withTimezone: true, mode: 'string' }),
-	endTime: timestamp("end_time", { withTimezone: true, mode: 'string' }),
-	config: jsonb().default({}).notNull(),
-	description: text(),
-	sortOrder: integer("sort_order").default(0).notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-}, (table) => [
-	index("merchant_marketing_activities_merchant_id_idx").using("btree", table.merchantId.asc().nullsLast().op("int4_ops")),
-	index("merchant_marketing_activities_sort_idx").using("btree", table.sortOrder.asc().nullsLast().op("int4_ops")),
-	index("merchant_marketing_activities_status_idx").using("btree", table.status.asc().nullsLast().op("text_ops")),
-	foreignKey({
-			columns: [table.merchantId],
-			foreignColumns: [merchants.id],
-			name: "merchant_marketing_activities_merchant_id_fkey"
-		}).onDelete("cascade"),
 ]);
 
 export const distributionMembers = pgTable("distribution_members", {
@@ -571,6 +579,26 @@ export const distributionMembers = pgTable("distribution_members", {
 }, (table) => [
 	index("idx_dist_members_inviter").using("btree", table.inviterId.asc().nullsLast().op("text_ops")),
 	unique("distribution_members_user_id_key").on(table.userId),
+]);
+
+export const merchantCommunityConfigs = pgTable("merchant_community_configs", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	merchantId: integer("merchant_id").notNull(),
+	enabled: boolean().default(false).notNull(),
+	title: varchar({ length: 200 }).default('加店长领券享88折').notNull(),
+	subtitle: varchar({ length: 200 }).default('进群抽免单，天天享9折').notNull(),
+	buttonText: varchar("button_text", { length: 200 }).default('长按识别二维码加店长').notNull(),
+	qrcodeUrl: text("qrcode_url"),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+}, (table) => [
+	index("merchant_community_configs_merchant_id_idx").using("btree", table.merchantId.asc().nullsLast().op("int4_ops")),
+	foreignKey({
+			columns: [table.merchantId],
+			foreignColumns: [merchants.id],
+			name: "merchant_community_configs_merchant_id_fkey"
+		}).onDelete("cascade"),
+	unique("merchant_community_configs_merchant_id_key").on(table.merchantId),
 ]);
 
 export const orchardUsers = pgTable("orchard_users", {
@@ -595,81 +623,32 @@ export const orchardUsers = pgTable("orchard_users", {
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow(),
 });
 
-export const merchantCommunityConfigs = pgTable("merchant_community_configs", {
+export const merchantMarketingActivities = pgTable("merchant_marketing_activities", {
 	id: uuid().defaultRandom().primaryKey().notNull(),
 	merchantId: integer("merchant_id").notNull(),
-	enabled: boolean().default(false).notNull(),
-	title: varchar({ length: 200 }).default('加店长领券享88折').notNull(),
-	subtitle: varchar({ length: 200 }).default('进群抽免单，天天享9折').notNull(),
-	buttonText: varchar("button_text", { length: 200 }).default('长按识别二维码加店长').notNull(),
-	qrcodeUrl: text("qrcode_url"),
+	type: varchar({ length: 50 }).default('coupon').notNull(),
+	title: varchar({ length: 200 }).notNull(),
+	status: varchar({ length: 20 }).default('draft').notNull(),
+	startTime: timestamp("start_time", { withTimezone: true, mode: 'string' }),
+	endTime: timestamp("end_time", { withTimezone: true, mode: 'string' }),
+	config: jsonb().default({}).notNull(),
+	sortOrder: integer("sort_order").default(0).notNull(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	description: text(),
 }, (table) => [
-	index("merchant_community_configs_merchant_id_idx").using("btree", table.merchantId.asc().nullsLast().op("int4_ops")),
+	index("merchant_marketing_activities_merchant_id_idx").using("btree", table.merchantId.asc().nullsLast().op("int4_ops")),
+	index("merchant_marketing_activities_sort_idx").using("btree", table.sortOrder.asc().nullsLast().op("int4_ops")),
+	index("merchant_marketing_activities_status_idx").using("btree", table.status.asc().nullsLast().op("text_ops")),
 	foreignKey({
 			columns: [table.merchantId],
 			foreignColumns: [merchants.id],
-			name: "merchant_community_configs_merchant_id_fkey"
+			name: "merchant_marketing_activities_merchant_id_fkey"
 		}).onDelete("cascade"),
-	unique("merchant_community_configs_merchant_id_key").on(table.merchantId),
-]);
-
-export const lotteryRateLimits = pgTable("lottery_rate_limits", {
-	ipAddress: varchar("ip_address", { length: 45 }).primaryKey().notNull(),
-	requestCount: integer("request_count").default(1).notNull(),
-	windowStart: timestamp("window_start", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-});
-
-export const wechatConfig = pgTable("wechat_config", {
-	id: integer().default(1).primaryKey().notNull(),
-	appid: text().default(''),
-	secret: text().default(''),
-	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow(),
-	mchId: text("mch_id").default(''),
-	mchSerialNo: text("mch_serial_no").default(''),
-	privateKey: text("private_key").default(''),
-	apiV3Key: text("api_v3_key").default(''),
-	payPublicKey: text("pay_public_key").default(''),
-	payPublicKeyId: text("pay_public_key_id").default(''),
-	payNotifyUrl: text("pay_notify_url").default(''),
-}, (table) => [
-	check("single_row", sql`id = 1`),
-]);
-
-export const teamLotteryMembers = pgTable("team_lottery_members", {
-	id: varchar({ length: 36 }).default(sql`gen_random_uuid()`).primaryKey().notNull(),
-	groupId: varchar("group_id", { length: 36 }).notNull(),
-	userId: varchar("user_id", { length: 128 }).notNull(),
-	orderId: varchar("order_id", { length: 36 }),
-	lotteryRecordId: varchar("lottery_record_id", { length: 36 }),
-	isWinner: boolean("is_winner").default(false).notNull(),
-	prizeId: varchar("prize_id", { length: 36 }),
-	prizeName: varchar("prize_name", { length: 128 }),
-	prizeType: varchar("prize_type", { length: 20 }),
-	redemptionCode: varchar("redemption_code", { length: 64 }),
-	couponCode: varchar("coupon_code", { length: 32 }),
-	refundAmount: numeric("refund_amount", { precision: 10, scale:  2 }).default('0').notNull(),
-	drewAt: timestamp("drew_at", { withTimezone: true, mode: 'string' }),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
-}, (table) => [
-	index("team_lottery_members_group_id_idx").using("btree", table.groupId.asc().nullsLast().op("text_ops")),
-	index("team_lottery_members_user_id_idx").using("btree", table.userId.asc().nullsLast().op("text_ops")),
-	foreignKey({
-			columns: [table.groupId],
-			foreignColumns: [teamLotteryGroups.id],
-			name: "team_lottery_members_group_id_fkey"
-		}).onDelete("cascade"),
-	foreignKey({
-			columns: [table.orderId],
-			foreignColumns: [orders.id],
-			name: "team_lottery_members_order_id_fkey"
-		}).onDelete("set null"),
-	unique("team_lottery_members_group_user_key").on(table.groupId, table.userId),
 ]);
 
 export const merchantTeamLotteryConfigs = pgTable("merchant_team_lottery_configs", {
-	id: varchar({ length: 36 }).default(sql`gen_random_uuid()`).primaryKey().notNull(),
+	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
 	merchantId: integer("merchant_id").notNull(),
 	enabled: boolean().default(false).notNull(),
 	teamSize: integer("team_size").default(3).notNull(),
@@ -699,8 +678,30 @@ export const merchantTeamLotteryConfigs = pgTable("merchant_team_lottery_configs
 	unique("merchant_team_lottery_configs_merchant_id_key").on(table.merchantId),
 ]);
 
+export const lotteryRateLimits = pgTable("lottery_rate_limits", {
+	ipAddress: varchar("ip_address", { length: 45 }).primaryKey().notNull(),
+	requestCount: integer("request_count").default(1).notNull(),
+	windowStart: timestamp("window_start", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+});
+
+export const wechatConfig = pgTable("wechat_config", {
+	id: integer().default(1).primaryKey().notNull(),
+	appid: text().default(''),
+	secret: text().default(''),
+	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow(),
+	mchId: text("mch_id").default(''),
+	mchSerialNo: text("mch_serial_no").default(''),
+	privateKey: text("private_key").default(''),
+	apiV3Key: text("api_v3_key").default(''),
+	payPublicKey: text("pay_public_key").default(''),
+	payPublicKeyId: text("pay_public_key_id").default(''),
+	payNotifyUrl: text("pay_notify_url").default(''),
+}, (table) => [
+	check("single_row", sql`id = 1`),
+]);
+
 export const teamLotteryGroups = pgTable("team_lottery_groups", {
-	id: varchar({ length: 36 }).default(sql`gen_random_uuid()`).primaryKey().notNull(),
+	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
 	merchantId: integer("merchant_id").notNull(),
 	packageId: varchar("package_id", { length: 36 }).notNull(),
 	leaderOrderId: varchar("leader_order_id", { length: 36 }).notNull(),
@@ -708,11 +709,11 @@ export const teamLotteryGroups = pgTable("team_lottery_groups", {
 	teamSize: integer("team_size").notNull(),
 	currentCount: integer("current_count").default(1).notNull(),
 	status: varchar({ length: 20 }).default('active').notNull(),
-	leaderRefunded: boolean("leader_refunded").default(false).notNull(),
 	expiresAt: timestamp("expires_at", { withTimezone: true, mode: 'string' }).notNull(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	inviteCode: varchar("invite_code", { length: 32 }),
+	leaderRefunded: boolean("leader_refunded").default(false).notNull(),
 }, (table) => [
 	index("team_lottery_groups_expires_at_idx").using("btree", table.expiresAt.asc().nullsLast().op("timestamptz_ops")),
 	index("team_lottery_groups_leader_user_id_idx").using("btree", table.leaderUserId.asc().nullsLast().op("text_ops")),
@@ -738,27 +739,35 @@ export const teamLotteryGroups = pgTable("team_lottery_groups", {
 	unique("team_lottery_groups_invite_code_key").on(table.inviteCode),
 ]);
 
-export const discountCoupons = pgTable("discount_coupons", {
-	id: varchar({ length: 36 }).default(sql`(gen_random_uuid())::text`).primaryKey().notNull(),
-	code: varchar({ length: 32 }).notNull(),
+export const teamLotteryMembers = pgTable("team_lottery_members", {
+	id: varchar({ length: 36 }).default(gen_random_uuid()).primaryKey().notNull(),
+	groupId: varchar("group_id", { length: 36 }).notNull(),
 	userId: varchar("user_id", { length: 128 }).notNull(),
-	merchantId: integer("merchant_id").notNull(),
-	packageId: varchar("package_id", { length: 36 }),
-	title: varchar({ length: 128 }).notNull(),
-	discountRate: numeric("discount_rate", { precision: 4, scale: 1 }).default('0').notNull(),
-	discountCap: numeric("discount_cap", { precision: 10, scale: 2 }).default('0').notNull(),
-	minSpend: numeric("min_spend", { precision: 10, scale: 2 }).default('0').notNull(),
-	status: varchar({ length: 20 }).default('unused').notNull(),
-	source: varchar({ length: 20 }).default('team_lottery').notNull(),
-	groupId: varchar("group_id", { length: 36 }),
-	usedOrderId: varchar("used_order_id", { length: 36 }),
-	lockedAt: timestamp("locked_at", { withTimezone: true, mode: 'string' }),
-	usedAt: timestamp("used_at", { withTimezone: true, mode: 'string' }),
-	expireAt: timestamp("expire_at", { withTimezone: true, mode: 'string' }),
+	orderId: varchar("order_id", { length: 36 }),
+	lotteryRecordId: varchar("lottery_record_id", { length: 36 }),
+	isWinner: boolean("is_winner").default(false).notNull(),
+	prizeId: varchar("prize_id", { length: 36 }),
+	prizeName: varchar("prize_name", { length: 128 }),
+	prizeType: varchar("prize_type", { length: 20 }),
+	redemptionCode: varchar("redemption_code", { length: 64 }),
+	couponCode: varchar("coupon_code", { length: 32 }),
+	refundAmount: numeric("refund_amount", { precision: 10, scale:  2 }).default('0').notNull(),
+	drewAt: timestamp("drew_at", { withTimezone: true, mode: 'string' }),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
+	refundStatus: text("refund_status"),
+	refundedAt: timestamp("refunded_at", { withTimezone: true, mode: 'string' }),
 }, (table) => [
-	index("discount_coupons_code_idx").using("btree", table.code.asc().nullsLast().op("text_ops")),
-	index("discount_coupons_user_idx").using("btree", table.userId.asc().nullsLast().op("text_ops")),
-	index("discount_coupons_merchant_idx").using("btree", table.merchantId.asc().nullsLast().op("int4_ops")),
-	unique("discount_coupons_code_key").on(table.code),
+	index("team_lottery_members_group_id_idx").using("btree", table.groupId.asc().nullsLast().op("text_ops")),
+	index("team_lottery_members_user_id_idx").using("btree", table.userId.asc().nullsLast().op("text_ops")),
+	foreignKey({
+			columns: [table.groupId],
+			foreignColumns: [teamLotteryGroups.id],
+			name: "team_lottery_members_group_id_fkey"
+		}).onDelete("cascade"),
+	foreignKey({
+			columns: [table.orderId],
+			foreignColumns: [orders.id],
+			name: "team_lottery_members_order_id_fkey"
+		}).onDelete("set null"),
+	unique("team_lottery_members_group_user_key").on(table.groupId, table.userId),
 ]);

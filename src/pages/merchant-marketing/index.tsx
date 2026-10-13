@@ -37,6 +37,13 @@ const MODULES: MarketingModule[] = [
     description: '消费者下单后可发起组队，邀请好友加入，满员后所有成员（含团长）均可免费抽奖，团长必中团长奖品',
     icon: Gift,
   },
+  {
+    key: 'distribution',
+    name: '门店分销参数',
+    tag: '门店分销',
+    description: '为本门店单独设置分销开关、佣金池和分配比例，仅影响本门店订单与结算',
+    icon: Gift,
+  },
 ]
 
 export default function MerchantMarketingPage() {

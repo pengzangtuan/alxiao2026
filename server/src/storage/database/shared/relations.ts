@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm/relations";
-import { prizes, lotteryRecords, packages, orders, settlementRecords, merchants, merchantMarketingActivities, merchantCommunityConfigs, teamLotteryGroups, teamLotteryMembers, merchantTeamLotteryConfigs } from "./schema";
+import { prizes, lotteryRecords, packages, orders, settlementRecords, merchants, merchantCommunityConfigs, merchantMarketingActivities, merchantTeamLotteryConfigs, teamLotteryGroups, teamLotteryMembers } from "./schema";
 
 export const lotteryRecordsRelations = relations(lotteryRecords, ({one}) => ({
 	prize: one(prizes, {
@@ -19,8 +19,8 @@ export const ordersRelations = relations(orders, ({one, many}) => ({
 		references: [packages.id]
 	}),
 	settlementRecords: many(settlementRecords),
-	teamLotteryMembers: many(teamLotteryMembers),
 	teamLotteryGroups: many(teamLotteryGroups),
+	teamLotteryMembers: many(teamLotteryMembers),
 }));
 
 export const packagesRelations = relations(packages, ({many}) => ({
@@ -46,17 +46,10 @@ export const settlementRecordsRelations = relations(settlementRecords, ({one}) =
 
 export const merchantsRelations = relations(merchants, ({many}) => ({
 	settlementRecords: many(settlementRecords),
-	merchantMarketingActivities: many(merchantMarketingActivities),
 	merchantCommunityConfigs: many(merchantCommunityConfigs),
+	merchantMarketingActivities: many(merchantMarketingActivities),
 	merchantTeamLotteryConfigs: many(merchantTeamLotteryConfigs),
 	teamLotteryGroups: many(teamLotteryGroups),
-}));
-
-export const merchantMarketingActivitiesRelations = relations(merchantMarketingActivities, ({one}) => ({
-	merchant: one(merchants, {
-		fields: [merchantMarketingActivities.merchantId],
-		references: [merchants.id]
-	}),
 }));
 
 export const merchantCommunityConfigsRelations = relations(merchantCommunityConfigs, ({one}) => ({
@@ -66,19 +59,25 @@ export const merchantCommunityConfigsRelations = relations(merchantCommunityConf
 	}),
 }));
 
-export const teamLotteryMembersRelations = relations(teamLotteryMembers, ({one}) => ({
-	teamLotteryGroup: one(teamLotteryGroups, {
-		fields: [teamLotteryMembers.groupId],
-		references: [teamLotteryGroups.id]
+export const merchantMarketingActivitiesRelations = relations(merchantMarketingActivities, ({one}) => ({
+	merchant: one(merchants, {
+		fields: [merchantMarketingActivities.merchantId],
+		references: [merchants.id]
 	}),
-	order: one(orders, {
-		fields: [teamLotteryMembers.orderId],
-		references: [orders.id]
+}));
+
+export const merchantTeamLotteryConfigsRelations = relations(merchantTeamLotteryConfigs, ({one}) => ({
+	merchant: one(merchants, {
+		fields: [merchantTeamLotteryConfigs.merchantId],
+		references: [merchants.id]
+	}),
+	prize: one(prizes, {
+		fields: [merchantTeamLotteryConfigs.leaderPrizeId],
+		references: [prizes.id]
 	}),
 }));
 
 export const teamLotteryGroupsRelations = relations(teamLotteryGroups, ({one, many}) => ({
-	teamLotteryMembers: many(teamLotteryMembers),
 	merchant: one(merchants, {
 		fields: [teamLotteryGroups.merchantId],
 		references: [merchants.id]
@@ -91,15 +90,16 @@ export const teamLotteryGroupsRelations = relations(teamLotteryGroups, ({one, ma
 		fields: [teamLotteryGroups.leaderOrderId],
 		references: [orders.id]
 	}),
+	teamLotteryMembers: many(teamLotteryMembers),
 }));
 
-export const merchantTeamLotteryConfigsRelations = relations(merchantTeamLotteryConfigs, ({one}) => ({
-	merchant: one(merchants, {
-		fields: [merchantTeamLotteryConfigs.merchantId],
-		references: [merchants.id]
+export const teamLotteryMembersRelations = relations(teamLotteryMembers, ({one}) => ({
+	teamLotteryGroup: one(teamLotteryGroups, {
+		fields: [teamLotteryMembers.groupId],
+		references: [teamLotteryGroups.id]
 	}),
-	prize: one(prizes, {
-		fields: [merchantTeamLotteryConfigs.leaderPrizeId],
-		references: [prizes.id]
+	order: one(orders, {
+		fields: [teamLotteryMembers.orderId],
+		references: [orders.id]
 	}),
 }));
