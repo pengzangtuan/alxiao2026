@@ -40,6 +40,7 @@ interface LotteryRecord {
   // 抽奖类型与组队实时状态
   lottery_type?: 'normal' | 'team'
   team_role?: 'leader' | 'member'
+  is_team_leader?: boolean
   team_invite_code?: string
   team_group_id?: string | null
   merchant_id?: number | null
@@ -126,6 +127,10 @@ export default function LotteryRecordsPage() {
   const handleViewQRCode = async (record: LotteryRecord) => {
     if (record.refund_status === 'voided' || record.leader_refunded) {
       Taro.showToast({ title: '团长已退款，该奖品已作废', icon: 'none' })
+      return
+    }
+    if (hidesPrizeRedemption(record)) {
+      Taro.showToast({ title: '霸王餐中奖已退款，无需核销', icon: 'none' })
       return
     }
     setCurrentRecord(record)
@@ -255,6 +260,10 @@ export default function LotteryRecordsPage() {
   const isTeamDrawed = (record: LotteryRecord) =>
     record.lottery_type === 'team' && (record.team_status === 'drawed' || !!record.prize_id)
 
+  // 团员抽中霸王餐保留核销履约；团长/普通抽奖霸王餐已直接退款，不展示核销码
+  const hidesPrizeRedemption = (record?: LotteryRecord | null) =>
+    !!record && record.prize_type === 'free_meal' && !(record.lottery_type === 'team' && record.team_role === 'member')
+
   const getRecordBadge = (record: LotteryRecord) => {
     if (isVoidedByLeader(record)) {
       return { label: '团长退款不可用', className: 'bg-red-100 text-red-600' }
@@ -275,6 +284,9 @@ export default function LotteryRecordsPage() {
       return { label: '已过期', className: 'bg-gray-100 text-gray-500' }
     }
     if (record.prize_type === 'free_meal') {
+      if (record.lottery_type !== 'team' || record.team_role !== 'member') {
+        return { label: isRedeemed(record) ? '已退款' : '退款处理中', className: isRedeemed(record) ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700' }
+      }
       return isRedeemed(record)
         ? { label: '已返现', className: 'bg-green-100 text-green-700' }
         : { label: '返现中', className: 'bg-yellow-100 text-yellow-700' }
@@ -418,7 +430,7 @@ export default function LotteryRecordsPage() {
                               </View>
                             )}
                             {/* 兑换码与有效期（已作废奖品不展示） */}
-                            {record.redemption_code && !isVoidedByLeader(record) && (
+                            {record.redemption_code && !isVoidedByLeader(record) && !(record.prize_type === 'free_meal' && !(record.lottery_type === 'team' && record.team_role === 'member')) && (
                               <View className="mt-1">
                                 <Text className="block text-sm text-[#FF4757] font-mono">兑换码：{record.redemption_code}</Text>
                                 {(record.expiry_hours ?? 0) > 0 && (
@@ -581,7 +593,7 @@ export default function LotteryRecordsPage() {
                 </View>
                 <Text className="block text-xs text-gray-400 mt-3 text-center">请出示给商家扫码核销</Text>
                 {/* 兑换码 */}
-                {currentRecord?.redemption_code && (
+                {currentRecord?.redemption_code && !hidesPrizeRedemption(currentRecord) && (
                   <View className="bg-amber-50 rounded-xl px-4 py-2 mt-3 flex flex-row items-center justify-center gap-2">
                     <Text className="block text-xs text-amber-500">兑换码</Text>
                     <Text className="block text-sm font-bold text-amber-800 tracking-wider">

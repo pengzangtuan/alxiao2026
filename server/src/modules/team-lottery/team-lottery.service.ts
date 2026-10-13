@@ -442,10 +442,10 @@ export class TeamLotteryService {
   /**
    * 组队抽奖奖品发放（与普通抽奖保持一致）：
    * - coupon（优惠券）：先付后返，按 discount_rate/discount_cap 计算返现金额，中奖即核销并自动原路退款
-   * - free_meal（霸王餐）：本单免单，生成核销码，自动原路退款，到店核销
+   * - free_meal（霸王餐）：团长或普通抽奖直接退还支付金额，不发核销码（团员抽中霸王餐除外）
    * - product（实物）：生成核销码，到店核销
    */
-  private async grantPrize(userId: string, prize: any, memberOrder: any, ctx?: { merchant_id: number; group_id: string }) {
+  private async grantPrize(userId: string, prize: any, memberOrder: any, ctx?: { merchant_id: number; group_id: string; is_leader?: boolean }) {
     if (!prize) return null;
     const orderTotal = Math.round((parseFloat(memberOrder?.price || '0') * (Number(memberOrder?.quantity) || 1)) * 100) / 100;
     let redemptionCode = '';
@@ -482,9 +482,16 @@ export class TeamLotteryService {
     }
 
     if (prize.prize_type === 'free_meal') {
-      redemptionCode = `BWC-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
-      refundAmount = orderTotal;
-      refundStatus = 'pending';
+      const isLeaderPrize = !!ctx?.is_leader;
+      if (isLeaderPrize) {
+        refundAmount = orderTotal;
+        refundStatus = 'redeemed';
+      } else {
+        // 团员抽中霸王餐仍按到店核销履约，不自动退款
+        refundAmount = 0;
+        redemptionCode = `BWC-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+        refundStatus = 'pending';
+      }
     } else if (prize.prize_type === 'product') {
       redemptionCode = `PRD-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
       refundStatus = 'pending';
@@ -507,11 +514,11 @@ export class TeamLotteryService {
       image_url: prize.image_url || null,
     };
 
-    // 自动退款：优惠券 / 霸王餐
-    if ((prize.prize_type === 'coupon' || prize.prize_type === 'free_meal') && refundAmount > 0 && memberOrder?.id) {
+    // 自动退款：优惠券 / 霸王餐（仅团长霸王餐，团员霸王餐保留核销）
+    if ((prize.prize_type === 'coupon' || (prize.prize_type === 'free_meal' && ctx?.is_leader)) && refundAmount > 0 && memberOrder?.id) {
       const reason = prize.prize_type === 'coupon'
         ? `组队抽奖优惠券中奖返现（${prize.discount_rate}折）`
-        : '组队抽奖霸王餐中奖免单退款';
+        : '组队抽奖霸王餐中奖全额退款';
       try {
         await this.autoRefund(memberOrder.id, refundAmount, reason);
       } catch (e: any) {
@@ -590,8 +597,24 @@ export class TeamLotteryService {
       return;
     }
     const paidFen = Math.round(Number(payment.amount || 0) * 100);
-    const refundFen = Math.round(refundAmountYuan * 100);
-    if (refundFen <= 0) return;
+    const alreadyRefundedFen = Math.round(Number(payment.refund_amount || 0) * 100);
+    const availableFen = Math.max(0, paidFen - alreadyRefundedFen);
+    const refundFen = Math.min(Math.round(refundAmountYuan * 100), availableFen);
+    if (paidFen <= 0 || refundFen <= 0) return;
+    // Mock 通道测试单没有真实收款，记录模拟退款即可
+    if (payment.channel === 'mock' || String(payment.transaction_no || payment.prepay_id || '').startsWith('mock_')) {
+      const { error: mockErr } = await this.client
+        .from('payments')
+        .update({
+          refund_amount: (Math.round((alreadyRefundedFen + refundFen) / 100 * 100) / 100).toFixed(2),
+          refunded_at: this.now(),
+          updated_at: this.now(),
+        })
+        .eq('id', payment.id);
+      if (mockErr) throw new Error(`Mock 中奖退款存档失败: ${mockErr.message}`);
+      this.logger.log(`Mock 通道组队中奖退款 ¥${(refundFen / 100).toFixed(2)} order=${orderId}`);
+      return;
+    }
     const outRefundNo = `TML${payment.id.replace(/-/g, '')}${Date.now().toString(36)}`.slice(0, 64);
     const transactionNo = payment.transaction_no || payment.prepay_id;
     if (!transactionNo) {
@@ -1007,7 +1030,7 @@ export class TeamLotteryService {
                 await new Promise((r) => setTimeout(r, 150 * (i + 1)));
               }
               if (stockOk) {
-                const grant = await this.grantPrize(g.leader_user_id, leaderPrizeRow as any, leaderOrder as any, { merchant_id: g.merchant_id, group_id: actualGroupId });
+                const grant = await this.grantPrize(g.leader_user_id, leaderPrizeRow as any, leaderOrder as any, { merchant_id: g.merchant_id, group_id: actualGroupId, is_leader: true });
                 if (grant) {
                   // 写入团长成员记录
                   await this.client
@@ -1132,7 +1155,7 @@ export class TeamLotteryService {
       throw new BadRequestException('奖品已发完，请稍后再试');
     }
 
-    const result = await this.grantPrize(dto.user_id, prize, memberOrder, { merchant_id: g.merchant_id, group_id: groupId });
+    const result = await this.grantPrize(dto.user_id, prize, memberOrder, { merchant_id: g.merchant_id, group_id: groupId, is_leader: isLeader });
     if (!result || !result.is_winner) {
       throw new BadRequestException('奖品发放失败');
     }

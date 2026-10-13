@@ -406,6 +406,16 @@ export class LotteryService {
     return currentStock - 1;
   }
 
+  private async isTeamMemberOrder(orderId: string): Promise<boolean> {
+    const { data, error } = await this.client
+      .from('team_lottery_members')
+      .select('id')
+      .eq('order_id', orderId)
+      .limit(1);
+    if (error) throw new Error(`检查组队订单失败: ${error.message}`);
+    return !!(data && data.length > 0);
+  }
+
   // ========== 抽奖主流程 ==========
 
   async draw(orderId: string, userId: string, ipAddress: string = '', userAgent: string = ''): Promise<{ is_winner: boolean; prize: Prize | null; record: LotteryRecord }> {
@@ -586,10 +596,14 @@ export class LotteryService {
         redemptionCode = `PRD-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
         refundStatus = 'pending';
       } else if (prize.prize_type === 'free_meal') {
-        // 霸王餐：本单免单，中奖后实付金额自动原路退回；同时生成核销码，用户到店出示二维码由商家核销完成履约；订单退款则权益作废
-        refundAmount = orderTotal;
-        refundStatus = 'pending'; // 待核销：出示二维码由商家核销
-        redemptionCode = `BWC-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+        // 普通抽奖直接退款；组队仅团长退款，团员保留到店核销
+        if (orderId && await this.isTeamMemberOrder(orderId)) {
+          refundStatus = 'pending';
+          redemptionCode = `BWC-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+        } else {
+          refundAmount = orderTotal;
+          refundStatus = 'redeemed';
+        }
       }
     }
 
