@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import Taro, { useDidShow, useShareAppMessage } from '@tarojs/taro'
 import { View, Text, Image } from '@tarojs/components'
 import { Network } from '@/network'
@@ -84,6 +84,15 @@ export default function LotteryRecordsPage() {
   const [choiceOpen, setChoiceOpen] = useState(false)
   const [choiceOrder, setChoiceOrder] = useState<Order | null>(null)
   const [checking, setChecking] = useState(false)
+
+  // 组队邀请分享数据（ref 保存，避免 useShareAppMessage 闭包捕获过期记录）
+  const shareInviteRef = useRef<{
+    inviteCode: string
+    packageId: string
+    merchantId: number | string
+    shareTitle?: string
+    shareImageUrl?: string
+  } | null>(null)
 
   // 页面每次显示时刷新（首次进入 / 从盲盒抽奖页返回都会触发）
   useDidShow(() => {
@@ -196,6 +205,19 @@ export default function LotteryRecordsPage() {
     record.refund_status === 'redeemed' || record.refund_status === 'completed'
 
   useShareAppMessage(() => {
+    const invite = shareInviteRef.current
+    if (invite?.inviteCode) {
+      const qs = [`merchant_id=${invite.merchantId}`]
+      if (invite.packageId) qs.push(`package_id=${invite.packageId}`)
+      qs.push(`invite_code=${invite.inviteCode}`)
+      const path = `/pages/team-lottery/index?${qs.join('&')}`
+      console.log('[Records] onShareAppMessage build path =', path)
+      return {
+        title: invite.shareTitle || '快来组队抽盲盒，满员即开奖！',
+        path,
+        imageUrl: invite.shareImageUrl || undefined,
+      }
+    }
     return { title: '团团盲盒 · 抽奖记录', path: '/pages/lottery-records/index' }
   })
 
@@ -379,11 +401,15 @@ export default function LotteryRecordsPage() {
                                 {record.team_status === 'active' && record.team_invite_code ? (
                                   <Button
                                     size="sm"
+                                    openType="share"
                                     className="h-7 px-3 rounded-full bg-[#FF4757] text-white text-xs"
                                     onClick={() => {
-                                      Taro.navigateTo({
-                                        url: `/pages/team-lottery/index?merchant_id=${record.merchant_id ?? ''}&package_id=${record.package_id ?? ''}&invite_code=${record.team_invite_code}`,
-                                      })
+                                      // 写入待分享的邀请信息，供 useShareAppMessage 读取
+                                      shareInviteRef.current = {
+                                        inviteCode: record.team_invite_code || '',
+                                        packageId: record.package_id || '',
+                                        merchantId: record.merchant_id ?? '',
+                                      }
                                     }}
                                   >
                                     <View className="flex items-center gap-1">
