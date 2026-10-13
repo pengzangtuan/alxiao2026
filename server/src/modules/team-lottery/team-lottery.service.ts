@@ -463,7 +463,7 @@ export class TeamLotteryService {
           refundAmount = discountCapped ? cap : raw;
           couponAmount = refundAmount;
           couponMinSpend = parseFloat(prize.coupon_min_spend || '0');
-          refundStatus = 'redeemed';
+          refundStatus = 'pending'; // 待返现，退款受理成功后回写为 refunded
           // 队员免费入队未下单时，不存在返现金额，改为发放对应门店优惠券到个人中心
           if (!memberOrder?.id) {
             refundAmount = 0;
@@ -485,7 +485,7 @@ export class TeamLotteryService {
       const isLeaderPrize = !!ctx?.is_leader;
       if (isLeaderPrize) {
         refundAmount = orderTotal;
-        refundStatus = 'redeemed';
+        refundStatus = 'pending'; // 待退款，退款受理成功后回写为 refunded
       } else {
         // 团员抽中霸王餐仍按到店核销履约，不自动退款
         refundAmount = 0;
@@ -512,17 +512,22 @@ export class TeamLotteryService {
       coupon_min_spend: couponMinSpend,
       product_name: prize.product_name || prize.name,
       image_url: prize.image_url || null,
-    };
+      refunded_at: '',
+    } as Record<string, any>;
 
     // 自动退款：优惠券 / 霸王餐（仅团长霸王餐，团员霸王餐保留核销）
+    // 退款成功后由 grantPrize 的调用方（drawPrize）把中奖记录回写为 refunded
     if ((prize.prize_type === 'coupon' || (prize.prize_type === 'free_meal' && ctx?.is_leader)) && refundAmount > 0 && memberOrder?.id) {
       const reason = prize.prize_type === 'coupon'
         ? `组队抽奖优惠券中奖返现（${prize.discount_rate}折）`
         : '组队抽奖霸王餐中奖全额退款';
       try {
         await this.autoRefund(memberOrder.id, refundAmount, reason);
+        result.refund_status = 'refunded';
+        result.refunded_at = this.now();
       } catch (e: any) {
-        this.logger.warn(`组队抽奖自动返现失败 order=${memberOrder.id}: ${e?.message}`);
+        result.refund_status = 'refund_failed';
+        this.logger.error(`组队抽奖自动返现失败（需人工介入补退） order=${memberOrder.id} refund=¥${refundAmount}: ${e?.message}`);
       }
     }
 
@@ -569,19 +574,9 @@ export class TeamLotteryService {
   }
 
   private async autoRefund(orderId: string, refundAmountYuan: number, reason: string) {
-    // 通过 PaymentService 做退款（复用已有退款链路，含支付单/订单状态更新、回调通知）
-    // 先查到订单 user_id
-    const { data: order, error: orderErr } = await this.client
-      .from('orders')
-      .select('id')
-      .eq('id', orderId)
-      .maybeSingle();
-    if (orderErr) throw new Error(`查询订单失败: ${orderErr.message}`);
-    if (!order) throw new Error('订单不存在');
     // 直接通过 WechatPay 原路退款部分金额（不经过订单 refunded_quantity 记账，避免影响套餐使用份数）
-    if (!this.wechatPay.isEnabled()) {
-      this.logger.warn(`组队中奖返现跳过：微信支付未配置 (order=${orderId})`);
-      return;
+    if (!await this.wechatPay.isEnabled()) {
+      throw new Error('微信支付未配置，无法原路退款');
     }
     const { data: payment, error: payQueryError } = await this.client
       .from('payments')
@@ -592,17 +587,15 @@ export class TeamLotteryService {
       .limit(1)
       .maybeSingle();
     if (payQueryError) throw new Error(`查询支付单失败: ${payQueryError.message}`);
-    if (!payment) {
-      this.logger.warn(`组队中奖返现跳过：未找到已支付记录 (order=${orderId})`);
-      return;
-    }
-    const paidFen = Math.round(Number(payment.amount || 0) * 100);
+    if (!payment) throw new Error('未找到已支付记录，无法原路退款');
+    const paidFen = Math.round(Number(payment.pay_amount || payment.amount || 0) * 100);
     const alreadyRefundedFen = Math.round(Number(payment.refund_amount || 0) * 100);
     const availableFen = Math.max(0, paidFen - alreadyRefundedFen);
     const refundFen = Math.min(Math.round(refundAmountYuan * 100), availableFen);
-    if (paidFen <= 0 || refundFen <= 0) return;
+    if (paidFen <= 0) throw new Error('支付金额异常，无法原路退款');
+    if (refundFen <= 0) throw new Error('支付单已无可退金额，无法原路退款');
     // Mock 通道测试单没有真实收款，记录模拟退款即可
-    if (payment.channel === 'mock' || String(payment.transaction_no || payment.prepay_id || '').startsWith('mock_')) {
+    if (payment.channel === 'mock' || String(payment.transaction_id || payment.prepay_id || '').startsWith('mock_')) {
       const { error: mockErr } = await this.client
         .from('payments')
         .update({
@@ -616,28 +609,30 @@ export class TeamLotteryService {
       return;
     }
     const outRefundNo = `TML${payment.id.replace(/-/g, '')}${Date.now().toString(36)}`.slice(0, 64);
-    const transactionNo = payment.transaction_no || payment.prepay_id;
-    if (!transactionNo) {
-      this.logger.warn(`组队中奖返现跳过：支付单缺失 transaction_no (payment=${payment.id})`);
-      return;
+    if (!payment.transaction_id && !payment.out_trade_no) {
+      throw new Error('支付单缺失微信交易号，无法原路退款');
     }
-    await this.wechatPay.createRefund({
-      outTradeNo: payment.out_trade_no || transactionNo,
+    const result = await this.wechatPay.createRefund({
+      transactionId: payment.transaction_id || undefined,
+      outTradeNo: payment.transaction_id ? undefined : payment.out_trade_no,
       outRefundNo,
       totalFen: paidFen,
       refundFen,
       reason,
     });
-    // 记录返现金额到 lottery_records 对应行的 refund_status='redeemed'（在 grantPrize 里已处理）；
-    // 同时把返现金额累计写入 payments.refund_amount，方便后续退款链路对账
+    // 累加返现金额到支付单，方便后续退款链路与支付渠道对账（防止重复退款）
     const prevRefunded = parseFloat(payment.refund_amount || '0') || 0;
     await this.client
       .from('payments')
       .update({
-        refund_amount: (Math.round((prevRefunded + refundAmountYuan) * 100) / 100).toFixed(2),
+        refund_amount: (Math.round((prevRefunded + refundFen / 100) * 100) / 100).toFixed(2),
+        refunded_at: this.now(),
         updated_at: this.now(),
       })
       .eq('id', payment.id);
+    this.logger.log(
+      `组队中奖退款已受理：order=${orderId} refund=¥${(refundFen / 100).toFixed(2)} reason=${reason} channel=${result?.refund_id || ''}`,
+    );
   }
 
   /**
@@ -1199,6 +1194,8 @@ export class TeamLotteryService {
         prize_type: result.prize_type,
         redemption_code: result.redemption_code || null,
         refund_amount: String(result.refund_amount || 0),
+        refund_status: result.refund_status || 'pending',
+        refunded_at: result.refunded_at || null,
         drew_at: this.now(),
       })
       .eq('id', m.id);

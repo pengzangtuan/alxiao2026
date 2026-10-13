@@ -584,14 +584,14 @@ export class LotteryService {
     if (isWinner && resultPrize) {
       const prize = resultPrize;
       if (prize.prize_type === 'coupon') {
-        // 折扣券：返还金额 = 订单金额 × (10 - 折扣) / 10，受【单笔最高优惠金额】封顶
-        // 先付后返模式：中奖即核销(redeemed)，返还金额随后原路返回；订单退款则权益作废(voided)
+        // 优惠券：返还金额 = 订单金额 × (10 - 折扣) / 10，受【单笔最高优惠金额】封顶
+        // 先付后返模式：中奖后进入待返现(pending)，退款成功后置为 refunded；订单退款则权益作废(voided)
         const rate = parseFloat(prize.discount_rate || '0');
         const cap = parseFloat(prize.discount_cap || '0');
         const raw = Math.round((orderTotal * (10 - rate) / 10) * 100) / 100;
         discountCapped = cap > 0 && raw > cap;
         refundAmount = discountCapped ? cap : raw;
-        refundStatus = 'redeemed'; // 中奖即核销（返还）
+        refundStatus = 'pending';
       } else if (prize.prize_type === 'product') {
         redemptionCode = `PRD-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
         refundStatus = 'pending';
@@ -602,7 +602,7 @@ export class LotteryService {
           redemptionCode = `BWC-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
         } else {
           refundAmount = orderTotal;
-          refundStatus = 'redeemed';
+          refundStatus = 'pending'; // 待退款，退款受理成功后回写为 refunded
         }
       }
     }
@@ -624,7 +624,7 @@ export class LotteryService {
       redemption_code: redemptionCode,
       refund_amount: refundAmount,
       refund_status: refundStatus,
-      redeemed_at: refundStatus === 'redeemed' ? new Date().toISOString() : null,
+      redeemed_at: null,
       user_weight: userWeight,
       ip_address: ipAddress,
     };
@@ -704,12 +704,12 @@ export class LotteryService {
         this.logger.warn(`中奖返现跳过：微信支付未配置 (record=${recordId})`);
         return;
       }
-      // 找到该订单已支付成功的微信支付单
+      // 找到该订单已支付成功的支付单（含部分退款后仍为 paid 的单）
       const { data: payment, error: payQueryError } = await this.client
         .from('payments')
         .select('*')
         .eq('order_id', orderId)
-        .eq('status', 'paid')
+        .in('status', ['paid', 'partial_refunded'])
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
@@ -718,7 +718,9 @@ export class LotteryService {
         this.logger.warn(`霸王餐中奖退款跳过：未找到已支付记录 (order=${orderId})`);
         return;
       }
-      const totalFen = Math.round(Number(payment.pay_amount || 0) * 100);
+      // 实付金额：pay_amount 为本单实际支付金额，缺失时回退 amount
+      const paidYuan = Number(payment.pay_amount || payment.amount || 0);
+      const totalFen = Math.round(paidYuan * 100);
       // 封顶需扣除已退款金额：部分退款后，霸王餐返款 = min(剩余份数总额, 实付 - 已退)
       const alreadyRefundedFen = Math.round(Number(payment.refund_amount || 0) * 100);
       const availableFen = Math.max(0, totalFen - alreadyRefundedFen);
@@ -727,52 +729,74 @@ export class LotteryService {
         this.logger.warn(`中奖返现跳过：金额异常 (order=${orderId}, total=${totalFen}, refund=${refundFen})`);
         return;
       }
+      let refundedAt = new Date().toISOString();
       // Mock 通道：测试单未真实收款，跳过微信退款，直接落库模拟退款（与主动退款的 mock 行为保持一致）
       if (payment.channel === 'mock' || String(payment.transaction_id || '').startsWith('mock_')) {
         const { error: mockErr } = await this.client
           .from('payments')
           .update({
             refund_amount: Math.round((Number(payment.refund_amount || 0) + refundFen / 100) * 100) / 100,
-            refunded_at: new Date().toISOString(),
-            updated_at: new Date().toISOString(),
+            refunded_at: refundedAt,
+            updated_at: refundedAt,
           })
           .eq('id', payment.id);
         if (mockErr) {
           this.logger.error(`Mock 中奖返现存档失败 record=${recordId}: ${mockErr.message}`);
           return;
         }
-        await this.client
-          .from('lottery_records')
-          .update({ refunded_at: new Date().toISOString() })
-          .eq('id', recordId);
+        await this.markPrizeRefunded(recordId, refundedAt);
         this.logger.log(`Mock 通道中奖返现 ¥${(refundFen / 100).toFixed(2)}（测试单模拟退款）record=${recordId}`);
         return;
+      }
+      // 微信通道：缺少可退款的交易号时按失败处理，回写退款失败状态，便于人工补退
+      const outTradeNo = (payment as any).out_trade_no || payment.id.replace(/-/g, '');
+      if (!payment.transaction_id && !outTradeNo) {
+        throw new Error('支付单缺失微信交易号，无法原路退款');
       }
       const outRefundNo = `${outRefundPrefix}${Date.now()}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
       const result = await this.wechatPay.createRefund({
         transactionId: payment.transaction_id || undefined,
-        outTradeNo: payment.transaction_id ? undefined : payment.id.replace(/-/g, ''),
+        outTradeNo: payment.transaction_id ? undefined : outTradeNo,
         outRefundNo,
         refundFen,
         totalFen,
         reason,
       });
       const channelRefundNo = result?.refund_id || '';
+      refundedAt = new Date().toISOString();
       // 累加已退金额到支付单（用户主动退款流程会读取，防止重复全额退款）
       await this.client
         .from('payments')
-        .update({ refund_amount: Number(payment.refund_amount || 0) + refundFen / 100 })
+        .update({
+          refund_amount: Math.round((Number(payment.refund_amount || 0) + refundFen / 100) * 100) / 100,
+          refunded_at: refundedAt,
+          updated_at: refundedAt,
+        })
         .eq('id', payment.id);
-      // 回写中奖记录返现时间（消费者端"已返现"状态与到账时间据此展示）
-      await this.client
-        .from('lottery_records')
-        .update({ refunded_at: new Date().toISOString() })
-        .eq('id', recordId);
+      // 回写中奖记录退款状态与返现时间（消费者端"已退款"状态与到账时间据此展示）
+      await this.markPrizeRefunded(recordId, refundedAt);
       this.logger.log(
         `中奖返现已受理：record=${recordId} order=${orderId} refund=${(refundFen / 100).toFixed(2)}元 reason=${reason} channel=${channelRefundNo}`
       );
     } catch (err: any) {
+      // 退款失败：回写失败状态，前端展示"退款失败"提示，等待人工补退
+      await this.client
+        .from('lottery_records')
+        .update({ refund_status: 'refund_failed' })
+        .eq('id', recordId)
+        .in('refund_status', ['pending', 'redeemed']);
       this.logger.error(`中奖返现失败（需人工介入补退）: record=${recordId} order=${orderId} reason=${reason}`, err?.message || err);
+    }
+  }
+
+  /** 中奖返现成功：标记记录为已退款（refunded），并写入返现时间 */
+  private async markPrizeRefunded(recordId: string, refundedAt: string): Promise<void> {
+    const { error } = await this.client
+      .from('lottery_records')
+      .update({ refund_status: 'refunded', refunded_at: refundedAt })
+      .eq('id', recordId);
+    if (error) {
+      this.logger.error(`中奖返现状态回写失败 record=${recordId}: ${error.message}`);
     }
   }
 
@@ -960,31 +984,26 @@ export class LotteryService {
     if (error) throw new Error(`查询记录失败: ${error.message}`);
 
     let r: any = record;
-    let teamPrizeVoided = false;
     if (!r) {
       const { data: member, error: memberError } = await this.client
         .from('team_lottery_members')
-        .select('id, group_id, redemption_code, prize_name, prize_id, is_winner, drew_at, created_at')
+        .select('id, group_id, redemption_code, prize_name, prize_id, prize_type, is_winner, refund_status, refunded_at, drew_at, created_at')
         .eq('id', recordId)
         .maybeSingle();
       if (memberError) throw new Error(`查询记录失败: ${memberError.message}`);
       if (member) {
         const m = member as any;
         r = { ...m, created_at: m.created_at || m.drew_at };
-        // 团长退款 → 整队奖品作废（team_lottery_members 无 refund_status 列，改用队伍 leader_refunded 判断）
-        const { data: grp } = await this.client
-          .from('team_lottery_groups')
-          .select('leader_refunded')
-          .eq('id', m.group_id)
-          .maybeSingle();
-        teamPrizeVoided = !!(grp as any)?.leader_refunded;
       }
     }
     if (!r) throw new NotFoundException('抽奖记录不存在');
 
     if (!r.is_winner) throw new BadRequestException('未中奖，无法生成核销码');
     if (!r.redemption_code) throw new BadRequestException('该奖品无核销码（仅商品类奖品支持核销）');
-    if (r.refund_status === 'voided' || teamPrizeVoided) throw new BadRequestException('该奖品已作废，无法查看核销码');
+    if (r.refund_status === 'voided') throw new BadRequestException('该奖品已作废，无法查看核销码');
+    if (r.refund_status === 'refunded' || r.refund_status === 'refund_failed') {
+      throw new BadRequestException('该奖品对应订单已原路退款，无需核销');
+    }
 
     // 生成 QR code PNG buffer
     const qrBuffer = await QRCode.toBuffer(r.redemption_code, {
@@ -1256,8 +1275,16 @@ export class LotteryService {
       const orderShopName = orderRow?.shop_name || '';
       const orderShop = orderShopName ? shopMap.get(orderShopName) || null : null;
       const isFreeMealPrize = prize?.prize_type === 'free_meal' || /霸王餐|免单/.test(r.prize_name || '');
+      // 退款状态归一化：兼容历史数据的 refunded / refund_failed
+      const rawRefundStatus = (r as any).refund_status;
+      const normalizedRefundStatus =
+        rawRefundStatus === 'refunded' || rawRefundStatus === 'refund_failed' ? rawRefundStatus : null;
+      // 霸王餐中奖已全额原路退款 → 无需再展示核销码
+      const hideRedemptionCode = isFreeMealPrize && normalizedRefundStatus !== null;
       const result: any = {
         ...r,
+        refund_status: normalizedRefundStatus,
+        redemption_code: hideRedemptionCode ? null : r.redemption_code,
         lottery_type: 'normal',
         prize_type: prize?.prize_type || '',
         coupon_amount: prize?.coupon_amount ?? null,
@@ -1274,7 +1301,7 @@ export class LotteryService {
         shop_longitude: orderShop?.longitude ?? null,
       };
       // 补充过期信息（优先奖品单品有效期）
-      if (r.redemption_code) {
+      if (result.redemption_code) {
         const prizeVh = prize?.validity_hours;
         const expiryHours = (typeof prizeVh === 'number' && prizeVh > 0 ? prizeVh : null) ?? globalExpiryHours;
         const createdAt = new Date(r.created_at).getTime();
@@ -1311,6 +1338,12 @@ export class LotteryService {
         const g = m.team_lottery_groups;
         const pkg = g?.package_id ? teamPkgMap.get(g.package_id) : null;
         const isLeader = g ? m.user_id === g.leader_user_id : false;
+        // 组队霸王餐：已全额原路退款（仅团长场景）→ 不再展示核销码
+        const memberPrizeType = m.prize_type || '';
+        const memberIsFreeMeal = memberPrizeType === 'free_meal' || /霸王餐|免单/.test(m.prize_name || '');
+        const memberRefundStatus =
+          (m as any).refund_status === 'refunded' || (m as any).refund_status === 'refund_failed' ? (m as any).refund_status : null;
+        const hideMemberRedemptionCode = memberIsFreeMeal && memberRefundStatus !== null;
         let teamStatusText = '';
         if (g?.leader_refunded) teamStatusText = '订单已退款，队伍已解散';
         else if (g?.status === 'active') teamStatusText = `组队中 ${g.current_count || 0}/${g.team_size || 0} 人`;
@@ -1331,9 +1364,10 @@ export class LotteryService {
           product_name: m.product_name || pkg?.name || '',
           product_value: null,
           prize_image: m.image_url || m.prize_image || '',
-          redemption_code: m.redemption_code || null,
+          redemption_code: hideMemberRedemptionCode ? null : (m.redemption_code || null),
           refund_amount: m.refund_amount ?? null,
-          refund_status: m.refund_status || null,
+          refund_status: memberRefundStatus,
+          refunded_at: (m as any).refunded_at || null,
           created_at: m.created_at || m.drew_at,
           order_package_name: pkg?.name || '',
           shop_name: '',
@@ -1476,8 +1510,12 @@ export class LotteryService {
       const expiryHours = (typeof prizeVh === 'number' && prizeVh > 0 ? prizeVh : null) ?? globalExpiryHours;
       const u = userMap.get(r.user_id);
       const merchantId = prize?.merchant_id ?? null;
+      const rawRefundStatus = (r as any).refund_status;
+      const normalizedRefundStatus =
+        rawRefundStatus === 'refunded' || rawRefundStatus === 'refund_failed' ? rawRefundStatus : null;
       const result: any = {
         ...r,
+        refund_status: normalizedRefundStatus,
         prizes: undefined,
         prize_type: prizeType || '',
         user_nick_name: u?.nick_name || '',
@@ -1514,9 +1552,9 @@ export class LotteryService {
         prize_type: prizeType || '',
         is_winner: m.is_winner,
         redemption_code: m.redemption_code || null,
-        refund_status: null,
+        refund_status: (m as any).refund_status === 'refunded' || (m as any).refund_status === 'refund_failed' ? (m as any).refund_status : null,
         refund_amount: m.refund_amount || null,
-        refunded_at: null,
+        refunded_at: (m as any).refunded_at || null,
         redeemed_at: null,
         expired: false,
         expiry_date: null,

@@ -500,13 +500,13 @@ export class OrderService {
 
     // 扣减库存
     if (body.package_id) {
-      const { data: pkg } = await this.client
+      const { data: packageStock } = await this.client
         .from('packages')
         .select('stock')
         .eq('id', body.package_id)
         .maybeSingle();
-      if (pkg) {
-        const currentStock = Number(pkg.stock || 0);
+      if (packageStock) {
+        const currentStock = Number(packageStock.stock || 0);
         if (currentStock > 0) {
           const newStock = Math.max(0, currentStock - quantity);
           const { error: stockError } = await this.client
@@ -1185,6 +1185,9 @@ export class OrderService {
     }
 
     if ((prize as any).refund_status === 'voided') throw new BadRequestException('关联订单已退款，该奖品已作废');
+    if ((prize as any).refund_status === 'refunded' || (prize as any).refund_status === 'refund_failed') {
+      throw new BadRequestException('该奖品对应订单已原路退款，无需核销');
+    }
     if (prize.redeemed) throw new BadRequestException('该奖品已核销过');
     if (prize.expired) throw new BadRequestException('该奖品兑换已过期，无法核销');
 

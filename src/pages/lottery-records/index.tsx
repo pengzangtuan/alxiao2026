@@ -285,7 +285,13 @@ export default function LotteryRecordsPage() {
     }
     if (record.prize_type === 'free_meal') {
       if (record.lottery_type !== 'team' || record.team_role !== 'member') {
-        return { label: isRedeemed(record) ? '已退款' : '退款处理中', className: isRedeemed(record) ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700' }
+        if (record.refund_status === 'refunded') {
+          return { label: '已原路退款', className: 'bg-green-100 text-green-700' }
+        }
+        if (record.refund_status === 'refund_failed') {
+          return { label: '退款失败，请联系客服', className: 'bg-red-100 text-red-700' }
+        }
+        return { label: '退款处理中', className: 'bg-yellow-100 text-yellow-700' }
       }
       return isRedeemed(record)
         ? { label: '已返现', className: 'bg-green-100 text-green-700' }
