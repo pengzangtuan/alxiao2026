@@ -869,7 +869,21 @@ export class SettlementService {
       }
     }
     distributionAmount = Math.round(distributionAmount * 100) / 100;
-    settlementAmount = Math.max(0, settlementAmount - distributionAmount);
+
+    // 分销佣金不得超过商家应得金额，否则差额将由平台垫付。
+    // 这里做上限约束：超出部分不计入本次结算扣减（保留原始金额用于审计），
+    // 避免 settlementAmount 被 Math.max(0) 静默截断后平台持续垫付。
+    const merchantShareBeforeDistribution = Math.round(settlementAmount * 100) / 100;
+    let distributionOverflow = 0;
+    if (distributionAmount > merchantShareBeforeDistribution) {
+      distributionOverflow = Math.round((distributionAmount - merchantShareBeforeDistribution) * 100) / 100;
+      // 记录告警，便于运营发现异常佣金（如概率/费率配置错误）
+      console.warn(
+        `[settlement] 订单 ${orderNo || orderId} 分销佣金 ${distributionAmount} 超过商家应得 ${merchantShareBeforeDistribution}，超出 ${distributionOverflow} 由平台垫付`,
+      );
+      distributionAmount = merchantShareBeforeDistribution;
+    }
+    settlementAmount = Math.max(0, merchantShareBeforeDistribution - distributionAmount);
 
     // 创建结算记录
     const { data: record, error: recordError } = await this.supabase
@@ -885,6 +899,7 @@ export class SettlementService {
         settlement_amount: settlementAmount,
         distribution_rate: distributionRate,
         distribution_amount: distributionAmount,
+        distribution_overflow: distributionOverflow,
         settlement_date: settlementDate.toISOString().split('T')[0],
         status: 'pending',
       })

@@ -86,6 +86,51 @@ export class PrizeService {
     return data as Prize;
   }
 
+  /**
+   * 校验同一商家奖池的启用奖品概率合计不得超过 100%。
+   * 概率语义为“百分比”，合计超过 100% 会使后台配置值与实际中奖率不一致，
+   * 并可能造成霸王餐等高价值奖品超发，属于财务风险，因此在保存时强校验。
+   */
+  private async assertProbabilityTotal(
+    merchantId: number | null | undefined,
+    incoming: { probability?: string | number | null },
+    excludeId?: string,
+  ): Promise<void> {
+    let query = this.client
+      .from('prizes')
+      .select('id, probability, is_active')
+      .eq('is_active', true);
+    if (merchantId === null || merchantId === undefined) {
+      query = query.is('merchant_id', null);
+    } else {
+      query = query.eq('merchant_id', Number(merchantId));
+    }
+    const { data, error } = await query;
+    if (error) throw new Error(`校验奖品概率失败: ${error.message}`);
+
+    const rows = (data as Array<{ id: string; probability: string | number | null }>) || [];
+
+    // 先扣除被更新记录的旧概率，再叠加本次新值
+    let total = 0;
+    for (const row of rows) {
+      if (excludeId && row.id === excludeId) continue;
+      const value = Number(row.probability ?? 0);
+      if (Number.isFinite(value)) total += value;
+    }
+
+    const nextValue = Number(incoming.probability ?? 0);
+    if (incoming.probability !== undefined && Number.isFinite(nextValue)) {
+      total += nextValue;
+    }
+
+    // 浮点容差：允许 100.0001 以内的误差
+    if (total > 100.0001) {
+      throw new BadRequestException(
+        `奖品概率合计为 ${total.toFixed(2)}%，超过 100% 上限，请调整后再保存`,
+      );
+    }
+  }
+
   async create(body: {
     name: string;
     description?: string;
@@ -111,6 +156,17 @@ export class PrizeService {
         throw new BadRequestException('优惠券的折扣比例必须在 1.0 ~ 9.9 折之间');
       }
     }
+
+    // 概率上下限与合计校验（兜底奖同样占用概率，需一并计价）
+    if (body.probability !== undefined) {
+      const prob = Number(body.probability);
+      if (!Number.isFinite(prob) || prob < 0 || prob > 100) {
+        throw new BadRequestException('奖品概率必须在 0 ~ 100 之间');
+      }
+    }
+    await this.assertProbabilityTotal(body.merchant_id ?? null, {
+      probability: body.probability ?? '0',
+    });
 
     const { data, error } = await this.client
       .from('prizes')
@@ -164,6 +220,27 @@ export class PrizeService {
     const targetRate = body.discount_rate ?? parseFloat(String((existing as Prize & { discount_rate?: string }).discount_rate || '0'));
     if (targetType === 'coupon' && !(targetRate >= 1 && targetRate <= 9.9)) {
       throw new BadRequestException('优惠券的折扣比例必须在 1.0 ~ 9.9 折之间');
+    }
+
+    // 概率上下限与同门店合计校验，避免合计超过 100% 导致实际中奖率与配置不符
+    if (body.probability !== undefined) {
+      const prob = Number(body.probability);
+      if (!Number.isFinite(prob) || prob < 0 || prob > 100) {
+        throw new BadRequestException('奖品概率必须在 0 ~ 100 之间');
+      }
+    }
+    const targetMerchantId =
+      body.merchant_id !== undefined ? body.merchant_id : (existing.merchant_id ?? null);
+    const targetActive = body.is_active !== undefined ? body.is_active : existing.is_active;
+    if (targetActive) {
+      await this.assertProbabilityTotal(
+        targetMerchantId,
+        {
+          probability:
+            body.probability !== undefined ? body.probability : existing.probability,
+        },
+        id,
+      );
     }
 
     const updateData: Record<string, any> = {};

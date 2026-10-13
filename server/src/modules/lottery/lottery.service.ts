@@ -830,13 +830,20 @@ export class LotteryService {
       throw new BadRequestException(`兑奖已过期（有效期${expiryHours}小时）`);
     }
 
+    // 原子核销：以 refund_status 为条件更新，避免并发扫码导致重复核销。
+    // 若影响行数为 0，说明该奖品已被其他请求核销或状态已变更。
     const { data: updated, error: updateError } = await this.client
       .from('lottery_records')
       .update({ refund_status: 'redeemed', redeemed_at: new Date().toISOString(), redeemed_by: merchantUserId })
       .eq('id', recordData.id)
+      .neq('refund_status', 'redeemed')
+      .neq('refund_status', 'voided')
       .select()
-      .single();
+      .maybeSingle();
     if (updateError) throw new Error(`更新兑换状态失败: ${updateError.message}`);
+    if (!updated) {
+      throw new BadRequestException('该商品已被核销或状态已变更，请勿重复扫码');
+    }
 
     // 写入操作日志
     await this.logOperation({

@@ -812,7 +812,9 @@ export class OrderService {
     // 已核销 + 已退款覆盖全部份数即视为整单核销完成
     const isAllVerified = newVerifiedCount + refundedQty >= totalQty;
 
-    const { data, error } = await this.client
+    // 乐观锁：以读取到的 verified_count 为条件更新。
+    // 并发扫码时后到请求的条件不成立（影响行数 0），避免同一份套餐被重复核销造成资金损失。
+    let updateQuery = this.client
       .from('orders')
       .update({
         verified_count: newVerifiedCount,
@@ -822,11 +824,20 @@ export class OrderService {
         // 记录本次核销操作账号（未传时保留原值）
         ...(merchantUserId ? { verified_by: merchantUserId } : {}),
       })
-      .eq('id', order.id)
+      .eq('id', order.id);
+    // verified_count 为 0 时使用 IS NULL 兜底，兼容历史老数据
+    updateQuery = currentVerified === 0 && !order.verified_count
+      ? updateQuery.is('verified_count', null)
+      : updateQuery.eq('verified_count', currentVerified);
+
+    const { data, error } = await updateQuery
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) throw new Error(`核销失败: ${error.message}`);
+    if (!data) {
+      throw new BadRequestException('该订单核销状态已变更（可能被并发核销或退款），请刷新后重试');
+    }
 
     // 通知7：订单核销成功通知
     await this.notificationService.notify(order.user_id, 'order_verified', {
@@ -1015,10 +1026,15 @@ export class OrderService {
       .from('orders')
       .update(updatePayload)
       .eq('id', orderId)
+      // 乐观锁：并发撤销或与核销冲突时影响行数为 0，避免份数被重复回滚
+      .eq('verified_count', verifiedCount)
       .select()
-      .single();
+      .maybeSingle();
 
     if (error) throw new Error(`撤销核销失败: ${error.message}`);
+    if (!data) {
+      throw new BadRequestException('该订单核销状态已变更（可能被并发操作），请刷新后重试');
+    }
 
     // 回滚该订单的结算记录与商家余额（全部撤销：记录作废全额回滚；部分撤销：按份数比例回滚；容错，不影响撤销主流程）
     // 同时写入撤销流水（撤销时间/操作人/份数/扣回金额），供结算明细页红字行与导出对账

@@ -24,6 +24,7 @@ interface SettlementRecord {
   coupon_amount?: number;
   distribution_rate?: number | null;
   distribution_amount?: number;
+  distribution_overflow?: number;
   orders?: any;
   packages?: any;
 }
