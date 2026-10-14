@@ -51,11 +51,12 @@
   top: -120rpx;
   right: -60rpx;
 }
+/* 光斑移至右上，避开下方卡片衔接区，避免头图被“啃掉一块”的错觉 */
 .brand-head::after {
   width: 140rpx;
   height: 140rpx;
-  bottom: -80rpx;
-  left: -40rpx;
+  top: 30rpx;
+  right: 90rpx;
   background: rgba(251, 191, 36, 0.22);
 }
 

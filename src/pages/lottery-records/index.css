@@ -54,8 +54,8 @@
 .brand-head::after {
   width: 140rpx;
   height: 140rpx;
-  bottom: -80rpx;
-  left: -40rpx;
+  top: 30rpx;
+  right: 90rpx;
   background: rgba(251, 191, 36, 0.22);
 }
 

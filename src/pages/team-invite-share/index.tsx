@@ -59,13 +59,13 @@ export default function TeamInviteShare() {
 
   return (
     <View className="page-canvas min-h-screen pb-10">
-      <View className="brand-head px-5 pt-6 pb-14">
+      <View className="brand-head px-5 pt-6 pb-10">
         <Text className="brand-title block">喊人来开盒</Text>
         <Text className="brand-subtitle block mt-2">人齐就开奖，奖品人人有份</Text>
       </View>
 
       {/* 邀请主视觉 */}
-      <View className="brand-body px-4 -mt-10">
+      <View className="brand-body px-4 -mt-6">
         <View className="pop-card p-5">
           <View className="flex flex-row items-center gap-2">
             <Users size={22} color="#FF4757" />
