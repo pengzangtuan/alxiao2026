@@ -11,10 +11,10 @@
 .brand-head {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(135deg, #ff4757 0%, #ff6b57 48%, #f97316 100%);
+  background: linear-gradient(180deg, #ff4757 0%, #ff5a52 45%, #fb6b3a 78%, #f97316 100%);
   border-bottom-left-radius: 40rpx;
   border-bottom-right-radius: 40rpx;
-  box-shadow: 0 12rpx 28rpx rgba(255, 71, 87, 0.2);
+  box-shadow: 0 16rpx 32rpx rgba(255, 71, 87, 0.16);
 }
 
 .brand-title {
