@@ -6,6 +6,7 @@ import { preloadSubscribeTemplates, requestSubscribeByScene } from '@/utils/subs
 import { formatPrice } from '@/lib/utils'
 import { Separator } from '@/components/ui/separator'
 import { PopAlert } from '@/components/pop-alert'
+import { PopSheet } from '@/components/pop-sheet'
 import { Button } from '@/components/ui/button'
 import { Clock, CircleCheck, Info, ChevronRight, Store, Phone, MapPin, RefreshCw, Wallet, Sparkles, Gift, Sprout, Users, Ticket } from 'lucide-react-taro'
 import { orchardApi, type OrchardCoupon } from '@/lib/orchard-api'
@@ -246,21 +247,29 @@ export default function OrderDetail() {
 
   /** 选择/取消组队优惠券：重新预下单（后端换锁），金额明细实时刷新 */
   const handlePickDiscountCoupon = () => {
-    const items = ['不使用优惠券', ...discountCoupons.map((c) => {
-      const cap = parseFloat(c.discount_cap || '0')
-      const min = parseFloat(c.min_spend || '0')
-      const rate = parseFloat(c.discount_rate || '0')
-      const extra = rate > 0 ? (cap > 0 ? `${rate}折 · 最高减${cap}` : `${rate}折`) : '优惠券'
-      return `${c.title}（${min > 0 ? `满${min}可用` : '无门槛'} · ${extra}）`
-    })]
+    const items = [
+      { title: '不使用优惠券', desc: '原价下单，不抵扣' },
+      ...discountCoupons.map((c) => {
+        const cap = parseFloat(c.discount_cap || '0')
+        const min = parseFloat(c.min_spend || '0')
+        const rate = parseFloat(c.discount_rate || '0')
+        const extra = rate > 0 ? (cap > 0 ? `${rate}折 · 最高减${cap}元` : `${rate}折`) : '优惠券'
+        return {
+          title: c.title,
+          desc: `${min > 0 ? `满${min}元可用` : '无门槛'} · ${extra}`,
+        }
+      }),
+    ]
     const currentIdx = selectedDiscountCoupon
       ? discountCoupons.findIndex((c) => c.code === selectedDiscountCoupon) + 1
       : 0
-    Taro.showActionSheet({
-      itemList: items,
-      success: async (r) => {
-        if (r.tapIndex === currentIdx) return
-        const code = r.tapIndex === 0 ? null : discountCoupons[r.tapIndex - 1]?.code || null
+    PopSheet.show({
+      title: '选一张组队券',
+      items,
+      selectedIndex: currentIdx,
+      onSelect: async (index) => {
+        if (index === currentIdx) return
+        const code = index === 0 ? null : discountCoupons[index - 1]?.code || null
         discountCouponRef.current = code
         setSelectedDiscountCoupon(code)
         const data = await loadPrepay(true)
@@ -276,15 +285,23 @@ export default function OrderDetail() {
 
   /** 选择/取消果园券：重新预下单（后端换锁），金额明细实时刷新 */
   const handlePickOrchardCoupon = () => {
-    const items = ['不使用优惠券', ...orchardCoupons.map((c) => `满${c.threshold}减${c.amount}元（${c.title}）`)]
+    const items = [
+      { title: '不使用优惠券', desc: '原价下单，不抵扣' },
+      ...orchardCoupons.map((c) => ({
+        title: `满${c.threshold}减${c.amount}元`,
+        desc: c.title,
+      })),
+    ]
     const currentIdx = selectedOrchardCoupon
       ? orchardCoupons.findIndex((c) => c.code === selectedOrchardCoupon) + 1
       : 0
-    Taro.showActionSheet({
-      itemList: items,
-      success: async (r) => {
-        if (r.tapIndex === currentIdx) return
-        const code = r.tapIndex === 0 ? null : orchardCoupons[r.tapIndex - 1]?.code || null
+    PopSheet.show({
+      title: '选一张果园券',
+      items,
+      selectedIndex: currentIdx,
+      onSelect: async (index) => {
+        if (index === currentIdx) return
+        const code = index === 0 ? null : orchardCoupons[index - 1]?.code || null
         orchardCouponRef.current = code
         setSelectedOrchardCoupon(code)
         const data = await loadPrepay(true, code)

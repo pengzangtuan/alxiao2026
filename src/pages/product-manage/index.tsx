@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { PopSheet } from '@/components/pop-sheet';
 import { Search, X, ChevronDown, Ellipsis, Store, Sparkles, Timer, Flame, Package as PackageIcon } from 'lucide-react-taro';
 
 interface Package {
@@ -129,14 +130,22 @@ export default function ProductManagePage() {
   };
 
   const handleSelectMerchant = () => {
-    const options = ['全部门店', ...merchants.map(m => m.name)];
-    Taro.showActionSheet({
-      itemList: options,
-      success: (res) => {
-        if (res.tapIndex === 0) {
+    const items = [
+      { title: '全部门店', desc: '不筛选，看所有门店的套餐' },
+      ...merchants.map(m => ({ title: m.name, desc: '只看这家的套餐' })),
+    ]
+    const currentIdx = selectedMerchantId
+      ? merchants.findIndex(m => String(m.id) === selectedMerchantId) + 1
+      : 0
+    PopSheet.show({
+      title: '看哪家店的套餐',
+      items,
+      selectedIndex: currentIdx,
+      onSelect: (index) => {
+        if (index === 0) {
           setSelectedMerchantId('');
         } else {
-          setSelectedMerchantId(String(merchants[res.tapIndex - 1].id));
+          setSelectedMerchantId(String(merchants[index - 1].id));
         }
       },
     });
