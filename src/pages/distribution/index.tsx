@@ -240,7 +240,7 @@ export default function DistributionCenter() {
   const teamCount = (overview?.team.level1 ?? 0) + (overview?.team.level2 ?? 0)
 
   return (
-    <View className="min-h-screen" style={{ background: '#12101F' }}>
+    <View className="min-h-screen" style={{ background: '#FFF7F5' }}>
       <ScrollView scrollY className="h-screen">
         {/* 顶部战报弹幕 */}
         <View className="px-4 pt-5">
@@ -258,16 +258,13 @@ export default function DistributionCenter() {
         <View className="px-4 mt-4">
           <View
             className="rounded-3xl p-5 relative overflow-hidden"
-            style={{
-              background: 'linear-gradient(135deg, #2A2140 0%, #1B1530 60%, #241A38 100%)',
-              border: '1px solid rgba(251,191,36,0.3)',
-            }}
+            style={{ background: 'linear-gradient(180deg, #FF4757 0%, #FF5A52 48%, #F97316 100%)', borderRadius: 28, boxShadow: '0 16px 32px rgba(255,71,87,0.16)' }}
           >
             {/* 装饰光斑 */}
             <View style={{ position: 'absolute', top: -30, right: -30, width: 120, height: 120, borderRadius: 60, background: 'rgba(251,191,36,0.15)' }} />
             <View className="flex flex-row items-center gap-2">
               <Crown size={16} color="#FBBF24" />
-              <Text className="text-sm" style={{ color: '#E9D5FF' }}>今日预估收入（元）</Text>
+              <Text className="text-sm text-white">今日预估收入（元）</Text>
             </View>
             {loading ? (
               <Skeleton className="h-14 w-44 mt-3" style={{ backgroundColor: 'rgba(255,255,255,0.12)' }} />
@@ -286,15 +283,15 @@ export default function DistributionCenter() {
             {/* 三标签 */}
             <View className="flex flex-row mt-5">
               <View className="flex-1">
-                <Text className="block text-xs" style={{ color: 'rgba(233,213,255,0.6)' }}>可提现</Text>
+                <Text className="block text-xs" style={{ color: 'rgba(255,255,255,0.78)' }}>可提现</Text>
                 <Text className="block text-lg font-bold mt-1" style={{ color: '#34D399' }}>¥{fmt(overview?.available_commission || 0)}</Text>
               </View>
               <View className="flex-1">
-                <Text className="block text-xs" style={{ color: 'rgba(233,213,255,0.6)' }}>待入账</Text>
+                <Text className="block text-xs" style={{ color: 'rgba(255,255,255,0.78)' }}>待入账</Text>
                 <Text className="block text-lg font-bold mt-1" style={{ color: '#FBBF24' }}>¥{fmt(overview?.pending_commission || 0)}</Text>
               </View>
               <View className="flex-1">
-                <Text className="block text-xs" style={{ color: 'rgba(233,213,255,0.6)' }}>战队成员</Text>
+                <Text className="block text-xs" style={{ color: 'rgba(255,255,255,0.78)' }}>战队成员</Text>
                 <Text className="block text-lg font-bold mt-1 text-white">{teamCount} 人</Text>
               </View>
             </View>
@@ -337,13 +334,13 @@ export default function DistributionCenter() {
           <View className="px-4 mt-4">
             <View
               className="rounded-2xl p-4"
-              style={{ background: 'rgba(251,146,60,0.08)', border: '1px solid rgba(251,146,60,0.25)' }}
+              style={{ background: '#FFF1EE', border: '1px solid #FFD8D0' }}
             >
               <View className="flex flex-row items-center gap-2 mb-2">
                 <Gift size={15} color="#FB923C" />
-                <Text className="block text-sm font-semibold" style={{ color: '#FDBA74' }}>躺赚攻略</Text>
+                <Text className="block text-sm font-semibold" style={{ color: '#E43D4F' }}>躺赚攻略</Text>
               </View>
-              <Text className="block text-xs leading-5" style={{ color: 'rgba(254,215,170,0.85)' }}>
+              <Text className="block text-xs leading-5" style={{ color: '#6B4A4A' }}>
                 好友扫你的码下单 → 你拿 {overview.rates.level1}%（每单分销池的大头）{'\n'}
                 好友再拉的人下单 → 你再拿 {overview.rates.level2}%{'\n'}
                 佣金冷静 {overview.rates.cooling_days} 天后可提现，退款自动回收
@@ -354,11 +351,11 @@ export default function DistributionCenter() {
 
         {/* 钱包区 */}
         <View className="px-4 mt-4">
-          <View className="rounded-2xl p-4" style={{ background: '#1E1A2E', border: '1px solid rgba(255,255,255,0.06)' }}>
+          <View className="rounded-2xl p-4" style={{ background: '#FFFFFF', border: '1px solid #FFE4DF', boxShadow: '0 8px 24px rgba(255,71,87,0.08)' }}>
             <View className="flex flex-row items-center justify-between">
               <View className="flex flex-row items-center gap-2">
                 <Wallet size={16} color="#FBBF24" />
-                <Text className="text-sm font-semibold text-white">我的钱包</Text>
+                <Text className="text-sm font-semibold" style={{ color: '#2B1B1B' }}>我的钱包</Text>
               </View>
               <Button
                 onClick={handleWithdraw}
@@ -374,19 +371,19 @@ export default function DistributionCenter() {
             </View>
             <View className="flex flex-row items-end justify-between mt-3">
               <View>
-                <Text className="block text-xs" style={{ color: 'rgba(233,213,255,0.55)' }}>可提现余额（元）</Text>
+                <Text className="block text-xs" style={{ color: '#6B4A4A' }}>可提现余额（元）</Text>
                 <Text className="block text-3xl font-bold mt-1" style={{ color: '#34D399' }}>¥{fmt(overview?.available_commission || 0)}</Text>
               </View>
               <View className="items-end">
-                <Text className="block text-xs" style={{ color: 'rgba(233,213,255,0.55)' }}>待入账 ¥{fmt(overview?.pending_commission || 0)}</Text>
-                <Text className="block text-xs mt-1" style={{ color: 'rgba(233,213,255,0.4)' }}>累计 ¥{fmt(overview?.total_commission || 0)}</Text>
+                <Text className="block text-xs" style={{ color: '#6B4A4A' }}>待入账 ¥{fmt(overview?.pending_commission || 0)}</Text>
+                <Text className="block text-xs mt-1" style={{ color: '#8A6B6B' }}>累计 ¥{fmt(overview?.total_commission || 0)}</Text>
               </View>
             </View>
 
             {/* 提现规则说明（审核要求完整展示） */}
-            <View className="mt-3 rounded-xl p-3" style={{ background: 'rgba(52,211,153,0.06)', border: '1px solid rgba(52,211,153,0.18)' }}>
-              <Text className="block text-xs font-semibold mb-2" style={{ color: '#6EE7B7' }}>提现规则</Text>
-              <Text className="block text-xs leading-5" style={{ color: 'rgba(233,213,255,0.6)' }}>
+            <View className="mt-3 rounded-xl p-3" style={{ background: '#FFF8F6', border: '1px solid #FFE4DF' }}>
+              <Text className="block text-xs font-semibold mb-2" style={{ color: '#E43D4F' }}>提现规则</Text>
+              <Text className="block text-xs leading-5" style={{ color: 'rgba(255,255,255,0.78)' }}>
                 1. 提现额度：满 ¥{overview?.min_withdraw ?? 1} 即可提现，单笔最高不超过可提现余额；{'\n'}
                 2. 提现次数：每日限提 1 次，当日已提需次日再提；{'\n'}
                 3. 受理时间：每日 9:00-21:00，其余时间提交将于下一时段处理；{'\n'}
@@ -398,7 +395,7 @@ export default function DistributionCenter() {
             {/* 明细 tabs */}
             <View className="mt-4">
               <Tabs value={walletTab} onValueChange={setWalletTab}>
-                <TabsList className="w-full rounded-xl" style={{ background: 'rgba(255,255,255,0.05)' }}>
+                <TabsList className="w-full rounded-xl" style={{ background: '#FFFFFF', border: '1px solid #FFE4DF' }}>
                   <TabsTrigger value="commissions" className="flex-1 text-xs">佣金明细</TabsTrigger>
                   <TabsTrigger value="withdraws" className="flex-1 text-xs">提现记录</TabsTrigger>
                 </TabsList>
@@ -432,7 +429,7 @@ export default function DistributionCenter() {
                                 <Text className="block text-xs mt-1" style={{ color: meta.color }}>{meta.text}</Text>
                               </View>
                             </View>
-                            {idx < commissions.length - 1 && <View style={{ height: 1, background: 'rgba(255,255,255,0.05)' }} />}
+                            {idx < commissions.length - 1 && <View style={{ height: 1, background: '#FFE8E3' }} />}
                           </View>
                         )
                       })
@@ -463,7 +460,7 @@ export default function DistributionCenter() {
                               </View>
                               <Text className="block text-sm font-medium" style={{ color: meta.color }}>{meta.text}</Text>
                             </View>
-                            {idx < withdraws.length - 1 && <View style={{ height: 1, background: 'rgba(255,255,255,0.05)' }} />}
+                            {idx < withdraws.length - 1 && <View style={{ height: 1, background: '#FFE8E3' }} />}
                           </View>
                         )
                       })
@@ -477,14 +474,14 @@ export default function DistributionCenter() {
 
         {/* 战队区（两级） */}
         <View className="px-4 mt-4 pb-10">
-          <View className="rounded-2xl p-4" style={{ background: '#1E1A2E', border: '1px solid rgba(255,255,255,0.06)' }}>
+          <View className="rounded-2xl p-4" style={{ background: '#FFFFFF', border: '1px solid #FFE4DF', boxShadow: '0 8px 24px rgba(255,71,87,0.08)' }}>
             <View className="flex flex-row items-center gap-2 mb-3">
               <Users size={16} color="#FBBF24" />
               <Text className="text-sm font-semibold text-white">我的战队</Text>
               <Text className="text-xs" style={{ color: '#6B6585' }}>（两级收益）</Text>
             </View>
             <Tabs value={teamLevel} onValueChange={(v) => { setTeamLevel(v); if (userId && ['1', '2'].includes(v)) fetchTeam(userId, v) }}>
-              <TabsList className="w-full rounded-xl" style={{ background: 'rgba(255,255,255,0.05)' }}>
+              <TabsList className="w-full rounded-xl" style={{ background: '#FFFFFF', border: '1px solid #FFE4DF' }}>
                 <TabsTrigger value="1" className="flex-1 text-xs">直属 {overview?.team.level1 ?? 0} 人</TabsTrigger>
                 <TabsTrigger value="2" className="flex-1 text-xs">徒弟 {overview?.team.level2 ?? 0} 人</TabsTrigger>
               </TabsList>
@@ -517,7 +514,7 @@ export default function DistributionCenter() {
                               {LEVEL_LABEL[Number(lv)]}
                             </Badge>
                           </View>
-                          {idx < teamList.length - 1 && <View style={{ height: 1, background: 'rgba(255,255,255,0.05)', marginLeft: 52 }} />}
+                          {idx < teamList.length - 1 && <View style={{ height: 1, background: '#FFE8E3', marginLeft: 52 }} />}
                         </View>
                       ))
                     )}

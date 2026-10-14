@@ -208,10 +208,10 @@ export default function DistributionAudit() {
   }
 
   return (
-    <View className="min-h-screen bg-gray-50">
+    <View className="min-h-screen" style={{ background: '#FFF7F5' }}>
       <Tabs value={tab} onValueChange={handleTabChange}>
-        <View className="bg-white px-4 pt-3 pb-1 sticky top-0 z-10">
-          <TabsList className="w-full bg-gray-100 rounded-xl">
+        <View className="bg-white px-4 pt-3 pb-2 sticky top-0 z-10" style={{ boxShadow: '0 4px 16px rgba(255,71,87,0.08)' }}>
+          <TabsList className="w-full rounded-xl" style={{ background: '#FFF0ED', border: '1px solid #FFE0D9' }}>
             <TabsTrigger value="pending" className="flex-1 text-xs">待审核</TabsTrigger>
             <TabsTrigger value="all" className="flex-1 text-xs">全部</TabsTrigger>
             <TabsTrigger value="config" className="flex-1 text-xs">分销配置</TabsTrigger>
@@ -235,7 +235,7 @@ export default function DistributionAudit() {
                   list.map((item) => {
                     const meta = statusMeta(item.status)
                     return (
-                      <View key={item.id} className="bg-white rounded-2xl p-4 mb-3 shadow-sm">
+                      <View key={item.id} className="bg-white rounded-2xl p-4 mb-3" style={{ border: '1px solid #FFE4DF', boxShadow: '0 8px 24px rgba(255,71,87,0.07)' }}>
                         <View className="flex flex-row items-center justify-between mb-2">
                           <Text className="block text-lg font-bold text-gray-900">¥{fmt(item.amount)}</Text>
                           <View className="flex flex-row items-center gap-1">
@@ -279,7 +279,7 @@ export default function DistributionAudit() {
             <View className="px-4 pt-3 pb-10">
               {/* 资金看板 */}
               {funds && (
-                <View className="rounded-2xl p-4 mb-3" style={{ background: 'linear-gradient(135deg,#1A1A2E,#16213E)' }}>
+                <View className="rounded-2xl p-4 mb-3" style={{ background: 'linear-gradient(180deg,#FF4757 0%,#F97316 100%)', boxShadow: '0 12px 28px rgba(255,71,87,0.14)' }}>
                   <Text className="block text-xs text-amber-300 mb-3">分销激励池资金（每单 {Number(config?.pool_rate ?? 20)}% 注入）</Text>
                   <View className="flex flex-row">
                     <View className="flex-1">
@@ -299,7 +299,7 @@ export default function DistributionAudit() {
               )}
 
               {/* 订单分账比例 */}
-              <View className="bg-white rounded-2xl p-4 shadow-sm mb-3">
+              <View className="bg-white rounded-2xl p-4 mb-3" style={{ border: '1px solid #FFE4DF', boxShadow: '0 8px 24px rgba(255,71,87,0.07)' }}>
                 <View className="flex flex-row items-center gap-2 mb-1">
                   <Settings size={16} color="#6B7280" />
                   <Text className="block text-base font-semibold text-gray-900">订单分账比例</Text>
@@ -329,7 +329,7 @@ export default function DistributionAudit() {
               </View>
 
               {/* 激励池瓜分（两级） */}
-              <View className="bg-white rounded-2xl p-4 shadow-sm mb-3">
+              <View className="bg-white rounded-2xl p-4 mb-3" style={{ border: '1px solid #FFE4DF', boxShadow: '0 8px 24px rgba(255,71,87,0.07)' }}>
                 <Text className="block text-base font-semibold text-gray-900 mb-1">激励池瓜分（两级）</Text>
                 <Text className="block text-xs text-gray-400 mb-4">激励池在一、二级种草官之间的分配，合计须为 100%</Text>
                 {([
