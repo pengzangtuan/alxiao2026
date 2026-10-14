@@ -107,11 +107,11 @@ export default function MerchantMarketingPage() {
 
   const handleCardClick = (moduleKey: string) => {
     const enabled = !!marketingFeatures[moduleKey]
-    if (moduleKey === 'distribution' && marketingFeatures.distribution_authorized !== true) {
+    if (moduleKey === 'distribution' && marketingFeatures.distribution_authorized !== true && isMerchant) {
       Taro.showToast({ title: '该门店还没有分销权限', icon: 'none', duration: 2500 })
       return
     }
-    if (!enabled && isMerchant) {
+    if (!enabled && isMerchant && moduleKey !== 'distribution') {
       Taro.showToast({
         title: '请先开启这个模块再进入设置',
         icon: 'none',
@@ -126,7 +126,29 @@ export default function MerchantMarketingPage() {
 
   const handleToggleModule = async (moduleKey: string, checked: boolean) => {
     if (!merchantId) return
-    if (moduleKey === 'distribution' && isMerchant) {
+    if (moduleKey === 'distribution') {
+      if (isSystemAdmin) {
+        setSaving(true)
+        try {
+          await Network.request({
+            url: `/api/merchants/${merchantId}/distribution-authorization`,
+            method: 'PUT',
+            data: { authorized: checked },
+          })
+          setMarketingFeatures((prev) => ({
+            ...prev,
+            distribution_authorized: checked,
+            distribution: checked ? prev.distribution : false,
+          }))
+          Taro.showToast({ title: checked ? '已授权分销模块' : '已收回分销授权', icon: 'success' })
+        } catch (err) {
+          console.error('update distribution authorization err', err)
+          Taro.showToast({ title: '分销权限更新失败', icon: 'none' })
+        } finally {
+          setSaving(false)
+        }
+        return
+      }
       if (marketingFeatures.distribution_authorized !== true) {
         Taro.showToast({ title: '该门店还没有分销权限', icon: 'none' })
         return
@@ -251,7 +273,7 @@ export default function MerchantMarketingPage() {
                 >
                   <Switch
                     checked={enabled}
-                    disabled={saving || (module.key !== 'distribution' && !isSystemAdmin) || (module.key === 'distribution' && marketingFeatures.distribution_authorized !== true)}
+                    disabled={saving || (module.key !== 'distribution' && !isSystemAdmin) || (module.key === 'distribution' && isMerchant && marketingFeatures.distribution_authorized !== true)}
                     onCheckedChange={(checked) => handleToggleModule(module.key, checked)}
                   />
                 </View>

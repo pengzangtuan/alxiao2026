@@ -31,9 +31,6 @@ const AdminPage = () => {
   const [timeFilter, setTimeFilter] = useState<'today' | 'week' | 'month' | 'custom'>('today');
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
-  const [marketingFeatures, setMarketingFeatures] = useState<Record<string, boolean>>({});
-
-  const hasEnabledMarketing = Object.values(marketingFeatures).some(Boolean);
 
   const checkPermission = async () => {
     try {
@@ -58,9 +55,6 @@ const AdminPage = () => {
         if (merchant?.name) setMerchantName(merchant.name);
         if (merchant?.logo) setMerchantLogo(merchant.logo);
         if (merchant?.merchant_code) setMerchantCode(merchant.merchant_code);
-        if (merchant?.marketing_features) {
-          setMarketingFeatures(merchant.marketing_features as Record<string, boolean>);
-        }
       } catch { /* 非商家用户忽略 */ }
     } catch (err) {
       console.error('[Admin] 权限检查失败:', err);
@@ -288,10 +282,6 @@ const AdminPage = () => {
                 if (item.action === 'marketing') {
                   if (!merchantId) {
                     Taro.showToast({ title: '未获取到商家信息', icon: 'none' });
-                    return;
-                  }
-                  if (!hasEnabledMarketing) {
-                    Taro.showToast({ title: '请联系系统管理员打开该功能后，再进入设置', icon: 'none', duration: 2500 });
                     return;
                   }
                   Taro.navigateTo({ url: `/pages/merchant-marketing/index?merchant_id=${merchantId}&from=merchant` });
