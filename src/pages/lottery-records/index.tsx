@@ -263,7 +263,7 @@ export default function LotteryRecordsPage() {
 
   const getRecordBadge = (record: LotteryRecord) => {
     if (isVoidedByLeader(record)) {
-      return { label: '队长返现后失效', className: 'bg-rose-100 text-rose-600' }
+      return { label: '队长退款后失效', className: 'bg-rose-100 text-rose-600' }
     }
     if (isTeamFailed(record)) {
       return { label: '活动结束', className: 'bg-zinc-200 text-zinc-600' }
@@ -437,10 +437,10 @@ export default function LotteryRecordsPage() {
                                 返现金额：¥{record.refund_amount}{record.prize_type === 'coupon' ? '（已回到你的支付账户）' : ''}
                               </Text>
                             )}
-                            {/* 队长返现：奖品失效提示 */}
+                            {/* 队长退款：奖品失效提示 */}
                             {isVoidedByLeader(record) && (
                               <View className="mt-1">
-                                <Text className="block text-sm text-rose-500 font-bold">队长返现后失效</Text>
+                                <Text className="block text-sm text-rose-500 font-bold">队长退款后失效</Text>
                               </View>
                             )}
                             {/* 兑换码与有效期（已失效奖品不展示） */}
