@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      --color-primary:              #FF4757;
+      --color-primary-container:    #FFE3E6;
+      --color-on-primary:           #ffffff;
+      --color-accent:               #F97316;
+      --color-accent-container:     #FFEBDC;
+      --color-gold:                 #FBBF24;
+      --color-gold-container:       #FFF4D6;
+      --color-background:                 #FFF9F9;
+      --color-surface-container-lowest:   #FFFFFF;
+      --color-surface:                    #FFFCFC;
+      --color-surface-container:          #FFF1F3;
+      --color-surface-container-high:     #FFE9EC;
+      --color-surface-container-highest:  #FFE0E4;
+      --color-on-surface:           #2F3542;
+      --color-on-surface-variant:   #8E8E9A;
+      --color-success:  #22C55E;
+      --color-error:    #EF4444;
+      --color-warning:  #F59E0B;
+      --color-outline:          #E7DDE0;
+      --color-outline-variant:  #F2E9EB;
+      --radius-sm:  0.625rem;
+      --radius-md:  0.875rem;
+      --radius-lg:  1.125rem;
+      --radius-xl:  1.375rem;
+      --radius-2xl: 1.75rem;
+      --radius-full: 9999px;
+      --shadow-card:   0 4px 16px rgba(255, 71, 87, 0.08);
+      --shadow-float:  0 10px 28px rgba(255, 71, 87, 0.16);
+      --shadow-dialog: 0 25px 50px rgba(47, 53, 66, 0.18);
+      --font-sans: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+    }
+  </style>
+
+  <style>
+    body {
+      min-height: max(812px, 100dvh);
+      font-family: system-ui, -apple-system, "PingFang SC", sans-serif;
+    }
+    .header-blur { backdrop-filter: saturate(180%) blur(14px); background: rgba(255, 255, 255, 0.82); }
+    /* 开盒台氛围 */
+    .stage-bg {
+      background:
+        radial-gradient(90% 70% at 50% 30%, rgba(255, 71, 87, 0.16) 0%, rgba(255, 71, 87, 0) 70%),
+        linear-gradient(180deg, #FFF4F5 0%, #FFF9F9 100%);
+    }
+    .box-shake { animation: boxShake 1.15s ease-in-out infinite; transform-origin: 50% 90%; }
+    @keyframes boxShake {
+      0%, 100% { transform: rotate(0deg) translateY(0); }
+      20% { transform: rotate(-7deg) translateY(-4px); }
+      50% { transform: rotate(0deg) translateY(-8px); }
+      80% { transform: rotate(7deg) translateY(-4px); }
+    }
+    .glow-orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(28px);
+      opacity: 0.55;
+      animation: orbFloat 5.2s ease-in-out infinite;
+    }
+    @keyframes orbFloat {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-14px) scale(1.06); }
+    }
+    .shine-text {
+      background: linear-gradient(100deg, #FF4757 0%, #F97316 45%, #FBBF24 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .sparkle { animation: sparklePop 1.8s ease-in-out infinite; }
+    @keyframes sparklePop {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.18); opacity: 0.75; }
+    }
+  </style>
+
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23FFF1F3"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%238E8E9A" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans">
+
+  <header class="sticky top-0 z-40 header-blur border-b border-outline-variant">
+    <div class="flex items-center justify-between px-4 h-12">
+      <button id="btn-back" class="w-8 h-8 -ml-1 inline-flex items-center justify-center rounded-full active:bg-surface-container transition-colors" aria-label="返回">
+        <i data-lucide="chevron-left" class="w-5 h-5 text-on-surface"></i>
+      </button>
+      <h1 class="text-base font-bold text-on-surface">开盲盒</h1>
+      <button id="btn-records" class="w-8 h-8 -mr-1 inline-flex items-center justify-center rounded-full active:bg-surface-container transition-colors" aria-label="抽奖记录">
+        <i data-lucide="ticket" class="w-5 h-5 text-on-surface"></i>
+      </button>
+    </div>
+  </header>
+
+  <main class="pb-28">
+    <!-- @main-content:start -->
+
+    <!-- ===== 开盒台 ===== -->
+    <section class="stage-bg px-4 pt-5 pb-6 relative overflow-hidden">
+      <div class="glow-orb w-32 h-32 bg-primary/40" style="left:-24px; top:32px;"></div>
+      <div class="glow-orb w-28 h-28 bg-gold/50" style="right:-18px; top:96px; animation-delay:1.4s;"></div>
+
+      <div class="relative text-center">
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-white text-primary shadow-card">
+          <i data-lucide="sparkles" class="w-3 h-3"></i>队伍已凑齐 · 可以开啦
+        </span>
+        <p class="text-xl font-extrabold mt-3 shine-text">手气怎么样，开一个看看</p>
+        <p class="text-[12px] text-on-surface-variant mt-1.5">蜜雪冰城 · 招牌柠檬水（夏季冰饮 1 杯）</p>
+      </div>
+
+      <!-- 盲盒主视觉 -->
+      <div class="relative mt-6 flex items-center justify-center" style="height: 210px;">
+        <div class="absolute w-40 h-40 rounded-full bg-primary/10 sparkle"></div>
+        <div class="absolute w-32 h-32 rounded-full bg-gold/15 sparkle" style="animation-delay:0.6s;"></div>
+        <div id="prize-box" class="relative w-44 bobble-shake">
+          <!-- 盒身 -->
+          <div class="rounded-2xl bg-white shadow-float p-4 border-2 border-primary/15">
+            <div class="flex items-center justify-center gap-3 mb-3">
+              <i data-lucide="sparkle" class="w-3.5 h-3.5 text-gold"></i>
+              <div class="w-16 h-2.5 rounded-full bg-primary/70"></div>
+              <i data-lucide="sparkle" class="w-3.5 h-3.5 text-gold"></i>
+            </div>
+            <div class="h-24 rounded-xl bg-gradient-to-br from-primary-container to-gold-container flex items-center justify-center">
+              <span class="text-5xl">🎁</span>
+            </div>
+            <p class="text-center text-[11px] font-bold text-primary mt-3">戳我，马上开</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="relative flex items-center justify-center gap-3 mt-2 text-[11px] text-on-surface-variant">
+        <span class="inline-flex items-center gap-1"><i data-lucide="users" class="w-3 h-3"></i>3 人齐了</span>
+        <span class="w-px h-3 bg-outline"></span>
+        <span class="inline-flex items-center gap-1"><i data-lucide="shield-check" class="w-3 h-3"></i>开盒过程公平公正</span>
+      </div>
+    </section>
+
+    <!-- ===== 抽奖资格 ===== -->
+    <section class="px-4 -mt-3">
+      <div class="bg-surface rounded-2xl shadow-card p-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-primary-container flex items-center justify-center">
+              <i data-lucide="ticket-check" class="w-4 h-4 text-primary"></i>
+            </div>
+            <div>
+              <p class="text-sm font-bold text-on-surface">你有 1 次开盒机会</p>
+              <p class="text-[11px] text-on-surface-variant mt-0.5">队伍里的每个人都有份</p>
+            </div>
+          </div>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-success/12 text-success">可用</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 开盒后可拿啥 ===== -->
+    <section class="px-4 mt-5">
+      <h2 class="text-[13px] font-bold text-on-surface flex items-center gap-1.5 mb-2.5">
+        <i data-lucide="gift" class="w-4 h-4 text-primary"></i>盒子里躺着这些
+      </h2>
+      <div class="space-y-2.5">
+        <div class="bg-surface rounded-2xl shadow-card p-3.5 flex items-center gap-3">
+          <div class="w-12 h-12 rounded-xl bg-gold-container flex items-center justify-center text-2xl shrink-0">🍔</div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-1.5">
+              <p class="text-sm font-bold text-on-surface">霸王餐免单券</p>
+              <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-gold/20 text-accent">超值</span>
+            </div>
+            <p class="text-[11px] text-on-surface-variant mt-0.5">中了直接把钱退回你的支付账户</p>
+          </div>
+        </div>
+
+        <div class="bg-surface rounded-2xl shadow-card p-3.5 flex items-center gap-3">
+          <div class="w-12 h-12 rounded-xl bg-primary-container flex items-center justify-center text-2xl shrink-0">🎟️</div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-bold text-on-surface">满 20 减 8 券</p>
+            <p class="text-[11px] text-on-surface-variant mt-0.5">到店消费直接抵扣，够香了</p>
+          </div>
+        </div>
+
+        <div class="bg-surface rounded-2xl shadow-card p-3.5 flex items-center gap-3">
+          <div class="w-12 h-12 rounded-xl bg-accent-container flex items-center justify-center text-2xl shrink-0">🥤</div>
+          <div class="flex-1 min-w-0">
+            <p class="text-sm font-bold text-on-surface">第二杯半价券</p>
+            <p class="text-[11px] text-on-surface-variant mt-0.5">一个人喝两杯也不亏</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 温馨提示 ===== -->
+    <section class="px-4 mt-5">
+      <div class="flex gap-2.5 px-3.5 py-3 rounded-xl bg-surface-container">
+        <i data-lucide="info" class="w-4 h-4 text-on-surface-variant shrink-0 mt-0.5"></i>
+        <p class="text-[11.5px] text-on-surface-variant leading-relaxed">
+          开盒结果当场出，谁也别惦记作弊。队长要是申请退单，队伍里所有奖品会一起失效，所以开盒后记得好好享受～
+        </p>
+      </div>
+    </section>
+
+    <!-- @main-content:end -->
+  </main>
+
+  <!-- ===== 底部主按钮 ===== -->
+  <div class="fixed bottom-0 left-0 right-0 z-40 border-t border-outline-variant px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+       style="background: rgba(255,255,255,0.94); backdrop-filter: blur(14px);">
+    <button id="btn-open-box" class="w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-xl bg-primary text-on-primary text-base font-bold shadow-float active:scale-[0.98] transition-transform">
+      <i data-lucide="package-open" class="w-5 h-5"></i>现在就开盒
+    </button>
+  </div>
+
+  <script>
+    function navPush(route) {
+      console.log(`[原型演示] PUSH 到: ${route}`);
+      window.location.href = route;
+    }
+    function navReplace(route) {
+      console.log(`[原型演示] REPLACE 为: ${route}`);
+      window.location.replace(route);
+    }
+    function navReset(route) {
+      console.log(`[原型演示] RESET 到: ${route}`);
+      window.location.href = route;
+    }
+    function navBack() {
+      console.log(`[原型演示] BACK 返回上一页`);
+      if (window.history.length > 1) window.history.back();
+    }
+
+    $(function () {
+      lucide.createIcons();
+
+      $('#btn-back').on('click', function () { navBack(); });
+
+      // 抽奖记录入口
+      $('#btn-records').on('click', function () {
+        navPush('lottery-records.html');
+      });
+
+      // 开盒动效演示：
+      // 1. 点击后盒身剧烈晃动约 1.2s（class box-shake 提速）
+      // 2. 随后盒子淡出并弹出中奖结果弹窗（中奖结果需开发者接入真实抽奖接口后渲染）
+      // 3. 中奖结果弹窗包含：奖品名、奖品图、是否霸王餐（霸王餐显示「已原封返现」）、核销码或返现状态
+      $('#prize-box, #btn-open-box').on('click', function () {
+        console.log('[原型演示] 触发开盒：应播放晃动动画 -> 调用抽奖接口 -> 展示中奖结果弹窗');
+        $('#prize-box').removeClass('bobble-shake').addClass('box-shake');
+        setTimeout(function () {
+          $('#prize-box').removeClass('box-shake');
+        }, 1400);
+      });
+    });
+  </script>
+</body>
+
+</html>

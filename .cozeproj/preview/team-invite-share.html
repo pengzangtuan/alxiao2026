@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      --color-primary:              #FF4757;
+      --color-primary-container:    #FFE3E6;
+      --color-on-primary:           #ffffff;
+      --color-accent:               #F97316;
+      --color-accent-container:     #FFEBDC;
+      --color-gold:                 #FBBF24;
+      --color-gold-container:       #FFF4D6;
+      --color-background:                 #FFF9F9;
+      --color-surface-container-lowest:   #FFFFFF;
+      --color-surface:                    #FFFCFC;
+      --color-surface-container:          #FFF1F3;
+      --color-surface-container-high:     #FFE9EC;
+      --color-surface-container-highest:  #FFE0E4;
+      --color-on-surface:           #2F3542;
+      --color-on-surface-variant:   #8E8E9A;
+      --color-success:  #22C55E;
+      --color-error:    #EF4444;
+      --color-warning:  #F59E0B;
+      --color-outline:          #E7DDE0;
+      --color-outline-variant:  #F2E9EB;
+      --radius-sm:  0.625rem;
+      --radius-md:  0.875rem;
+      --radius-lg:  1.125rem;
+      --radius-xl:  1.375rem;
+      --radius-2xl: 1.75rem;
+      --radius-full: 9999px;
+      --shadow-card:   0 4px 16px rgba(255, 71, 87, 0.08);
+      --shadow-float:  0 10px 28px rgba(255, 71, 87, 0.16);
+      --shadow-dialog: 0 25px 50px rgba(47, 53, 66, 0.18);
+      --font-sans: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+    }
+  </style>
+
+  <style>
+    body {
+      min-height: max(812px, 100dvh);
+      font-family: system-ui, -apple-system, "PingFang SC", sans-serif;
+    }
+    .header-blur { backdrop-filter: saturate(180%) blur(14px); background: rgba(255, 255, 255, 0.82); }
+    .invite-hero {
+      background:
+        radial-gradient(110% 90% at 15% 0%, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0) 60%),
+        linear-gradient(140deg, #FF4757 0%, #FF6B4A 58%, #F97316 100%);
+    }
+    .glow-orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(30px);
+      opacity: 0.5;
+      animation: orbFloat 5s ease-in-out infinite;
+    }
+    @keyframes orbFloat {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-12px) scale(1.08); }
+    }
+    .bounce-soft { animation: bounceSoft 1.9s ease-in-out infinite; }
+    @keyframes bounceSoft {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-7px); }
+    }
+    .code-box {
+      background-image: repeating-linear-gradient(135deg, rgba(255,71,87,0.07) 0 8px, transparent 8px 18px);
+      border: 1.5px dashed rgba(255, 71, 87, 0.4);
+    }
+    /* 微信品牌绿（图标底色，Tailwind 主题外的一次性色值） */
+    .wechat-green { background-color: #07C160; }
+  </style>
+
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23FFF1F3"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%238E8E9A" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans">
+
+  <header class="sticky top-0 z-40 header-blur border-b border-outline-variant">
+    <div class="flex items-center justify-between px-4 h-12">
+      <button id="btn-back" class="w-8 h-8 -ml-1 inline-flex items-center justify-center rounded-full active:bg-surface-container transition-colors" aria-label="返回">
+        <i data-lucide="chevron-left" class="w-5 h-5 text-on-surface"></i>
+      </button>
+      <h1 class="text-base font-bold text-on-surface">喊人来组队</h1>
+      <div class="w-8 h-8"></div>
+    </div>
+  </header>
+
+  <main class="pb-28">
+    <!-- @main-content:start -->
+
+    <!-- ===== 邀请主视觉 ===== -->
+    <section class="px-4 pt-3">
+      <div class="invite-hero rounded-2xl p-5 shadow-float text-white relative overflow-hidden">
+        <div class="glow-orb w-28 h-28 bg-white/30" style="right:-20px; top:-16px;"></div>
+        <div class="glow-orb w-20 h-20 bg-gold/50" style="left:-14px; bottom:-10px; animation-delay:1.2s;"></div>
+
+        <div class="relative flex items-center gap-3">
+          <div class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center bounce-soft shrink-0">
+            <span class="text-3xl">🎁</span>
+          </div>
+          <div class="min-w-0">
+            <p class="text-[11px] opacity-90">蜜雪冰城 · 招牌柠檬水</p>
+            <p class="text-lg font-extrabold leading-snug mt-0.5">还差 1 人开盒，就等你啦！</p>
+          </div>
+        </div>
+
+        <div class="relative mt-4 flex items-center gap-2">
+          <div class="flex items-center gap-1.5">
+            <div class="w-8 h-8 rounded-full bg-white/95 flex items-center justify-center text-xs font-black text-primary ring-2 ring-white/60">我</div>
+            <div class="w-8 h-8 rounded-full bg-white/95 flex items-center justify-center text-xs font-black text-accent ring-2 ring-white/60">阿</div>
+            <div class="w-8 h-8 rounded-full border-2 border-dashed border-white/70 flex items-center justify-center">
+              <i data-lucide="plus" class="w-3.5 h-3.5 text-white/90"></i>
+            </div>
+          </div>
+          <p class="text-[11.5px] opacity-90">点开链接就能直接进队，不用抢名额</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 转发引导 ===== -->
+    <section class="px-4 mt-5">
+      <h2 class="text-[13px] font-bold text-on-surface flex items-center gap-1.5 mb-2.5">
+        <i data-lucide="share-2" class="w-4 h-4 text-primary"></i>甩给谁？随手一转发就行
+      </h2>
+
+      <div class="bg-surface rounded-2xl shadow-card p-4">
+        <div class="grid grid-cols-4 gap-2">
+          <button id="btn-share-wechat" class="flex flex-col items-center gap-1.5 py-2 rounded-xl active:bg-surface-container transition-colors">
+            <div class="wechat-green w-11 h-11 rounded-full flex items-center justify-center">
+              <i data-lucide="message-circle" class="w-5 h-5 text-white"></i>
+            </div>
+            <span class="text-[11px] text-on-surface-variant">微信好友</span>
+          </button>
+          <button id="btn-share-group" class="flex flex-col items-center gap-1.5 py-2 rounded-xl active:bg-surface-container transition-colors">
+            <div class="w-11 h-11 rounded-full bg-primary flex items-center justify-center">
+              <i data-lucide="users" class="w-5 h-5 text-white"></i>
+            </div>
+            <span class="text-[11px] text-on-surface-variant">喊进群</span>
+          </button>
+          <button id="btn-share-moments" class="flex flex-col items-center gap-1.5 py-2 rounded-xl active:bg-surface-container transition-colors">
+            <div class="w-11 h-11 rounded-full bg-accent flex items-center justify-center">
+              <i data-lucide="camera" class="w-5 h-5 text-white"></i>
+            </div>
+            <span class="text-[11px] text-on-surface-variant">发个圈</span>
+          </button>
+          <button id="btn-share-copy" class="flex flex-col items-center gap-1.5 py-2 rounded-xl active:bg-surface-container transition-colors">
+            <div class="w-11 h-11 rounded-full bg-surface-container-high flex items-center justify-center">
+              <i data-lucide="link" class="w-5 h-5 text-on-surface-variant"></i>
+            </div>
+            <span class="text-[11px] text-on-surface-variant">复制链接</span>
+          </button>
+        </div>
+
+        <div class="mt-4 rounded-xl code-box px-4 py-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] text-on-surface-variant">你的专属邀请码</span>
+            <button id="btn-copy-code" class="text-[11px] font-bold text-primary inline-flex items-center gap-1 active:opacity-70">
+              <i data-lucide="copy" class="w-3 h-3"></i>复制
+            </button>
+          </div>
+          <p id="invite-code" class="text-2xl font-black text-primary tracking-[0.35em] mt-1.5">TM8K2Q</p>
+          <p class="text-[10.5px] text-on-surface-variant mt-1.5">好友扫这个码，或者点你的分享链接，都能直接进队</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 转发文案预览 ===== -->
+    <section class="px-4 mt-5">
+      <h2 class="text-[13px] font-bold text-on-surface flex items-center gap-1.5 mb-2.5">
+        <i data-lucide="message-square-quote" class="w-4 h-4 text-primary"></i>转发时这句挺好用
+      </h2>
+      <div id="share-text-card" class="bg-surface rounded-2xl shadow-card p-4">
+        <div class="flex items-start gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-primary-container flex items-center justify-center shrink-0">
+            <i data-lucide="quote" class="w-4 h-4 text-primary"></i>
+          </div>
+          <p id="share-text" class="text-[13px] text-on-surface leading-relaxed flex-1">
+            我发现一个超划算的盲盒局，已经凑到 2 人啦，就差你一个！点开就能进队，一起开盒碰碰手气 🎁
+          </p>
+        </div>
+        <button id="btn-copy-text" class="mt-3 w-full py-2.5 rounded-xl bg-surface-container text-on-surface text-[12.5px] font-bold active:scale-[0.98] transition-transform">
+          复制这段话
+        </button>
+      </div>
+    </section>
+
+    <!-- ===== 规则提示 ===== -->
+    <section class="px-4 mt-5">
+      <div class="bg-surface rounded-2xl shadow-card p-4 space-y-3">
+        <h3 class="text-[13px] font-bold text-on-surface flex items-center gap-1.5">
+          <i data-lucide="info" class="w-4 h-4 text-primary"></i>转发前先看两眼
+        </h3>
+        <div class="flex gap-2.5">
+          <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-success shrink-0 mt-1"></i>
+          <p class="text-[12px] text-on-surface-variant leading-relaxed">好友点开链接就直接进队，不需要自己下单</p>
+        </div>
+        <div class="flex gap-2.5">
+          <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-success shrink-0 mt-1"></i>
+          <p class="text-[12px] text-on-surface-variant leading-relaxed">队伍满员就自动开盒，速度要快</p>
+        </div>
+        <div class="flex gap-2.5">
+          <i data-lucide="alert-circle" class="w-3.5 h-3.5 text-warning shrink-0 mt-1"></i>
+          <p class="text-[12px] text-on-surface-variant leading-relaxed">队伍一旦解散，队里所有人的奖品都会一起失效</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- @main-content:end -->
+  </main>
+
+  <!-- ===== 底部主操作 ===== -->
+  <div class="fixed bottom-0 left-0 right-0 z-40 border-t border-outline-variant px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]"
+       style="background: rgba(255,255,255,0.94); backdrop-filter: blur(14px);">
+    <button id="btn-share-main" class="w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-xl bg-primary text-on-primary text-base font-bold shadow-float active:scale-[0.98] transition-transform">
+      <i data-lucide="send" class="w-5 h-5"></i>转发给好友
+    </button>
+    <button id="btn-back-team" class="w-full mt-2 py-2.5 rounded-xl text-on-surface-variant text-[13px] font-semibold active:opacity-70">
+      回我的队伍看看
+    </button>
+  </div>
+
+  <script>
+    function navPush(route) {
+      console.log(`[原型演示] PUSH 到: ${route}`);
+      window.location.href = route;
+    }
+    function navReplace(route) {
+      console.log(`[原型演示] REPLACE 为: ${route}`);
+      window.location.replace(route);
+    }
+    function navReset(route) {
+      console.log(`[原型演示] RESET 到: ${route}`);
+      window.location.href = route;
+    }
+    function navBack() {
+      console.log(`[原型演示] BACK 返回上一页`);
+      if (window.history.length > 1) window.history.back();
+    }
+
+    $(function () {
+      lucide.createIcons();
+
+      var params = new URLSearchParams(window.location.search);
+      var code = params.get('invite_code') || 'TM8K2Q';
+      $('#invite-code').text(code);
+
+      $('#btn-back').on('click', function () { navBack(); });
+
+      $('#btn-back-team').on('click', function () {
+        navPush('lottery-records.html?tab=team');
+      });
+
+      // 微信转发：小程序中使用 useShareAppMessage，路径必须带上 invite_code
+      // 分享路径示例：/pages/team-lottery/index?merchant_id=xxx&package_id=xxx&invite_code=TM8K2Q
+      $('#btn-share-main, #btn-share-wechat, #btn-share-group, #btn-share-moments').on('click', function () {
+        console.log('[原型演示] 触发转发：小程序端应使用 openType="share" 按钮，分享路径携带 invite_code');
+        $('#btn-share-main').html('<i data-lucide="check" class="w-5 h-5"></i>已唤起转发面板').addClass('bg-success');
+        lucide.createIcons();
+        setTimeout(function () {
+          $('#btn-share-main').html('<i data-lucide="send" class="w-5 h-5"></i>转发给好友').removeClass('bg-success');
+          lucide.createIcons();
+        }, 1600);
+      });
+
+      // 复制邀请码
+      $('#btn-copy-code').on('click', function () {
+        var text = $('#invite-code').text();
+        console.log('[原型演示] 复制邀请码: ' + text);
+        $(this).html('<i data-lucide="check" class="w-3 h-3"></i>已复制').addClass('text-success');
+        lucide.createIcons();
+      });
+
+      // 复制转发文案
+      $('#btn-copy-text').on('click', function () {
+        console.log('[原型演示] 复制转发文案: ' + $('#share-text').text().trim());
+        $(this).text('已复制，去转发吧').addClass('text-success');
+      });
+    });
+  </script>
+</body>
+
+</html>
