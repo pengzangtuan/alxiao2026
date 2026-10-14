@@ -244,11 +244,9 @@ export default function LotteryRecordsPage() {
   // 组队状态判断
   const isTeamFailed = (record: LotteryRecord) =>
     record.lottery_type === 'team' && (record.leader_refunded || record.team_status === 'expired')
-  // 团长退款导致已中奖奖品作废（区别于"未中奖/未开奖"的组队失败）
+  // 团长退款导致整队奖品作废（区别"未中奖/未开奖"的组队失败）：不论奖品类型，全部不可核销
   const isVoidedByLeader = (record: LotteryRecord) =>
-    record.lottery_type === 'team' &&
-    !!record.prize_id &&
-    (record.leader_refunded || record.refund_status === 'voided')
+    record.lottery_type === 'team' && (record.leader_refunded || record.refund_status === 'voided')
   // 组队未开奖（组队中/已成团待开奖）：显示"未开奖"而非"未中奖"
   const isTeamPendingDraw = (record: LotteryRecord) =>
     record.lottery_type === 'team' && (record.team_status === 'active' || record.team_status === 'full')
@@ -256,9 +254,12 @@ export default function LotteryRecordsPage() {
   const isTeamDrawed = (record: LotteryRecord) =>
     record.lottery_type === 'team' && (record.team_status === 'drawed' || !!record.prize_id)
 
-  // 团员抽中霸王餐保留核销履约；团长/普通抽奖霸王餐已直接退款，不展示核销码
+  // 团长/普通抽奖霸王餐已直接返现，不展示核销码；团长退款后整队奖品同样不展示
   const hidesPrizeRedemption = (record?: LotteryRecord | null) =>
-    !!record && record.prize_type === 'free_meal' && !(record.lottery_type === 'team' && record.team_role === 'member')
+    !!record &&
+    (record.lottery_type === 'team' && (record.leader_refunded || record.refund_status === 'voided')
+      ? true
+      : record.prize_type === 'free_meal' && !(record.lottery_type === 'team' && record.team_role === 'member'))
 
   const getRecordBadge = (record: LotteryRecord) => {
     if (isVoidedByLeader(record)) {

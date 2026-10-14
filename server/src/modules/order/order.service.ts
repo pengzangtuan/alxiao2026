@@ -876,6 +876,7 @@ export class OrderService {
     expired: boolean;
     created_at: string;
   } | null> {
+    // 先查个人抽奖记录（lottery_records）；查不到再查组队抽奖成员记录（team_lottery_members）
     const { data: record, error } = await this.client
       .from('lottery_records')
       .select('id, prize_id, prize_name, user_id, order_id, redemption_code, refund_status, created_at')
@@ -883,7 +884,7 @@ export class OrderService {
       .eq('is_winner', true)
       .maybeSingle();
     if (error) throw new Error(`查询奖品兑换码失败: ${error.message}`);
-    if (!record) return null;
+    if (!record) return this.findTeamMemberPrizeByRedemptionCode(code);
 
     const r = record as any;
 
@@ -953,6 +954,119 @@ export class OrderService {
       redeemed: r.refund_status === 'redeemed',
       expired: Date.now() > expiresAt,
       created_at: r.created_at,
+    };
+  }
+
+  /**
+   * 组队抽奖成员奖品核销码查询（team_lottery_members）
+   * 队长归属订单退款后整队奖品作废：此时无论成员行状态如何，一律返回 voided，商家不可核销。
+   */
+  private async findTeamMemberPrizeByRedemptionCode(code: string): Promise<{
+    record_id: string;
+    prize_id: string | null;
+    prize_name: string;
+    product_name: string;
+    product_value: number | null;
+    prize_type: string;
+    nick_name: string;
+    redemption_code: string;
+    refund_status: string;
+    redeemed: boolean;
+    expired: boolean;
+    created_at: string;
+  } | null> {
+    const { data: member, error } = await this.client
+      .from('team_lottery_members')
+      .select('id, group_id, prize_id, prize_name, prize_type, user_id, redemption_code, refund_status, refunded_at, drew_at, created_at, is_winner')
+      .eq('redemption_code', code)
+      .eq('is_winner', true)
+      .maybeSingle();
+    if (error) throw new Error(`查询组队奖品兑换码失败: ${error.message}`);
+    if (!member) return null;
+
+    const m = member as any;
+
+    // 队伍已因团长退款作废 → 整队奖品一律视为 voided
+    let leaderRefunded = false;
+    if (m.group_id) {
+      const { data: group } = await this.client
+        .from('team_lottery_groups')
+        .select('leader_refunded')
+        .eq('id', m.group_id)
+        .maybeSingle();
+      leaderRefunded = !!(group as any)?.leader_refunded;
+    }
+    if (leaderRefunded) {
+      return {
+        record_id: m.id,
+        prize_id: m.prize_id || null,
+        prize_name: m.prize_name || '',
+        product_name: m.prize_name || '',
+        product_value: null,
+        prize_type: m.prize_type || '',
+        nick_name: '',
+        redemption_code: m.redemption_code,
+        refund_status: 'voided',
+        redeemed: false,
+        expired: false,
+        created_at: m.created_at || m.drew_at,
+      };
+    }
+
+    let productName = m.prize_name || '';
+    let productValue: number | null = null;
+    let prizeType = m.prize_type || '';
+    let validityHours: number | null = null;
+    if (m.prize_id) {
+      const { data: prize } = await this.client
+        .from('prizes')
+        .select('prize_type, product_name, product_value, validity_hours')
+        .eq('id', m.prize_id)
+        .maybeSingle();
+      if (prize) {
+        prizeType = (prize as any).prize_type || prizeType;
+        productName = (prize as any).product_name || productName;
+        productValue = (prize as any).product_value ?? null;
+        const vh = (prize as any).validity_hours;
+        validityHours = typeof vh === 'number' && vh > 0 ? vh : null;
+      }
+    }
+
+    let nickName = '';
+    if (m.user_id) {
+      const { data: user } = await this.client
+        .from('users')
+        .select('nick_name')
+        .eq('user_id', m.user_id)
+        .maybeSingle();
+      nickName = (user as any)?.nick_name || '';
+    }
+
+    let expiryHours = validityHours;
+    if (!expiryHours) {
+      const { data: settings } = await this.client
+        .from('lottery_settings')
+        .select('redemption_expiry_hours')
+        .limit(1)
+        .maybeSingle();
+      expiryHours = (settings as any)?.redemption_expiry_hours ?? 72;
+    }
+    const createdAt = new Date(m.created_at || m.drew_at).getTime();
+    const expiresAt = createdAt + (expiryHours || 72) * 3600 * 1000;
+
+    return {
+      record_id: m.id,
+      prize_id: m.prize_id || null,
+      prize_name: m.prize_name || '',
+      product_name: productName,
+      product_value: productValue,
+      prize_type: prizeType,
+      nick_name: nickName,
+      redemption_code: m.redemption_code,
+      refund_status: m.refund_status || '',
+      redeemed: m.refund_status === 'redeemed',
+      expired: Date.now() > expiresAt,
+      created_at: m.created_at || m.drew_at,
     };
   }
 
@@ -1202,7 +1316,7 @@ export class OrderService {
       }
     }
 
-    if ((prize as any).refund_status === 'voided') throw new BadRequestException('关联订单已退款，该奖品已作废');
+    if ((prize as any).refund_status === 'voided') throw new BadRequestException('关联订单已返现/退款，该奖品已作废');
     if ((prize as any).refund_status === 'refunded' || (prize as any).refund_status === 'refund_failed') {
       throw new BadRequestException('该奖品对应订单已原路退款，无需核销');
     }
@@ -1218,10 +1332,23 @@ export class OrderService {
       })
       .eq('id', prize.record_id)
       .select()
-      .single();
+      .maybeSingle();
     if (error) throw new Error(`奖品核销失败: ${error.message}`);
 
-    return { type: 'prize', data: { ...prize, redeemed: true, redeemed_at: (updated as any).redeemed_at } };
+    // 组队奖品：记录可能位于 team_lottery_members（lottery_records 未命中时回写为空），做一次兜底更新
+    if (!updated) {
+      const { error: memberErr } = await this.client
+        .from('team_lottery_members')
+        .update({
+          refund_status: 'redeemed',
+          redeemed_at: new Date().toISOString(),
+          redeemed_by: merchantUserId || null,
+        })
+        .eq('id', prize.record_id);
+      if (memberErr) throw new Error(`奖品核销失败: ${memberErr.message}`);
+    }
+
+    return { type: 'prize', data: { ...prize, redeemed: true, redeemed_at: new Date().toISOString() } };
   }
 
   // 节假日日期映射表
@@ -1278,7 +1405,8 @@ export class OrderService {
       .eq('order_id', order.id)
       .in('refund_status', ['locked', 'pending']);
 
-    // 组队抽奖联动：团长订单退款 → 队伍自动结束并打退款标记（不再开奖、无法再进人；队员已中奖奖品由核销接口按 leader_refunded 判断作废）
+    // 组队抽奖联动：团长归属订单退款 → 队伍结束，整队已中奖奖品（含所有队员的任何奖品）全部作废。
+    // 与手动退款路径（payment.service.refund）保持同一口径，队友奖品不再可核销/查看二维码。
     try {
       const { data: groups, error: groupsError } = await this.client
         .from('team_lottery_groups')

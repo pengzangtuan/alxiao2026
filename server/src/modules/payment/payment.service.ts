@@ -720,6 +720,41 @@ export class PaymentService {
     const now = new Date().toISOString();
     const newRefundedQty = refundedQty + refundQty;
     const fullyRefunded = verifiedCount + newRefundedQty >= quantity;
+
+    // 组队抽奖：该订单为某队队长的归属订单，且本次为全额退款 →
+    // 队伍立刻结束，整队已中奖奖品（含所有队员的任何奖品）全部作废，不可核销/不可查看二维码。
+    // 放在付款/订单落库前处理：微信受理成功后才真正生效，失败会中断后续步骤。
+    let teamGroupIds: string[] = [];
+    if (fullyRefunded) {
+      const { data: leaderGroups, error: leaderGroupsError } = await this.client
+        .from('team_lottery_groups')
+        .select('id')
+        .eq('leader_order_id', order.id);
+      if (leaderGroupsError) {
+        throw new InternalServerErrorException(`查询队长队伍失败: ${leaderGroupsError.message}`);
+      }
+      teamGroupIds = (leaderGroups || []).map((g: any) => g.id);
+      if (teamGroupIds.length) {
+        // 队伍结束：不再开奖、不再进人
+        const { error: teamErr } = await this.client
+          .from('team_lottery_groups')
+          .update({ status: 'expired', leader_refunded: true, updated_at: now })
+          .in('id', teamGroupIds);
+        if (teamErr) {
+          throw new InternalServerErrorException(`更新队伍状态失败: ${teamErr.message}`);
+        }
+        // 整队奖品作废：不论中奖类型（霸王餐/优惠券/商品），不论团长还是队员
+        const { error: membersError } = await this.client
+          .from('team_lottery_members')
+          .update({ refund_status: 'voided', redemption_code: null })
+          .in('group_id', teamGroupIds)
+          .eq('is_winner', true);
+        if (membersError) {
+          throw new InternalServerErrorException(`作废队伍奖品失败: ${membersError.message}`);
+        }
+      }
+    }
+
     // payments：累计退款总额（含中奖返现），与支付渠道实际退款总额对账一致
     const totalRefundedAmount = Math.round((paymentRefunded + refundAmount) * 100) / 100;
     // orders：仅累计消费者主动退款（不含中奖返现），与过期自动退款口径一致
@@ -778,31 +813,8 @@ export class PaymentService {
       throw new InternalServerErrorException(`更新订单失败: ${orderErr.message}`);
     }
 
-    // 组队抽奖联动：团长订单全额退款 → 队伍自动结束并打退款标记（不再开奖、无法再进人；队员已中奖奖品由核销接口按 leader_refunded 判断作废）
-    if (fullyRefunded) {
-        const { data: groups, error: groupsError } = await this.client
-          .from('team_lottery_groups')
-          .select('id')
-          .eq('leader_order_id', order.id);
-        if (groupsError) throw groupsError;
-        const groupIds = (groups || []).map((group: any) => group.id);
-        if (groupIds.length) {
-          const { error: membersError } = await this.client
-            .from('team_lottery_members')
-            .update({ refund_status: 'voided', redemption_code: null })
-            .in('group_id', groupIds)
-            .eq('is_winner', true);
-          if (membersError) throw membersError;
-        }
-        const { error: teamErr } = await this.client
-          .from('team_lottery_groups')
-          .update({ status: 'expired', leader_refunded: true, updated_at: now })
-          .eq('leader_order_id', order.id)
-          .eq('leader_refunded', false);
-      if (teamErr) {
-        console.error(`[refundOrder] 组队抽奖联动失败 order=${order.id}:`, teamErr.message);
-      }
-    }
+    // 组队抽奖联动已在付款/订单落库前完成（见上方 teamGroupIds 处理）：
+    // 队长归属订单全额退款 → 队伍结束 + 整队奖品作废
 
     // 分销逆向分账：全额退款回收本单已产生的两级佣金（多处于冷静期 pending，直接作废回收）
     // 异步执行，失败不阻塞退款主流程
