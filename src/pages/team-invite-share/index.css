@@ -1,0 +1,79 @@
+/* ===== 邀请转发页 · 轻潮玩风 ===== */
+
+.page-canvas {
+  position: relative;
+  background-color: #fff9f9;
+  background-image:
+    radial-gradient(120% 50% at 8% 0%, rgba(255, 71, 87, 0.14) 0%, rgba(255, 249, 249, 0) 62%),
+    radial-gradient(90% 45% at 96% 10%, rgba(251, 191, 36, 0.2) 0%, rgba(255, 249, 249, 0) 60%);
+}
+
+.brand-head {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #ff4757 0%, #ff6b57 48%, #f97316 100%);
+  border-bottom-left-radius: 40rpx;
+  border-bottom-right-radius: 40rpx;
+  box-shadow: 0 16rpx 40rpx rgba(255, 71, 87, 0.26);
+}
+.brand-head::before,
+.brand-head::after {
+  content: '';
+  position: absolute;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+}
+.brand-head::before {
+  width: 280rpx;
+  height: 280rpx;
+  top: -120rpx;
+  right: -70rpx;
+}
+.brand-head::after {
+  width: 170rpx;
+  height: 170rpx;
+  bottom: -70rpx;
+  left: -40rpx;
+  background: rgba(251, 191, 36, 0.3);
+}
+
+.brand-title {
+  font-size: 50rpx;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: 2rpx;
+  text-shadow: 0 4rpx 14rpx rgba(168, 30, 45, 0.35);
+}
+
+.brand-subtitle {
+  font-size: 25rpx;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.94);
+  letter-spacing: 1rpx;
+}
+
+.pop-card {
+  background: #ffffff;
+  border-radius: 32rpx;
+  box-shadow: 0 12rpx 34rpx rgba(255, 71, 87, 0.12);
+  border: 2rpx solid rgba(255, 71, 87, 0.07);
+}
+
+.pop-card-soft {
+  background: linear-gradient(180deg, #fff6f7 0%, #fffdfd 100%);
+  border-radius: 28rpx;
+  border: 2rpx dashed rgba(255, 71, 87, 0.34);
+}
+
+.pop-btn {
+  background: linear-gradient(135deg, #ff4757 0%, #ff6b57 100%);
+  border-radius: 999px;
+  color: #ffffff;
+  font-weight: 900;
+  box-shadow: 0 12rpx 28rpx rgba(255, 71, 87, 0.36);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.pop-btn:active {
+  transform: translateY(3rpx) scale(0.985);
+  box-shadow: 0 5rpx 14rpx rgba(255, 71, 87, 0.3);
+}

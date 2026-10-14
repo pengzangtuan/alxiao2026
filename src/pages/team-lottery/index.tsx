@@ -3,7 +3,6 @@ import Taro, { useRouter, useShareAppMessage, useDidShow, useLoad } from '@taroj
 import { View, Text, Image } from '@tarojs/components'
 import { Network } from '@/network'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Crown, Gift, Users, Share2, Trophy, Sparkles, CircleAlert } from 'lucide-react-taro'
 import './index.css'
@@ -577,11 +576,11 @@ export default function TeamLotteryPage() {
       return (
         <>
           <Text className="block text-xs text-amber-700 mt-2 leading-5">
-            优惠券已发放到账，请前往门店下单购买团购套餐，支付时即可抵扣使用
+            优惠券已经躺进你的账户啦，去门店下单买套餐，结账时自动抵扣～
           </Text>
           <Button
             onClick={goBuyPackage}
-            className="mt-3 w-full h-11 bg-[#FF6B1A] text-white rounded-full text-sm font-bold border-0"
+            className="mt-3 w-full h-11 pop-btn-gold text-sm border-0"
           >
             去门店下单
           </Button>
@@ -594,7 +593,7 @@ export default function TeamLotteryPage() {
           <Text className="block text-xs text-amber-700 mt-1">核销码：{member.redemption_code}</Text>
         )}
         {winnerQrLoading && (
-          <Text className="block text-xs text-amber-500 mt-2">二维码加载中…</Text>
+          <Text className="block text-xs text-amber-500 mt-2">二维码马上就好…</Text>
         )}
         {winnerQrUrl && (
           <Image
@@ -609,7 +608,7 @@ export default function TeamLotteryPage() {
 
   if (loading) {
     return (
-      <View className="min-h-screen bg-gradient-to-b from-[#FF6B1A] to-[#ffb347] p-4">
+      <View className="min-h-screen page-canvas p-4">
         <Skeleton className="h-48 w-full rounded-2xl mb-4" />
         <Skeleton className="h-32 w-full rounded-2xl mb-4" />
         <Skeleton className="h-32 w-full rounded-2xl" />
@@ -620,17 +619,15 @@ export default function TeamLotteryPage() {
   // 未开启活动：非邀请链接场景才展示；邀请链接即使未启用也先看到队伍再提示
   if (!teamStatus?.enabled && !previewGroup && !inviteCode && !previewError) {
     return (
-      <View className="min-h-screen bg-gradient-to-b from-[#FF6B1A] to-[#ffb347] flex items-center justify-center p-6">
-        <Card className="w-full rounded-2xl border-0 shadow-xl">
-          <CardContent className="p-8 text-center">
-            <CircleAlert size={48} color="#FF6B1A" className="mx-auto mb-4" />
-            <Text className="block text-lg font-bold text-gray-900 mb-2">该商家暂未开启组队盲盒</Text>
-            <Text className="block text-sm text-gray-500 mb-6">去看看其他优惠活动吧</Text>
-            <Button onClick={() => Taro.navigateBack()} className="w-full bg-[#FF6B1A] text-white rounded-full">
-              返回
-            </Button>
-          </CardContent>
-        </Card>
+      <View className="min-h-screen page-canvas flex items-center justify-center p-6">
+        <View className="pop-card w-full p-8 text-center">
+          <CircleAlert size={48} color="#FF4757" className="mx-auto mb-4" />
+          <Text className="block text-lg font-black text-[#2b1417] mb-2">这家店还没开组队盲盒哦</Text>
+          <Text className="block text-sm text-[#8a6a6e] mb-6">换个活动逛逛，说不定有惊喜</Text>
+          <Button onClick={() => Taro.navigateBack()} className="w-full pop-btn h-12 border-0">
+            返回上一页
+          </Button>
+        </View>
       </View>
     )
   }
@@ -639,102 +636,91 @@ export default function TeamLotteryPage() {
   const showInviteInvalid = inviteCode && !!previewError && !previewGroup && !group
 
   return (
-    <View className="min-h-screen bg-gradient-to-b from-[#FF6B1A] via-[#ff8a29] to-[#ffe8c8] p-4 pb-24">
+    <View className="min-h-screen page-canvas pb-24">
       {/* 未登录提示：仅在非邀请预览场景才弹遮罩；邀请预览的登录按钮在卡片内 */}
       {!userId && !isPreviewMode && (
         <View className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 px-6">
-          <View className="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl">
-            <Text className="block text-center text-lg font-extrabold text-gray-900 mb-2">未登录账号</Text>
-            <Text className="block text-center text-sm text-gray-500 mb-5 leading-6">
-              {loginTip || '请先登录后再参与组队盲盒抽大奖'}
+          <View className="pop-card w-full max-w-sm p-6">
+            <Text className="block text-center text-lg font-black text-[#2b1417] mb-2">先登录一下呗</Text>
+            <Text className="block text-center text-sm text-[#8a6a6e] mb-5 leading-6">
+              {loginTip || '登录后就能开团、入队、抽盲盒啦'}
             </Text>
-            <Button onClick={goLogin} className="w-full clay-btn text-white font-bold h-12 rounded-full">
-              立即登录
+            <Button onClick={goLogin} className="w-full pop-btn h-12 border-0">
+              微信一键登录
             </Button>
             <View onClick={() => { setLoginTip(''); Taro.navigateBack({ delta: 1, fail() {} }) }} className="mt-3 text-center">
-              <Text className="text-sm text-gray-400">返回</Text>
+              <Text className="text-sm text-[#b09a9d]">再想想</Text>
             </View>
           </View>
         </View>
       )}
 
-      {/* 顶部活动区 */}
-      <View className="pt-6 pb-4 text-center">
-        <View className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-white bg-opacity-25 mb-3 overflow-hidden">
-          {teamStatus?.logo_image_url ? (
-            <Image src={teamStatus?.logo_image_url} className="w-full h-full" mode="aspectFill" />
+      {/* 顶部品牌头图 */}
+      <View className="brand-head px-6 pt-8 pb-7">
+        <View className="flex flex-col items-center">
+          <View className="w-16 h-16 rounded-full bg-white bg-opacity-25 mb-3 overflow-hidden flex items-center justify-center">
+            {teamStatus?.logo_image_url ? (
+              <Image src={teamStatus?.logo_image_url} className="w-full h-full" mode="aspectFill" />
+            ) : (
+              <Gift size={34} color="#ffffff" />
+            )}
+          </View>
+          <Text className="brand-title block text-center">
+            {isPreviewMode ? '有人喊你来拼团' : '组队抽盲盒'}
+          </Text>
+          {showInviteInvalid ? (
+            <Text className="brand-subtitle block mt-2 text-center">这个邀请好像过期了，换一个试试？</Text>
           ) : (
-            <Gift size={36} color="#ffffff" />
+            <Text className="brand-subtitle block mt-2 text-center">
+              {isPreviewMode
+                ? `${displayGroup?.members.length || 1} 位小伙伴已经在队里，就等你啦`
+                : `凑满 ${displayGroup?.team_size || teamStatus?.team_size || 2} 人就开盒 · 团长有专属好礼 · 人人有份`}
+            </Text>
           )}
         </View>
-        <Text className="clay-title block text-3xl mb-2">{isPreviewMode ? '好友组队邀请' : '组队抽盲盒'}</Text>
-        {showInviteInvalid && (
-          <Text className="block text-white text-sm font-semibold">邀请链接无效或队伍已结束</Text>
-        )}
-        {!showInviteInvalid && (
-          <Text className="block text-white text-opacity-95 text-sm font-semibold">
-            {isPreviewMode
-              ? `${displayGroup?.members.length || 1} 位好友已在队中，点击加入即可成团`
-              : `满 ${displayGroup?.team_size || teamStatus?.team_size || 2} 人成团 · 队长皇冠加成 · 人人可抽`}
-          </Text>
-        )}
       </View>
 
+      <View className="px-4 -mt-4">
       {/* 队伍卡片 */}
       {displayGroup && (() => {
         const g = displayGroup
         const previewFailed = isPreviewMode && g.status !== 'active'
+        const voided = !!g.leader_refunded
         return (
-        <Card className="clay-card border-0 mb-4 overflow-hidden">
-          <CardContent className="p-5">
-            <View className="flex items-center justify-between mb-4">
+        <View className={`${voided ? 'pop-card-void' : 'pop-card'} mb-4 overflow-hidden`}>
+          <View className="p-5">
+            <View className="flex items-center justify-between mb-5">
               <View className="flex items-center gap-2">
-                <Users size={20} color="#c8410e" />
-                <Text className="block text-base font-extrabold text-[#5b2a0c]">
-                  {isPreviewMode ? '好友邀请你加入队伍' : '我的队伍'}
+                <Users size={20} color={voided ? '#71717a' : '#FF4757'} />
+                <Text className="pop-section-title">
+                  {isPreviewMode ? '有人喊你来拼团' : '我的拼团队伍'}
                 </Text>
               </View>
               <View
-                className={`px-3 py-1 rounded-full ${
-                  previewFailed
-                    ? 'bg-gray-200'
+                className={`pop-chip ${
+                  previewFailed || teamFailed
+                    ? 'bg-zinc-200 text-zinc-600'
                     : isPreviewMode
-                    ? 'bg-blue-100'
-                    : teamFailed
-                    ? 'bg-gray-200'
+                    ? 'bg-sky-100 text-sky-700'
                     : g.status === 'drawed'
-                    ? 'bg-green-100'
+                    ? 'bg-emerald-100 text-emerald-700'
                     : g.status === 'full'
-                    ? 'bg-amber-100'
-                    : 'bg-orange-100'
+                    ? 'bg-amber-100 text-amber-700'
+                    : 'bg-rose-100 text-rose-600'
                 }`}
               >
-                <Text
-                  className={`block text-xs font-bold ${
-                    previewFailed
-                      ? 'text-gray-600'
-                      : isPreviewMode
-                      ? 'text-blue-700'
-                      : teamFailed
-                      ? 'text-gray-600'
-                      : g.status === 'drawed'
-                      ? 'text-green-700'
-                      : g.status === 'full'
-                      ? 'text-amber-700'
-                      : 'text-orange-700'
-                  }`}
-                >
+                <Text className="text-xs font-extrabold">
                   {previewFailed
-                    ? '活动已结束'
+                    ? '活动结束'
                     : isPreviewMode
-                    ? '等待加入'
+                    ? '等你加入'
                     : teamFailed
-                    ? '活动已结束'
+                    ? '活动结束'
                     : g.status === 'active'
-                    ? '组队中'
+                    ? '正在拉人'
                     : g.status === 'full'
-                    ? '已满员，快去抽盲盒'
-                    : '已开奖'}
+                    ? '人齐啦，开盒！'
+                    : '已开盒'}
                 </Text>
               </View>
             </View>
@@ -743,32 +729,34 @@ export default function TeamLotteryPage() {
             <View className="flex flex-row items-start justify-center gap-3 mb-5 flex-wrap">
               {Array.from({ length: Math.max(g.team_size || 0, g.members.length, 2) }).map((_, idx) => {
                 const member = g.members[idx]
-                const displayName = member?.nick_name ? (member.nick_name.length > 5 ? member.nick_name.slice(0, 5) + '…' : member.nick_name) : (member ? '微信用户' : '等待加入')
+                const displayName = member?.nick_name ? (member.nick_name.length > 5 ? member.nick_name.slice(0, 5) + '…' : member.nick_name) : (member ? '微信用户' : '虚位以待')
                 const initial = displayName.slice(0, 1)
                 const isLeader = member?.role === 'leader' || member?.is_leader
                 const isMe = member?.user_id === userId
                 return (
                   <View key={idx} className="flex flex-col items-center w-16">
                     <View className="relative w-14 h-14">
-                      <View className="w-14 h-14 rounded-full bg-gradient-to-br from-orange-100 to-amber-100 border-[3px] border-white shadow-md overflow-hidden flex items-center justify-center">
+                      <View className={`w-14 h-14 rounded-full overflow-hidden flex items-center justify-center ${member ? 'seat-filled' : 'seat-empty seat-empty-pulse'}`}>
                         {member?.avatar_url ? (
                           <Image src={member.avatar_url} className="w-full h-full" mode="aspectFill" />
                         ) : (
-                          <Text className="block text-lg font-bold text-[#c8410e]">{member ? initial : '?'}</Text>
+                          <Text className={`block text-lg font-black ${member ? 'text-[#FF4757]' : 'text-[#ff9aa5]'}`}>
+                            {member ? initial : '＋'}
+                          </Text>
                         )}
                       </View>
                       {isLeader && (
-                        <View className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-gradient-to-br from-yellow-300 to-amber-500 flex items-center justify-center shadow-md border-2 border-white">
+                        <View className="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-gradient-to-br from-[#FBBF24] to-[#F97316] flex items-center justify-center shadow-md border-2 border-white">
                           <Crown size={12} color="#ffffff" />
                         </View>
                       )}
                       {member?.is_winner && member.drew_at && (
-                        <View className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-2 py-[1px] rounded-full bg-red-500">
-                          <Text className="block text-[10px] text-white font-bold">中奖</Text>
+                        <View className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-2 py-[1px] rounded-full bg-[#FF4757]">
+                          <Text className="block text-[10px] text-white font-black">中啦</Text>
                         </View>
                       )}
                     </View>
-                    <Text className={`block mt-1 text-xs font-semibold truncate max-w-full ${isMe ? 'text-[#c8410e]' : 'text-[#5b2a0c]'}`}>
+                    <Text className={`block mt-1 text-xs font-bold truncate max-w-full ${isMe ? 'text-[#FF4757]' : member ? 'text-[#5b3a3d]' : 'text-[#c4aeb1]'}`}>
                       {displayName}{isMe ? '(我)' : ''}
                     </Text>
                   </View>
@@ -778,24 +766,24 @@ export default function TeamLotteryPage() {
 
             {/* 预览模式：未加入队伍 */}
             {isPreviewMode && !previewFailed && (
-              <View className="bg-blue-50 rounded-2xl p-4 mb-4">
-                <Text className="block text-sm text-blue-700 text-center font-semibold mb-3">
-                  队伍还差 {Math.max(0, (g.team_size || g.members.length + 1) - g.members.length)} 人成团，加入即可一起抽盲盒
+              <View className="pop-card-soft p-4 mb-4">
+                <Text className="block text-sm text-[#c02a3c] text-center font-bold mb-3 leading-6">
+                  还差 {Math.max(0, (g.team_size || g.members.length + 1) - g.members.length)} 位小伙伴，凑齐就能一起开盒
                 </Text>
                 {!userId ? (
                   <Button
                     onClick={goLogin}
-                    className="w-full clay-btn h-12 text-base font-extrabold text-white rounded-full"
+                    className="w-full pop-btn h-12 text-base border-0"
                   >
-                    登录账号并加入
+                    登录后加入
                   </Button>
                 ) : (
                   <Button
                     onClick={handleJoinInvite}
                     disabled={joining}
-                    className="w-full clay-btn h-12 text-base font-extrabold text-white rounded-full"
+                    className="w-full pop-btn h-12 text-base border-0"
                   >
-                    {joining ? '加入中...' : '🎁 加入队伍'}
+                    {joining ? '正在挤进队伍…' : '🎁 加入这个队'}
                   </Button>
                 )}
               </View>
@@ -803,12 +791,12 @@ export default function TeamLotteryPage() {
 
             {/* 组队失败提示 */}
             {(teamFailed || previewFailed) && (
-              <View className="bg-gray-100 rounded-2xl p-4 mb-4 text-center">
-                <Text className="block text-sm text-gray-500 font-semibold">
+              <View className="bg-zinc-100 rounded-2xl p-4 mb-4 text-center">
+                <Text className="block text-sm text-zinc-500 font-bold leading-6">
                   {previewFailed
-                    ? (g.status === 'expired' ? '本次活动已结束，感谢参与' : g.leader_refunded ? '团长已退款，本次活动已结束' : '本次活动已结束，感谢参与')
+                    ? (g.status === 'expired' ? '这轮活动已经结束啦，下次早点来～' : g.leader_refunded ? '队长已经返现，这轮奖品都失效啦' : '这轮活动已经结束啦，下次早点来～')
                     : teamFailed
-                    ? (g.leader_refunded ? '团长已退款，本次活动已结束' : '本次活动已结束，期待下次与你组队')
+                    ? (g.leader_refunded ? '队长已经返现，这轮奖品都失效啦' : '这轮没能凑齐人，下次一定行')
                     : ''}
                 </Text>
               </View>
@@ -816,10 +804,10 @@ export default function TeamLotteryPage() {
 
             {/* 团长奖品提示 */}
             {g.leader_prize_name && !teamFailed && !previewFailed && (
-              <View className="flex items-center gap-2 bg-amber-50 rounded-xl p-3 mb-4">
-                <Trophy size={18} color="#d97706" />
-                <Text className="block text-sm text-amber-700">
-                  团长专属：<Text className="font-bold">{g.leader_prize_name}</Text>
+              <View className="flex items-center gap-2 bg-amber-50 rounded-2xl p-3 mb-4">
+                <Trophy size={18} color="#F97316" />
+                <Text className="block text-sm text-amber-700 font-bold">
+                  队长专属：<Text className="font-black">{g.leader_prize_name}</Text>
                 </Text>
               </View>
             )}
@@ -830,39 +818,39 @@ export default function TeamLotteryPage() {
                 {canDraw ? (
                   <Button
                     onClick={onStartDraw}
-                    className="clay-btn w-full h-14 text-lg font-extrabold text-white rounded-full clay-btn-waiting"
+                    className="pop-btn pop-btn-breathe w-full h-14 text-lg border-0"
                   >
-                    🎁 立即开盲盒
+                    🎁 开我的盲盒
                   </Button>
                 ) : leaderPrizeReady ? (
-                  <View className="bg-gradient-to-r from-amber-100 to-yellow-100 rounded-2xl p-4">
-                    <Text className="block text-sm font-bold text-[#c8410e]">
-                      👑 成团成功，团长奖已发放
+                  <View className="pop-card-soft p-4">
+                    <Text className="block text-sm font-black text-[#2b1417]">
+                      👑 队伍凑齐啦，队长奖已到账
                     </Text>
                     {me?.prize_name ? (
                       <>
-                        <Text className="block text-sm text-[#c8410e] mt-1">
-                          获得：{me.prize_name}
+                        <Text className="block text-sm text-[#c02a3c] mt-1">
+                          你拿到：{me.prize_name}
                         </Text>
                         {renderPrizeContent(me)}
                       </>
                     ) : (
-                      <Text className="block text-xs text-amber-700 mt-1">奖品已自动到账，请到「抽奖记录」查看</Text>
+                      <Text className="block text-xs text-amber-700 mt-1">奖品已自动到账，「抽奖记录」里可以看</Text>
                     )}
                   </View>
                 ) : alreadyDrewPrize ? (
-                  <View className="bg-gradient-to-r from-amber-100 to-orange-100 rounded-2xl p-4">
-                    <Text className="block text-sm font-bold text-[#c8410e]">
+                  <View className="pop-card-soft p-4">
+                    <Text className="block text-sm font-black text-[#2b1417]">
                       {alreadyDrewPrize.is_winner
-                        ? `🎉 恭喜抽中：${alreadyDrewPrize.prize_name || '奖品'}`
-                        : '谢谢参与～'}
+                        ? `🎉 手气不错，抽中：${alreadyDrewPrize.prize_name || '奖品'}`
+                        : '这次是谢谢参与，下次一定中🫥'}
                     </Text>
                     {alreadyDrewPrize.is_winner && renderPrizeContent(alreadyDrewPrize)}
                   </View>
                 ) : g.status === 'active' ? (
-                  <View className="bg-orange-50 rounded-full py-3 px-4">
-                    <Text className="block text-sm font-semibold text-orange-700 text-center">
-                      还差 {Math.max(0, (g.team_size || teamStatus?.team_size || 2) - g.members.length)} 人成团，分享给好友一起来抽
+                  <View className="bg-rose-50 rounded-full py-3 px-4">
+                    <Text className="block text-sm font-bold text-[#c02a3c] text-center">
+                      还差 {Math.max(0, (g.team_size || teamStatus?.team_size || 2) - g.members.length)} 位小伙伴，喊人来一起开盒
                     </Text>
                   </View>
                 ) : null}
@@ -876,7 +864,7 @@ export default function TeamLotteryPage() {
                   onClick={() => {
                     const share = shareDataRef.current
                     if (!share.inviteCode) {
-                      showToast('队伍邀请码加载中，请稍后再试')
+                      showToast('邀请码还在路上，稍等一下下')
                       return
                     }
                     const params = [`merchant_id=${share.merchantId}`]
@@ -884,17 +872,17 @@ export default function TeamLotteryPage() {
                     params.push(`invite_code=${share.inviteCode}`)
                     Taro.navigateTo({ url: `/pages/team-invite-share/index?${params.join('&')}` })
                   }}
-                  className="w-full bg-[#FF6B1A] text-white rounded-full h-12 text-base font-extrabold border-0"
+                  className="w-full pop-btn-ghost h-12 border-0"
                 >
                   <View className="flex flex-row items-center justify-center gap-2">
-                    <Share2 size={18} color="#ffffff" />
-                    <Text className="block text-white font-bold">邀请好友组队</Text>
+                    <Share2 size={18} color="#FF4757" />
+                    <Text className="block text-[#FF4757] font-black">喊人来组队</Text>
                   </View>
                 </Button>
               </View>
             )}
-          </CardContent>
-        </Card>
+          </View>
+        </View>
         )
       })()}
 
@@ -902,28 +890,28 @@ export default function TeamLotteryPage() {
       {(!isPreviewMode && (!group || teamFailed || group.status === 'drawed')) ||
       (isPreviewMode && !!previewGroup && previewGroup.status !== 'active') ? (
         <>
-          <Card className="clay-card border-0 mb-4">
-            <CardContent className="p-5">
+          <View className="pop-card mb-4">
+            <View className="p-5">
               <View className="flex items-center gap-3 mb-3">
-                <Sparkles size={22} color="#c8410e" />
-                <Text className="block text-base font-extrabold text-[#5b2a0c]">开团当队长</Text>
+                <Sparkles size={22} color="#FF4757" />
+                <Text className="pop-section-title">当队长，开个新局</Text>
               </View>
               {orders.length > 0 ? (
                 <>
-                  <Text className="block text-sm text-[#7a4a22] mb-4">
-                    你有 {orders.length} 笔可用订单，开团邀请好友满员即可抽盲盒，队长必中团长奖
+                  <Text className="block text-sm text-[#8a6a6e] mb-4 leading-6">
+                    你有 {orders.length} 笔可用订单，开团喊上好友，凑齐就开盒，队长还有专属好礼
                   </Text>
                   <Button
                     onClick={createGroup}
                     disabled={creating || !userId}
-                    className="clay-btn w-full h-12 text-base font-extrabold text-white rounded-full"
+                    className="pop-btn w-full h-12 text-base border-0"
                   >
-                    {creating ? '创建中...' : userId ? '立即开团' : '登录后开团'}
+                    {creating ? '正在开团…' : userId ? '立即开团' : '登录后开团'}
                   </Button>
                 </>
               ) : (
                 <>
-                  <Text className="block text-sm text-[#7a4a22] mb-4">购买本店套餐支付成功后即可开团</Text>
+                  <Text className="block text-sm text-[#8a6a6e] mb-4 leading-6">在店里买个套餐，付款成功就能开团啦</Text>
                   <Button
                     onClick={() => {
                       if (packageId) {
@@ -932,43 +920,43 @@ export default function TeamLotteryPage() {
                         Taro.navigateBack()
                       }
                     }}
-                    className="w-full bg-[#FF6B1A] text-white rounded-full h-12 text-base font-extrabold"
+                    className="pop-btn w-full h-12 text-base border-0"
                   >
-                    去购买套餐
+                    去挑个套餐
                   </Button>
                 </>
               )}
-            </CardContent>
-          </Card>
+            </View>
+          </View>
         </>
       ) : null}
 
       {/* 奖品展示 */}
       {teamStatus && (teamStatus?.leader_prize || (teamStatus?.member_prizes && teamStatus?.member_prizes.length > 0)) && (
-        <Card className="clay-card border-0 mt-4 mb-4">
-          <CardContent className="p-5">
+        <View className="pop-card mt-4 mb-4">
+          <View className="p-5">
             <View className="flex items-center gap-2 mb-4">
-              <Gift size={20} color="#c8410e" />
-              <Text className="block text-base font-extrabold text-[#5b2a0c]">盲盒奖池</Text>
+              <Gift size={20} color="#FF4757" />
+              <Text className="pop-section-title">盒子里都有啥</Text>
             </View>
             {teamStatus?.leader_prize && (
               <View className="mb-4">
                 <View className="flex items-center gap-2 mb-2">
-                  <Trophy size={16} color="#d97706" />
-                  <Text className="block text-sm font-bold text-[#5b2a0c]">团长皇冠奖</Text>
+                  <Trophy size={16} color="#F97316" />
+                  <Text className="block text-sm font-black text-[#2b1417]">队长专属好礼</Text>
                 </View>
-                <View className="bg-gradient-to-r from-amber-100 to-orange-100 rounded-2xl p-3 flex items-center gap-3">
-                  <View className="w-16 h-16 rounded-xl bg-white overflow-hidden shrink-0 flex items-center justify-center shadow-sm">
+                <View className="pop-card-soft p-3 flex items-center gap-3">
+                  <View className="w-16 h-16 rounded-2xl bg-white overflow-hidden shrink-0 flex items-center justify-center shadow-sm">
                     {teamStatus?.leader_prize.image_url ? (
                       <Image src={teamStatus?.leader_prize.image_url} className="w-full h-full" mode="aspectFill" />
                     ) : (
-                      <Trophy size={28} color="#d97706" />
+                      <Trophy size={28} color="#F97316" />
                     )}
                   </View>
                   <View className="flex-1 min-w-0">
-                    <Text className="block text-sm font-extrabold text-[#5b2a0c] mb-1">{teamStatus?.leader_prize.name}</Text>
-                    <View className="inline-block px-2 py-[2px] bg-amber-500 rounded-full">
-                      <Text className="block text-[10px] text-white font-bold">👑 团长必中</Text>
+                    <Text className="block text-sm font-black text-[#2b1417] mb-1">{teamStatus?.leader_prize.name}</Text>
+                    <View className="pop-chip bg-amber-100 text-amber-700">
+                      <Text className="text-[10px] font-black">👑 队长必得</Text>
                     </View>
                   </View>
                 </View>
@@ -977,66 +965,66 @@ export default function TeamLotteryPage() {
             {teamStatus?.member_prizes && teamStatus?.member_prizes.length > 0 && (
               <View>
                 <View className="flex items-center gap-2 mb-3">
-                  <Users size={16} color="#c8410e" />
-                  <Text className="block text-sm font-bold text-[#5b2a0c]">人人有奖池</Text>
+                  <Users size={16} color="#FF4757" />
+                  <Text className="block text-sm font-black text-[#2b1417]">人人都有机会</Text>
                 </View>
                 <View className="grid grid-cols-3 gap-3">
                   {teamStatus?.member_prizes.map((p) => (
-                    <View key={p.id} className="bg-orange-50 rounded-2xl p-3 text-center">
-                      <View className="w-14 h-14 rounded-xl bg-white overflow-hidden mx-auto mb-2 flex items-center justify-center shadow-sm">
-                        {p.image_url ? <Image src={p.image_url} className="w-full h-full" mode="aspectFill" /> : <Gift size={22} color="#c8410e" />}
+                    <View key={p.id} className="bg-rose-50 rounded-2xl p-3 text-center">
+                      <View className="w-14 h-14 rounded-2xl bg-white overflow-hidden mx-auto mb-2 flex items-center justify-center shadow-sm">
+                        {p.image_url ? <Image src={p.image_url} className="w-full h-full" mode="aspectFill" /> : <Gift size={22} color="#FF4757" />}
                       </View>
-                      <Text className="block text-xs text-[#5b2a0c] font-bold truncate mb-1">{p.name}</Text>
-                      <Text className="block text-xs text-[#c8410e] font-bold">{p.probability}%</Text>
+                      <Text className="block text-xs text-[#2b1417] font-bold truncate mb-1">{p.name}</Text>
+                      <Text className="block text-xs text-[#FF4757] font-black">{p.probability}%</Text>
                     </View>
                   ))}
                 </View>
               </View>
             )}
-          </CardContent>
-        </Card>
+          </View>
+        </View>
       )}
 
       {/* 推荐套餐 */}
       {teamStatus?.package && (
-        <Card className="clay-card border-0 mt-4 mb-4">
-          <CardContent className="p-5">
+        <View className="pop-card mt-4 mb-4">
+          <View className="p-5">
             <View className="flex items-center gap-2 mb-4">
-              <Sparkles size={18} color="#c8410e" />
-              <Text className="text-base font-extrabold text-[#5b2a0c]">推荐团购套餐</Text>
+              <Sparkles size={18} color="#FF4757" />
+              <Text className="pop-section-title">顺手看看这个套餐</Text>
             </View>
             <View className="flex items-start gap-3">
-              <View className="w-20 h-20 rounded-2xl bg-orange-50 overflow-hidden shrink-0 flex items-center justify-center">
+              <View className="w-20 h-20 rounded-2xl bg-rose-50 overflow-hidden shrink-0 flex items-center justify-center">
                 {teamStatus?.package.cover_image ? (
                   <Image src={teamStatus?.package.cover_image} className="w-full h-full" mode="aspectFill" />
                 ) : (
-                  <Gift size={28} color="#c8410e" />
+                  <Gift size={28} color="#FF4757" />
                 )}
               </View>
               <View className="flex-1 min-w-0">
-                <Text className="block text-base font-extrabold text-[#5b2a0c] mb-1">{teamStatus?.package.name}</Text>
+                <Text className="block text-base font-black text-[#2b1417] mb-1">{teamStatus?.package.name}</Text>
                 {teamStatus?.package.description && (
-                  <Text className="block text-xs text-[#7a4a22] leading-5 mb-2">{teamStatus?.package.description}</Text>
+                  <Text className="block text-xs text-[#8a6a6e] leading-5 mb-2">{teamStatus?.package.description}</Text>
                 )}
                 <View className="flex items-baseline gap-2">
-                  <Text className="block text-lg font-extrabold text-[#c8410e]">¥{Number(teamStatus?.package.price || 0).toFixed(2)}</Text>
+                  <Text className="block text-lg font-black text-[#FF4757]">¥{Number(teamStatus?.package.price || 0).toFixed(2)}</Text>
                   {teamStatus?.package.original_price && Number(teamStatus?.package.original_price) > 0 && (
                     <Text className="block text-xs text-gray-400 line-through">¥{Number(teamStatus?.package.original_price).toFixed(2)}</Text>
                   )}
                 </View>
               </View>
             </View>
-          </CardContent>
-        </Card>
+          </View>
+        </View>
       )}
 
-      {/* 规则 */}
-      <View className="mt-6 px-2">
-        <Text className="block text-xs text-white text-opacity-90 text-center leading-5 font-semibold">
-          1. 团长下单后即可发起组队，好友无需下单、免费入队抽一次奖{'\n'}
-          2. 分享邀请链接给好友，好友点击授权登录即可加入队伍{'\n'}
-          3. 满 {displayGroup?.team_size || teamStatus?.team_size || 2} 人成团后团长直接获得团长奖，队员点击「立即开盲盒」抽盲盒{'\n'}
-          4. 队伍有效期 {teamStatus?.duration_hours || 24} 小时，记得邀请好友及时加入
+      {/* 玩法说明 */}
+      <View className="mt-6 px-4 pb-2">
+        <Text className="block text-xs text-[#a08a8d] text-center leading-6 font-semibold" style={{ fontSize: '11px' }}>
+          1. 队长下单后即可开局，好友不用下单、免费入队抽一次{'\n'}
+          2. 把邀请链接丢给好友，点开登录就能进队{'\n'}
+          3. 凑满 {displayGroup?.team_size || teamStatus?.team_size || 2} 人后队长直接拿专属好礼，队员点「开我的盲盒」{'\n'}
+          4. 队伍保质期 {teamStatus?.duration_hours || 24} 小时，别让好友错过啦
         </Text>
       </View>
 
@@ -1046,6 +1034,7 @@ export default function TeamLotteryPage() {
           <Text className="block text-white text-sm text-center">{toast}</Text>
         </View>
       )}
+      </View>
     </View>
   )
 }

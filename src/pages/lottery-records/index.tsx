@@ -5,10 +5,10 @@ import { Network } from '@/network'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Trophy, Package, Clock, Gift, QrCode, MapPin, Navigation, Users, Share2 } from 'lucide-react-taro'
 import { formatDateTime, formatShortDateTime } from '@/lib/utils'
+import './index.css'
 
 interface LotteryRecord {
   id: string
@@ -263,63 +263,71 @@ export default function LotteryRecordsPage() {
 
   const getRecordBadge = (record: LotteryRecord) => {
     if (isVoidedByLeader(record)) {
-      return { label: '团长返现后不可用', className: 'bg-red-100 text-red-600' }
+      return { label: '队长返现后失效', className: 'bg-rose-100 text-rose-600' }
     }
     if (isTeamFailed(record)) {
-      return { label: '活动已结束', className: 'bg-gray-200 text-gray-600' }
+      return { label: '活动结束', className: 'bg-zinc-200 text-zinc-600' }
     }
     if (!record.is_winner || !record.prize_id) {
       if (isTeamPendingDraw(record)) {
-        return { label: '未开奖', className: 'bg-orange-100 text-orange-600' }
+        return { label: '还没开盒', className: 'bg-amber-100 text-amber-700' }
       }
-      return { label: '未中奖', className: 'bg-gray-100 text-gray-500' }
+      return { label: '差一点点', className: 'bg-zinc-100 text-zinc-500' }
     }
     if (record.refund_status === 'voided') {
-      return { label: '已作废', className: 'bg-gray-100 text-gray-500' }
+      return { label: '已失效', className: 'bg-zinc-100 text-zinc-500' }
     }
     if (record.redemption_code && record.expired && !isRedeemed(record)) {
-      return { label: '已过期', className: 'bg-gray-100 text-gray-500' }
+      return { label: '已过期', className: 'bg-zinc-100 text-zinc-500' }
     }
     if (record.prize_type === 'free_meal') {
       if (record.lottery_type !== 'team' || record.team_role !== 'member') {
         if (record.refund_status === 'refunded') {
-          return { label: '已返现', className: 'bg-green-100 text-green-700' }
+          return { label: '已返现', className: 'bg-emerald-100 text-emerald-700' }
         }
         if (record.refund_status === 'refund_failed') {
-          return { label: '返现失败，请联系客服', className: 'bg-red-100 text-red-700' }
+          return { label: '返现失败，找客服', className: 'bg-rose-100 text-rose-600' }
         }
-        return { label: '返现中', className: 'bg-yellow-100 text-yellow-700' }
+        return { label: '返现中', className: 'bg-amber-100 text-amber-700' }
       }
       return isRedeemed(record)
-        ? { label: '已返现', className: 'bg-green-100 text-green-700' }
-        : { label: '返现中', className: 'bg-yellow-100 text-yellow-700' }
+        ? { label: '已返现', className: 'bg-emerald-100 text-emerald-700' }
+        : { label: '返现中', className: 'bg-amber-100 text-amber-700' }
     }
     if (record.prize_type === 'coupon') {
       // 优惠券：中奖即按折扣差额原路返现到支付账户，无需到店核销
-      return { label: '已返现', className: 'bg-green-100 text-green-700' }
+      return { label: '已返现', className: 'bg-emerald-100 text-emerald-700' }
     }
     if (record.prize_type === 'product') {
       return isRedeemed(record)
-        ? { label: '已核销', className: 'bg-green-100 text-green-700' }
-        : { label: '待核销', className: 'bg-yellow-100 text-yellow-700' }
+        ? { label: '已核销', className: 'bg-emerald-100 text-emerald-700' }
+        : { label: '待核销', className: 'bg-amber-100 text-amber-700' }
     }
-    return { label: '待使用', className: 'bg-yellow-100 text-yellow-700' }
+    return { label: '待使用', className: 'bg-amber-100 text-amber-700' }
   }
 
   // 跳转盲盒抽奖页（含分享引导与开奖动画，与支付成功后的抽奖体验一致）
   const formatExpiryDate = (dateStr?: string) => formatShortDateTime(dateStr)
 
   return (
-    <View className="min-h-screen bg-gray-50">
+    <View className="min-h-screen page-canvas">
+      {/* 顶部品牌头图 */}
+      <View className="brand-head px-6 pt-7 pb-6">
+        <Text className="brand-title block text-center">我的盲盒记录</Text>
+        <Text className="brand-subtitle block mt-2 text-center">
+          中没中、返没返，都在这儿摆着呢
+        </Text>
+      </View>
+
       {/* Tabs */}
-      <View className="bg-white px-4 pt-4">
+      <View className="px-4 -mt-4">
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v)}>
-          <TabsList className="w-full bg-gray-100 rounded-xl p-1">
-            <TabsTrigger value="records" className="flex-1 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-              <Text className="block text-sm">抽奖记录 ({records.length})</Text>
+          <TabsList className="w-full bg-white rounded-2xl p-1 shadow-[0_8rpx_24rpx_rgba(255,71,87,0.1)]">
+            <TabsTrigger value="records" className="flex-1 rounded-xl data-[state=active]:bg-rose-50">
+              <Text className="block text-sm font-bold">抽奖记录 ({records.length})</Text>
             </TabsTrigger>
-            <TabsTrigger value="unparticipated" className="flex-1 rounded-lg data-[state=active]:bg-white data-[state=active]:shadow-sm">
-              <Text className="block text-sm">未参与 ({unparticipated.length})</Text>
+            <TabsTrigger value="unparticipated" className="flex-1 rounded-xl data-[state=active]:bg-rose-50">
+              <Text className="block text-sm font-bold">还没抽 ({unparticipated.length})</Text>
             </TabsTrigger>
           </TabsList>
 
@@ -327,38 +335,37 @@ export default function LotteryRecordsPage() {
           <TabsContent value="records" className="mt-4">
             {loading ? (
               <View className="flex items-center justify-center py-12">
-                <Text className="text-gray-400 text-sm">加载中...</Text>
+                <Text className="text-[#a08a8d] text-sm">正在翻你的记录…</Text>
               </View>
             ) : records.length === 0 ? (
               <View className="flex flex-col items-center justify-center py-16">
-                <Trophy size={48} color="#d1d5db" />
-                <Text className="block text-gray-400 text-sm mt-4">暂无抽奖记录</Text>
-                <Text className="block text-gray-300 text-xs mt-2">参与抽奖后抽奖记录将显示在这里</Text>
+                <Trophy size={48} color="#ffc4cb" />
+                <Text className="block text-[#a08a8d] text-sm mt-4 font-bold">还没抽过盲盒</Text>
+                <Text className="block text-[#c4aeb1] text-xs mt-2">去下单个套餐，马上就能开盒</Text>
               </View>
             ) : (
               <View className="space-y-3 pb-4">
                 {records.map((record) => {
                   const statusBadge = getRecordBadge(record)
                   return (
-                    <Card key={record.id} className="bg-white rounded-xl border-0 shadow-sm">
-                      <CardContent className="p-4">
+                    <View key={record.id} className="pop-card p-4">
                         <View className="flex items-start justify-between">
                           <View className="flex-1 min-w-0">
                             <View className="flex items-center gap-2 mb-2 overflow-hidden">
-                              <Text className="text-base font-semibold text-gray-900 truncate">
+                              <Text className="text-base font-black text-[#2b1417] truncate">
                                 {isTeamFailed(record) && !isVoidedByLeader(record)
-                                  ? '活动已结束'
+                                  ? '这轮没成'
                                   : isTeamPendingDraw(record)
-                                  ? '未开奖'
-                                  : record.prize_name || (isTeamDrawed(record) ? '已开奖' : '未中奖')}
+                                  ? '还没开盒'
+                                  : record.prize_name || (isTeamDrawed(record) ? '已开盒' : '差一点点')}
                               </Text>
                               {record.lottery_type === 'team' ? (
                                 <Badge className="bg-purple-100 text-purple-700 text-xs shrink-0">
                                   <Text>组队盲盒</Text>
                                 </Badge>
                               ) : (
-                                <Badge className="bg-blue-100 text-blue-700 text-xs shrink-0">
-                                  <Text>普通抽奖</Text>
+                                <Badge className="bg-sky-100 text-sky-700 text-xs shrink-0">
+                                  <Text>单人盲盒</Text>
                                 </Badge>
                               )}
                               {record.prize_type && !isTeamFailed(record) ? (
@@ -371,7 +378,7 @@ export default function LotteryRecordsPage() {
                             {record.lottery_type === 'team' && !isTeamDrawed(record) && !isTeamFailed(record) && (
                               <View className="mt-1 mb-1 flex flex-wrap items-center gap-2">
                                 <Badge className={record.team_role === 'leader' ? 'bg-amber-100 text-amber-700 text-xs' : 'bg-sky-100 text-sky-700 text-xs'}>
-                                  <Text>{record.team_role === 'leader' ? '我是团长' : '我是团员'}</Text>
+                                  <Text>{record.team_role === 'leader' ? '我是队长' : '我是队员'}</Text>
                                 </Badge>
                                 {record.team_status === 'active' && record.team_invite_code ? (
                                   <Button
@@ -389,59 +396,59 @@ export default function LotteryRecordsPage() {
                                   >
                                     <View className="flex items-center gap-1">
                                       <Share2 size={12} color="#ffffff" />
-                                      <Text className="text-xs text-white">邀请好友组队</Text>
+                                      <Text className="text-xs text-white font-bold">喊人来组队</Text>
                                     </View>
                                   </Button>
                                 ) : null}
                                 {record.team_status_text ? (
-                                  <Text className="text-xs text-orange-500 font-medium">{record.team_status_text}</Text>
+                                  <Text className="text-xs text-[#FF4757] font-bold">{record.team_status_text}</Text>
                                 ) : null}
                               </View>
                             )}
                             {/* 组队失败提示 */}
                             {record.lottery_type === 'team' && isTeamFailed(record) && (
-                              <Text className={`block text-xs mb-1 ${isVoidedByLeader(record) ? 'text-red-500 font-medium' : 'text-gray-500'}`}>
+                              <Text className={`block text-xs mb-1 leading-5 ${isVoidedByLeader(record) ? 'text-rose-500 font-bold' : 'text-[#a08a8d]'}`}>
                                 {isVoidedByLeader(record)
-                                  ? '团长已发起返现，本队奖品已作废，不可核销'
+                                  ? '队长已经返现，这轮奖品都失效啦，不能核销咯'
                                   : record.leader_refunded
-                                    ? '团长已发起返现，本次活动已结束'
-                                    : '本次活动已结束，期待下次与你组队'}
+                                    ? '队长已经返现，这轮先散啦'
+                                    : '这轮没凑齐人，下次一定行'}
                               </Text>
                             )}
                             {record.prize_type === 'coupon' && record.discount_rate ? (
-                              <Text className="block text-sm text-[#FF4757] font-medium">
+                              <Text className="block text-sm text-[#FF4757] font-bold">
                                 {record.discount_rate}折 · 已返还 ¥{record.refund_amount}
                                 {record.discount_cap ? `（单笔最高优惠¥${record.discount_cap}）` : ''}
                               </Text>
                             ) : null}
                             {record.prize_type === 'product' && record.product_name && (
                               <View>
-                                <Text className="block text-sm text-gray-600">商品：{record.product_name}</Text>
+                                <Text className="block text-sm text-[#5b3a3d]">商品：{record.product_name}</Text>
                                 {record.product_value && (
-                                  <Text className="block text-sm text-gray-500">价值：¥{record.product_value}</Text>
+                                  <Text className="block text-sm text-[#8a6a6e]">价值：¥{record.product_value}</Text>
                                 )}
                               </View>
                             )}
                             {record.prize_type === 'free_meal' && record.product_name && (
-                              <Text className="block text-sm text-gray-600">霸王餐商品：{record.product_name}</Text>
+                              <Text className="block text-sm text-[#5b3a3d]">霸王餐商品：{record.product_name}</Text>
                             )}
                             {(record.prize_type === 'free_meal' || record.prize_type === 'coupon') && Number(record.refund_amount) > 0 && (
-                              <Text className="block text-sm text-green-500 font-medium">
-                                返现金额：¥{record.refund_amount}{record.prize_type === 'coupon' ? '（已返还至支付账户）' : ''}
+                              <Text className="block text-sm text-emerald-500 font-bold">
+                                返现金额：¥{record.refund_amount}{record.prize_type === 'coupon' ? '（已回到你的支付账户）' : ''}
                               </Text>
                             )}
-                            {/* 团长退款：奖品作废提示 */}
+                            {/* 队长返现：奖品失效提示 */}
                             {isVoidedByLeader(record) && (
                               <View className="mt-1">
-                                <Text className="block text-sm text-red-500 font-medium">团长返现后不可用</Text>
+                                <Text className="block text-sm text-rose-500 font-bold">队长返现后失效</Text>
                               </View>
                             )}
-                            {/* 兑换码与有效期（已作废奖品不展示） */}
+                            {/* 兑换码与有效期（已失效奖品不展示） */}
                             {record.redemption_code && !isVoidedByLeader(record) && !(record.prize_type === 'free_meal' && !(record.lottery_type === 'team' && record.team_role === 'member')) && (
                               <View className="mt-1">
-                                <Text className="block text-sm text-[#FF4757] font-mono">兑换码：{record.redemption_code}</Text>
+                                <Text className="block text-sm text-[#FF4757] font-mono font-bold">兑换码：{record.redemption_code}</Text>
                                 {(record.expiry_hours ?? 0) > 0 && (
-                                  <Text className={`block text-xs mt-1 ${record.expired && !isRedeemed(record) ? 'text-red-500' : 'text-gray-400'}`}>
+                                  <Text className={`block text-xs mt-1 ${record.expired && !isRedeemed(record) ? 'text-rose-500' : 'text-[#b09a9d]'}`}>
                                     {record.expired && !isRedeemed(record)
                                       ? `已过期（有效期${record.expiry_hours}小时，${formatExpiryDate(record.expiry_date)}到期）`
                                       : `有效期至 ${formatExpiryDate(record.expiry_date)}`}
@@ -449,27 +456,26 @@ export default function LotteryRecordsPage() {
                                 )}
                                 {!isRedeemed(record) && (
                                   <Button
-                                    className="mt-2 bg-[#FF4757] hover:bg-[#e63846] text-white rounded-lg"
+                                    className="mt-2 pop-btn h-9 px-4 border-0"
                                     size="sm"
                                     onClick={() => handleViewQRCode(record)}
                                   >
                                     <QrCode size={14} color="#ffffff" />
-                                    <Text className="ml-1 text-xs">查看核销码</Text>
+                                    <Text className="ml-1 text-xs font-bold text-white">亮出核销码</Text>
                                   </Button>
                                 )}
                               </View>
                             )}
                             <View className="flex items-center gap-1 mt-2">
-                              <Clock size={12} color="#9ca3af" />
-                              <Text className="text-xs text-gray-400">{formatDateTime(record.created_at)}</Text>
+                              <Clock size={12} color="#c4aeb1" />
+                              <Text className="text-xs text-[#b09a9d]">{formatDateTime(record.created_at)}</Text>
                             </View>
                           </View>
                           <Badge className={statusBadge.className}>
-                            <Text className="text-xs">{statusBadge.label}</Text>
+                            <Text className="text-xs font-bold">{statusBadge.label}</Text>
                           </Badge>
                         </View>
-                      </CardContent>
-                    </Card>
+                    </View>
                   )
                 })}
               </View>
@@ -480,48 +486,46 @@ export default function LotteryRecordsPage() {
           <TabsContent value="unparticipated" className="mt-4">
             {unparticipated.length === 0 ? (
               <View className="flex flex-col items-center justify-center py-16">
-                <Package size={48} color="#d1d5db" />
-                <Text className="block text-gray-400 text-sm mt-4">暂无未参与抽奖的订单</Text>
-                <Text className="block text-gray-300 text-xs mt-2">购买套餐后可参与抽奖</Text>
+                <Package size={48} color="#ffc4cb" />
+                <Text className="block text-[#a08a8d] text-sm mt-4 font-bold">没有待抽的订单</Text>
+                <Text className="block text-[#c4aeb1] text-xs mt-2">买个套餐就能解锁抽奖啦</Text>
               </View>
             ) : (
               <View className="space-y-3 pb-4">
                 {unparticipated.map((order) => (
-                  <Card key={order.id} className="bg-white rounded-xl border-0 shadow-sm">
-                    <CardContent className="p-4">
+                  <View key={order.id} className="pop-card p-4">
                       <View className="flex items-start gap-3">
                         {order.package_cover && (
                           <Image
                             src={order.package_cover}
-                            className="w-16 h-16 rounded-lg flex-shrink-0"
+                            className="w-16 h-16 rounded-2xl flex-shrink-0"
                             mode="aspectFill"
                           />
                         )}
                         <View className="flex-1 min-w-0">
-                          <Text className="text-base font-semibold text-gray-900 block truncate">
+                          <Text className="text-base font-black text-[#2b1417] block truncate">
                             {order.package_name || order.shop_name}
                           </Text>
                           <View className="flex items-center gap-2 mt-1">
-                            <Text className="text-sm text-gray-500">×{order.quantity}</Text>
-                            <Text className="text-sm font-medium text-[#FF4757]">¥{order.total_amount}</Text>
+                            <Text className="text-sm text-[#8a6a6e]">×{order.quantity}</Text>
+                            <Text className="text-sm font-black text-[#FF4757]">¥{order.total_amount}</Text>
                           </View>
                           <View className="flex items-center gap-1 mt-1">
-                            <Clock size={12} color="#9ca3af" />
-                            <Text className="text-xs text-gray-400">{formatDateTime(order.created_at)}</Text>
+                            <Clock size={12} color="#c4aeb1" />
+                            <Text className="text-xs text-[#b09a9d]">{formatDateTime(order.created_at)}</Text>
                           </View>
                         </View>
                       </View>
-                      <View className="mt-3 pt-3 border-t border-gray-100">
+                      <View className="mt-3 pt-3 border-t border-rose-50">
                         <Button
-                          className="w-full bg-[#FF4757] hover:bg-[#e63846] text-white rounded-lg"
+                          className="w-full pop-btn h-11 border-0"
                           onClick={() => handleParticipate(order)}
                         >
                           <Gift size={16} color="#ffffff" />
-                          <Text className="ml-2">参与抽奖</Text>
+                          <Text className="ml-2 font-black text-white">去抽一把</Text>
                         </Button>
                       </View>
-                    </CardContent>
-                  </Card>
+                  </View>
                 ))}
               </View>
             )}
@@ -531,32 +535,32 @@ export default function LotteryRecordsPage() {
 
       {/* 核销码弹窗 */}
       <Dialog open={qrDialogOpen} onOpenChange={setQrDialogOpen}>
-        <DialogContent className="bg-white rounded-2xl p-6 mx-auto items-center">
+        <DialogContent className="bg-white rounded-3xl p-6 mx-auto items-center">
           <DialogHeader className="w-full items-center">
-            <DialogTitle className="text-center text-base font-semibold text-gray-900">
+            <DialogTitle className="text-center text-base font-black text-[#2b1417]">
               {currentRecord?.prize_name || '核销码'}
             </DialogTitle>
           </DialogHeader>
           <View className="w-full flex flex-col items-center mt-2">
             {/* 具体商品（霸王餐显示所购套餐） */}
             {currentRecord?.product_name && (
-              <Text className="block text-sm text-gray-600 mb-2 text-center">
+              <Text className="block text-sm text-[#5b3a3d] mb-2 text-center">
                 {currentRecord.prize_type === 'free_meal' ? '霸王餐商品' : '商品'}：{currentRecord.product_name}
               </Text>
             )}
             {/* 商家信息卡片：店名 + 地址 + 导航 */}
             {currentRecord?.shop_name && (
               <View
-                className="w-full bg-gray-50 rounded-xl p-4 mb-3 flex flex-col items-center text-center"
+                className="w-full pop-card-soft p-4 mb-3 flex flex-col items-center text-center"
                 onClick={() => handleNavigateToShop()}
               >
-                <Text className="block text-sm font-semibold text-gray-800 text-center">
+                <Text className="block text-sm font-black text-[#2b1417] text-center">
                   {currentRecord.shop_name}
                 </Text>
                 {currentRecord.shop_address && (
                   <View className="flex flex-row items-center justify-center mt-1">
-                    <MapPin size={12} color="#9ca3af" />
-                    <Text className="block text-xs text-gray-500 ml-1 text-center line-clamp-2">
+                    <MapPin size={12} color="#b09a9d" />
+                    <Text className="block text-xs text-[#8a6a6e] ml-1 text-center line-clamp-2">
                       {currentRecord.shop_address}
                     </Text>
                   </View>
@@ -564,7 +568,7 @@ export default function LotteryRecordsPage() {
                 {(currentRecord.shop_latitude && currentRecord.shop_longitude) || currentRecord.shop_address ? (
                   <View className="flex items-center justify-center bg-[#FF4757] rounded-full px-3 py-2 mt-2">
                     <Navigation size={12} color="#ffffff" />
-                    <Text className="text-xs text-white ml-1">导航</Text>
+                    <Text className="text-xs text-white ml-1 font-bold">导航过去</Text>
                   </View>
                 ) : null}
               </View>
@@ -572,19 +576,19 @@ export default function LotteryRecordsPage() {
             {/* 过期提示 */}
             {currentRecord?.expired && !isRedeemed(currentRecord) ? (
               <View className="flex flex-col items-center py-6">
-                <Text className="block text-lg font-bold text-red-600 text-center">兑奖已过期</Text>
-                <Text className="block text-xs text-gray-400 mt-2 text-center">
-                  兑奖有效期为 {currentRecord.expiry_hours} 小时，已于 {formatExpiryDate(currentRecord.expiry_date)} 过期
+                <Text className="block text-lg font-black text-rose-600 text-center">这个码过期啦</Text>
+                <Text className="block text-xs text-[#b09a9d] mt-2 text-center">
+                  兑奖有效期 {currentRecord.expiry_hours} 小时，已于 {formatExpiryDate(currentRecord.expiry_date)} 到期
                 </Text>
-                <Text className="block text-xs text-gray-400 mt-1 text-center">如有疑问请联系商家</Text>
+                <Text className="block text-xs text-[#b09a9d] mt-1 text-center">有疑问可以直接问商家</Text>
               </View>
             ) : (
               <>
                 {/* 二维码 */}
-                <View className="bg-white rounded-2xl p-3 border border-gray-100 flex items-center justify-center">
+                <View className="bg-white rounded-2xl p-3 border border-rose-50 flex items-center justify-center">
                   {qrLoading ? (
                     <View style={{ width: '200px', height: '200px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Text className="block text-sm text-gray-400 text-center">二维码加载中...</Text>
+                      <Text className="block text-sm text-[#b09a9d] text-center">二维码马上就好…</Text>
                     </View>
                   ) : qrCodeUrl ? (
                     <Image
@@ -594,23 +598,23 @@ export default function LotteryRecordsPage() {
                     />
                   ) : (
                     <View style={{ width: '200px', height: '200px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <Text className="block text-sm text-gray-400 text-center">二维码加载失败</Text>
+                      <Text className="block text-sm text-[#b09a9d] text-center">二维码没加载出来，稍后再试</Text>
                     </View>
                   )}
                 </View>
-                <Text className="block text-xs text-gray-400 mt-3 text-center">请出示给商家扫码核销</Text>
+                <Text className="block text-xs text-[#b09a9d] mt-3 text-center">给店员扫一下就能核销</Text>
                 {/* 兑换码 */}
                 {currentRecord?.redemption_code && !hidesPrizeRedemption(currentRecord) && (
-                  <View className="bg-amber-50 rounded-xl px-4 py-2 mt-3 flex flex-row items-center justify-center gap-2">
-                    <Text className="block text-xs text-amber-500">兑换码</Text>
-                    <Text className="block text-sm font-bold text-amber-800 tracking-wider">
+                  <View className="bg-amber-50 rounded-full px-4 py-2 mt-3 flex flex-row items-center justify-center gap-2">
+                    <Text className="block text-xs text-amber-500 font-bold">兑换码</Text>
+                    <Text className="block text-sm font-black text-amber-800 tracking-wider">
                       {currentRecord.redemption_code}
                     </Text>
                   </View>
                 )}
                 {/* 有效期 */}
                 {(currentRecord?.expiry_hours ?? 0) > 0 && (
-                  <Text className="block text-xs text-gray-400 mt-2 text-center">
+                  <Text className="block text-xs text-[#b09a9d] mt-2 text-center">
                     有效期至 {formatExpiryDate(currentRecord?.expiry_date)}
                   </Text>
                 )}
@@ -622,27 +626,27 @@ export default function LotteryRecordsPage() {
 
       {/* 选择抽奖方式弹窗 */}
       <Dialog open={choiceOpen} onOpenChange={setChoiceOpen}>
-        <DialogContent className="bg-white rounded-2xl p-6 sm:max-w-[340px] mx-auto items-center">
+        <DialogContent className="bg-white rounded-3xl p-6 sm:max-w-[340px] mx-auto items-center">
           <DialogHeader className="w-full items-center">
-            <DialogTitle className="text-center text-base font-semibold text-gray-900">选择抽奖方式</DialogTitle>
+            <DialogTitle className="text-center text-base font-black text-[#2b1417]">想怎么抽？</DialogTitle>
           </DialogHeader>
-          <Text className="block text-sm text-gray-500 text-center mt-1">
-            「{choiceOrder?.package_name || choiceOrder?.shop_name || '该订单'}」可参与以下抽奖，同一订单只能选择一种
+          <Text className="block text-sm text-[#8a6a6e] text-center mt-1 leading-6">
+            「{choiceOrder?.package_name || choiceOrder?.shop_name || '该订单'}」两种玩法二选一，选好就不能反悔咯
           </Text>
           <View className="w-full flex flex-col gap-3 mt-4">
             <Button
-              className="w-full bg-[#FF4757] hover:bg-[#e63846] text-white rounded-full"
+              className="w-full pop-btn h-12 border-0"
               onClick={goTeamLottery}
             >
               <Users size={16} color="#ffffff" />
-              <Text className="ml-2">组队抽奖（邀请好友一起抽）</Text>
+              <Text className="ml-2 font-black text-white">组队抽（喊上好友一起）</Text>
             </Button>
             <Button
-              className="w-full bg-gray-900 text-white rounded-full"
+              className="w-full bg-[#2b1417] text-white rounded-full h-12"
               onClick={goNormalLottery}
             >
               <Gift size={16} color="#ffffff" />
-              <Text className="ml-2">普通抽奖（单人盲盒）</Text>
+              <Text className="ml-2 font-black text-white">自己抽（一个人开盒）</Text>
             </Button>
           </View>
         </DialogContent>

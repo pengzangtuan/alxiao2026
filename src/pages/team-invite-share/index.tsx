@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { View, Text } from '@tarojs/components'
 import Taro, { useShareAppMessage, useLoad } from '@tarojs/taro'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { Share2, Users } from 'lucide-react-taro'
+import { Share2, Users, Copy, Check } from 'lucide-react-taro'
+import './index.css'
 
 /**
  * 组队邀请转发页
@@ -38,80 +38,96 @@ export default function TeamInviteShare() {
     const path = `/pages/team-lottery/index?${qs.join('&')}`
     console.log('[TeamInviteShare] onShareAppMessage build path =', path)
     return {
-      title: '快来组队抽盲盒，满员即开奖！',
+      title: '差 1 人就能开盒，快来搭把手！',
       path,
     }
   })
 
   const handleCopy = () => {
     if (!inviteCode) {
-      Taro.showToast({ title: '邀请码获取失败，请返回重试', icon: 'none' })
+      Taro.showToast({ title: '邀请码还没拿到，返回重试下～', icon: 'none' })
       return
     }
     Taro.setClipboardData({
       data: inviteCode,
       success: () => {
         setCopied(true)
-        Taro.showToast({ title: '邀请码已复制，请发给好友', icon: 'none' })
+        Taro.showToast({ title: '邀请码复制好啦，快去发给朋友', icon: 'none' })
       },
     })
   }
 
   return (
-    <View className="min-h-screen bg-[#FFF7EF] px-4 py-6">
-      <Card className="clay-card border-0 mb-4">
-        <CardContent className="p-5">
-          <View className="flex items-center gap-3 mb-3">
-            <Users size={22} color="#c8410e" />
-            <Text className="block text-base font-extrabold text-[#5b2a0c]">邀请好友组队</Text>
+    <View className="page-canvas min-h-screen pb-10">
+      <View className="brand-head px-5 pt-8 pb-14">
+        <Text className="brand-title block">喊人来开盒</Text>
+        <Text className="brand-subtitle block mt-2">人齐就开奖，奖品人人有份</Text>
+      </View>
+
+      {/* 邀请主视觉 */}
+      <View className="px-4 -mt-10">
+        <View className="pop-card p-5">
+          <View className="flex flex-row items-center gap-2">
+            <Users size={22} color="#FF4757" />
+            <Text className="block text-base font-extrabold text-[#2d1b1f]">还差 1 人就能开盒</Text>
           </View>
-          <Text className="block text-sm text-[#7a4a22] mb-4 leading-6">
-            点击右上角「···」选择「发送给朋友」，即可把队伍邀请发给好友。
-            好友打开后即可加入你的队伍，满员自动开奖。
+          <Text className="block text-sm text-[#8a6a70] leading-6 mt-3">
+            点右上角「···」选「发送给朋友」，把队伍甩给小伙伴。{'\n'}
+            他一点开就能进队，人满自动开奖，谁都不能少。
           </Text>
+
           {inviteCode ? (
-            <View className="bg-white rounded-2xl px-4 py-3 mb-4">
-              <Text className="block text-xs text-[#a16a44] mb-1">队伍邀请码</Text>
-              <Text className="block text-lg font-extrabold text-[#c8410e] tracking-widest">{inviteCode}</Text>
+            <View className="pop-card-soft mt-4 px-4 py-4">
+              <Text className="block text-xs font-bold text-[#a8898f]">队伍邀请码</Text>
+              <Text className="block text-3xl font-black text-[#FF4757] tracking-widest mt-2">
+                {inviteCode}
+              </Text>
+              <Text className="block text-xs text-[#a8898f] mt-2">转发时带着它，好友才能顺利进队</Text>
             </View>
           ) : (
-            <Text className="block text-sm text-red-500 mb-4">邀请码获取失败，请返回队伍页重试</Text>
+            <View className="pop-card-soft mt-4 px-4 py-4">
+              <Text className="block text-sm font-bold text-[#e5484d]">邀请码没拿到，返回队伍页重试下～</Text>
+            </View>
           )}
-          <View className="bg-orange-50 rounded-full py-3 px-4">
-            <Text className="block text-sm font-semibold text-orange-700 text-center">
-              分享时请保留邀请码，好友才能成功加入队伍
+
+          <View className="flex flex-row items-center gap-2 mt-4">
+            <View className="w-2 h-2 rounded-full bg-[#FBBF24]" />
+            <Text className="block text-xs font-bold text-[#8a6a70]">满员即开奖 · 中奖直接返现到支付账户</Text>
+          </View>
+        </View>
+      </View>
+
+      {/* 主操作 */}
+      <View className="px-4 mt-5">
+        <Button openType="share" className="pop-btn w-full h-14 border-0">
+          <View className="flex flex-row items-center justify-center gap-2">
+            <Share2 size={20} color="#ffffff" />
+            <Text className="block text-white text-base font-black">马上喊人来</Text>
+          </View>
+        </Button>
+      </View>
+
+      <View className="px-4 mt-3">
+        <Button onClick={handleCopy} className="w-full bg-white h-14 rounded-full border-0 shadow-sm">
+          <View className="flex flex-row items-center justify-center gap-2">
+            {copied ? (
+              <Check size={20} color="#22C55E" />
+            ) : (
+              <Copy size={20} color="#FF4757" />
+            )}
+            <Text className="block text-base font-black text-[#FF4757]">
+              {copied ? '邀请码已复制' : '复制邀请码'}
             </Text>
           </View>
-        </CardContent>
-      </Card>
-
-      <View className="mt-4">
-        <Button
-          openType="share"
-          className="w-full bg-[#FF6B1A] text-white rounded-full h-12 text-base font-extrabold border-0"
-        >
-          <View className="flex flex-row items-center justify-center gap-2">
-            <Share2 size={18} color="#ffffff" />
-            <Text className="block text-white font-bold">立即分享给好友</Text>
-          </View>
         </Button>
       </View>
 
-      <View className="mt-3">
-        <Button
-          onClick={handleCopy}
-          className="w-full bg-white text-[#c8410e] rounded-full h-12 text-base font-extrabold border-0"
-        >
-          <Text className="block text-[#c8410e] font-bold">{copied ? '邀请码已复制' : '复制邀请码'}</Text>
-        </Button>
-      </View>
-
-      <View className="mt-3">
+      <View className="px-4 mt-3">
         <Button
           onClick={() => Taro.navigateBack()}
-          className="w-full bg-transparent text-[#7a4a22] rounded-full h-12 text-sm font-bold border-0"
+          className="w-full bg-transparent h-12 rounded-full border-0"
         >
-          <Text className="block text-[#7a4a22] font-bold">返回我的队伍</Text>
+          <Text className="block text-sm font-bold text-[#8a6a70]">返回我的队伍</Text>
         </Button>
       </View>
     </View>
