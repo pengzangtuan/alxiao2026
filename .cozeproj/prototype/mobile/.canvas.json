@@ -1,0 +1,36 @@
+{
+  "elements": [
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/team-lottery.html"
+      },
+      "title": "组队页",
+      "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/lottery.html"
+      },
+      "title": "盲盒抽奖页",
+      "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/lottery-records.html"
+      },
+      "title": "抽奖记录",
+      "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/team-invite-share.html"
+      },
+      "title": "邀请转发页",
+      "size": "mobile"
+    }
+  ]
+}
