@@ -377,12 +377,13 @@ export default function LotteryRecordsPage() {
                                     size="sm"
                                     className="h-7 px-3 rounded-full bg-[#FF4757] text-white text-xs"
                                     onClick={() => {
-                                      // 跳转到组队页（带 invite_code），由组队页完成转发，
-                                      // 避免本页 openType="share" 在小程序端不生效导致分享无反应
+                                      // 跳转到专用转发页，由该页完成转发（带 invite_code），
+                                      // 避免在本页/组队页内循环跳转导致分享不出去
+                                      if (!record.team_invite_code) return
                                       const qs = [`merchant_id=${record.merchant_id ?? ''}`]
                                       if (record.package_id) qs.push(`package_id=${record.package_id}`)
                                       qs.push(`invite_code=${record.team_invite_code}`)
-                                      Taro.navigateTo({ url: `/pages/team-lottery/index?${qs.join('&')}` })
+                                      Taro.navigateTo({ url: `/pages/team-invite-share/index?${qs.join('&')}` })
                                     }}
                                   >
                                     <View className="flex items-center gap-1">

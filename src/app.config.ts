@@ -17,6 +17,7 @@ export default defineAppConfig({
     'pages/notification-center/index',
     'pages/distribution/index',
     'pages/team-lottery/index',
+    'pages/team-invite-share/index',
     'pages/agreement/index',
     'pages/privacy/index',
     'pages/coupons/index'

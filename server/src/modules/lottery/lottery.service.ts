@@ -1355,11 +1355,13 @@ export class LotteryService {
         // 组队霸王餐：已全额原路退款（仅团长场景）→ 不再展示核销码
         const memberPrizeType = m.prize_type || '';
         const memberIsFreeMeal = memberPrizeType === 'free_meal' || /霸王餐|免单/.test(m.prize_name || '');
-        const memberRefundStatus =
-          (m as any).refund_status === 'refunded' || (m as any).refund_status === 'refund_failed' ? (m as any).refund_status : null;
-        const hideMemberRedemptionCode = memberIsFreeMeal && memberRefundStatus !== null;
+        const memberRefundStatus = g?.leader_refunded
+          ? 'voided'
+          : ((m as any).refund_status === 'refunded' || (m as any).refund_status === 'refund_failed' ? (m as any).refund_status : null);
+        // 团长已发起返现：整队奖品（含团员）全部失效，不再展示核销码
+        const hideMemberRedemptionCode = !!g?.leader_refunded || (memberIsFreeMeal && memberRefundStatus !== null);
         let teamStatusText = '';
-        if (g?.leader_refunded) teamStatusText = '团长已退款，本次活动已结束';
+        if (g?.leader_refunded) teamStatusText = '团长已发起返现，本次活动已结束';
         else if (g?.status === 'active') teamStatusText = `组队中 ${g.current_count || 0}/${g.team_size || 0} 人`;
         else if (g?.status === 'full') teamStatusText = m.is_winner ? '已成团，已开奖' : '已成团';
         else if (g?.status === 'expired') teamStatusText = '本次活动已结束';

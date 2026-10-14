@@ -882,7 +882,7 @@ export default function TeamLotteryPage() {
                     const params = [`merchant_id=${share.merchantId}`]
                     if (share.packageId) params.push(`package_id=${share.packageId}`)
                     params.push(`invite_code=${share.inviteCode}`)
-                    Taro.navigateTo({ url: `/pages/team-lottery/index?${params.join('&')}` })
+                    Taro.navigateTo({ url: `/pages/team-invite-share/index?${params.join('&')}` })
                   }}
                   className="w-full bg-[#FF6B1A] text-white rounded-full h-12 text-base font-extrabold border-0"
                 >
