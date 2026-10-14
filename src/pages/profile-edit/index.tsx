@@ -2,6 +2,7 @@ import { View, Text, Image, ScrollView } from '@tarojs/components';
 import { useState, useEffect } from 'react';
 import Taro from '@tarojs/taro';
 import { Network } from '@/network';
+import { PopAlert } from '@/components/pop-alert'
 import { uploadMiniAppImage, ensurePrivacyAuthorized } from '@/lib/upload-image';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -66,11 +67,10 @@ const ProfileEditPage = () => {
   const checkImageSize = (size: number): boolean => {
     if (size > MAX_IMAGE_SIZE) {
       const sizeMB = (size / 1024 / 1024).toFixed(1)
-      Taro.showModal({
-        title: '图片过大',
-        content: `当前图片 ${sizeMB}MB，超过 5MB 限制。建议选择 5MB 以内的图片，或使用图片压缩工具减小体积后重试。`,
-        showCancel: false,
-        confirmText: '知道了'
+      PopAlert.show({
+        title: '图片有点大',
+        content: `这张图 ${sizeMB}MB，超过 5MB 上限啦。换张 5MB 以内的，或者先压缩一下再传。`,
+        confirmText: '知道啦',
       })
       return false
     }
@@ -148,11 +148,10 @@ const ProfileEditPage = () => {
       // 大图先自动压缩再上传
       const prepared = await prepareUploadImage(tempFile.tempFilePath, tempFile.size);
       if (!prepared) {
-        Taro.showModal({
-          title: '图片过大',
-          content: '图片压缩后仍超过 5MB 限制，建议裁剪图片或更换其他图片后重试。',
-          showCancel: false,
-          confirmText: '知道了'
+        PopAlert.show({
+          title: '还是有点大',
+          content: '压缩完还是超过 5MB 呀，裁剪一下或者换张图再试试',
+          confirmText: '知道啦',
         });
         return;
       }

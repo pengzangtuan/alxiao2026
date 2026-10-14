@@ -2,6 +2,7 @@ import { View, Text } from '@tarojs/components';
 import { useState, useCallback, useMemo } from 'react';
 import Taro, { useDidShow } from '@tarojs/taro';
 import { Network } from '@/network';
+import { PopAlert } from '@/components/pop-alert'
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -184,10 +185,10 @@ const AdminLotteryRecordsPage = () => {
         document.body.removeChild(link);
       } else {
         await Taro.setClipboardData({ data: url });
-        Taro.showModal({
-          title: '导出成功',
-          content: '下载链接已复制到剪贴板，请粘贴到浏览器下载',
-          showCancel: false,
+        PopAlert.show({
+          title: '导出好啦',
+          content: '下载链接已经复制到剪贴板，粘到浏览器里就能下载',
+          confirmText: '知道啦',
         });
       }
     } catch (e) {

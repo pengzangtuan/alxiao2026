@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { View, Text } from '@tarojs/components'
 import Taro, { useDidShow, useRouter, useShareAppMessage } from '@tarojs/taro'
 import { Button } from '@/components/ui/button'
+import { PopAlert } from '@/components/pop-alert'
 import WifiTabBar from '@/components/wifi/wifi-tabbar'
 import { Network } from '@/network'
 import {
@@ -114,14 +115,12 @@ export default function WifiPage() {
         setSpeedMbps(null)
       }, 450)
     } catch (err: any) {
-      Taro.showModal({
-        title: '连接失败',
-        content: err?.message || '请靠近路由器后重试，或到附近热点页选择其他网络',
-        confirmText: '去附近',
-        cancelText: '取消',
-        success: (r) => {
-          if (r.confirm) Taro.redirectTo({ url: `/pages/wifi-nearby/index?merchantId=${merchantId ?? ''}&name=${encodeURIComponent(merchantName)}` })
-        },
+      PopAlert.confirm({
+        title: '没连上，再试一次？',
+        content: err?.message || '靠近路由器一些再试试，也可以去附近热点页挑个别的网络',
+        confirmText: '看附近热点',
+        cancelText: '知道了',
+        onConfirm: () => Taro.redirectTo({ url: `/pages/wifi-nearby/index?merchantId=${merchantId ?? ''}&name=${encodeURIComponent(merchantName)}` }),
       })
       setPhase('home')
     }

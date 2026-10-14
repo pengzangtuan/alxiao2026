@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { View, Text } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { Input } from '@/components/ui/input'
+import { PopAlert } from '@/components/pop-alert'
 import { orchardApi, type OrchardConfig } from '@/lib/orchard-api'
 import { ensureLogin } from '@/lib/silent-login'
 
@@ -150,13 +151,13 @@ export default function OrchardAdminPage() {
   }
 
   const handleReset = () => {
-    Taro.showModal({
+    PopAlert.confirm({
       title: '恢复默认配置？',
-      content: '所有运营数值将恢复为系统默认值，立即全局生效。',
+      content: '所有运营数值会回到系统默认值，立即全局生效，改完可撤销不了哦',
       confirmText: '恢复默认',
-      confirmColor: '#ef4444',
-      success: async (r) => {
-        if (!r.confirm || !adminId) return
+      cancelText: '再想想',
+      onConfirm: async () => {
+        if (!adminId) return
         const res = await orchardApi.adminResetConfig(adminId)
         if (res.code === 200 && res.data) {
           setConfig(res.data)

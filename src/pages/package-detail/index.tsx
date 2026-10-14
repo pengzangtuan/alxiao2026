@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import Taro, { useRouter, useDidShow, useShareAppMessage, useShareTimeline } from '@tarojs/taro'
 import { View, Text, Image, ScrollView } from '@tarojs/components'
 import { Network } from '@/network'
+import { PopAlert } from '@/components/pop-alert'
 import { TuantuanLoader, TuantuanEmpty } from '@/components/tuantuan-loader'
 import { formatPrice, calcDistanceMeters, formatDistanceText } from '@/lib/utils'
 import { buildPackageShare, buildBrandShare, trackShare } from '@/lib/share'
@@ -243,15 +244,13 @@ export default function PackageDetail() {
   const handleBuy = () => {
     const isLoggedIn = Taro.getStorageSync('is_logged_in');
     if (!isLoggedIn) {
-      Taro.showModal({
-        title: '提示',
-        content: '请先登录后再下单购买',
+      PopAlert.confirm({
+        title: '先登录一下吧',
+        content: '登录之后才能下单购买哦',
         confirmText: '去登录',
-        cancelText: '取消',
-        success: (res) => {
-          if (res.confirm) {
-            Taro.navigateTo({ url: '/pages/login/index' });
-          }
+        cancelText: '先逛逛',
+        onConfirm: () => {
+          Taro.navigateTo({ url: '/pages/login/index' });
         },
       });
       return;
@@ -303,7 +302,7 @@ export default function PackageDetail() {
 
     // 如果校验结果不可购买，提示原因
     if (checkResult && !checkResult.can_buy) {
-      Taro.showModal({ title: '无法购买', content: checkResult.reason || '不满足购买条件', showCancel: false })
+      PopAlert.show({ title: '暂时买不了', content: checkResult.reason || '这个套餐现在还不满足购买条件', type: 'error' })
       return
     }
 
@@ -312,7 +311,13 @@ export default function PackageDetail() {
       const userId = Taro.getStorageSync('user_id')
       if (!userId) {
         setBuying(false)
-        Taro.showModal({ title: '请先登录', content: '登录后才能下单购买', showCancel: false })
+        PopAlert.confirm({
+          title: '先登录一下吧',
+          content: '登录之后才能下单购买哦',
+          confirmText: '去登录',
+          cancelText: '先逛逛',
+          onConfirm: () => Taro.navigateTo({ url: '/pages/login/index' }),
+        })
         return
       }
       const nickName = Taro.getStorageSync('nick_name') || ''
@@ -339,18 +344,19 @@ export default function PackageDetail() {
         // 下单成功（待支付），直接跳订单详情页完成支付，无需弹窗
         Taro.navigateTo({ url: `/pages/order-detail/index?id=${orderData.id}` })
       } else {
-        Taro.showModal({
-          title: '提示',
-          content: '下单失败，请稍后重试',
-          showCancel: false,
+        PopAlert.show({
+          title: '下单没成功',
+          content: '网络好像开小差了，稍后再试一次吧',
+          confirmText: '知道啦',
+          type: 'error',
         })
       }
     } catch (err) {
       console.error('[PackageDetail] 购买失败:', err)
-      Taro.showModal({
-        title: '提示',
-        content: '您还未支付，支付成功即可参与膨胀活动',
-        showCancel: false,
+      PopAlert.show({
+        title: '还没收到付款哦',
+        content: '支付成功后就能参与膨胀活动啦',
+        confirmText: '知道啦',
       })
     } finally {
       setBuying(false)

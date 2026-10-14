@@ -4,6 +4,7 @@ import { View, Text, Image } from '@tarojs/components'
 import { Network } from '@/network'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { PopAlert } from '@/components/pop-alert'
 import { Crown, Gift, Users, Share2, Trophy, Sparkles, CircleAlert } from 'lucide-react-taro'
 import './index.css'
 
@@ -351,28 +352,26 @@ export default function TeamLotteryPage() {
     if (loginPromptShownRef.current) return
     loginPromptShownRef.current = true
     setLoginTip('好友邀请你加入队伍，请先登录')
-    Taro.showModal({
-      title: '需要登录',
-      content: '请先登录账号，登录后才能加入组队。',
+    PopAlert.confirm({
+      title: '先登录，才能一起玩',
+      content: '登录之后才能加入队伍，别让队友等太久啦～',
       confirmText: '去登录',
-      cancelText: '暂不登录',
-      success: (result) => {
-        if (result.confirm) goLogin()
-      },
+      cancelText: '先逛逛',
+      type: 'lottery',
+      onConfirm: () => goLogin(),
     })
   }, [inviteCode, previewGroup, userId])
 
   const handleJoinInvite = async () => {
     if (!previewGroup) return
     if (!requireLogin('请先登录，登录后才能加入队伍')) {
-      Taro.showModal({
-        title: '需要登录',
-        content: '请先登录账号，登录后才能加入组队。',
+      PopAlert.confirm({
+        title: '先登录，才能一起玩',
+        content: '登录之后才能加入队伍，别让队友等太久啦～',
         confirmText: '去登录',
-        cancelText: '暂不登录',
-        success: (result) => {
-          if (result.confirm) goLogin()
-        },
+        cancelText: '先逛逛',
+        type: 'lottery',
+        onConfirm: () => goLogin(),
       })
       return
     }
@@ -397,31 +396,31 @@ export default function TeamLotteryPage() {
         }
       } else {
         const msg = res.data?.msg || '加入失败'
-        Taro.showModal({
-          title: '提示',
+        const needBuy = msg.includes('订单') || msg.includes('购买') || msg.includes('套餐')
+        PopAlert.confirm({
+          title: needBuy ? '还得先下单哦' : '没能进队',
           content: msg,
-          showCancel: msg.includes('订单') || msg.includes('购买') || msg.includes('套餐'),
-          confirmText: msg.includes('订单') || msg.includes('购买') || msg.includes('套餐') ? '去购买' : '知道了',
-          cancelText: '取消',
-          success: (r) => {
-            if (r.confirm && (msg.includes('订单') || msg.includes('购买') || msg.includes('套餐'))) {
-              Taro.switchTab({ url: '/pages/index/index' })
-            }
+          showCancel: needBuy,
+          type: 'error',
+          confirmText: needBuy ? '去购买' : '知道啦',
+          cancelText: '再看看',
+          onConfirm: () => {
+            if (needBuy) Taro.switchTab({ url: '/pages/index/index' })
           },
         })
       }
     } catch (e: any) {
       const msg = e?.message || e?.response?.data?.msg || '加入失败'
-      Taro.showModal({
-        title: '提示',
+      const needBuy = msg.includes('订单') || msg.includes('购买') || msg.includes('套餐')
+      PopAlert.confirm({
+        title: needBuy ? '还得先下单哦' : '没能进队',
         content: msg,
-        showCancel: msg.includes('订单') || msg.includes('购买') || msg.includes('套餐'),
-        confirmText: msg.includes('订单') || msg.includes('购买') || msg.includes('套餐') ? '去购买' : '知道了',
-        cancelText: '取消',
-        success: (r) => {
-          if (r.confirm && (msg.includes('订单') || msg.includes('购买') || msg.includes('套餐'))) {
-            Taro.switchTab({ url: '/pages/index/index' })
-          }
+        showCancel: needBuy,
+        type: 'error',
+        confirmText: needBuy ? '去购买' : '知道啦',
+        cancelText: '再看看',
+        onConfirm: () => {
+          if (needBuy) Taro.switchTab({ url: '/pages/index/index' })
         },
       })
     } finally {

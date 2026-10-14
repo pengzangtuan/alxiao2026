@@ -3,6 +3,7 @@ import Taro, { useDidShow, useShareAppMessage, useShareTimeline } from '@tarojs/
 import { View, Text, ScrollView } from '@tarojs/components'
 import { Network } from '@/network'
 import { Button } from '@/components/ui/button'
+import { PopAlert } from '@/components/pop-alert'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
@@ -153,12 +154,13 @@ export default function DistributionCenter() {
         .then((newUid) => loadAll(newUid))
         .catch((e) => {
           console.error('[Distribution] 静默登录失败:', e)
-          Taro.showModal({
-            title: '提示', content: '先登录，再开启搞钱之路', confirmText: '去登录', cancelText: '取消',
-            success: (r) => {
-              if (r.confirm) Taro.navigateTo({ url: '/pages/login/index' })
-              else Taro.navigateBack().catch(() => Taro.switchTab({ url: '/pages/user-center/index' }))
-            },
+          PopAlert.confirm({
+            title: '还没登录哦',
+            content: '先登录，再开启搞钱之路',
+            confirmText: '去登录',
+            cancelText: '先逛逛',
+            onConfirm: () => Taro.navigateTo({ url: '/pages/login/index' }),
+            onCancel: () => Taro.navigateBack().catch(() => Taro.switchTab({ url: '/pages/user-center/index' })),
           })
           setLoading(false)
         })
@@ -197,13 +199,12 @@ export default function DistributionCenter() {
       Taro.showToast({ title: `满 ¥${overview.min_withdraw} 就能提现`, icon: 'none' })
       return
     }
-    Taro.showModal({
-      title: '申请提现',
-      content: `本次提现 ¥${fmt(overview.available_commission)}（全额提现）。\n每日限提 1 次，受理时间 9:00-21:00，提交后 1-3 个工作日到账微信零钱。`,
+    PopAlert.confirm({
+      title: '准备提现啦',
+      content: `本次提现 ¥${fmt(overview.available_commission)}（一次提完）。每天限提 1 次，9:00-21:00 受理，1-3 个工作日到账微信零钱。`,
       confirmText: '确认提现',
       cancelText: '再想想',
-      success: async (r) => {
-        if (!r.confirm) return
+      onConfirm: async () => {
         try {
           await Network.request({
             url: '/api/distribution/withdraw',

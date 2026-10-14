@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Network } from '@/network';
+import { PopAlert } from '@/components/pop-alert'
 import { Plus, Pencil, Trash2, X, Store, ChevronLeft, ChevronRight, Image as ImageIcon, Percent, Coins, ShieldCheck, Rocket } from 'lucide-react-taro';
 import { DOUYIN_CATEGORIES } from '@/data/categories';
 import { ImageCropper } from '@/components/image-cropper';
@@ -327,22 +328,22 @@ export default function MerchantAdmin() {
   };
 
   const handleDelete = async (id: number) => {
-    Taro.showModal({
-      title: '确认删除',
-      content: '确定要删除这个商家吗？',
-      success: async (res) => {
-        if (res.confirm) {
-          try {
-            await Network.request({
-              url: `/api/merchants/${id}`,
-              method: 'DELETE',
-            });
-            Taro.showToast({ title: '删除成功', icon: 'success' });
-            loadMerchants();
-          } catch (error) {
-            console.error('删除失败:', error);
-            Taro.showToast({ title: '删除失败', icon: 'error' });
-          }
+    PopAlert.confirm({
+      title: '要删掉这家店吗？',
+      content: '商家删掉就找不回来啦，套餐也会一起没掉',
+      confirmText: '删掉它',
+      cancelText: '再想想',
+      onConfirm: async () => {
+        try {
+          await Network.request({
+            url: `/api/merchants/${id}`,
+            method: 'DELETE',
+          });
+          Taro.showToast({ title: '删除成功', icon: 'success' });
+          loadMerchants();
+        } catch (error) {
+          console.error('删除失败:', error);
+          Taro.showToast({ title: '删除失败', icon: 'error' });
         }
       },
     });
@@ -397,12 +398,11 @@ export default function MerchantAdmin() {
         return p.settlement_price.trim() === '' || Number.isNaN(v) || v <= 0;
       });
       if (emptyPkgs.length > 0) {
-        Taro.showModal({
-          title: '结算价未填写完整',
-          content: `以下套餐的结算价为空或无效：\n${emptyPkgs.map((p) => `· ${p.name}`).join('\n')}\n\n请逐个填写后再保存`,
-          showCancel: false,
+        PopAlert.show({
+          title: '结算价还没填全',
+          content: `这些套餐的结算价是空的或者不对：\n${emptyPkgs.map((p) => `· ${p.name}`).join('\n')}\n\n一个一个补上再保存吧`,
           confirmText: '去填写',
-          confirmColor: '#FF4757',
+          type: 'error',
         });
         return;
       }
@@ -434,10 +434,11 @@ export default function MerchantAdmin() {
       // Taro.request 在 HTTP 400/500 时不会抛异常，必须检查状态码
       if (res.statusCode < 200 || res.statusCode >= 300) {
         const errMsg = (res.data as any)?.message || '保存失败，请重试';
-        Taro.showModal({
-          title: '保存失败',
+        PopAlert.show({
+          title: '保存没成功',
           content: Array.isArray(errMsg) ? errMsg.join('；') : String(errMsg),
-          showCancel: false,
+          confirmText: '知道啦',
+          type: 'error',
         });
         return;
       }
@@ -476,10 +477,11 @@ export default function MerchantAdmin() {
         );
         const failed = results.filter((r) => r.statusCode < 200 || r.statusCode >= 300);
         if (failed.length > 0) {
-          Taro.showModal({
-            title: '部分结算价保存失败',
-            content: '商家信息已保存，但有套餐结算价写入失败，请重新编辑该商家检查结算价',
-            showCancel: false,
+          PopAlert.show({
+            title: '有套餐没存上',
+            content: '商家信息已经保存好了，但有几个套餐的结算价没写进去，重新编辑这家店检查一下吧',
+            confirmText: '知道啦',
+            type: 'error',
           });
           setShowForm(false);
           loadMerchants();

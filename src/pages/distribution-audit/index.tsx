@@ -3,6 +3,7 @@ import Taro, { useDidShow } from '@tarojs/taro'
 import { View, Text, ScrollView } from '@tarojs/components'
 import { Network } from '@/network'
 import { Button } from '@/components/ui/button'
+import { PopAlert } from '@/components/pop-alert'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
@@ -116,20 +117,21 @@ export default function DistributionAudit() {
 
   const handleAudit = (item: WithdrawItem, action: 'approve' | 'reject') => {
     if (action === 'reject') {
-      Taro.showModal({
-        title: '驳回提现',
-        content: `驳回 ${item.user_id} 的 ¥${fmt(item.amount)} 提现申请？金额将退回账户余额`,
+      PopAlert.confirm({
+        title: '驳回这笔提现？',
+        content: `驳回后 ¥${fmt(item.amount)} 会退回到对方账户余额里`,
         confirmText: '确认驳回',
-        confirmColor: '#EF4444',
-        success: (r) => { if (r.confirm) doAudit(item.id, action, '审核未通过') },
+        cancelText: '再想想',
+        onConfirm: () => doAudit(item.id, action, '审核未通过'),
       })
       return
     }
-    Taro.showModal({
-      title: '通过提现',
-      content: `确认向 ${item.user_id} 打款 ¥${fmt(item.amount)}？`,
+    PopAlert.confirm({
+      title: '确认打款？',
+      content: `准备给 ${item.user_id} 打款 ¥${fmt(item.amount)}，确认后立即执行`,
       confirmText: '确认通过',
-      success: (r) => { if (r.confirm) doAudit(item.id, action) },
+      cancelText: '再想想',
+      onConfirm: () => doAudit(item.id, action),
     })
   }
 

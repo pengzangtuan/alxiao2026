@@ -4,6 +4,7 @@ import Taro, { useDidShow, useDidHide } from '@tarojs/taro'
 import { Network } from '@/network'
 import { formatPrice } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
+import { PopAlert } from '@/components/pop-alert'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -765,11 +766,10 @@ export default function PackageAdmin() {
   const checkImageSize = (size: number): boolean => {
     if (size > MAX_IMAGE_SIZE) {
       const sizeMB = (size / 1024 / 1024).toFixed(1)
-      Taro.showModal({
-        title: '图片过大',
-        content: `当前图片 ${sizeMB}MB，超过 5MB 限制。建议选择 5MB 以内的图片，或使用图片压缩工具减小体积后重试。`,
-        showCancel: false,
-        confirmText: '知道了'
+      PopAlert.show({
+        title: '图片有点大',
+        content: `这张图 ${sizeMB}MB，超过 5MB 上限啦。换张 5MB 以内的，或者先压缩一下再传。`,
+        confirmText: '知道啦',
       })
       return false
     }
@@ -915,11 +915,10 @@ export default function PackageAdmin() {
     // 大图先自动压缩再上传
     const prepared = await prepareUploadImage(imagePath, fileSize)
     if (!prepared) {
-      Taro.showModal({
-        title: '图片过大',
-        content: '图片压缩后仍超过 5MB 限制，建议裁剪图片或更换其他图片后重试。',
-        showCancel: false,
-        confirmText: '知道了'
+      PopAlert.show({
+        title: '还是有点大',
+        content: '压缩完还是超过 5MB 呀，裁剪一下或者换张图再试试',
+        confirmText: '知道啦',
       })
       return
     }
@@ -1019,11 +1018,10 @@ export default function PackageAdmin() {
         }
       }
       if (preparedFiles.length === 0) {
-        Taro.showModal({
-          title: '图片过大',
-          content: '所选图片压缩后仍超过 5MB 限制，建议裁剪图片或更换其他图片后重试。',
-          showCancel: false,
-          confirmText: '知道了'
+        PopAlert.show({
+          title: '还是有点大',
+          content: '这张图压缩完还是超过 5MB 呀，裁剪一下或者换张图再试试',
+          confirmText: '知道啦',
         })
         return
       }
@@ -1205,15 +1203,16 @@ export default function PackageAdmin() {
 
   // 清除草稿
   const clearDraft = () => {
-    Taro.showModal({
-      title: '确认清除',
-      content: '确定要清除草稿吗？清除后无法恢复。',
-      success: (res) => {
-        if (res.confirm) {
-          Taro.removeStorageSync('package_draft')
-          Taro.showToast({ title: '草稿已清除', icon: 'success' })
-          // 重置所有状态
-          setFormData({
+    PopAlert.confirm({
+      title: '要清空草稿吗？',
+      content: '草稿清掉就找不回来啦，确定要清吗',
+      confirmText: '清掉它',
+      cancelText: '再想想',
+      onConfirm: () => {
+        Taro.removeStorageSync('package_draft')
+        Taro.showToast({ title: '草稿已清除', icon: 'success' })
+        // 重置所有状态
+        setFormData({
             id: '',
             name: '',
             description: '',
@@ -1265,13 +1264,12 @@ export default function PackageAdmin() {
             extra_fees: [],
             other_notes: ''
           })
-          setFeatureItems([])
-          setCombinations([])
-          setCurrentStep(0)
-          setPackageType('combo')
-          setSelectedMerchant(null)
-        }
-      }
+        setFeatureItems([])
+        setCombinations([])
+        setCurrentStep(0)
+        setPackageType('combo')
+        setSelectedMerchant(null)
+      },
     })
   }
 
@@ -1435,16 +1433,14 @@ export default function PackageAdmin() {
                       // 商家账号锁定本店，不可切换到其他商家
                       if (merchantLocked) return
                       if (merchants.length === 0) {
-                        Taro.showModal({
-                          title: '暂无商家',
-                          content: '请先在「商家收录」中添加商家后再选择',
+                        PopAlert.confirm({
+                          title: '还没有商家哦',
+                          content: '得先去「商家收录」里添个商家，回来才能选',
                           confirmText: '去添加',
-                          cancelText: '取消',
-                          success: (res) => {
-                            if (res.confirm) {
-                              Taro.navigateTo({ url: '/pages/merchant-admin/index' })
-                            }
-                          }
+                          cancelText: '先不啦',
+                          onConfirm: () => {
+                            Taro.navigateTo({ url: '/pages/merchant-admin/index' })
+                          },
                         })
                         return
                       }

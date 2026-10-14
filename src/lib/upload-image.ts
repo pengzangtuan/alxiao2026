@@ -1,5 +1,6 @@
 import Taro from '@tarojs/taro'
 import { uploadImageToQiniu } from '@/lib/qiniu'
+import { PopAlert } from '@/components/pop-alert'
 
 export const isMiniAppEnv = () => {
   const env = Taro.getEnv()
@@ -124,11 +125,10 @@ export function showUploadFailModal(detail: string, title = '上传失败') {
   const lower = (detail || '').toLowerCase()
   // 微信小程序隐私协议未配置/未授权时给出可操作的提示
   if (/not declared|privacy agreement/.test(lower) || /PRIVACY_NOT_DECLARED/.test(detail)) {
-    Taro.showModal({
-      title: '需要授权相册权限',
-      content: '请先在小程序后台「设置-基本设置-用户隐私保护指引」中声明「相册/照片」权限，然后重新进入本页。',
-      showCancel: false,
-      confirmText: '知道了'
+    PopAlert.show({
+      title: '还没开通相册权限',
+      content: '需要先在小程序后台「设置-基本设置-用户隐私保护指引」里声明「相册/照片」权限，再重新进本页。',
+      confirmText: '知道啦'
     })
     return
   }
@@ -136,11 +136,11 @@ export function showUploadFailModal(detail: string, title = '上传失败') {
     Taro.showToast({ title: '需同意隐私授权后方可选图', icon: 'none' })
     return
   }
-  Taro.showModal({
+  PopAlert.show({
     title: `${title}·V84请截图`,
     content: detail || '未知原因',
-    showCancel: false,
-    confirmText: '知道了'
+    confirmText: '知道啦',
+    type: 'error',
   })
 }
 

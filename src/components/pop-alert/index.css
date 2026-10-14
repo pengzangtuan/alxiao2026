@@ -1,0 +1,94 @@
+/* 自定义提示弹层 —— 与组队抽奖页面同一套视觉语言 */
+
+.popalert-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 48rpx;
+  background-color: rgba(28, 12, 14, 0.45);
+}
+
+.popalert-panel {
+  width: 100%;
+  max-width: 620rpx;
+  padding: 56rpx 44rpx 40rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 40rpx;
+  background: linear-gradient(180deg, #fffdfd 0%, #fff7f7 100%);
+  box-shadow: 0 24rpx 64rpx rgba(255, 71, 87, 0.22);
+}
+
+.popalert-badge {
+  width: 104rpx;
+  height: 104rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 32rpx;
+  margin-bottom: 26rpx;
+}
+
+.popalert-title {
+  display: block;
+  font-size: 36rpx;
+  font-weight: 700;
+  line-height: 1.4;
+  text-align: center;
+  color: #2b1d1f;
+  margin-bottom: 16rpx;
+}
+
+.popalert-content {
+  display: block;
+  font-size: 28rpx;
+  line-height: 1.66;
+  text-align: center;
+  color: #7d6b6e;
+  margin-bottom: 44rpx;
+}
+
+.popalert-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: row;
+  gap: 20rpx;
+}
+
+.popalert-btn {
+  flex: 1;
+  height: 92rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 46rpx;
+}
+
+.popalert-btn-primary {
+  background: linear-gradient(135deg, #ff4757 0%, #f97316 100%);
+  box-shadow: 0 12rpx 26rpx rgba(255, 71, 87, 0.28);
+}
+
+.popalert-btn-ghost {
+  background-color: transparent;
+  border: 2rpx solid rgba(255, 71, 87, 0.28);
+}
+
+.popalert-btn-text-primary {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.popalert-btn-text-ghost {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #ff4757;
+}

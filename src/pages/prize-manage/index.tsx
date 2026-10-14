@@ -2,6 +2,7 @@ import { View, Text, ScrollView, Image } from '@tarojs/components';
 import { useState, useEffect } from 'react';
 import Taro from '@tarojs/taro';
 import { Network } from '@/network';
+import { PopAlert } from '@/components/pop-alert'
 import { uploadMiniAppImage, ensurePrivacyAuthorized } from '@/lib/upload-image';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -157,12 +158,11 @@ export default function PrizeManagePage() {
       const prob = parseFloat(prizeForm.probability) || 0;
       const remaining = remainingProbability(targetMid);
       if (prob > remaining + 1e-9) {
-        Taro.showModal({
-          title: '概率超标',
-          content: `「${getMerchantName(targetMid)}」奖品概率之和不能超过 100%\n该门店剩余可分配 ${remaining}%，建议填 ${remaining}%`,
-          showCancel: false,
-          confirmText: '知道了',
-          confirmColor: '#FF4757',
+        PopAlert.show({
+          title: '概率加起来超啦',
+          content: `「${getMerchantName(targetMid)}」的奖品概率加起来不能超过 100%\n这家店还能分 ${remaining}%，建议就填 ${remaining}%`,
+          confirmText: '知道啦',
+          type: 'error',
         });
         return;
       }
@@ -229,17 +229,18 @@ export default function PrizeManagePage() {
   };
 
   const handleDeletePrize = async (id: string) => {
-    Taro.showModal({
-      title: '确认删除', content: '确定要删除该奖品吗？',
-      success: async (res) => {
-        if (res.confirm) {
-          try {
-            await Network.request({ url: `/api/prizes/${id}`, method: 'DELETE' });
-            Taro.showToast({ title: '删除成功', icon: 'success' });
-            fetchPrizes();
-          } catch (err) {
-            Taro.showToast({ title: '删除失败', icon: 'none' });
-          }
+    PopAlert.confirm({
+      title: '要删掉这个奖品吗？',
+      content: '删掉就找不回来啦，确定要删吗',
+      confirmText: '删掉它',
+      cancelText: '再想想',
+      onConfirm: async () => {
+        try {
+          await Network.request({ url: `/api/prizes/${id}`, method: 'DELETE' });
+          Taro.showToast({ title: '删除成功', icon: 'success' });
+          fetchPrizes();
+        } catch (err) {
+          Taro.showToast({ title: '删除失败', icon: 'none' });
         }
       },
     });

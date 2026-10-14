@@ -7,6 +7,7 @@ import { View, Text, ScrollView } from '@tarojs/components'
  * - 入口二：系统管理员「管理后台」→「驿站设置」菜单直达（roleCode===2 可见）
  */
 import { Button } from '@/components/ui/button'
+import { PopAlert } from '@/components/pop-alert'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -98,14 +99,14 @@ const StationAdminPage = () => {
   }
 
   const handleDeleteBuy = (idx: number) => {
-    Taro.showModal({
-      title: '删除团购',
-      content: `确定删除「${groupBuys[idx].title}」吗？`,
-      success: (res) => {
-        if (res.confirm) {
-          handleSaveBuyList(groupBuys.filter((_, i) => i !== idx))
-          Taro.showToast({ title: '已删除', icon: 'success' })
-        }
+    PopAlert.confirm({
+      title: '要删掉这个团购吗？',
+      content: `「${groupBuys[idx].title}」删掉就找不回来啦`,
+      confirmText: '删掉它',
+      cancelText: '再想想',
+      onConfirm: () => {
+        handleSaveBuyList(groupBuys.filter((_, i) => i !== idx))
+        Taro.showToast({ title: '已删除', icon: 'success' })
       },
     })
   }

@@ -2,6 +2,7 @@ import { View, Text, Image, ScrollView } from '@tarojs/components';
 import { useState, useCallback } from 'react';
 import Taro, { useDidShow } from '@tarojs/taro';
 import { Network } from '@/network';
+import { PopAlert } from '@/components/pop-alert'
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { getNavSafeAreaTop } from '@/lib/utils';
@@ -483,21 +484,21 @@ const UserCenterPage = () => {
         <View
           className="bg-white rounded-2xl py-3 flex items-center justify-center active:bg-gray-50"
           onClick={() => {
-            Taro.showModal({
-              title: '退出登录',
-              content: '确定要退出当前账号吗？',
-              success: (res) => {
-                if (res.confirm) {
-                  Taro.removeStorageSync('user_id');
-                  Taro.removeStorageSync('nick_name');
-                  Taro.removeStorageSync('avatar_url');
-                  Taro.removeStorageSync('is_logged_in');
-                  Taro.removeStorageSync('user_role');
-                  Taro.removeStorageSync('role_code');
-                  Taro.removeStorageSync('merchant_id');
-                  // 直接跳转登录页，关闭所有页面避免停留在中间页
-                  Taro.reLaunch({ url: '/pages/login/index' });
-                }
+            PopAlert.confirm({
+              title: '要退出登录吗？',
+              content: '退出后就得重新登录才能下单抽奖啦',
+              confirmText: '退出',
+              cancelText: '再想想',
+              onConfirm: () => {
+                Taro.removeStorageSync('user_id');
+                Taro.removeStorageSync('nick_name');
+                Taro.removeStorageSync('avatar_url');
+                Taro.removeStorageSync('is_logged_in');
+                Taro.removeStorageSync('user_role');
+                Taro.removeStorageSync('role_code');
+                Taro.removeStorageSync('merchant_id');
+                // 直接跳转登录页，关闭所有页面避免停留在中间页
+                Taro.reLaunch({ url: '/pages/login/index' });
               }
             });
           }}

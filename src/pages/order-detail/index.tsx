@@ -5,6 +5,7 @@ import { Network } from '@/network'
 import { preloadSubscribeTemplates, requestSubscribeByScene } from '@/utils/subscribe-message'
 import { formatPrice } from '@/lib/utils'
 import { Separator } from '@/components/ui/separator'
+import { PopAlert } from '@/components/pop-alert'
 import { Button } from '@/components/ui/button'
 import { Clock, CircleCheck, Info, ChevronRight, Store, Phone, MapPin, RefreshCw, Wallet, Sparkles, Gift, Sprout, Users, Ticket } from 'lucide-react-taro'
 import { orchardApi, type OrchardCoupon } from '@/lib/orchard-api'
@@ -360,10 +361,10 @@ export default function OrderDetail() {
     const merchantId = packageInfo?.merchant_id || order?.merchant_id
     const packageId = order?.package_id
     if (orderLotteryStatus === 'normal') {
-      Taro.showModal({
-        title: '无法参与组队抽奖',
-        content: '该订单已参与普通抽奖，同一订单只能选择一种抽奖方式',
-        showCancel: false,
+      PopAlert.show({
+        title: '这单已经抽过啦',
+        content: '同一订单只能选一种抽奖方式，这单已经参加过普通抽奖咯',
+        type: 'info',
       })
       return
     }
@@ -374,10 +375,10 @@ export default function OrderDetail() {
   const openNormalLottery = () => {
     setShowPaySuccess(false)
     if (orderLotteryStatus === 'team') {
-      Taro.showModal({
-        title: '无法参与普通抽奖',
-        content: '该订单已参与组队抽奖，同一订单只能选择一种抽奖方式',
-        showCancel: false,
+      PopAlert.show({
+        title: '这单已经抽过啦',
+        content: '同一订单只能选一种抽奖方式，这单已经参加过组队抽奖咯',
+        type: 'info',
       })
       return
     }
@@ -472,13 +473,13 @@ export default function OrderDetail() {
       Taro.showToast({ title: '请在微信小程序中打开完成绑定', icon: 'none' })
       return false
     }
-    const modal = await Taro.showModal({
-      title: '绑定微信支付',
-      content: '当前账号未绑定微信，无法发起微信支付。是否立即绑定当前微信号？',
+    const ok = await PopAlert.confirmAsync({
+      title: '还没绑定微信哦',
+      content: '当前账号没绑微信，暂时发不起微信支付。要现在绑定当前微信号吗？',
       confirmText: '立即绑定',
-      cancelText: '取消'
+      cancelText: '先不绑',
     })
-    if (!modal.confirm) return false
+    if (!ok) return false
     try {
       const loginRes = await Taro.login()
       if (!loginRes.code) throw new Error('未获取到微信授权码')

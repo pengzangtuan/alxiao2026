@@ -2,6 +2,7 @@ import { PropsWithChildren } from 'react';
 import { LucideTaroProvider } from 'lucide-react-taro';
 import '@/app.css';
 import { Toaster } from '@/components/ui/toast';
+import { PopAlertHost } from '@/components/pop-alert';
 import { Preset } from './presets';
 
 const App = ({ children }: PropsWithChildren) => {
@@ -9,6 +10,7 @@ const App = ({ children }: PropsWithChildren) => {
     <LucideTaroProvider defaultColor="#000" defaultSize={24}>
       <Preset>{children}</Preset>
       <Toaster />
+      <PopAlertHost />
     </LucideTaroProvider>
   );
 };
