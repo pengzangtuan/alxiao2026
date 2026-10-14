@@ -312,7 +312,7 @@ export default function LotteryRecordsPage() {
   return (
     <View className="min-h-screen page-canvas">
       {/* 顶部品牌头图 */}
-      <View className="brand-head px-6 pt-7 pb-6">
+      <View className="brand-head px-6 pt-6 pb-10">
         <Text className="brand-title block text-center">我的盲盒记录</Text>
         <Text className="brand-subtitle block mt-2 text-center">
           中没中、返没返，都在这儿摆着呢
@@ -320,9 +320,9 @@ export default function LotteryRecordsPage() {
       </View>
 
       {/* Tabs */}
-      <View className="px-4 -mt-4">
+      <View className="brand-body px-4 -mt-6">
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v)}>
-          <TabsList className="w-full bg-white rounded-2xl p-1 shadow-[0_8rpx_24rpx_rgba(255,71,87,0.1)]">
+          <TabsList className="w-full bg-white rounded-2xl p-1 shadow-[0_6rpx_20rpx_rgba(255,71,87,0.12)] border border-rose-100">
             <TabsTrigger value="records" className="flex-1 rounded-xl data-[state=active]:bg-rose-50">
               <Text className="block text-sm font-bold">抽奖记录 ({records.length})</Text>
             </TabsTrigger>

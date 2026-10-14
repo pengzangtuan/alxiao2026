@@ -14,35 +14,15 @@
   background: linear-gradient(135deg, #ff4757 0%, #ff6b57 48%, #f97316 100%);
   border-bottom-left-radius: 40rpx;
   border-bottom-right-radius: 40rpx;
-  box-shadow: 0 16rpx 40rpx rgba(255, 71, 87, 0.26);
-}
-.brand-head::before,
-.brand-head::after {
-  content: '';
-  position: absolute;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-}
-.brand-head::before {
-  width: 260rpx;
-  height: 260rpx;
-  top: -110rpx;
-  right: -70rpx;
-}
-.brand-head::after {
-  width: 160rpx;
-  height: 160rpx;
-  bottom: -70rpx;
-  left: -40rpx;
-  background: rgba(251, 191, 36, 0.28);
+  box-shadow: 0 12rpx 28rpx rgba(255, 71, 87, 0.2);
 }
 
 .brand-title {
-  font-size: 46rpx;
+  font-size: 40rpx;
   font-weight: 900;
   color: #ffffff;
   letter-spacing: 2rpx;
-  text-shadow: 0 4rpx 14rpx rgba(168, 30, 45, 0.35);
+  text-shadow: 0 4rpx 14rpx rgba(168, 30, 45, 0.32);
 }
 
 .brand-subtitle {
@@ -50,6 +30,33 @@
   font-weight: 700;
   color: rgba(255, 255, 255, 0.94);
   letter-spacing: 1rpx;
+}
+
+/* 头图下方内容区，压住头图圆角，避免视觉遮挡 */
+.brand-body {
+  position: relative;
+  z-index: 10;
+}
+.brand-head::before,
+.brand-head::after {
+  content: '';
+  position: absolute;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  pointer-events: none;
+}
+.brand-head::before {
+  width: 220rpx;
+  height: 220rpx;
+  top: -120rpx;
+  right: -60rpx;
+}
+.brand-head::after {
+  width: 140rpx;
+  height: 140rpx;
+  bottom: -80rpx;
+  left: -40rpx;
+  background: rgba(251, 191, 36, 0.22);
 }
 
 .pop-card {

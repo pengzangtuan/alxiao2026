@@ -656,7 +656,7 @@ export default function TeamLotteryPage() {
       )}
 
       {/* 顶部品牌头图 */}
-      <View className="brand-head px-6 pt-8 pb-7">
+      <View className="brand-head px-6 pt-6 pb-10">
         <View className="flex flex-col items-center">
           <View className="w-16 h-16 rounded-full bg-white bg-opacity-25 mb-3 overflow-hidden flex items-center justify-center">
             {teamStatus?.logo_image_url ? (
@@ -680,7 +680,7 @@ export default function TeamLotteryPage() {
         </View>
       </View>
 
-      <View className="px-4 -mt-4">
+      <View className="brand-body px-4 -mt-6">
       {/* 队伍卡片 */}
       {displayGroup && (() => {
         const g = displayGroup
