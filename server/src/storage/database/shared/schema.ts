@@ -3,8 +3,6 @@ import { sql } from "drizzle-orm"
 
 declare const gen_random_uuid: () => string
 
-
-
 export const notificationTemplateConfigs = pgTable("notification_template_configs", {
 	type: text().primaryKey().notNull(),
 	templateId: text("template_id").default('').notNull(),
@@ -480,6 +478,7 @@ export const settlementRecords = pgTable("settlement_records", {
 	rebateAmount: numeric("rebate_amount", { precision: 10, scale:  2 }).default('0').notNull(),
 	distributionRate: numeric("distribution_rate", { precision: 5, scale:  2 }).default('0'),
 	distributionAmount: numeric("distribution_amount", { precision: 10, scale:  2 }).default('0'),
+	distributionOverflow: numeric("distribution_overflow", { precision: 12, scale:  2 }).default('0'),
 }, (table) => [
 	foreignKey({
 			columns: [table.orderId],

@@ -95,6 +95,17 @@ export class MerchantController {
     return { code: 200, msg: 'success', data };
   }
 
+  /** 系统管理员：分配/收回商家分销模块使用权限 */
+  @Put(':id/distribution-authorization')
+  @HttpCode(HttpStatus.OK)
+  async updateDistributionAuthorization(
+    @Param('id') id: string,
+    @Body() body: { authorized?: boolean },
+  ) {
+    const data = await this.merchantService.updateDistributionAuthorization(Number(id), body?.authorized === true);
+    return { code: 200, msg: 'success', data };
+  }
+
   /** 获取商家社群营销配置 */
   @Get(':id/community-marketing')
   @HttpCode(HttpStatus.OK)

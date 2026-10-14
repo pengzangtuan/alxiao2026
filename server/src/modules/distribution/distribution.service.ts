@@ -37,6 +37,17 @@ import { getSupabaseClient } from '@/storage/database/supabase-client';
 export class DistributionService {
   private readonly logger = new Logger(DistributionService.name);
 
+  private async assertMerchantAuthorized(merchantId: number | string) {
+    const id = Number(merchantId);
+    if (!Number.isInteger(id) || id <= 0) throw new BadRequestException('门店 ID 无效');
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase.from('merchants').select('marketing_features').eq('id', id).single();
+    if (error) throw error;
+    const features = (data?.marketing_features as Record<string, boolean>) || {};
+    if (features.distribution_authorized !== true) throw new BadRequestException('该门店暂未获得分销模块使用权限');
+    return features;
+  }
+
   /** 获取指定门店的分销配置；不存在时返回关闭状态，禁止回退到系统全局配置 */
   async getConfig(merchantId?: number | string | null) {
     const supabase = getSupabaseClient();
@@ -50,9 +61,17 @@ export class DistributionService {
       .eq('merchant_id', normalizedMerchantId)
       .maybeSingle();
     if (error) throw error;
+    const { data: merchant, error: merchantError } = await supabase
+      .from('merchants')
+      .select('marketing_features')
+      .eq('id', normalizedMerchantId)
+      .maybeSingle();
+    if (merchantError) throw merchantError;
+    const features = (merchant?.marketing_features as Record<string, boolean>) || {};
+    const authorized = features.distribution_authorized === true;
     return {
       merchant_id: normalizedMerchantId,
-      enabled: data?.enabled === true,
+      enabled: authorized && data?.enabled === true,
       level1_rate: Number(data?.level1_rate ?? 60),
       level2_rate: Number(data?.level2_rate ?? 40),
       merchant_rate: Number(data?.merchant_rate ?? 70),
@@ -71,6 +90,7 @@ export class DistributionService {
   async updateConfig(merchantId: number | string, body: any) {
     const normalizedMerchantId = Number(merchantId);
     if (!Number.isInteger(normalizedMerchantId) || normalizedMerchantId <= 0) throw new BadRequestException('门店 ID 无效');
+    await this.assertMerchantAuthorized(normalizedMerchantId);
     const supabase = getSupabaseClient();
     const current = await this.getConfig(normalizedMerchantId);
     const merged = { ...current, ...body, merchant_id: normalizedMerchantId };

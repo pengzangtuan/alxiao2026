@@ -257,7 +257,31 @@ export class MerchantService {
       .single();
     if (error) throw new Error(`查询营销模块失败：${error.message}`);
     if (!data) throw new NotFoundException('商家不存在');
-    return (data.marketing_features as Record<string, boolean>) || { wifi: false };
+    const features = (data.marketing_features as Record<string, boolean>) || {};
+    return { ...features, distribution_authorized: features.distribution_authorized === true };
+  }
+
+  /** 系统管理员授权/收回指定商家的分销模块使用权。 */
+  async updateDistributionAuthorization(id: number, authorized: boolean) {
+    if (!id || Number.isNaN(id)) throw new BadRequestException('商家 ID 无效');
+    const { data: merchant, error: readError } = await this.client
+      .from('merchants')
+      .select('marketing_features')
+      .eq('id', id)
+      .single();
+    if (readError) throw new Error(`查询商家分销权限失败：${readError.message}`);
+    if (!merchant) throw new NotFoundException('商家不存在');
+    const features = (merchant.marketing_features as Record<string, boolean>) || {};
+    const next: Record<string, boolean> = { ...features, distribution_authorized: authorized };
+    if (!authorized) next.distribution = false;
+    const { data, error } = await this.client
+      .from('merchants')
+      .update({ marketing_features: next, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select('id, marketing_features')
+      .single();
+    if (error) throw new Error(`更新商家分销权限失败：${error.message}`);
+    return data;
   }
 
   /** 管理端：更新商家营销模块配置 */
@@ -265,10 +289,23 @@ export class MerchantService {
     if (!id || Number.isNaN(id)) {
       throw new BadRequestException('商家 ID 无效');
     }
+    const { data: merchant, error: readError } = await this.client
+      .from('merchants')
+      .select('marketing_features')
+      .eq('id', id)
+      .single();
+    if (readError) throw new Error(`查询营销模块失败：${readError.message}`);
+    if (!merchant) throw new NotFoundException('商家不存在');
+    const current = (merchant.marketing_features as Record<string, boolean>) || {};
+    const next = { ...current, ...features };
+    if (features.distribution === true && current.distribution_authorized !== true) {
+      throw new BadRequestException('该商家尚未获得分销模块使用权限');
+    }
+    if (current.distribution_authorized !== true) next.distribution = false;
     const { data, error } = await this.client
       .from('merchants')
       .update({
-        marketing_features: features || { wifi: false },
+        marketing_features: next,
         updated_at: new Date().toISOString(),
       })
       .eq('id', id)
