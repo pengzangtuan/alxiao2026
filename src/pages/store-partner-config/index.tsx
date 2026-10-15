@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import Taro from '@tarojs/taro'
+import Taro, { useRouter } from '@tarojs/taro'
 import { Image, Text, View } from '@tarojs/components'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -21,8 +21,30 @@ export default function StorePartnerConfigPage() {
   const [qrCodeUrl, setQrCodeUrl] = useState('')
   const [qrLoading, setQrLoading] = useState(false)
 
+  const router = useRouter()
+
+  // 解析门店 ID：URL 参数 → 本地存储 → 当前账号名下门店
+  const resolveMerchantId = useCallback(async (): Promise<string> => {
+    const fromParams = router?.params?.merchant_id || router?.params?.merchantId || ''
+    if (fromParams) return String(fromParams)
+    const fromStorage = Taro.getStorageSync('merchant_id') || Taro.getStorageSync('merchantId') || ''
+    if (fromStorage) return String(fromStorage)
+    try {
+      const res = await Network.request({ url: '/api/merchants', method: 'GET' })
+      const list = res?.data?.data
+      const first = Array.isArray(list) ? list[0] : list
+      if (first?.id !== undefined && first?.id !== null) return String(first.id)
+    } catch (error) {
+      console.error('[StorePartnerConfig] resolve merchant error', error)
+    }
+    return ''
+  }, [router])
+
   const loadQrCode = useCallback(async (id: string) => {
-    if (!id) return
+    if (!id) {
+      Taro.showToast({ title: '未获取到门店信息', icon: 'none' })
+      return
+    }
     setQrLoading(true)
     try {
       const res = await Network.request({ url: `/api/distribution/store/partner-qrcode?merchant_id=${id}`, method: 'GET' })
@@ -30,31 +52,47 @@ export default function StorePartnerConfigPage() {
       const data = res?.data?.data || {}
       setPartnerCode(data.invite_code || '')
       setQrCodeUrl(data.qrcode || '')
+      if (!data.invite_code) Taro.showToast({ title: '合伙人码生成失败，请重试', icon: 'none' })
     } catch (error) {
       console.error('[StorePartnerConfig] qrcode error', error)
+      Taro.showToast({ title: '合伙人码生成失败，请重试', icon: 'none' })
     } finally {
       setQrLoading(false)
     }
   }, [])
 
   const load = useCallback(async () => {
-    const id = Taro.getStorageSync('merchant_id') || Taro.getStorageSync('merchantId') || ''
-    setMerchantId(String(id))
-    if (!id) return
+    const id = await resolveMerchantId()
+    setMerchantId(id)
+    if (!id) {
+      Taro.showToast({ title: '未获取到门店信息', icon: 'none' })
+      return
+    }
     try {
       const res = await Network.request({ url: `/api/distribution/store/config?merchant_id=${id}`, method: 'GET' })
       console.log('[StorePartnerConfig] response', res)
       const config = res?.data?.data || {}
       setLevel1Rate(String(config.level1_rate ?? 8)); setLevel2Rate(String(config.level2_rate ?? 2)); setMinAmount(String(config.min_withdraw_amount ?? 20)); setSettlementDays(String(config.settlement_days ?? 7)); setEnabled(config.enabled !== false)
       setPartnerCode(config.invite_code || '')
-      loadQrCode(String(id))
-    } catch (error) { console.error('[StorePartnerConfig] load error', error) }
-  }, [loadQrCode])
+      await loadQrCode(id)
+    } catch (error) {
+      console.error('[StorePartnerConfig] load error', error)
+      Taro.showToast({ title: '门店配置加载失败', icon: 'none' })
+    }
+  }, [loadQrCode, resolveMerchantId])
   useEffect(() => { load() }, [load])
 
-  const copyCode = () => {
-    if (!partnerCode) return
-    Taro.setClipboardData({ data: partnerCode }).then(() => Taro.showToast({ title: '门店合伙人码已复制', icon: 'success' }))
+  const copyCode = async () => {
+    let code = partnerCode
+    if (!code && merchantId) {
+      await loadQrCode(merchantId)
+      code = partnerCode
+    }
+    if (!code) {
+      Taro.showToast({ title: '合伙人码生成中，请稍后重试', icon: 'none' })
+      return
+    }
+    Taro.setClipboardData({ data: code }).then(() => Taro.showToast({ title: '门店合伙人码已复制', icon: 'success' }))
   }
 
   const save = async () => {
@@ -79,9 +117,10 @@ export default function StorePartnerConfigPage() {
       </View>
       {qrCodeUrl ? <View className="mt-4 flex flex-col items-center"><Image src={qrCodeUrl} className="h-48 w-48 rounded-2xl bg-white" mode="aspectFit" /><Text className="mt-2 block text-xs text-[#77747d]">微信扫码直达绑定页</Text></View> : null}
       <View className="mt-4 flex gap-3">
-        <Button className="flex-1 rounded-2xl border border-[#e6e1d9] bg-white text-[#202027]" onClick={copyCode}>复制合伙人码</Button>
+        <Button className="flex-1 rounded-2xl border border-[#e6e1d9] bg-white text-[#202027]" disabled={qrLoading} onClick={copyCode}>{qrLoading ? '生成中…' : '复制合伙人码'}</Button>
         <Button className="flex-1 rounded-2xl border border-[#e6e1d9] bg-white text-[#202027]" disabled={qrLoading} onClick={() => loadQrCode(merchantId)}>{qrLoading ? '生成中…' : '刷新二维码'}</Button>
       </View>
+      {!merchantId ? <Text className="mt-3 block text-xs text-[#e4572e]">未获取到门店信息，请从「门店管理 → 营销模块管理 → 门店带货合伙人」重新进入。</Text> : null}
     </CardContent></Card>
     <Card className="mt-4 rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5"><Text className="block text-2xl font-bold text-[#202027]">门店带货合伙人</Text><Text className="mt-2 block text-sm text-[#77747d]">配置本店独立关系链的奖励规则，最多支持两层。</Text><View className="mt-5 flex items-center justify-between rounded-2xl bg-[#fff7f1] p-4"><View><Text className="block font-bold">开启门店带货</Text><Text className="mt-1 block text-xs text-[#77747d]">关闭后不再产生新的门店奖励</Text></View><Switch checked={enabled} onCheckedChange={setEnabled} /></View><Text className="mt-5 block font-bold">直接分享奖励比例（%）</Text><View className="mt-2 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full" type="digit" value={level1Rate} onInput={(event) => setLevel1Rate(event.detail.value)} /></View><Text className="mt-4 block font-bold">二层好友奖励比例（%）</Text><View className="mt-2 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full" type="digit" value={level2Rate} onInput={(event) => setLevel2Rate(event.detail.value)} /></View><Text className="mt-4 block font-bold">最低提现金额（元）</Text><View className="mt-2 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full" type="digit" value={minAmount} onInput={(event) => setMinAmount(event.detail.value)} /></View><Text className="mt-4 block font-bold">售后观察期（天）</Text><View className="mt-2 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full" type="number" value={settlementDays} onInput={(event) => setSettlementDays(event.detail.value)} /></View><View className="mt-4 rounded-2xl bg-[#fff3dc] p-4"><Text className="block text-sm text-[#765619]">当前两层比例合计 {Number(level1Rate || 0) + Number(level2Rate || 0)}%，建议不超过 50%。</Text></View><Button className="mt-5 w-full rounded-2xl bg-[#ff563f] text-white" disabled={loading} onClick={save}>保存配置</Button></CardContent></Card>
   </View>
