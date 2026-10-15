@@ -7,6 +7,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
 import { Network } from '@/network'
 import { PopAlert } from '@/components/pop-alert'
+import SharePosterModal from '@/components/share-poster-modal'
 import './index.css'
 
 export default function StorePartnerConfigPage() {
@@ -20,6 +21,7 @@ export default function StorePartnerConfigPage() {
   const [partnerCode, setPartnerCode] = useState('')
   const [qrCodeUrl, setQrCodeUrl] = useState('')
   const [qrLoading, setQrLoading] = useState(false)
+  const [posterVisible, setPosterVisible] = useState(false)
 
   const router = useRouter()
 
@@ -82,6 +84,7 @@ export default function StorePartnerConfigPage() {
   }, [loadQrCode, resolveMerchantId])
   useEffect(() => { load() }, [load])
 
+  /** 复制合伙人码：任何一种结果都给出明确反馈，失败则弹窗展示码便于手动复制 */
   const copyCode = async () => {
     let code = partnerCode
     if (!code && merchantId) {
@@ -89,10 +92,32 @@ export default function StorePartnerConfigPage() {
       code = partnerCode
     }
     if (!code) {
-      Taro.showToast({ title: '合伙人码生成中，请稍后重试', icon: 'none' })
+      PopAlert.show({ title: '合伙人码生成中', content: '请稍后重试，或点击「保存推广海报」查看二维码。', type: 'error' })
       return
     }
-    Taro.setClipboardData({ data: code }).then(() => Taro.showToast({ title: '门店合伙人码已复制', icon: 'success' }))
+    console.log('[StorePartnerConfig] copy partner code', code)
+    Taro.setClipboardData({
+      data: code,
+      success: () => {
+        Taro.showToast({ title: '门店合伙人码已复制', icon: 'success', duration: 1500 })
+      },
+      fail: (error) => {
+        console.error('[StorePartnerConfig] clipboard error', error)
+        PopAlert.show({ title: '复制失败，请手动长按复制', content: `门店合伙人码：${code}`, type: 'info' })
+      },
+    })
+  }
+
+  /** 生成/查看门店合伙人推广海报（系统自动生成） */
+  const openPoster = async () => {
+    if (!partnerCode && merchantId) {
+      await loadQrCode(merchantId)
+    }
+    if (!partnerCode) {
+      PopAlert.show({ title: '合伙人码生成中', content: '请稍后重试，二维码生成后即可保存推广海报。', type: 'error' })
+      return
+    }
+    setPosterVisible(true)
   }
 
   const save = async () => {
@@ -116,12 +141,20 @@ export default function StorePartnerConfigPage() {
         <Text className="mt-2 block text-xs text-[#77747d]">顾客在「带货合伙人 → 绑定门店」里扫码或输入此码即可绑定</Text>
       </View>
       {qrCodeUrl ? <View className="mt-4 flex flex-col items-center"><Image src={qrCodeUrl} className="h-48 w-48 rounded-2xl bg-white" mode="aspectFit" /><Text className="mt-2 block text-xs text-[#77747d]">微信扫码直达绑定页</Text></View> : null}
-      <View className="mt-4 flex gap-3">
-        <Button className="flex-1 rounded-2xl border border-[#e6e1d9] bg-white text-[#202027]" disabled={qrLoading} onClick={copyCode}>{qrLoading ? '生成中…' : '复制合伙人码'}</Button>
-        <Button className="flex-1 rounded-2xl border border-[#e6e1d9] bg-white text-[#202027]" disabled={qrLoading} onClick={() => loadQrCode(merchantId)}>{qrLoading ? '生成中…' : '刷新二维码'}</Button>
+      <View className="mt-4 flex flex-col gap-3">
+        <Button className="w-full rounded-2xl bg-[#ff563f] text-white" disabled={qrLoading} onClick={openPoster}>保存门店合伙人二维码推广海报</Button>
+        <Button className="w-full rounded-2xl border border-[#e6e1d9] bg-white text-[#202027]" disabled={qrLoading} onClick={copyCode}>{qrLoading ? '生成中…' : '复制合伙人码'}</Button>
       </View>
       {!merchantId ? <Text className="mt-3 block text-xs text-[#e4572e]">未获取到门店信息，请从「门店管理 → 营销模块管理 → 门店带货合伙人」重新进入。</Text> : null}
     </CardContent></Card>
     <Card className="mt-4 rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5"><Text className="block text-2xl font-bold text-[#202027]">门店带货合伙人</Text><Text className="mt-2 block text-sm text-[#77747d]">配置本店独立关系链的奖励规则，最多支持两层。</Text><View className="mt-5 flex items-center justify-between rounded-2xl bg-[#fff7f1] p-4"><View><Text className="block font-bold">开启门店带货</Text><Text className="mt-1 block text-xs text-[#77747d]">关闭后不再产生新的门店奖励</Text></View><Switch checked={enabled} onCheckedChange={setEnabled} /></View><Text className="mt-5 block font-bold">直接分享奖励比例（%）</Text><View className="mt-2 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full" type="digit" value={level1Rate} onInput={(event) => setLevel1Rate(event.detail.value)} /></View><Text className="mt-4 block font-bold">二层好友奖励比例（%）</Text><View className="mt-2 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full" type="digit" value={level2Rate} onInput={(event) => setLevel2Rate(event.detail.value)} /></View><Text className="mt-4 block font-bold">最低提现金额（元）</Text><View className="mt-2 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full" type="digit" value={minAmount} onInput={(event) => setMinAmount(event.detail.value)} /></View><Text className="mt-4 block font-bold">售后观察期（天）</Text><View className="mt-2 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full" type="number" value={settlementDays} onInput={(event) => setSettlementDays(event.detail.value)} /></View><View className="mt-4 rounded-2xl bg-[#fff3dc] p-4"><Text className="block text-sm text-[#765619]">当前两层比例合计 {Number(level1Rate || 0) + Number(level2Rate || 0)}%，建议不超过 50%。</Text></View><Button className="mt-5 w-full rounded-2xl bg-[#ff563f] text-white" disabled={loading} onClick={save}>保存配置</Button></CardContent></Card>
+    <SharePosterModal
+      visible={posterVisible}
+      onClose={() => setPosterVisible(false)}
+      title="门店带货合伙人"
+      subtitle="顾客扫码即可绑定本店"
+      page="pages/store-partner/index"
+      pageParams={{ partner_code: partnerCode }}
+    />
   </View>
 }
