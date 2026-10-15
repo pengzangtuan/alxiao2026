@@ -227,7 +227,7 @@ const UserCenterPage = () => {
       icon: <HandCoins size={20} color="#6B7280" />,
       label: '带货合伙人',
       desc: '绑定门店，分享可得带货奖励',
-      onClick: () => Taro.navigateTo({ url: '/pages/distribution/index' })
+      onClick: () => Taro.navigateTo({ url: '/pages/store-partner/index' })
     },
     {
       icon: <Sprout size={20} color="#6B7280" />,
