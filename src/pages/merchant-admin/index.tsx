@@ -620,11 +620,11 @@ export default function MerchantAdmin() {
                       <View
                         className="p-2 rounded-lg bg-red-50"
                         onClick={() =>
-                          Taro.redirectTo({
-                            url: `/pages/store-partner-config/index?merchant_id=${merchant.id}&from=merchant-admin`,
+                          Taro.navigateTo({
+                            url: `/pages/merchant-marketing/index?merchant_id=${merchant.id}`,
                           }).catch((error) => {
-                            console.error('[MerchantAdmin] open store partner config failed', error)
-                            Taro.showToast({ title: '配置页面打开失败，请重试', icon: 'none' })
+                            console.error('[MerchantAdmin] open marketing modules failed', error)
+                            Taro.showToast({ title: '营销模块页面打开失败，请重试', icon: 'none' })
                           })
                         }
                       >
