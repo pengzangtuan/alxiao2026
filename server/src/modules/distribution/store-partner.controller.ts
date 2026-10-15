@@ -201,4 +201,21 @@ export class StorePartnerController {
     const data = await this.payoutService.adminFunds();
     return { code: 200, msg: 'success', data };
   }
+
+  /** 平台：解冻已过观察期的带货奖励（定时任务或管理端手动触发） */
+  @Post('admin/rewards/release')
+  @HttpCode(200)
+  async releaseRewards(@Body() body: { user_id?: string }) {
+    const data = await this.payoutService.releaseMaturedRewards(body?.user_id);
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 平台：按订单补发带货奖励（用于历史订单补录或异常重试） */
+  @Post('admin/rewards/grant')
+  @HttpCode(200)
+  async grantRewards(@Body() body: { order_no?: string }) {
+    if (!body?.order_no) throw new BadRequestException('order_no 不能为空');
+    const data = await this.payoutService.grantStoreRewards(body.order_no);
+    return { code: 200, msg: 'success', data };
+  }
 }

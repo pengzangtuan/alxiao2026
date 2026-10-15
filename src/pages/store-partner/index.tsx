@@ -199,8 +199,13 @@ export default function StorePartnerPage() {
     try {
       setLoading(true)
       const preview = await Network.request({ url: `${API}/preview?code=${encodeURIComponent(code)}`, method: 'GET' })
-      console.log('[StorePartner] preview response', preview)
+      console.log('[StorePartner] preview status =', preview?.statusCode, 'body =', preview?.data)
       const merchant = preview?.data?.data
+      if (preview?.statusCode !== 200) {
+        console.error('[StorePartner] preview failed', preview?.statusCode, preview?.data)
+        PopAlert.show({ title: '网络不太顺畅', content: '没能连上服务器，检查网络后再试一次。', type: 'error' })
+        return
+      }
       if (!merchant?.merchant_id) {
         PopAlert.show({ title: '没找到这家门店', content: '绑定码可能已失效，检查后再试一次。', type: 'error' })
         return
@@ -253,7 +258,11 @@ export default function StorePartnerPage() {
     try {
       setLoading(true)
       const res = await Network.request({ url: `${API}/bind-by-code`, method: 'POST', data: { user_id: userId, code: bindCode.trim() } })
-      console.log('[StorePartner] bind response', res)
+      console.log('[StorePartner] bind status =', res?.statusCode, 'body =', res?.data)
+      if (res?.statusCode !== 200) {
+        PopAlert.show({ title: '绑定没成功', content: String(res?.data?.msg || '绑定码可能已失效，检查后再试一次。'), type: 'error' })
+        return
+      }
       const alreadyBound = res?.data?.data?.already_bound === true
       setBindPreviewMerchant(null)
       setShowBindPanel(false)

@@ -45,26 +45,39 @@ export class StorePartnerPayoutService {
     let totalCents = 0;
     let availableCents = 0;
     let frozenCents = 0;
-    let withdrawnCents = 0;
     rows.forEach((row: any) => {
       const cents = this.toCents(Number(row.amount) || 0);
       totalCents += cents;
       if (row.status === 'frozen') frozenCents += cents;
       else if (row.status === 'available') availableCents += cents;
-      else if (row.status === 'withdrawn') withdrawnCents += cents;
       else if (row.status === 'revoked') totalCents -= cents;
     });
 
     const frozen = await this.getWithdrawingCents(userId);
-    const withdrawableCents = Math.max(0, availableCents - frozen);
+    const paidCents = await this.getPaidWithdrawCents(userId);
+    // 可提现 = 已解冻奖励 − 审核中 − 待打款 − 已打款
+    // 注：已打款的提现单以「提现单」为准从余额扣除，不改动奖励单金额，
+    //     避免提现金额小于可用余额时把差额一并吞掉造成资损。
+    const withdrawableCents = Math.max(0, availableCents - frozen - paidCents);
 
     return {
       total_amount: this.toYuan(totalCents),
       available_amount: this.toYuan(withdrawableCents),
       frozen_amount: this.toYuan(frozenCents),
-      withdrawn_amount: this.toYuan(withdrawnCents),
+      withdrawn_amount: this.toYuan(paidCents),
       withdrawing_amount: this.toYuan(frozen),
     };
+  }
+
+  /** 已打款完成的提现总额（分） */
+  private async getPaidWithdrawCents(userId: string): Promise<number> {
+    const supabase = getSupabaseClient();
+    const { data } = await supabase
+      .from('distribution_withdrawals_v2')
+      .select('amount')
+      .eq('user_id', userId)
+      .eq('status', 'paid');
+    return (data || []).reduce((sum: number, row: any) => sum + this.toCents(Number(row.amount) || 0), 0);
   }
 
   /** 已提交申请但未完成的金额（从可提现余额中锁定） */
@@ -383,15 +396,7 @@ export class StorePartnerPayoutService {
       .single();
     if (error) throw error;
 
-    if (action === 'reject') {
-      // 驳回：奖励单回到可提现状态（金额不丢失，用户可重新申请）
-      await supabase
-        .from('distribution_store_rewards')
-        .update({ status: 'available', updated_at: new Date().toISOString() })
-        .eq('user_id', current.user_id)
-        .eq('status', 'withdrawn')
-        .eq('withdraw_id', id);
-    }
+    // 驳回后该提现单不再计入「审核中/待打款」，可提现余额自动释放，无需回写奖励单。
     return data;
   }
 
@@ -426,13 +431,9 @@ export class StorePartnerPayoutService {
       .single();
     if (error) throw error;
 
-    // 关联的奖励单标记为已提现
-    await supabase
-      .from('distribution_store_rewards')
-      .update({ status: 'withdrawn', withdraw_id: id, updated_at: new Date().toISOString() })
-      .eq('user_id', current.user_id)
-      .eq('status', 'available')
-      .limit(2000);
+    // 注：不在打款完成时改写奖励单状态。
+    // 可提现余额由「已解冻奖励 − 审核中 − 待打款 − 已打款提现单」计算，
+    // 保证提现金额小于可用余额时不会吞掉差额。
     return { ...data, payout_voucher_url: undefined };
   }
 
@@ -473,6 +474,116 @@ export class StorePartnerPayoutService {
    * 奖励解冻：观察期结束且订单未被退款时，frozen → available
    * 供定时任务或管理端手动触发
    */
+  /**
+   * 订单结算钩子：按「门店独立关系链」生成两层带货奖励
+   *
+   * 归因规则：
+   * - 订单归属门店由 packages.merchant_id 反查（orders 无 merchant_id 列）
+   * - 买家必须已绑定该门店，否则本单不产生带货奖励（关系按门店独立）
+   * - 买家绑定时填写的邀请人拿 L1「我直接分享」；邀请人的邀请人拿 L2「二层好友」
+   * - 关系链最多两层，且二层必须是本店会员，避免跨店串链与自环
+   * - 奖励先进入售后观察期（frozen），available_at = 当前时间 + 门店观察期天数
+   * - 幂等：唯一索引 (order_no, user_id, level) 兜底，重复调用不会重复发奖
+   */
+  async grantStoreRewards(orderNo: string) {
+    if (!orderNo) return { granted: 0 };
+    const supabase = getSupabaseClient();
+    const { data: order, error: orderError } = await supabase
+      .from('orders')
+      .select('order_no, user_id, pay_amount, status, package_id')
+      .eq('order_no', orderNo)
+      .maybeSingle();
+    if (orderError) throw orderError;
+    if (!order?.user_id || !order?.package_id) return { granted: 0 };
+    if (!['paid', 'verified', 'settled'].includes(String(order.status))) {
+      return { granted: 0 };
+    }
+
+    const { data: pkg } = await supabase
+      .from('packages')
+      .select('merchant_id')
+      .eq('id', order.package_id)
+      .maybeSingle();
+    const merchantId = Number((pkg as any)?.merchant_id);
+    if (!Number.isInteger(merchantId) || merchantId <= 0) return { granted: 0 };
+
+    const { data: config } = await supabase
+      .from('distribution_store_configs')
+      .select('enabled, level1_rate, level2_rate, settlement_days')
+      .eq('merchant_id', merchantId)
+      .maybeSingle();
+    if (!config?.enabled) return { granted: 0 };
+
+    const baseCents = this.toCents(Number(order.pay_amount) || 0);
+    if (baseCents <= 0) return { granted: 0 };
+
+    // 门店内的直接邀请人 → L1
+    const { data: buyerMember } = await supabase
+      .from('distribution_store_members')
+      .select('inviter_id')
+      .eq('user_id', order.user_id)
+      .eq('merchant_id', merchantId)
+      .maybeSingle();
+    const level1User: string | null = (buyerMember as any)?.inviter_id || null;
+    if (!level1User) return { granted: 0 };
+
+    // 邀请人的邀请人 → L2（最多两层，不向下延伸）
+    let level2User: string | null = null;
+    const { data: level1Member } = await supabase
+      .from('distribution_store_members')
+      .select('inviter_id')
+      .eq('user_id', level1User)
+      .eq('merchant_id', merchantId)
+      .maybeSingle();
+    const candidateL2: string | null = (level1Member as any)?.inviter_id || null;
+    if (candidateL2 && candidateL2 !== order.user_id && candidateL2 !== level1User) {
+      const { data: l2Member } = await supabase
+        .from('distribution_store_members')
+        .select('user_id')
+        .eq('user_id', candidateL2)
+        .eq('merchant_id', merchantId)
+        .maybeSingle();
+      if (l2Member) level2User = candidateL2;
+    }
+
+    const days = Math.max(0, Number(config.settlement_days ?? 7));
+    const availableAt = new Date(Date.now() + days * 86400000).toISOString();
+    const targets: Array<{ user: string; level: 1 | 2; rate: number }> = [
+      { user: level1User, level: 1, rate: Number(config.level1_rate ?? 0) },
+    ];
+    if (level2User) {
+      targets.push({ user: level2User, level: 2, rate: Number(config.level2_rate ?? 0) });
+    }
+
+    let granted = 0;
+    for (const target of targets) {
+      const cents = Math.round((baseCents * target.rate) / 100);
+      if (cents <= 0) continue;
+      const { error } = await supabase.from('distribution_store_rewards').upsert(
+        {
+          user_id: target.user,
+          merchant_id: merchantId,
+          order_no: orderNo,
+          level: target.level,
+          amount: this.toYuan(cents),
+          status: 'frozen',
+          available_at: availableAt,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'order_no,user_id,level', ignoreDuplicates: true },
+      );
+      if (error) {
+        this.logger.warn(`[store-rewards] 订单 ${orderNo} L${target.level} 发奖失败: ${error.message}`);
+        continue;
+      }
+      granted += 1;
+    }
+    if (granted > 0) {
+      this.logger.log(`[store-rewards] 订单 ${orderNo} 生成带货奖励 ${granted} 条（门店 ${merchantId}）`);
+    }
+    return { granted };
+  }
+
   async releaseMaturedRewards(userId?: string) {
     const supabase = getSupabaseClient();
     let query = supabase

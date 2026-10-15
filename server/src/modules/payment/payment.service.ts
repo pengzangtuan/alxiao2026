@@ -9,6 +9,7 @@ import * as crypto from 'crypto';
 import { getSupabaseClient } from '../../storage/database/supabase-client';
 import { NotificationService } from '../notification/notification.service';
 import { DistributionService } from '../distribution/distribution.service';
+import { StorePartnerPayoutService } from '../distribution/store-partner-payout.service';
 import { WechatPayService } from './wechat-pay.service';
 import { OrchardService, type OrchardCoupon } from '../orchard/orchard.service';
 import { CouponsService, type DiscountCoupon } from '../coupons/coupons.service';
@@ -52,6 +53,7 @@ export class PaymentService {
     private readonly notificationService: NotificationService,
     private readonly wechatPay: WechatPayService,
     private readonly distributionService: DistributionService,
+    private readonly storePartnerPayoutService: StorePartnerPayoutService,
     private readonly orchardService: OrchardService,
     private readonly couponsService: CouponsService,
   ) {}
@@ -608,6 +610,11 @@ export class PaymentService {
       this.distributionService
         .settleOrder(paidOrder.order_no)
         .catch((err) => this.logger.warn(`分销结算失败(已忽略): ${err?.message}`));
+
+      // 门店带货奖励（按门店独立关系链，最多两层；失败不影响支付主流程）
+      this.storePartnerPayoutService
+        .grantStoreRewards(paidOrder.order_no)
+        .catch((err) => this.logger.warn(`带货奖励生成失败(已忽略): ${err?.message}`));
     }
 
     return {
