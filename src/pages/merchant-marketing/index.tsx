@@ -53,7 +53,11 @@ export default function MerchantMarketingPage() {
   const [searchKeyword, setSearchKeyword] = useState('')
   const [marketingFeatures, setMarketingFeatures] = useState<Record<string, boolean>>({})
 
-  const isAdmin = from === 'merchant-admin'
+  /** 是否为系统管理员：以当前登录账号的真实角色为准，而非入口来源 */
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false)
+
+  /** 系统管理员（平台方）或从商家收录页进入，均可控制模块开关 */
+  const isAdmin = isSuperAdmin || from === 'merchant-admin'
 
   useEffect(() => {
     const instance = Taro.getCurrentInstance()
@@ -61,6 +65,7 @@ export default function MerchantMarketingPage() {
     const fromParam = instance.router?.params?.from || ''
     setMerchantId(id)
     setFrom(fromParam)
+    loadCurrentRole()
     if (id) {
       loadMarketingFeatures(id)
     }
@@ -74,6 +79,24 @@ export default function MerchantMarketingPage() {
       loadMarketingFeatures(merchantId)
     }
   })
+
+  /** 拉取当前登录账号角色，识别系统管理员（可查看全部商家 = 平台管理员） */
+  const loadCurrentRole = async () => {
+    const userId = Taro.getStorageSync('user_id')
+    if (!userId) return
+    try {
+      const res = await Network.request({
+        url: `/api/users/${userId}/permissions`,
+        method: 'GET',
+      })
+      const permissions = res?.data?.data
+      console.log('[MerchantMarketing] permissions', permissions)
+      const isAdminRole = !!permissions?.can_view_all_merchants || permissions?.role === 'admin'
+      setIsSuperAdmin(isAdminRole)
+    } catch (err) {
+      console.error('[MerchantMarketing] loadCurrentRole err', err)
+    }
+  }
 
   const loadMarketingFeatures = async (id: string) => {
     try {
