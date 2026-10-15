@@ -32,6 +32,10 @@ export interface SharePosterOptions {
   qrUrl: string
   /** 品牌名 */
   brandName?: string
+  /** 门店店名（partner 模板必填，会作为海报主视觉） */
+  storeName?: string
+  /** 海报模式：partner = 门店带货合伙人专属海报（不参与模板轮换） */
+  mode?: 'default' | 'partner'
 }
 
 const POSTER_W = 300
@@ -39,6 +43,7 @@ const POSTER_H = 480
 
 const STORAGE_LAYOUT_KEY = 'poster_layout_idx'
 const STORAGE_TAGLINE_KEY = 'poster_tagline_idx'
+const STORAGE_PARTNER_TAGLINE_KEY = 'poster_partner_tagline_idx'
 
 /** 品牌橙黄渐变（与分享底图同一设计语言） */
 const BRAND_GRADIENT = ['#FFB347', '#FF6B35'] as const
@@ -53,6 +58,15 @@ const POSTER_TAGLINES: string[] = [
   '刷到的都是缘分，{price}拿下',
   '攒了点好运，分享给你{title}',
   '别翻了，就这家，{price}真香',
+]
+
+/** 门店带货合伙人海报文案池（年轻、口语化、易懂） */
+const PARTNER_TAGLINES: string[] = [
+  '扫码绑定，分享好物就有带货奖励',
+  '逛街顺手分享，好东西不藏私',
+  '绑定本店，和我一起带货吧',
+  '看到喜欢的，随手分享给好友',
+  '这家店我常来，好东西一起分享',
 ]
 
 /** 图片缓存：url → 本地临时路径（同一张封面/太阳码重复生成海报时免二次下载） */
@@ -177,6 +191,13 @@ function pickTagline(title: string, priceText?: string | null): string {
   return POSTER_TAGLINES[idx]
     .replace('{title}', title.slice(0, 8))
     .replace('{price}', priceText || '超值')
+}
+
+/** 取一条门店带货合伙人海报文案（轮换，最多 18 字超出省略） */
+function pickPartnerTagline(): string {
+  const idx = nextIdx(STORAGE_PARTNER_TAGLINE_KEY, PARTNER_TAGLINES.length)
+  const text = PARTNER_TAGLINES[idx]
+  return text.length > 18 ? text.slice(0, 18) + '…' : text
 }
 
 /** 下载封面图（缓存复用），返回本地路径或 null */
@@ -547,6 +568,118 @@ async function drawMinimal(ctx: Taro.CanvasContext, opts: SharePosterOptions, co
   ctx.setTextAlign('left')
 }
 
+/* ============ 模板 5：partner 门店带货合伙人专属 ============ */
+async function drawPartner(
+  ctx: Taro.CanvasContext,
+  opts: SharePosterOptions,
+  _coverPath: string | null,
+  qrPath: string | null,
+  tagline: string
+) {
+  const { title, brandName = '膨胀团', storeName } = opts
+  const store = String(storeName || title || '本店').trim()
+  const CORAL = '#FF4757'
+
+  // 主体白底
+  ctx.setFillStyle('#FFFFFF')
+  ctx.fillRect(0, 0, POSTER_W, POSTER_H)
+
+  // 顶部珊瑚红渐变块（与小程序带货模块同一视觉语言）
+  const hg = ctx.createLinearGradient(0, 0, POSTER_W, 118)
+  hg.addColorStop(0, CORAL)
+  hg.addColorStop(1, '#FF8A75')
+  ctx.setFillStyle(hg as any)
+  ctx.fillRect(0, 0, POSTER_W, 118)
+
+  // 右上装饰圆斑
+  ctx.setFillStyle('rgba(255,255,255,0.14)')
+  ctx.beginPath(); ctx.arc(POSTER_W - 24, 18, 46, 0, 2 * Math.PI); ctx.fill()
+  ctx.setFillStyle('rgba(255,255,255,0.18)')
+  ctx.beginPath(); ctx.arc(POSTER_W - 62, 96, 22, 0, 2 * Math.PI); ctx.fill()
+
+  // 品牌胶囊
+  ctx.setFillStyle('rgba(255,255,255,0.94)')
+  roundRect(ctx, 16, 16, 136, 24, 12); ctx.fill()
+  ctx.setFillStyle(CORAL)
+  ctx.setFontSize(11)
+  ctx.setTextAlign('center')
+  ctx.fillText(`${brandName} · 带货合伙人`, 84, 32)
+
+  // 主标题
+  ctx.setFillStyle('#FFFFFF')
+  ctx.setFontSize(21)
+  ctx.setTextAlign('left')
+  ctx.fillText('这家店，我带你逛', 16, 76)
+
+  // 副标题（文案池轮换）
+  ctx.setFillStyle('rgba(255,255,255,0.92)')
+  ctx.setFontSize(10)
+  const sub = ctx.measureText(tagline).width > POSTER_W - 36 ? tagline.slice(0, 15) + '…' : tagline
+  ctx.fillText(sub, 16, 97)
+
+  // 门店名卡片（浮在渐变块上）
+  const cardX = 16, cardW = POSTER_W - 32, cardY = 104, cardH = 130
+  ctx.setFillStyle('#FFFFFF')
+  roundRect(ctx, cardX, cardY, cardW, cardH, 16); ctx.fill()
+  ctx.setStrokeStyle('rgba(255,71,87,0.12)')
+  ctx.setLineWidth(1)
+  roundRect(ctx, cardX, cardY, cardW, cardH, 16); ctx.stroke()
+
+  // 「本店」小标签
+  ctx.setFillStyle('rgba(255,71,87,0.12)')
+  roundRect(ctx, cardX + 16, cardY + 14, 44, 18, 9); ctx.fill()
+  ctx.setFillStyle(CORAL)
+  ctx.setFontSize(9)
+  ctx.setTextAlign('center')
+  ctx.fillText('本店', cardX + 38, cardY + 27)
+  ctx.setTextAlign('left')
+
+  // 门店店名（海报主视觉）
+  ctx.setFillStyle('#1F1F1F')
+  ctx.setFontSize(19)
+  const nameLines = drawTitleLines(ctx, store, cardX + 16, cardY + 62, cardW - 32, 25)
+
+  // 珊瑚红粗下划线
+  const ulY = cardY + 62 + (nameLines - 1) * 25 + 13
+  ctx.setFillStyle(CORAL)
+  roundRect(ctx, cardX + 16, ulY, 52, 5, 2.5); ctx.fill()
+
+  // 说明
+  ctx.setFillStyle('#9A9A9A')
+  ctx.setFontSize(10)
+  ctx.fillText('扫码绑定，成为本店带货合伙人', cardX + 16, ulY + 19)
+
+  // 三条权益（浅粉胶囊 + 圆点）
+  const perks = [
+    '分享给好友，好友下单得奖励',
+    '好友再分享，二层你也有一份',
+    '奖励满门槛，随时可申请提现',
+  ]
+  perks.forEach((text, i) => {
+    const py = 256 + i * 30
+    ctx.setFillStyle('#FFF3F4')
+    roundRect(ctx, 16, py, POSTER_W - 32, 26, 13); ctx.fill()
+    ctx.setFillStyle(CORAL)
+    ctx.beginPath(); ctx.arc(34, py + 13, 3, 0, 2 * Math.PI); ctx.fill()
+    ctx.setFillStyle('#B3303C')
+    ctx.setFontSize(10)
+    ctx.setTextAlign('left')
+    ctx.fillText(text, 44, py + 17)
+  })
+
+  // 太阳码 + 引导
+  const qrSize = 80
+  drawQrCode(ctx, qrPath, POSTER_W / 2 - qrSize / 2, 356, qrSize)
+  ctx.setFillStyle(CORAL)
+  ctx.setFontSize(11)
+  ctx.setTextAlign('center')
+  ctx.fillText('微信扫码 · 绑定本店', POSTER_W / 2, 452)
+  ctx.setFillStyle('#B7B7B7')
+  ctx.setFontSize(9)
+  ctx.fillText(`${brandName} · 门店带货合伙人`, POSTER_W / 2, 470)
+  ctx.setTextAlign('left')
+}
+
 /** 排版模板注册表（新增模板往这里加即可） */
 const POSTER_LAYOUTS: Array<{
   id: string
@@ -557,13 +690,17 @@ const POSTER_LAYOUTS: Array<{
   { id: 'magazine', desc: '杂志左对齐：米白纸感 + 斜切橙色块 + 黑字橙下划线', draw: drawMagazine },
   { id: 'sticker', desc: '贴纸倾斜：暖深底 + 白描边贴纸字 + 红价签倾斜', draw: drawSticker },
   { id: 'minimal', desc: '极简留白：白底大留白 + 黑字 + 细线价签', draw: drawMinimal },
+  { id: 'partner', desc: '门店带货合伙人：珊瑚红渐变头 + 门店店名主视觉 + 三条权益 + 绑定码', draw: drawPartner },
 ]
+
+/** 参与轮换的模板（partner 为专属模式，不参与轮换） */
+const ROTATION_LAYOUTS = POSTER_LAYOUTS.filter((l) => l.id !== 'partner')
 
 /** 当前海报模板信息（组件可展示「第 N 版 / 模板名」；不触发轮换） */
 export function currentPosterLayout(): { index: number; id: string; desc: string; total: number } {
   const cur = Number(Taro.getStorageSync(STORAGE_LAYOUT_KEY) || 0)
-  const layout = POSTER_LAYOUTS[cur % POSTER_LAYOUTS.length]
-  return { index: cur % POSTER_LAYOUTS.length + 1, id: layout.id, desc: layout.desc, total: POSTER_LAYOUTS.length }
+  const layout = ROTATION_LAYOUTS[cur % ROTATION_LAYOUTS.length]
+  return { index: (cur % ROTATION_LAYOUTS.length) + 1, id: layout.id, desc: layout.desc, total: ROTATION_LAYOUTS.length }
 }
 
 /**
@@ -588,13 +725,20 @@ export async function saveSharePoster(canvasId: string): Promise<boolean> {
 
 /** 绘制分享海报到指定 canvas（每次调用自动轮换排版模板与文案） */
 export async function drawSharePoster(opts: SharePosterOptions): Promise<boolean> {
-  const { canvasId, coverUrl, qrUrl, title, priceText } = opts
+  const { canvasId, coverUrl, qrUrl, title, priceText, mode } = opts
   const ctx = Taro.createCanvasContext(canvasId)
 
-  // 轮换选择模板 + 文案（同用户重复生成轮换）
-  const layoutIdx = nextIdx(STORAGE_LAYOUT_KEY, POSTER_LAYOUTS.length)
-  const layout = POSTER_LAYOUTS[layoutIdx]
-  const tagline = pickTagline(title, priceText)
+  // partner 模式固定使用门店带货合伙人模板；默认模式轮换模板 + 文案
+  let layout: (typeof POSTER_LAYOUTS)[number]
+  let tagline: string
+  if (mode === 'partner') {
+    layout = POSTER_LAYOUTS.find((l) => l.id === 'partner') || ROTATION_LAYOUTS[0]
+    tagline = pickPartnerTagline()
+  } else {
+    const layoutIdx = nextIdx(STORAGE_LAYOUT_KEY, ROTATION_LAYOUTS.length)
+    layout = ROTATION_LAYOUTS[layoutIdx]
+    tagline = pickTagline(title, priceText)
+  }
   console.log('[SharePoster] layout:', layout.id, 'tagline:', tagline)
 
   // 元素缓存：cover/qr 复用下载

@@ -21,6 +21,10 @@ interface SharePosterModalProps {
   page: string
   /** 落地参数（如 { id, inviter }），后端转短码，支持超长参数 */
   pageParams?: Record<string, any>
+  /** 门店店名（mode=partner 时作为海报主视觉） */
+  storeName?: string
+  /** 海报模式：partner = 门店带货合伙人专属海报 */
+  mode?: 'default' | 'partner'
 }
 
 let canvasSeq = 0
@@ -34,6 +38,8 @@ export default function SharePosterModal({
   priceText,
   page,
   pageParams,
+  storeName,
+  mode,
 }: SharePosterModalProps) {
   const [canvasId] = useState(() => `sharePoster_${++canvasSeq}`)
   const [drawing, setDrawing] = useState(false)
@@ -70,6 +76,8 @@ export default function SharePosterModal({
             subtitle,
             priceText,
             qrUrl,
+            storeName,
+            mode,
           })
           setReady(true)
           setDrawing(false)
@@ -109,7 +117,7 @@ export default function SharePosterModal({
       <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
         <View className="bg-white rounded-2xl p-4 w-full max-w-xs flex flex-col items-center">
           <View className="w-full flex flex-row items-center justify-between mb-3">
-            <Text className="block text-base font-semibold text-gray-900">分享海报</Text>
+            <Text className="block text-base font-semibold text-gray-900">{mode === 'partner' ? '带货合伙人海报' : '分享海报'}</Text>
             <View onClick={onClose} className="p-1">
               <X size={18} color="#6b7280" />
             </View>

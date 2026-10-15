@@ -22,30 +22,38 @@ export default function StorePartnerConfigPage() {
   const [qrCodeUrl, setQrCodeUrl] = useState('')
   const [qrLoading, setQrLoading] = useState(false)
   const [posterVisible, setPosterVisible] = useState(false)
+  const [merchantName, setMerchantName] = useState('')
 
   const router = useRouter()
 
-  // 解析门店 ID：URL 参数 → 本地存储 → 当前账号名下门店
-  const resolveMerchantId = useCallback(async (): Promise<string> => {
+  // 解析门店：URL 参数 → 本地存储 → 当前账号名下门店（同时取回店名用于海报）
+  const resolveMerchant = useCallback(async (): Promise<{ id: string; name: string }> => {
     const fromParams = router?.params?.merchant_id || router?.params?.merchantId || ''
-    if (fromParams) return String(fromParams)
     const fromStorage = Taro.getStorageSync('merchant_id') || Taro.getStorageSync('merchantId') || ''
-    if (fromStorage) return String(fromStorage)
+    const knownId = String(fromParams || fromStorage || '')
     try {
       const res = await Network.request({ url: '/api/merchants', method: 'GET' })
-      const list = res?.data?.data
-      const first = Array.isArray(list) ? list[0] : list
-      if (first?.id !== undefined && first?.id !== null) return String(first.id)
+      const payload = res?.data?.data
+      const list = Array.isArray(payload) ? payload : payload ? [payload] : []
+      if (knownId) {
+        const matched = list.find((item: any) => String(item?.id) === knownId)
+        return { id: knownId, name: matched?.name || '' }
+      }
+      const first = list[0]
+      if (first?.id !== undefined && first?.id !== null) {
+        return { id: String(first.id), name: first?.name || '' }
+      }
     } catch (error) {
       console.error('[StorePartnerConfig] resolve merchant error', error)
     }
-    return ''
+    return { id: knownId, name: '' }
   }, [router])
 
-  const loadQrCode = useCallback(async (id: string) => {
+  /** 拉取门店合伙人码与太阳码，返回最新合伙人码（供调用方直接使用，避免 state 竞态） */
+  const loadQrCode = useCallback(async (id: string): Promise<string> => {
     if (!id) {
       Taro.showToast({ title: '未获取到门店信息', icon: 'none' })
-      return
+      return ''
     }
     setQrLoading(true)
     try {
@@ -55,17 +63,20 @@ export default function StorePartnerConfigPage() {
       setPartnerCode(data.invite_code || '')
       setQrCodeUrl(data.qrcode || '')
       if (!data.invite_code) Taro.showToast({ title: '合伙人码生成失败，请重试', icon: 'none' })
+      return data.invite_code || ''
     } catch (error) {
       console.error('[StorePartnerConfig] qrcode error', error)
       Taro.showToast({ title: '合伙人码生成失败，请重试', icon: 'none' })
+      return ''
     } finally {
       setQrLoading(false)
     }
   }, [])
 
   const load = useCallback(async () => {
-    const id = await resolveMerchantId()
+    const { id, name } = await resolveMerchant()
     setMerchantId(id)
+    if (name) setMerchantName(name)
     if (!id) {
       Taro.showToast({ title: '未获取到门店信息', icon: 'none' })
       return
@@ -81,15 +92,14 @@ export default function StorePartnerConfigPage() {
       console.error('[StorePartnerConfig] load error', error)
       Taro.showToast({ title: '门店配置加载失败', icon: 'none' })
     }
-  }, [loadQrCode, resolveMerchantId])
+  }, [loadQrCode, resolveMerchant])
   useEffect(() => { load() }, [load])
 
   /** 复制合伙人码：任何一种结果都给出明确反馈，失败则弹窗展示码便于手动复制 */
   const copyCode = async () => {
     let code = partnerCode
     if (!code && merchantId) {
-      await loadQrCode(merchantId)
-      code = partnerCode
+      code = await loadQrCode(merchantId)
     }
     if (!code) {
       PopAlert.show({ title: '合伙人码生成中', content: '请稍后重试，或点击「保存推广海报」查看二维码。', type: 'error' })
@@ -108,12 +118,13 @@ export default function StorePartnerConfigPage() {
     })
   }
 
-  /** 生成/查看门店合伙人推广海报（系统自动生成） */
+  /** 生成/查看门店合伙人推广海报（系统自动生成，含本店店名与合伙人码） */
   const openPoster = async () => {
-    if (!partnerCode && merchantId) {
-      await loadQrCode(merchantId)
+    let code = partnerCode
+    if (!code && merchantId) {
+      code = await loadQrCode(merchantId)
     }
-    if (!partnerCode) {
+    if (!code) {
       PopAlert.show({ title: '合伙人码生成中', content: '请稍后重试，二维码生成后即可保存推广海报。', type: 'error' })
       return
     }
@@ -153,6 +164,8 @@ export default function StorePartnerConfigPage() {
       onClose={() => setPosterVisible(false)}
       title="门店带货合伙人"
       subtitle="顾客扫码即可绑定本店"
+      storeName={merchantName}
+      mode="partner"
       page="pages/store-partner/index"
       pageParams={{ partner_code: partnerCode }}
     />
