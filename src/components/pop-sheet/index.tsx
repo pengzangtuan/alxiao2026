@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { Portal } from '@/components/ui/portal'
 import { Text, View } from '@tarojs/components'
 import { useEffect, useState } from 'react'
 import './index.css'
@@ -90,52 +91,54 @@ export function PopSheetHost() {
   }
 
   return (
-    <View className={`popsheet-mask ${state.closing ? 'popsheet-mask--out' : ''}`}>
-      <View className="popsheet-panel" onClick={(e) => e.stopPropagation()}>
-        <View className="popsheet-grip" />
+    <Portal>
+      <View className={`popsheet-mask ${state.closing ? 'popsheet-mask--out' : ''}`}>
+        <View className="popsheet-panel" onClick={(e) => e.stopPropagation()}>
+          <View className="popsheet-grip" />
 
-        {title ? (
-          <View className="popsheet-head">
-            <Text className="popsheet-head-title">{title}</Text>
-            <Text className="popsheet-head-sub">挑一个最划算的</Text>
-          </View>
-        ) : null}
+          {title ? (
+            <View className="popsheet-head">
+              <Text className="popsheet-head-title">{title}</Text>
+              <Text className="popsheet-head-sub">挑一个最划算的</Text>
+            </View>
+          ) : null}
 
-        <View className="popsheet-list">
-          {items.map((item, index) => {
-            const active = selectedIndex === index
-            return (
-              <View
-                key={`${item.title}-${index}`}
-                className={`popsheet-item ${active ? 'popsheet-item--active' : ''} ${
-                  item.disabled ? 'popsheet-item--disabled' : ''
-                }`}
-                onClick={() => {
-                  if (item.disabled) return
-                  handleClose(() => onSelect(index))
-                }}
-              >
-                <View className="popsheet-item-main">
-                  <Text className="popsheet-item-title">{item.title}</Text>
-                  {item.desc ? <Text className="popsheet-item-desc">{item.desc}</Text> : null}
+          <View className="popsheet-list">
+            {items.map((item, index) => {
+              const active = selectedIndex === index
+              return (
+                <View
+                  key={`${item.title}-${index}`}
+                  className={`popsheet-item ${active ? 'popsheet-item--active' : ''} ${
+                    item.disabled ? 'popsheet-item--disabled' : ''
+                  }`}
+                  onClick={() => {
+                    if (item.disabled) return
+                    handleClose(() => onSelect(index))
+                  }}
+                >
+                  <View className="popsheet-item-main">
+                    <Text className="popsheet-item-title">{item.title}</Text>
+                    {item.desc ? <Text className="popsheet-item-desc">{item.desc}</Text> : null}
+                  </View>
+
+                  {item.tag ? <Text className="popsheet-item-tag">{item.tag}</Text> : null}
+
+                  {active ? <View className="popsheet-item-dot" /> : null}
                 </View>
+              )
+            })}
+          </View>
 
-                {item.tag ? <Text className="popsheet-item-tag">{item.tag}</Text> : null}
-
-                {active ? <View className="popsheet-item-dot" /> : null}
-              </View>
-            )
-          })}
+          <Button
+            className="popsheet-cancel"
+            onClick={() => handleClose(() => onCancel?.())}
+          >
+            <Text className="popsheet-cancel-text">{cancelText}</Text>
+          </Button>
         </View>
-
-        <Button
-          className="popsheet-cancel"
-          onClick={() => handleClose(() => onCancel?.())}
-        >
-          <Text className="popsheet-cancel-text">{cancelText}</Text>
-        </Button>
       </View>
-    </View>
+    </Portal>
   )
 }
 
