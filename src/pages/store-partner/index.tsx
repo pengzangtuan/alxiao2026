@@ -263,10 +263,24 @@ export default function StorePartnerPage() {
         PopAlert.show({ title: '绑定没成功', content: String(res?.data?.msg || '绑定码可能已失效，检查后再试一次。'), type: 'error' })
         return
       }
-      const alreadyBound = res?.data?.data?.already_bound === true
+      const created = res?.data?.data || {}
+      const alreadyBound = created.already_bound === true
+      const targetMerchantId = Number(created.merchant_id || bindPreviewMerchant?.merchant_id || 0)
       setBindPreviewMerchant(null)
       setShowBindPanel(false)
       setBindCode('')
+      // 回查校验：只有真的能在已绑定列表里查到，才算绑定成功，避免「假成功」
+      const nextStores = await loadStores(userId)
+      const hit = targetMerchantId > 0 && nextStores.some((item) => Number(item.merchant_id) === targetMerchantId)
+      if (!hit) {
+        console.warn('[StorePartner] bind not persisted', created)
+        PopAlert.show({
+          title: '绑定结果待确认',
+          content: '服务器还没返回这家门店的绑定记录，请点「刷新」或稍后重试。',
+          type: 'error',
+        })
+        return
+      }
       Taro.showToast({ title: alreadyBound ? '这家店已经绑过啦' : '门店绑定成功', icon: 'success' })
       await loadPage()
     } catch (error) {
@@ -343,7 +357,7 @@ export default function StorePartnerPage() {
   const renderStores = () => (
     <View className="space-y-4">
       <Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5"><Text className="mt-5 block text-2xl font-bold text-[#202027]">绑定门店</Text><Text className="mt-2 block text-sm text-[#77747d]">一店一条关系链，可绑定多家门店，互不影响。扫门店合伙人码或输入绑定码都能建立关系。</Text><Button className="mt-5 w-full rounded-2xl bg-[#ff563f] text-white" onClick={() => { setBindPreviewMerchant(null); setShowBindPanel(true) }}><ScanLine size={18} color="#fff" />扫码 / 输码绑定门店</Button></CardContent></Card>
-      <Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5"><Text className="block text-xl font-bold text-[#202027]">已绑定的门店</Text>{stores.length === 0 ? <Text className="mt-5 block text-center text-sm text-[#77747d]">还没有绑定门店，先找一家喜欢的店吧。</Text> : stores.map((store) => <View key={store.id} className="mt-5 flex items-center gap-3 border-b border-[#eee9e1] pb-4"><View className="rounded-2xl bg-[#fff0eb] p-3"><Store size={24} color="#ff5a52" /></View><View className="flex-1"><Text className="block font-bold text-[#202027]">{store.merchant_name}</Text><Text className="mt-1 block text-sm text-[#77747d]">{store.merchant_address || '门店关系已建立'} · {store.joined_at?.slice(0, 10)}</Text></View><Text className="rounded-full bg-[#e8f7f0] px-3 py-2 text-sm font-semibold text-[#16805d]">{store.status === 'active' ? '有效' : '暂停'}</Text></View>)}</CardContent></Card>
+      <Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5"><View className="flex items-center justify-between"><Text className="block text-xl font-bold text-[#202027]">已绑定的门店</Text><View onClick={() => { if (!requireLogin()) return; loadStores(userId) }} className="rounded-full bg-[#fff0eb] px-3 py-1"><Text className="text-sm font-semibold text-[#ff5a52]">刷新</Text></View></View>{stores.length === 0 ? <Text className="mt-5 block text-center text-sm text-[#77747d]">还没有绑定门店，先找一家喜欢的店吧。</Text> : stores.map((store) => <View key={store.id} className="mt-5 flex items-center gap-3 border-b border-[#eee9e1] pb-4"><View className="rounded-2xl bg-[#fff0eb] p-3"><Store size={24} color="#ff5a52" /></View><View className="flex-1"><Text className="block font-bold text-[#202027]">{store.merchant_name}</Text><Text className="mt-1 block text-sm text-[#77747d]">{store.merchant_address || '门店关系已建立'} · {store.joined_at?.slice(0, 10)}</Text></View><Text className="rounded-full bg-[#e8f7f0] px-3 py-2 text-sm font-semibold text-[#16805d]">{store.status === 'active' ? '有效' : '暂停'}</Text></View>)}</CardContent></Card>
     </View>
   )
 
