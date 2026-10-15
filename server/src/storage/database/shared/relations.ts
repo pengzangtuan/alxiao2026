@@ -1,5 +1,5 @@
 import { relations } from "drizzle-orm/relations";
-import { prizes, lotteryRecords, packages, orders, settlementRecords, merchants, merchantCommunityConfigs, merchantMarketingActivities, merchantTeamLotteryConfigs, teamLotteryGroups, teamLotteryMembers } from "./schema";
+import { prizes, lotteryRecords, packages, orders, settlementRecords, merchants, merchantCommunityConfigs, merchantMarketingActivities, distributionPayoutAccounts, distributionWithdrawalsV2, merchantTeamLotteryConfigs, teamLotteryGroups, teamLotteryMembers } from "./schema";
 
 export const lotteryRecordsRelations = relations(lotteryRecords, ({one}) => ({
 	prize: one(prizes, {
@@ -64,6 +64,17 @@ export const merchantMarketingActivitiesRelations = relations(merchantMarketingA
 		fields: [merchantMarketingActivities.merchantId],
 		references: [merchants.id]
 	}),
+}));
+
+export const distributionWithdrawalsV2Relations = relations(distributionWithdrawalsV2, ({one}) => ({
+	distributionPayoutAccount: one(distributionPayoutAccounts, {
+		fields: [distributionWithdrawalsV2.accountId],
+		references: [distributionPayoutAccounts.id]
+	}),
+}));
+
+export const distributionPayoutAccountsRelations = relations(distributionPayoutAccounts, ({many}) => ({
+	distributionWithdrawalsV2s: many(distributionWithdrawalsV2),
 }));
 
 export const merchantTeamLotteryConfigsRelations = relations(merchantTeamLotteryConfigs, ({one}) => ({

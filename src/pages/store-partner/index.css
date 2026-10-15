@@ -1,0 +1,40 @@
+/* 带货合伙人 · 局部样式（Tailwind 无法表达的动画与安全区） */
+.partner-tab-scroll {
+  white-space: nowrap;
+}
+.partner-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14rpx 28rpx;
+  border-radius: 999rpx;
+  font-size: 26rpx;
+  color: #6b7280;
+  background: #f3f4f6;
+  transition: all 0.2s ease;
+}
+.partner-tab--active {
+  color: #ff4757;
+  background: #ffece9;
+  font-weight: 600;
+}
+.partner-progress-track {
+  height: 16rpx;
+  border-radius: 999rpx;
+  background: #f1f0ee;
+  overflow: hidden;
+}
+.partner-progress-fill {
+  height: 100%;
+  border-radius: 999rpx;
+  background: linear-gradient(90deg, #ff5a52 0%, #f97316 100%);
+  transition: width 0.4s ease;
+}
+.partner-arrow-flow {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+.partner-safe-bottom {
+  padding-bottom: calc(32rpx + env(safe-area-inset-bottom));
+}

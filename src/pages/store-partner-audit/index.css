@@ -1,0 +1,13 @@
+.partner-chip {
+  display: inline-flex;
+  border-radius: 999rpx;
+  background: #f3f4f6;
+  color: #77747d;
+  padding: 12rpx 22rpx;
+  font-size: 24rpx;
+}
+.partner-chip--active {
+  background: #ffece9;
+  color: #ff4757;
+  font-weight: 600;
+}

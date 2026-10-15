@@ -1,0 +1,294 @@
+import { useCallback, useEffect, useState } from 'react'
+import Taro, { useDidShow, useShareAppMessage } from '@tarojs/taro'
+import { ScrollView, Text, View } from '@tarojs/components'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Card, CardContent } from '@/components/ui/card'
+import { Switch } from '@/components/ui/switch'
+import { Network } from '@/network'
+import { PopAlert } from '@/components/pop-alert'
+import { ChevronRight, Copy, Gift, Share2, Store, WalletCards } from 'lucide-react-taro'
+import './index.css'
+
+type TabKey = 'partner' | 'stores' | 'share' | 'rewards' | 'withdraw'
+
+type StoreItem = {
+  id: string
+  merchant_id: number
+  merchant_name: string
+  merchant_address: string
+  merchant_logo: string
+  invite_code: string
+  status: string
+  joined_at: string
+  enabled: boolean
+  level1_rate: number
+  level2_rate: number
+}
+
+type Summary = {
+  total_amount: number
+  available_amount: number
+  frozen_amount: number
+  withdrawn_amount: number
+  withdrawing_amount: number
+}
+
+type ShareCard = {
+  merchant_id: number
+  merchant_name: string
+  merchant_address: string
+  merchant_logo: string
+  invite_code: string
+  bound: boolean
+  share_title: string
+  share_desc: string
+  share_text: string
+}
+
+const TABS: Array<{ key: TabKey; label: string }> = [
+  { key: 'partner', label: '带货合伙人' },
+  { key: 'stores', label: '绑定门店' },
+  { key: 'share', label: '分享与圈子' },
+  { key: 'rewards', label: '带货奖励' },
+  { key: 'withdraw', label: '申请收米' },
+]
+
+const API = '/api/distribution/store'
+
+export default function StorePartnerPage() {
+  const [activeTab, setActiveTab] = useState<TabKey>('partner')
+  const [userId, setUserId] = useState('')
+  const [stores, setStores] = useState<StoreItem[]>([])
+  const [selectedMerchantId, setSelectedMerchantId] = useState<number | null>(null)
+  const [summary, setSummary] = useState<Summary>({ total_amount: 0, available_amount: 0, frozen_amount: 0, withdrawn_amount: 0, withdrawing_amount: 0 })
+  const [shareCard, setShareCard] = useState<ShareCard | null>(null)
+  const [circle, setCircle] = useState<{ level1_count: number; level2_count: number; invite_code: string; merchant_name: string } | null>(null)
+  const [amount, setAmount] = useState('')
+  const [accountId, setAccountId] = useState('')
+  const [accountType, setAccountType] = useState<'wechat_qr' | 'bank_card'>('wechat_qr')
+  const [accountName, setAccountName] = useState('')
+  const [accountNumber, setAccountNumber] = useState('')
+  const [qrCodeUrl, setQrCodeUrl] = useState('')
+  const [confirmed, setConfirmed] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [bindCode, setBindCode] = useState('')
+  const [showBindPanel, setShowBindPanel] = useState(false)
+  const [bindPreviewMerchant, setBindPreviewMerchant] = useState<{ merchant_id: number; merchant_name: string; merchant_address?: string } | null>(null)
+
+  const loadStores = useCallback(async (uid: string) => {
+    const res = await Network.request({ url: `${API}/my/${uid}/stores`, method: 'GET' })
+    console.log('[StorePartner] stores response', res)
+    const nextStores = (res?.data?.data || []) as StoreItem[]
+    setStores(nextStores)
+    setSelectedMerchantId((current) => current || nextStores[0]?.merchant_id || null)
+    return nextStores
+  }, [])
+
+  const loadSummary = useCallback(async (uid: string) => {
+    const res = await Network.request({ url: `${API}/my/${uid}/rewards-summary`, method: 'GET' })
+    console.log('[StorePartner] summary response', res)
+    setSummary(res?.data?.data || { total_amount: 0, available_amount: 0, frozen_amount: 0, withdrawn_amount: 0, withdrawing_amount: 0 })
+  }, [])
+
+  const loadShareAndCircle = useCallback(async (uid: string, merchantId: number) => {
+    const [shareRes, circleRes] = await Promise.all([
+      Network.request({ url: `${API}/my/${uid}/share-card?merchant_id=${merchantId}`, method: 'GET' }),
+      Network.request({ url: `${API}/my/${uid}/circle?merchant_id=${merchantId}`, method: 'GET' }),
+    ])
+    console.log('[StorePartner] share response', shareRes)
+    console.log('[StorePartner] circle response', circleRes)
+    setShareCard(shareRes?.data?.data || null)
+    setCircle(circleRes?.data?.data || null)
+  }, [])
+
+  const loadPage = useCallback(async () => {
+    const storedUserId = Taro.getStorageSync('user_id') || Taro.getStorageSync('userId') || ''
+    if (!storedUserId) {
+      setUserId('')
+      return
+    }
+    setUserId(String(storedUserId))
+    setLoading(true)
+    try {
+      const nextStores = await loadStores(String(storedUserId))
+      await loadSummary(String(storedUserId))
+      const merchantId = selectedMerchantId || nextStores[0]?.merchant_id
+      if (merchantId) await loadShareAndCircle(String(storedUserId), merchantId)
+    } catch (error) {
+      console.error('[StorePartner] load error', error)
+    } finally {
+      setLoading(false)
+    }
+  }, [loadShareAndCircle, loadStores, loadSummary, selectedMerchantId])
+
+  useEffect(() => {
+    loadPage()
+  }, [loadPage])
+
+  useDidShow(() => {
+    loadPage()
+  })
+
+  useEffect(() => {
+    if (userId && selectedMerchantId) loadShareAndCircle(userId, selectedMerchantId)
+  }, [loadShareAndCircle, selectedMerchantId, userId])
+
+  useShareAppMessage(() => ({
+    title: shareCard?.share_title || '发现附近好店，点开看看',
+    path: `/pages/store-partner/index?merchant_id=${shareCard?.merchant_id || selectedMerchantId || ''}&invite_code=${shareCard?.invite_code || ''}`,
+  }))
+
+  const progress = Math.min(100, summary.total_amount > 0 ? (summary.available_amount / summary.total_amount) * 100 : 0)
+
+  const requireLogin = () => {
+    if (userId) return true
+    PopAlert.confirm({
+      title: '先登录再加入',
+      content: '登录后才能绑定门店、分享活动和查看带货奖励。',
+      confirmText: '去登录',
+      cancelText: '先看看',
+      onConfirm: () => Taro.navigateTo({ url: '/pages/login/index' }),
+    })
+    return false
+  }
+
+  const handleCopy = (text: string, title: string) => {
+    if (!text) return
+    Taro.setClipboardData({ data: text }).then(() => Taro.showToast({ title, icon: 'success' }))
+  }
+
+  const handleBindByCode = async () => {
+    if (!requireLogin()) return
+    const code = bindCode.trim()
+    if (!code) {
+      PopAlert.show({ title: '推广码不能为空', content: '扫码或输入门店推广码都能建立关系。', type: 'info' })
+      return
+    }
+    try {
+      setLoading(true)
+      const preview = await Network.request({ url: `${API}/preview?invite_code=${encodeURIComponent(code)}`, method: 'GET' })
+      console.log('[StorePartner] preview response', preview)
+      const merchant = preview?.data?.data
+      if (!merchant?.merchant_id) {
+        PopAlert.show({ title: '没找到这家门店', content: '推广码可能已失效，检查后再试一次。', type: 'error' })
+        return
+      }
+      setBindPreviewMerchant(merchant)
+    } catch (error) {
+      console.error('[StorePartner] preview error', error)
+      PopAlert.show({ title: '没找到这家门店', content: '推广码可能已失效，检查后再试一次。', type: 'error' })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const confirmBind = async () => {
+    if (!bindPreviewMerchant) return
+    try {
+      setLoading(true)
+      const res = await Network.request({ url: `${API}/bind`, method: 'POST', data: { user_id: userId, merchant_id: bindPreviewMerchant.merchant_id, invite_code: bindCode.trim() } })
+      console.log('[StorePartner] bind response', res)
+      setBindPreviewMerchant(null)
+      setShowBindPanel(false)
+      setBindCode('')
+      Taro.showToast({ title: '门店绑定成功', icon: 'success' })
+      await loadPage()
+    } catch (error) {
+      console.error('[StorePartner] bind error', error)
+      PopAlert.show({ title: '绑定没成功', content: '推广码可能已失效，检查后再试一次。', type: 'error' })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleSaveAccount = async () => {
+    if (!requireLogin()) return
+    try {
+      const res = await Network.request({
+        url: `${API}/my/${userId}/payout-accounts`,
+        method: 'POST',
+        data: { account_type: accountType, account_name: accountName, account_number: accountNumber, qr_code_url: qrCodeUrl, confirmed },
+      })
+      console.log('[StorePartner] save account response', res)
+      setAccountId(res?.data?.data?.id || accountId)
+      Taro.showToast({ title: '收款方式已保存', icon: 'success' })
+    } catch (error) {
+      console.error('[StorePartner] save account error', error)
+      PopAlert.show({ title: '还差一步', content: '把收款信息填完整，再保存哦。', type: 'error' })
+    }
+  }
+
+  const handleWithdraw = async () => {
+    if (!requireLogin()) return
+    try {
+      const res = await Network.request({ url: `${API}/my/${userId}/withdrawals`, method: 'POST', data: { amount: Number(amount), account_id: accountId } })
+      console.log('[StorePartner] withdrawal response', res)
+      Taro.showToast({ title: '申请已提交', icon: 'success' })
+      setAmount('')
+      await loadSummary(userId)
+    } catch (error) {
+      console.error('[StorePartner] withdrawal error', error)
+      PopAlert.show({ title: '暂时提不了', content: '检查可提现余额、最低门槛和收款方式。', type: 'error' })
+    }
+  }
+
+  const renderPartner = () => (
+    <View className="space-y-4">
+      <Card className="overflow-hidden rounded-3xl border border-[#eee9e1] bg-white shadow-sm">
+        <CardContent className="p-0">
+          <View className="relative overflow-hidden rounded-t-3xl bg-[#242226] p-6">
+            <View className="absolute -right-10 -top-10 h-40 w-40 rounded-full border-[20rpx] border-[#3b3940]" />
+            <Text className="block text-sm font-semibold text-[#ffb09b]">本月带货奖励</Text>
+            <Text className="mt-3 block text-4xl font-bold text-white">¥ {summary.total_amount.toFixed(2)}</Text>
+            <Text className="mt-2 block text-sm text-[#c9c6ce]">可提现 ¥ {summary.available_amount.toFixed(2)} · 观察期 ¥ {summary.frozen_amount.toFixed(2)}</Text>
+          </View>
+          <View className="grid grid-cols-2 gap-3 p-4">
+            <View className="rounded-2xl border border-[#eee9e1] p-4"><Text className="block text-2xl font-bold text-[#202027]">¥ {summary.available_amount.toFixed(2)}</Text><Text className="mt-1 block text-sm text-[#77747d]">可提现</Text></View>
+            <View className="rounded-2xl border border-[#eee9e1] p-4"><Text className="block text-2xl font-bold text-[#202027]">¥ {summary.frozen_amount.toFixed(2)}</Text><Text className="mt-1 block text-sm text-[#77747d]">售后观察期</Text></View>
+          </View>
+        </CardContent>
+      </Card>
+      <Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm">
+        <CardContent className="p-5">
+          <View className="flex items-center justify-between"><Text className="text-xl font-bold text-[#202027]">我的带货等级</Text><Text className="rounded-full bg-[#fff0eb] px-3 py-2 text-sm font-semibold text-[#b84b35]">新星 Lv.2</Text></View>
+          <View className="mt-5 partner-progress-track"><View className="partner-progress-fill" style={{ width: `${progress}%` }} /></View>
+          <View className="mt-2 flex items-center justify-between"><Text className="text-sm text-[#77747d]">累计有效成交 ¥ {summary.total_amount.toFixed(2)}</Text><Text className="text-sm text-[#77747d]">分享越多，奖励越稳</Text></View>
+        </CardContent>
+      </Card>
+      <Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm">
+        <CardContent className="p-5"><View className="flex items-center justify-between"><Text className="text-xl font-bold text-[#202027]">我绑定的门店</Text><Text className="text-sm font-semibold text-[#d5543f]" onClick={() => setActiveTab('stores')}>查看全部 <ChevronRight size={16} color="#d5543f" /></Text></View>
+          {stores.slice(0, 2).map((store) => <View key={store.id} className="mt-4 flex items-center justify-between border-b border-[#eee9e1] pb-4"><View className="flex items-center gap-3"><View className="rounded-2xl bg-[#fff0eb] p-3"><Store size={24} color="#ff5a52" /></View><View><Text className="block font-bold text-[#202027]">{store.merchant_name}</Text><Text className="mt-1 block text-sm text-[#77747d]">带货比例 {store.level1_rate}% · {store.enabled ? '进行中' : '暂未开启'}</Text></View></View><Text className="rounded-full bg-[#e8f7f0] px-3 py-2 text-sm font-semibold text-[#16805d]">{store.enabled ? '进行中' : '未开启'}</Text></View>)}
+          <Button className="mt-4 w-full rounded-2xl border border-[#e6e1d9] bg-white text-[#202027]" onClick={() => { setBindPreviewMerchant(null); setShowBindPanel(true) }}>＋ 再绑定一家店</Button>
+        </CardContent>
+      </Card>
+    </View>
+  )
+
+  const renderStores = () => (
+    <View className="space-y-4">
+      <Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5"><Text className="block text-2xl font-bold text-[#202027]">绑定门店</Text><Text className="mt-2 block text-sm text-[#77747d]">一店一条关系链，可绑定多家门店，互不影响。</Text><Button className="mt-5 w-full rounded-2xl bg-[#ff563f] text-white" onClick={() => { setBindPreviewMerchant(null); setShowBindPanel(true) }}>＋ 输入推广码绑定门店</Button></CardContent></Card>
+      <Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5"><Text className="block text-xl font-bold text-[#202027]">已绑定的门店</Text>{stores.length === 0 ? <Text className="mt-5 block text-center text-sm text-[#77747d]">还没有绑定门店，先找一家喜欢的店吧。</Text> : stores.map((store) => <View key={store.id} className="mt-5 flex items-center gap-3 border-b border-[#eee9e1] pb-4"><View className="rounded-2xl bg-[#fff0eb] p-3"><Store size={24} color="#ff5a52" /></View><View className="flex-1"><Text className="block font-bold text-[#202027]">{store.merchant_name}</Text><Text className="mt-1 block text-sm text-[#77747d]">{store.merchant_address || '门店关系已建立'} · {store.joined_at?.slice(0, 10)}</Text></View><Text className="rounded-full bg-[#e8f7f0] px-3 py-2 text-sm font-semibold text-[#16805d]">{store.status === 'active' ? '有效' : '暂停'}</Text></View>)}</CardContent></Card>
+    </View>
+  )
+
+  const renderShare = () => (
+    <View className="space-y-4">
+      <Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5"><Text className="block text-2xl font-bold text-[#202027]">分享与圈子</Text><Text className="mt-2 block text-sm text-[#77747d]">分享门店活动，好友成交后按门店规则获得奖励。</Text><View className="mt-5 flex gap-2 overflow-hidden"><ScrollView scrollX className="w-full whitespace-nowrap">{stores.map((store) => <Text key={store.id} className={`mr-2 inline-block rounded-full px-4 py-2 text-sm ${selectedMerchantId === store.merchant_id ? 'bg-[#ffece9] text-[#ff4757]' : 'bg-[#f3f4f6] text-[#77747d]'}`} onClick={() => setSelectedMerchantId(store.merchant_id)}>{store.merchant_name}</Text>)}</ScrollView></View></CardContent></Card>
+      {shareCard ? <Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5"><View className="rounded-3xl bg-[#242226] p-6"><Text className="inline-block rounded-full bg-[#fff0eb] px-3 py-2 text-sm font-semibold text-[#b84b35]">门店活动</Text><Text className="mt-5 block text-2xl font-bold text-white">{shareCard.merchant_name}</Text><Text className="mt-3 block text-sm text-[#c9c6ce]">今日有活动 · 新客到店有礼</Text><Text className="mt-8 block text-sm text-[#c9c6ce]">分享给朋友，一起发现附近好店</Text><Text className="mt-3 block rounded-2xl bg-white px-4 py-3 text-center font-bold text-[#202027]">推广码 {shareCard.invite_code}</Text></View><View className="mt-4 flex gap-3"><Button className="flex-1 rounded-2xl border border-[#e6e1d9] bg-white text-[#202027]" onClick={() => handleCopy(shareCard.share_text, '分享文案已复制')}><Copy size={18} color="#202027" />复制文案</Button><Button className="flex-1 rounded-2xl bg-[#ff563f] text-white" openType="share"><Share2 size={18} color="#fff" />转发给好友</Button></View></CardContent></Card> : <Text className="block py-10 text-center text-sm text-[#77747d]">先绑定一家门店，就能生成专属分享卡。</Text>}
+      {circle && <Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5"><Text className="block text-xl font-bold text-[#202027]">我的圈子</Text><View className="mt-5 partner-arrow-flow"><View className="flex-1 rounded-2xl border border-[#e6e1d9] p-3 text-center"><Text className="block font-bold">门店</Text><Text className="mt-1 block text-xs text-[#77747d]">奖励规则提供方</Text></View><Text className="text-2xl font-bold text-[#ff5a52]">→</Text><View className="flex-1 rounded-2xl border border-[#e6e1d9] p-3 text-center"><Text className="block font-bold">你</Text><Text className="mt-1 block text-xs text-[#77747d]">直接分享 {circle.level1_count} 人</Text></View><Text className="text-2xl font-bold text-[#ff5a52]">→</Text><View className="flex-1 rounded-2xl border border-[#e6e1d9] p-3 text-center"><Text className="block font-bold">二层好友</Text><Text className="mt-1 block text-xs text-[#77747d]">共 {circle.level2_count} 人</Text></View></View><View className="mt-5 rounded-2xl border-l-4 border-[#e1a42c] bg-[#fff3dc] p-4 text-sm text-[#765619]">最多两层。二层好友继续分享带来的用户，不进入本门店奖励关系。</View></CardContent></Card>}
+    </View>
+  )
+
+  const renderRewards = () => (
+    <View className="space-y-4"><Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5"><Text className="block text-2xl font-bold text-[#202027]">带货奖励</Text><Text className="mt-2 block text-sm text-[#77747d]">订单完成后进入售后观察期，确认有效后解冻。</Text><View className="mt-5 grid grid-cols-2 gap-3"><View className="rounded-2xl bg-[#fff7f1] p-4"><Text className="block text-sm text-[#77747d]">累计奖励</Text><Text className="mt-2 block text-2xl font-bold">¥ {summary.total_amount.toFixed(2)}</Text></View><View className="rounded-2xl bg-[#e8f7f0] p-4"><Text className="block text-sm text-[#16805d]">可提现</Text><Text className="mt-2 block text-2xl font-bold text-[#16805d]">¥ {summary.available_amount.toFixed(2)}</Text></View></View><Button className="mt-5 w-full rounded-2xl bg-[#ff563f] text-white" onClick={() => setActiveTab('withdraw')}>去申请收米 <ChevronRight size={18} color="#fff" /></Button></CardContent></Card><Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5"><Text className="block text-xl font-bold text-[#202027]">奖励明细</Text><Text className="mt-2 block text-sm text-[#77747d]">按门店、状态、订单号查每一笔带货奖励的来龙去脉。</Text><Button className="mt-4 w-full rounded-2xl border border-[#e6e1d9] bg-white text-[#202027]" onClick={() => Taro.navigateTo({ url: '/pages/store-partner-rewards/index' })}>查看奖励明细</Button></CardContent></Card></View>
+  )
+
+  const renderWithdraw = () => (
+    <View className="space-y-4 partner-safe-bottom"><Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5"><Text className="block text-2xl font-bold text-[#202027]">申请收米</Text><Text className="mt-2 block text-sm text-[#77747d]">平台审核后由财务统一打款，微信收款码与银行卡同一处理周期。</Text><View className="mt-5 rounded-2xl bg-[#fff7f1] p-4"><Text className="block text-sm text-[#77747d]">当前可提现</Text><Text className="mt-2 block text-3xl font-bold">¥ {summary.available_amount.toFixed(2)}</Text><Text className="mt-1 block text-xs text-[#77747d]">申请后会经历：平台审核 → 财务打款 → 凭证通知到账</Text></View><Text className="mt-5 block font-bold text-[#202027]">本次提现金额</Text><View className="mt-2 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full text-lg" type="digit" value={amount} onInput={(event) => setAmount(event.detail.value)} placeholder="请输入金额" /></View><Text className="mt-2 block text-xs text-[#77747d]">最低提现门槛按已绑定门店规则执行</Text></CardContent></Card><Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5"><Text className="block text-xl font-bold text-[#202027]">收款方式</Text><View className="mt-4 flex gap-2"><Button className={`flex-1 rounded-2xl ${accountType === 'wechat_qr' ? 'bg-[#ffece9] text-[#ff4757]' : 'bg-[#f3f4f6] text-[#77747d]'}`} onClick={() => setAccountType('wechat_qr')}><WalletCards size={18} color={accountType === 'wechat_qr' ? '#ff4757' : '#77747d'} />微信收款二维码</Button><Button className={`flex-1 rounded-2xl ${accountType === 'bank_card' ? 'bg-[#ffece9] text-[#ff4757]' : 'bg-[#f3f4f6] text-[#77747d]'}`} onClick={() => setAccountType('bank_card')}><WalletCards size={18} color={accountType === 'bank_card' ? '#ff4757' : '#77747d'} />收款银行卡</Button></View><View className="mt-4 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full" value={accountName} onInput={(event) => setAccountName(event.detail.value)} placeholder="收款人姓名" /></View>{accountType === 'bank_card' ? <View className="mt-3 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full" type="number" value={accountNumber} onInput={(event) => setAccountNumber(event.detail.value)} placeholder="银行卡号" /></View> : <View className="mt-3 rounded-2xl border border-dashed border-[#e1c5bc] bg-[#fff7f1] p-4"><Text className="block text-sm text-[#77747d]">请先上传微信收款二维码，再填写二维码地址</Text><View className="mt-3 rounded-2xl border border-[#e6e1d9] bg-white px-4 py-3"><Input className="w-full" value={qrCodeUrl} onInput={(event) => setQrCodeUrl(event.detail.value)} placeholder="收款二维码 URL" /></View><View className="mt-3 flex items-center gap-2"><Switch checked={confirmed} onCheckedChange={setConfirmed} /><Text className="text-sm text-[#77747d]">我确认二维码清晰、有效且可正常收款</Text></View></View>}<Button className="mt-4 w-full rounded-2xl border border-[#e6e1d9] bg-white text-[#202027]" onClick={handleSaveAccount}>保存收款方式</Button></CardContent></Card><Button className="w-full rounded-2xl bg-[#ff563f] py-4 text-lg font-bold text-white" disabled={loading} onClick={handleWithdraw}>提交提现申请</Button></View>
+  )
+
+  if (!userId) return <View className="min-h-screen bg-[#faf7f2] px-5 pt-16"><Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-6 text-center"><Gift size={48} color="#ff5a52" /><Text className="mt-4 block text-2xl font-bold text-[#202027]">带货合伙人</Text><Text className="mt-2 block text-sm text-[#77747d]">绑定门店，分享活动，奖励按规则到账。</Text><Button className="mt-6 w-full rounded-2xl bg-[#ff563f] text-white" onClick={() => Taro.navigateTo({ url: '/pages/login/index' })}>登录后开启</Button></CardContent></Card></View>
+
+  return <View className="min-h-screen bg-[#faf7f2] pb-6"><View className="border-b border-[#eee9e1] bg-white px-3 py-3"><ScrollView scrollX className="partner-tab-scroll">{TABS.map((tab) => <Text key={tab.key} className={`partner-tab mr-2 ${activeTab === tab.key ? 'partner-tab--active' : ''}`} onClick={() => setActiveTab(tab.key)}>{tab.label}</Text>)}</ScrollView></View>{showBindPanel && <View className="fixed inset-0 z-50 flex items-end bg-black bg-opacity-30"><View className="w-full rounded-t-3xl bg-white p-5"><View className="flex items-center justify-between"><Text className="text-xl font-bold">绑定门店</Text><Text className="text-sm text-[#77747d]" onClick={() => setShowBindPanel(false)}>关闭</Text></View>{bindPreviewMerchant ? <View className="mt-5 rounded-2xl bg-[#fff7f1] p-4"><Text className="block text-lg font-bold">{bindPreviewMerchant.merchant_name}</Text><Text className="mt-2 block text-sm text-[#77747d]">{bindPreviewMerchant.merchant_address || '门店推广关系'}</Text><View className="mt-4 flex gap-3"><Button className="flex-1 rounded-2xl border border-[#e6e1d9] bg-white text-[#202027]" onClick={() => setBindPreviewMerchant(null)}>换一个码</Button><Button className="flex-1 rounded-2xl bg-[#ff563f] text-white" onClick={confirmBind}>确认绑定</Button></View></View> : <View><View className="mt-5 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full" value={bindCode} onInput={(event) => setBindCode(event.detail.value)} placeholder="请输入门店推广码" /></View><Button className="mt-4 w-full rounded-2xl bg-[#ff563f] text-white" onClick={handleBindByCode}>确认推广码</Button></View>}</View></View>}<View className="px-4 pt-5">{activeTab === 'partner' && renderPartner()}{activeTab === 'stores' && renderStores()}{activeTab === 'share' && renderShare()}{activeTab === 'rewards' && renderRewards()}{activeTab === 'withdraw' && renderWithdraw()}</View></View>
+}

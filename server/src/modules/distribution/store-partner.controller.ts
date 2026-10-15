@@ -1,0 +1,173 @@
+import { Controller, Get, Post, Put, Body, Param, Query, HttpCode, BadRequestException } from '@nestjs/common';
+import { StorePartnerService } from './store-partner.service';
+import { StorePartnerPayoutService } from './store-partner-payout.service';
+
+/**
+ * 门店带货合伙人接口
+ * 路由前缀 /api/distribution/store，与旧分销接口并存（旧数据只读保留）
+ */
+@Controller('distribution/store')
+export class StorePartnerController {
+  constructor(
+    private readonly partnerService: StorePartnerService,
+    private readonly payoutService: StorePartnerPayoutService,
+  ) {}
+
+  /** 门店带货配置：读取 */
+  @Get('config')
+  async getStoreConfig(@Query('merchant_id') merchantId?: string) {
+    const data = await this.partnerService.getStoreConfig(merchantId || '');
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 门店带货配置：商家保存 */
+  @Put('config')
+  async updateStoreConfig(@Body() body: Record<string, unknown>, @Query('merchant_id') merchantId?: string) {
+    const id = merchantId || (body?.merchant_id as string);
+    const data = await this.partnerService.updateStoreConfig(id, body || {});
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 绑定门店（扫码 / 推广码效果一致） */
+  @Post('bind')
+  @HttpCode(200)
+  async bind(@Body() body: { user_id?: string; merchant_id?: number | string; invite_code?: string; inviter_user_id?: string }) {
+    const data = await this.partnerService.bindStore(
+      body?.user_id || '',
+      body?.merchant_id || '',
+      body?.invite_code || null,
+      body?.inviter_user_id || null,
+    );
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 我的已绑定门店 */
+  @Get('my/:userId/stores')
+  async myStores(@Param('userId') userId: string) {
+    const data = await this.partnerService.myStores(userId);
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 邀请码预览门店（加入前确认回显） */
+  @Get('preview')
+  async preview(@Query('invite_code') inviteCode?: string) {
+    const data = await this.partnerService.previewByCode(inviteCode || '');
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 我的圈子（两层关系概览） */
+  @Get('my/:userId/circle')
+  async circle(@Param('userId') userId: string, @Query('merchant_id') merchantId?: string) {
+    const data = await this.partnerService.myCircle(userId, merchantId || '');
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 分享卡信息 */
+  @Get('my/:userId/share-card')
+  async shareCard(@Param('userId') userId: string, @Query('merchant_id') merchantId?: string) {
+    const data = await this.partnerService.shareCard(userId, merchantId || '');
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 带货奖励账单（按门店 + 状态 + 订单号筛选） */
+  @Get('my/:userId/rewards')
+  async rewards(
+    @Param('userId') userId: string,
+    @Query('merchant_id') merchantId?: string,
+    @Query('status') status?: string,
+    @Query('order_no') orderNo?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+  ) {
+    const data = await this.payoutService.getRewards(userId, {
+      merchantId,
+      status,
+      orderNo,
+      page: parseInt(page || '1', 10) || 1,
+      pageSize: Math.min(50, parseInt(pageSize || '20', 10) || 20),
+    });
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 带货奖励汇总（累计 / 可提现 / 观察期） */
+  @Get('my/:userId/rewards-summary')
+  async rewardsSummary(@Param('userId') userId: string) {
+    const data = await this.payoutService.getRewardsSummary(userId);
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 收款方式：读取 */
+  @Get('my/:userId/payout-accounts')
+  async payoutAccounts(@Param('userId') userId: string) {
+    const data = await this.payoutService.getPayoutAccounts(userId);
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 收款方式：保存（微信收款二维码 / 银行卡） */
+  @Post('my/:userId/payout-accounts')
+  @HttpCode(200)
+  async savePayoutAccount(
+    @Param('userId') userId: string,
+    @Body() body: { account_type?: string; account_name?: string; account_number?: string; qr_code_url?: string; confirmed?: boolean },
+  ) {
+    const data = await this.payoutService.savePayoutAccount(userId, body || {});
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 提现申请 */
+  @Post('my/:userId/withdrawals')
+  @HttpCode(200)
+  async applyWithdrawal(
+    @Param('userId') userId: string,
+    @Body() body: { amount?: number; account_id?: string },
+  ) {
+    const data = await this.payoutService.applyWithdrawal(userId, Number(body?.amount), body?.account_id || '');
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 我的提现记录与进度 */
+  @Get('my/:userId/withdrawals')
+  async myWithdrawals(@Param('userId') userId: string) {
+    const data = await this.payoutService.myWithdrawals(userId);
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 平台管理员：提现审核列表 */
+  @Get('admin/withdrawals')
+  async adminWithdrawals(@Query('status') status?: string) {
+    const data = await this.payoutService.adminWithdrawals(status);
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 平台管理员：审核提现（通过 → 进入财务打款队列；驳回 → 退回余额） */
+  @Post('admin/withdrawals/:id/review')
+  @HttpCode(200)
+  async reviewWithdrawal(
+    @Param('id') id: string,
+    @Body() body: { action?: string; reviewer_note?: string },
+  ) {
+    if (!['approve', 'reject'].includes(body?.action || '')) {
+      throw new BadRequestException('action 仅支持 approve / reject');
+    }
+    const data = await this.payoutService.reviewWithdrawal(id, body?.action as 'approve' | 'reject', body?.reviewer_note);
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 平台财务：上传打款凭证并完成提现单 */
+  @Post('admin/withdrawals/:id/voucher')
+  @HttpCode(200)
+  async uploadVoucher(
+    @Param('id') id: string,
+    @Body() body: { voucher_url?: string; paid?: boolean },
+  ) {
+    const data = await this.payoutService.uploadVoucher(id, body?.voucher_url || '', body?.paid !== false);
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 平台财务：提现看板 */
+  @Get('admin/funds')
+  async adminFunds() {
+    const data = await this.payoutService.adminFunds();
+    return { code: 200, msg: 'success', data };
+  }
+}

@@ -39,9 +39,9 @@ const MODULES: MarketingModule[] = [
   },
   {
     key: 'distribution',
-    name: '门店分销参数',
-    tag: '门店分销',
-    description: '为本门店单独设置分销开关、佣金池和分配比例，仅影响本门店订单与结算',
+    name: '门店带货合伙人',
+    tag: '带货合伙人',
+    description: '为本门店单独设置两层带货奖励比例与最低提现门槛，仅影响本门店订单与结算；关系按门店独立，最多两层',
     icon: Gift,
   },
 ]

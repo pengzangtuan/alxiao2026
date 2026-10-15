@@ -156,7 +156,7 @@ export default function DistributionCenter() {
           console.error('[Distribution] 静默登录失败:', e)
           PopAlert.confirm({
             title: '还没登录哦',
-            content: '先登录，再开启搞钱之路',
+            content: '先登录，再开启门店带货',
             confirmText: '去登录',
             cancelText: '先逛逛',
             onConfirm: () => Taro.navigateTo({ url: '/pages/login/index' }),
@@ -174,15 +174,15 @@ export default function DistributionCenter() {
     const list: string[] = []
     commissions.slice(0, 5).forEach((c) => {
       const label = c.settle_status === 'settled' ? '已到账' : '入账中'
-      list.push(`好友下单，你躺赚 ¥${fmt(c.commission_amount)}（${label}）`)
+      list.push(`好友下单，你获得 ¥${fmt(c.commission_amount)} 带货奖励（${label}）`)
     })
     if (overview && Number(overview.today_commission) > 0) {
       list.unshift(`今日已进账 ¥${fmt(overview.today_commission)}，继续冲`)
     }
     if (list.length === 0) {
-      list.push('分享海报，好友下单你就赚佣金')
-      list.push('组建战队，徒弟的徒弟下单你也有份')
-      list.push('动动手指，睡后收入安排上')
+      list.push('分享门店活动，好友下单你就有带货奖励')
+      list.push('带上二层好友，他们的有效成交你也有份')
+      list.push('动动手指转发，奖励到账更省心')
     }
     return list
   }, [commissions, overview])
@@ -294,7 +294,7 @@ export default function DistributionCenter() {
                 <Text className="block text-lg font-bold mt-1" style={{ color: '#FBBF24' }}>¥{fmt(overview?.pending_commission || 0)}</Text>
               </View>
               <View className="flex-1">
-                <Text className="block text-xs" style={{ color: 'rgba(233,213,255,0.6)' }}>战队成员</Text>
+                <Text className="block text-xs" style={{ color: 'rgba(233,213,255,0.6)' }}>我的圈子</Text>
                 <Text className="block text-lg font-bold mt-1 text-white">{teamCount} 人</Text>
               </View>
             </View>
@@ -323,7 +323,7 @@ export default function DistributionCenter() {
             >
               <View className="flex flex-row items-center justify-center gap-2">
                 <UserPlus size={18} color="#FBBF24" />
-                <Text className="text-sm font-bold" style={{ color: '#FBBF24' }}>组建搞钱战队</Text>
+                <Text className="text-sm font-bold" style={{ color: '#FBBF24' }}>邀请好友加入</Text>
               </View>
             </Button>
           </View>
@@ -332,7 +332,7 @@ export default function DistributionCenter() {
           满 ¥{overview?.min_withdraw ?? 1} 可提现 · 好友下单你赚佣金
         </Text>
 
-        {/* 躺赚攻略 */}
+        {/* 带货攻略 */}
         {overview && (
           <View className="px-4 mt-4">
             <View
@@ -341,7 +341,7 @@ export default function DistributionCenter() {
             >
               <View className="flex flex-row items-center gap-2 mb-2">
                 <Gift size={15} color="#FB923C" />
-                <Text className="block text-sm font-semibold" style={{ color: '#FDBA74' }}>躺赚攻略</Text>
+                <Text className="block text-sm font-semibold" style={{ color: '#FDBA74' }}>带货攻略</Text>
               </View>
               <Text className="block text-xs leading-5" style={{ color: 'rgba(254,215,170,0.85)' }}>
                 好友扫你的码下单 → 你拿 {overview.rates.level1}%（每单分销池的大头）{'\n'}
@@ -475,12 +475,12 @@ export default function DistributionCenter() {
           </View>
         </View>
 
-        {/* 战队区（两级） */}
+        {/* 圈子区（两级） */}
         <View className="px-4 mt-4 pb-10">
           <View className="rounded-2xl p-4" style={{ background: '#1E1A2E', border: '1px solid rgba(255,255,255,0.06)' }}>
             <View className="flex flex-row items-center gap-2 mb-3">
               <Users size={16} color="#FBBF24" />
-              <Text className="text-sm font-semibold text-white">我的战队</Text>
+              <Text className="text-sm font-semibold text-white">我的圈子</Text>
               <Text className="text-xs" style={{ color: '#6B6585' }}>（两级收益）</Text>
             </View>
             <Tabs value={teamLevel} onValueChange={(v) => { setTeamLevel(v); if (userId && ['1', '2'].includes(v)) fetchTeam(userId, v) }}>
@@ -499,7 +499,7 @@ export default function DistributionCenter() {
                       <View className="py-10 flex flex-col items-center">
                         <Users size={30} color="#4B4565" />
                         <Text className="block text-sm mt-3" style={{ color: '#6B6585' }}>还没有{LEVEL_LABEL[Number(lv)]}成员</Text>
-                        <Text className="block text-xs mt-1" style={{ color: '#565073' }}>分享海报，拉人进战队</Text>
+                        <Text className="block text-xs mt-1" style={{ color: '#565073' }}>分享邀请码，带好友进店</Text>
                       </View>
                     ) : (
                       teamList.map((m, idx) => (
@@ -534,8 +534,8 @@ export default function DistributionCenter() {
         visible={showPoster}
         onClose={() => setShowPoster(false)}
         coverUrl={null}
-        title={posterMode === 'team' ? '膨胀团 · 组建搞钱战队' : '膨胀团 · 分享今日爆款'}
-        subtitle={posterMode === 'team' ? '扫码进战队，一起躺赚' : '扫码下单，你我都有奖励'}
+        title={posterMode === 'team' ? '膨胀团 · 邀请好友加入' : '膨胀团 · 分享今日爆款'}
+        subtitle={posterMode === 'team' ? '扫码进店，一起发现附近好店' : '扫码下单，你我都有奖励'}
         priceText="下单抽霸王餐"
         pageParams={{ inviter: userId }}
         page="pages/index/index"

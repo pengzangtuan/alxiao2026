@@ -1,6 +1,6 @@
 export default typeof definePageConfig === 'function'
   ? definePageConfig({
-      navigationBarTitleText: '搞钱中心',
+      navigationBarTitleText: '带货合伙人',
       navigationBarBackgroundColor: '#12101F',
       navigationBarTextStyle: 'white',
       backgroundColor: '#12101F',
@@ -8,7 +8,7 @@ export default typeof definePageConfig === 'function'
       enableShareTimeline: true
     })
   : {
-      navigationBarTitleText: '搞钱中心',
+      navigationBarTitleText: '带货合伙人',
       navigationBarBackgroundColor: '#12101F',
       navigationBarTextStyle: 'white',
       backgroundColor: '#12101F',
