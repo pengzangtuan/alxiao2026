@@ -1,6 +1,7 @@
 import { View, Text } from '@tarojs/components'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Sparkles, CircleAlert, CircleCheck, Info } from 'lucide-react-taro'
+import { Portal } from '@/components/ui/portal'
 import './index.css'
 
 export type PopAlertType = 'info' | 'success' | 'error' | 'lottery'
@@ -127,7 +128,8 @@ export const PopAlertHost = () => {
   const isLottery = type === 'lottery'
 
   return (
-    <View className="popalert-mask" onClick={() => state.maskClosable && close('mask')}>
+    <Portal>
+      <View className="popalert-mask" onClick={() => state.maskClosable && close('mask')}>
       <View className="popalert-panel" onClick={(e) => e.stopPropagation()}>
         <View
           className="popalert-badge"
@@ -161,7 +163,8 @@ export const PopAlertHost = () => {
           </View>
         </View>
       </View>
-    </View>
+      </View>
+    </Portal>
   )
 }
 
