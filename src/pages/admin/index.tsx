@@ -262,7 +262,6 @@ const AdminPage = () => {
             { icon: 'settings', label: '抽奖设置', color: '#ec4899', bg: '#fdf2f8', page: '/pages/lottery-settings/index', adminOnly: true },
             { icon: 'wallet', label: '平台佣金', color: '#f59e0b', bg: '#fffbeb', page: '/pages/platform-commission/index', adminOnly: true },
             { icon: 'banknote', label: '提现审核', color: '#0ea5e9', bg: '#f0f9ff', page: '/pages/withdrawal-review/index', adminOnly: true },
-            { icon: 'handcoins', label: '分销管理', color: '#f43f5e', bg: '#fff1f2', page: '/pages/distribution-audit/index', adminOnly: true },
             { icon: 'bell', label: '消息模板', color: '#6366f1', bg: '#eef2ff', page: '/pages/notify-template-config/index', adminOnly: true },
             { icon: 'shield', label: '微信配置', color: '#16a34a', bg: '#f0fdf4', page: '/pages/wechat-config/index', adminOnly: true },
             { icon: 'headphones', label: '客服配置', color: '#d946ef', bg: '#fdf4ff', page: '/pages/customer-service-admin/index', adminOnly: true },

@@ -45,7 +45,6 @@ export default defineAppConfig({
     { root: 'pages/notify-template-config', pages: ['index'] },
     { root: 'pages/wechat-config', pages: ['index'] },
     { root: 'pages/platform-commission', pages: ['index'] },
-    { root: 'pages/distribution-audit', pages: ['index'] },
     { root: 'pages/customer-service-admin', pages: ['index'] },
     { root: 'pages/merchant-marketing', pages: ['index'] },
     { root: 'pages/marketing-config', pages: ['index'] },
