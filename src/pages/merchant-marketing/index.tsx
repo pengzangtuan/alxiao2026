@@ -53,7 +53,26 @@ export default function MerchantMarketingPage() {
   const [searchKeyword, setSearchKeyword] = useState('')
   const [marketingFeatures, setMarketingFeatures] = useState<Record<string, boolean>>({})
 
-  const isAdmin = from === 'merchant-admin'
+  // 系统管理员（role_code === 2）拥有营销模块最高管理权限：可开关所有模块并进入设置
+  const [isAdmin, setIsAdmin] = useState(false)
+
+  const checkAdmin = async () => {
+    try {
+      const userId = Taro.getStorageSync('user_id') || Taro.getStorageSync('userInfo')?.user_id || ''
+      if (!userId) {
+        setIsAdmin(false)
+        return
+      }
+      const res = await Network.request({ url: `/api/users/${userId}/permissions` })
+      const perms = (res.data as any)?.data || {}
+      const admin = Number(perms.role_code) === 2 || String(perms.role || '').toLowerCase() === 'admin'
+      console.log('[MerchantMarketing] permissions', perms, 'isAdmin=', admin)
+      setIsAdmin(admin)
+    } catch (err) {
+      console.error('[MerchantMarketing] 权限检查失败', err)
+      setIsAdmin(false)
+    }
+  }
 
   useEffect(() => {
     const instance = Taro.getCurrentInstance()
@@ -67,6 +86,7 @@ export default function MerchantMarketingPage() {
     Taro.setNavigationBarTitle({
       title: fromParam === 'merchant-admin' ? '商家营销模块管理' : '营销模块管理',
     })
+    checkAdmin()
   }, [])
 
   useDidShow(() => {
