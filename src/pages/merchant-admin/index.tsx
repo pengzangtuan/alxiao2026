@@ -620,7 +620,7 @@ export default function MerchantAdmin() {
                       <View
                         className="p-2 rounded-lg bg-red-50"
                         onClick={() =>
-                          Taro.navigateTo({
+                          Taro.redirectTo({
                             url: `/pages/store-partner-config/index?merchant_id=${merchant.id}&from=merchant-admin`,
                           }).catch((error) => {
                             console.error('[MerchantAdmin] open store partner config failed', error)

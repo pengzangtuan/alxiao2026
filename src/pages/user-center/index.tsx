@@ -228,7 +228,7 @@ const UserCenterPage = () => {
       label: '带货合伙人',
       desc: '绑定门店，分享可得带货奖励',
       onClick: () => {
-        Taro.navigateTo({ url: '/pages/store-partner/index' }).catch((error) => {
+        Taro.redirectTo({ url: '/pages/store-partner/index' }).catch((error) => {
           console.error('[UserCenter] open store partner failed', error)
           Taro.showToast({ title: '页面打开失败，请重试', icon: 'none' })
         })
