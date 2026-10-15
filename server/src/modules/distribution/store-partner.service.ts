@@ -42,16 +42,53 @@ export class StorePartnerService {
     throw new BadRequestException('邀请码生成失败，请重试');
   }
 
+  /**
+   * 门店合伙人码：门店维度的一级码，消费者扫码/输码即可与该门店建立关系。
+   * 与用户个人邀请码（distribution_store_members.invite_code）区分：
+   * - 门店合伙人码 = 门店对外投放（台卡、海报），绑定后 L1 为空（直接归属门店）
+   * - 用户邀请码 = 合伙人分享给好友，绑定后 L1 为分享人
+   */
+  private async generatePartnerCode(): Promise<string> {
+    const supabase = getSupabaseClient();
+    for (let i = 0; i < 8; i += 1) {
+      const code = `PP${Math.random().toString(36).slice(2, 7).toUpperCase()}${Date.now().toString(36).slice(-3).toUpperCase()}`;
+      const { data } = await supabase.from('distribution_store_configs').select('id').eq('invite_code', code).maybeSingle();
+      if (!data) return code;
+    }
+    throw new BadRequestException('门店合伙人码生成失败，请重试');
+  }
+
+  /** 确保门店拥有合伙人码（首次读取时生成并落库） */
+  async ensurePartnerCode(merchantId: number | string): Promise<string> {
+    const normalized = Number(merchantId);
+    if (!Number.isInteger(normalized) || normalized <= 0) return '';
+    const supabase = getSupabaseClient();
+    const { data } = await supabase.from('distribution_store_configs').select('invite_code').eq('merchant_id', normalized).maybeSingle();
+    if (data?.invite_code) return data.invite_code;
+    const code = await this.generatePartnerCode();
+    const { data: saved, error } = await supabase
+      .from('distribution_store_configs')
+      .upsert({ merchant_id: normalized, invite_code: code, updated_at: new Date().toISOString() }, { onConflict: 'merchant_id' })
+      .select('invite_code')
+      .single();
+    if (error) {
+      // 并发冲突时回查已有码
+      const { data: again } = await supabase.from('distribution_store_configs').select('invite_code').eq('merchant_id', normalized).maybeSingle();
+      return again?.invite_code || code;
+    }
+    return saved?.invite_code || code;
+  }
+
   /** 读取门店带货配置（不存在返回默认关闭） */
   async getStoreConfig(merchantId: number | string) {
     const normalized = Number(merchantId);
     if (!Number.isInteger(normalized) || normalized <= 0) {
-      return { merchant_id: null, enabled: false, level1_rate: 8, level2_rate: 2, min_withdraw_amount: 20, settlement_days: 7 };
+      return { merchant_id: null, enabled: false, level1_rate: 8, level2_rate: 2, min_withdraw_amount: 20, settlement_days: 7, invite_code: '' };
     }
     const supabase = getSupabaseClient();
     const { data, error } = await supabase
       .from('distribution_store_configs')
-      .select('merchant_id, enabled, level1_rate, level2_rate, min_withdraw_amount, settlement_days')
+      .select('merchant_id, enabled, level1_rate, level2_rate, min_withdraw_amount, settlement_days, invite_code')
       .eq('merchant_id', normalized)
       .maybeSingle();
     if (error) throw error;
@@ -62,6 +99,7 @@ export class StorePartnerService {
       level2_rate: Number(data?.level2_rate ?? 2),
       min_withdraw_amount: Number(data?.min_withdraw_amount ?? 20),
       settlement_days: Number(data?.settlement_days ?? 7),
+      invite_code: data?.invite_code || '',
     };
   }
 
@@ -186,7 +224,7 @@ export class StorePartnerService {
     const merchantIds = Array.from(new Set(list.map((r) => Number(r.merchant_id)).filter((v) => Number.isInteger(v) && v > 0)));
 
     const [{ data: merchants }, { data: configs }] = await Promise.all([
-      supabase.from('merchants').select('id, name, address, logo_url').in('id', merchantIds),
+      supabase.from('merchants').select('id, name, address, logo').in('id', merchantIds),
       supabase.from('distribution_store_configs').select('merchant_id, enabled, level1_rate, level2_rate').in('merchant_id', merchantIds),
     ]);
     const merchantMap = new Map((merchants || []).map((m: any) => [Number(m.id), m]));
@@ -201,7 +239,7 @@ export class StorePartnerService {
         merchant_id: mid,
         merchant_name: merchant?.name || `门店 #${mid}`,
         merchant_address: merchant?.address || '',
-        merchant_logo: merchant?.logo_url || '',
+        merchant_logo: merchant?.logo || '',
         invite_code: row.invite_code,
         status: row.status,
         joined_at: row.joined_at,
@@ -212,29 +250,68 @@ export class StorePartnerService {
     });
   }
 
-  /** 通过门店邀请码预览门店信息（加入前确认） */
-  async previewByCode(inviteCode: string) {
-    if (!inviteCode) throw new BadRequestException('邀请码不能为空');
+  /**
+   * 统一解析绑定码：先按「门店合伙人码」解析门店，再回退按「用户邀请码」解析。
+   * 两者在消费者侧表现一致（扫码 / 输码都指向同一家门店），仅决定 L1 归属。
+   */
+  async resolveBindCode(code: string) {
+    const trimmed = (code || '').trim();
+    if (!trimmed) throw new BadRequestException('绑定码不能为空');
     const supabase = getSupabaseClient();
-    const { data: inviterRow, error } = await supabase
-      .from('distribution_store_members')
-      .select('merchant_id, user_id, status')
-      .eq('invite_code', inviteCode)
+
+    // 1) 门店合伙人码（门店对外投放的一级码）
+    const { data: configRow } = await supabase
+      .from('distribution_store_configs')
+      .select('merchant_id, invite_code')
+      .eq('invite_code', trimmed)
       .maybeSingle();
-    if (error) throw error;
-    if (!inviterRow || inviterRow.status !== 'active') throw new BadRequestException('邀请码无效');
-    const mid = Number(inviterRow.merchant_id);
-    const { data: merchant } = await supabase.from('merchants').select('id, name, address, logo_url').eq('id', mid).maybeSingle();
+    if (configRow?.merchant_id) {
+      return { merchantId: Number(configRow.merchant_id), inviterUserId: null as string | null, codeType: 'store' as const };
+    }
+
+    // 2) 用户邀请码（合伙人分享给好友）
+    const { data: memberRow } = await supabase
+      .from('distribution_store_members')
+      .select('user_id, merchant_id, status')
+      .eq('invite_code', trimmed)
+      .maybeSingle();
+    if (memberRow && memberRow.status === 'active') {
+      return { merchantId: Number(memberRow.merchant_id), inviterUserId: memberRow.user_id as string, codeType: 'partner' as const };
+    }
+
+    throw new BadRequestException('绑定码无效或已失效');
+  }
+
+  /** 通过绑定码预览门店信息（加入前确认回显） */
+  async previewByCode(inviteCode: string) {
+    const resolved = await this.resolveBindCode(inviteCode);
+    const mid = resolved.merchantId;
+    const supabase = getSupabaseClient();
+    const { data: merchant } = await supabase.from('merchants').select('id, name, address, logo').eq('id', mid).maybeSingle();
     const config = await this.getStoreConfig(mid);
+    let inviterName = '';
+    if (resolved.inviterUserId) {
+      const { data: inviter } = await supabase.from('users').select('nick_name').eq('id', resolved.inviterUserId).maybeSingle();
+      inviterName = inviter?.nick_name || '';
+    }
     return {
       merchant_id: mid,
       merchant_name: merchant?.name || `门店 #${mid}`,
       merchant_address: merchant?.address || '',
-      merchant_logo: merchant?.logo_url || '',
+      merchant_logo: merchant?.logo || '',
       enabled: config.enabled,
       level1_rate: config.level1_rate,
       level2_rate: config.level2_rate,
+      code_type: resolved.codeType,
+      inviter_name: inviterName,
     };
+  }
+
+  /** 通过绑定码直接建立门店关系（扫码 / 输码同一入口） */
+  async bindByCode(userId: string, code: string) {
+    if (!userId) throw new BadRequestException('请先登录');
+    const resolved = await this.resolveBindCode(code);
+    return this.bindStore(userId, resolved.merchantId, resolved.codeType === 'partner' ? code.trim() : null, resolved.inviterUserId);
   }
 
   /**
@@ -301,13 +378,13 @@ export class StorePartnerService {
       .eq('user_id', userId)
       .eq('merchant_id', mid)
       .maybeSingle();
-    const { data: merchant } = await supabase.from('merchants').select('id, name, address, logo_url').eq('id', mid).maybeSingle();
+    const { data: merchant } = await supabase.from('merchants').select('id, name, address, logo').eq('id', mid).maybeSingle();
     const name = merchant?.name || `门店 #${mid}`;
     return {
       merchant_id: mid,
       merchant_name: name,
       merchant_address: merchant?.address || '',
-      merchant_logo: merchant?.logo_url || '',
+      merchant_logo: merchant?.logo || '',
       invite_code: mine?.invite_code || '',
       bound: mine?.status === 'active',
       share_title: `${name} 有活动，点开看看`,

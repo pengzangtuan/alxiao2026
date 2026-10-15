@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Put, Body, Param, Query, HttpCode, BadRequestException } from '@nestjs/common';
 import { StorePartnerService } from './store-partner.service';
 import { StorePartnerPayoutService } from './store-partner-payout.service';
+import { ShareService } from '../share/share.service';
 
 /**
  * 门店带货合伙人接口
@@ -11,6 +12,7 @@ export class StorePartnerController {
   constructor(
     private readonly partnerService: StorePartnerService,
     private readonly payoutService: StorePartnerPayoutService,
+    private readonly shareService: ShareService,
   ) {}
 
   /** 门店带货配置：读取 */
@@ -41,6 +43,14 @@ export class StorePartnerController {
     return { code: 200, msg: 'success', data };
   }
 
+  /** 按绑定码绑定门店（门店合伙人码 / 用户邀请码同一入口） */
+  @Post('bind-by-code')
+  @HttpCode(200)
+  async bindByCode(@Body() body: { user_id?: string; code?: string }) {
+    const data = await this.partnerService.bindByCode(body?.user_id || '', body?.code || '');
+    return { code: 200, msg: 'success', data };
+  }
+
   /** 我的已绑定门店 */
   @Get('my/:userId/stores')
   async myStores(@Param('userId') userId: string) {
@@ -48,11 +58,32 @@ export class StorePartnerController {
     return { code: 200, msg: 'success', data };
   }
 
-  /** 邀请码预览门店（加入前确认回显） */
+  /** 绑定码预览门店（加入前确认回显）：支持门店合伙人码与用户邀请码 */
   @Get('preview')
-  async preview(@Query('invite_code') inviteCode?: string) {
-    const data = await this.partnerService.previewByCode(inviteCode || '');
+  async preview(@Query('code') code?: string, @Query('invite_code') inviteCode?: string) {
+    const data = await this.partnerService.previewByCode(code || inviteCode || '');
     return { code: 200, msg: 'success', data };
+  }
+
+  /** 门店合伙人码：读取（不存在则自动生成） */
+  @Get('partner-code')
+  async partnerCode(@Query('merchant_id') merchantId?: string) {
+    const code = await this.partnerService.ensurePartnerCode(merchantId || '');
+    return { code: 200, msg: 'success', data: { merchant_id: Number(merchantId) || null, invite_code: code } };
+  }
+
+  /** 门店合伙人码：生成太阳码（微信原生扫码可直达绑定页） */
+  @Get('partner-qrcode')
+  @HttpCode(200)
+  async partnerQrCode(@Query('merchant_id') merchantId?: string) {
+    const mid = Number(merchantId);
+    if (!Number.isInteger(mid) || mid <= 0) throw new BadRequestException('门店 ID 无效');
+    const inviteCode = await this.partnerService.ensurePartnerCode(mid);
+    const { url, code } = await this.shareService.createPosterQrCode('pages/store-partner/index', {
+      merchant_id: mid,
+      partner_code: inviteCode,
+    });
+    return { code: 200, msg: 'success', data: { merchant_id: mid, invite_code: inviteCode, qrcode: url, short_code: code } };
   }
 
   /** 我的圈子（两层关系概览） */

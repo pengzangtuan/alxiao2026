@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import Taro, { useDidShow, useShareAppMessage } from '@tarojs/taro'
+import Taro, { useDidShow, useLoad, useShareAppMessage } from '@tarojs/taro'
 import { ScrollView, Text, View } from '@tarojs/components'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -7,7 +7,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
 import { Network } from '@/network'
 import { PopAlert } from '@/components/pop-alert'
-import { ChevronRight, Copy, Gift, Share2, Store, WalletCards } from 'lucide-react-taro'
+import { ChevronRight, Copy, Gift, ScanLine, Share2, Store, WalletCards } from 'lucide-react-taro'
 import './index.css'
 
 type TabKey = 'partner' | 'stores' | 'share' | 'rewards' | 'withdraw'
@@ -74,7 +74,7 @@ export default function StorePartnerPage() {
   const [loading, setLoading] = useState(false)
   const [bindCode, setBindCode] = useState('')
   const [showBindPanel, setShowBindPanel] = useState(false)
-  const [bindPreviewMerchant, setBindPreviewMerchant] = useState<{ merchant_id: number; merchant_name: string; merchant_address?: string } | null>(null)
+  const [bindPreviewMerchant, setBindPreviewMerchant] = useState<{ merchant_id: number; merchant_name: string; merchant_address?: string; code_type?: string; inviter_name?: string } | null>(null)
 
   const loadStores = useCallback(async (uid: string) => {
     const res = await Network.request({ url: `${API}/my/${uid}/stores`, method: 'GET' })
@@ -130,6 +130,35 @@ export default function StorePartnerPage() {
     loadPage()
   })
 
+  /**
+   * 扫码 / 分享进入时自动带码：支持 partner_code（门店合伙人码）、invite_code（用户邀请码）、
+   * merchant_id（门店维度直绑）以及 scene（微信太阳码短码中转）。
+   */
+  useLoad((options: Record<string, string>) => {
+    console.log('[StorePartner] page options', options)
+    const scene = options?.scene ? decodeURIComponent(options.scene) : ''
+    const directCode = options?.partner_code || options?.invite_code || options?.code || scene
+    if (options?.merchant_id) setSelectedMerchantId(Number(options.merchant_id) || null)
+    if (!directCode) return
+    setActiveTab('stores')
+    setShowBindPanel(true)
+    const storedUserId = Taro.getStorageSync('user_id') || Taro.getStorageSync('userId') || ''
+    if (!storedUserId) return
+    setUserId(String(storedUserId))
+    // 短码（太阳码 scene）需先解析成真实参数
+    if (scene && !options?.partner_code && !options?.invite_code && !options?.code) {
+      Network.request({ url: `/api/share/resolve/${encodeURIComponent(scene)}`, method: 'GET' })
+        .then((res) => {
+          const params = res?.data?.data?.params || {}
+          const code = params.partner_code || params.invite_code || ''
+          if (code) previewBindCode(String(code))
+        })
+        .catch((error) => console.error('[StorePartner] resolve scene error', error))
+      return
+    }
+    previewBindCode(String(directCode))
+  })
+
   useEffect(() => {
     if (userId && selectedMerchantId) loadShareAndCircle(userId, selectedMerchantId)
   }, [loadShareAndCircle, selectedMerchantId, userId])
@@ -158,28 +187,62 @@ export default function StorePartnerPage() {
     Taro.setClipboardData({ data: text }).then(() => Taro.showToast({ title, icon: 'success' }))
   }
 
-  const handleBindByCode = async () => {
-    if (!requireLogin()) return
-    const code = bindCode.trim()
+  /** 统一预览：门店合伙人码与用户邀请码走同一入口 */
+  const previewBindCode = async (rawCode: string) => {
+    const code = rawCode.trim()
     if (!code) {
-      PopAlert.show({ title: '推广码不能为空', content: '扫码或输入门店推广码都能建立关系。', type: 'info' })
+      PopAlert.show({ title: '绑定码不能为空', content: '扫码或输入门店合伙人码都能建立关系。', type: 'info' })
       return
     }
     try {
       setLoading(true)
-      const preview = await Network.request({ url: `${API}/preview?invite_code=${encodeURIComponent(code)}`, method: 'GET' })
+      const preview = await Network.request({ url: `${API}/preview?code=${encodeURIComponent(code)}`, method: 'GET' })
       console.log('[StorePartner] preview response', preview)
       const merchant = preview?.data?.data
       if (!merchant?.merchant_id) {
-        PopAlert.show({ title: '没找到这家门店', content: '推广码可能已失效，检查后再试一次。', type: 'error' })
+        PopAlert.show({ title: '没找到这家门店', content: '绑定码可能已失效，检查后再试一次。', type: 'error' })
         return
       }
+      if (merchant.enabled === false) {
+        PopAlert.show({ title: '这家店暂未开启', content: '门店还没开启带货合伙人，先看看别家吧。', type: 'info' })
+        return
+      }
+      setBindCode(code)
       setBindPreviewMerchant(merchant)
     } catch (error) {
       console.error('[StorePartner] preview error', error)
-      PopAlert.show({ title: '没找到这家门店', content: '推广码可能已失效，检查后再试一次。', type: 'error' })
+      PopAlert.show({ title: '没找到这家门店', content: '绑定码可能已失效，检查后再试一次。', type: 'error' })
     } finally {
       setLoading(false)
+    }
+  }
+
+  const handleBindByCode = () => {
+    if (!requireLogin()) return
+    previewBindCode(bindCode)
+  }
+
+  /** 扫码绑定：支持门店合伙人码（纯码文本）与分享链接 */
+  const handleScanBind = async () => {
+    if (!requireLogin()) return
+    try {
+      const scan = await Taro.scanCode({ scanType: ['qrCode'] })
+      console.log('[StorePartner] scan result', scan)
+      const raw = String(scan?.result || scan?.path || '').trim()
+      if (!raw) {
+        PopAlert.show({ title: '没扫到内容', content: '换个角度再试一次，或手动输入门店合伙人码。', type: 'info' })
+        return
+      }
+      // 兼容扫码得到完整链接的情况：提取 partner_code / invite_code / code 参数
+      let code = raw
+      if (raw.includes('=') || raw.includes('?')) {
+        const matched = raw.match(/(?:partner_code|invite_code|code)=([^&#]+)/)
+        if (matched?.[1]) code = decodeURIComponent(matched[1])
+      }
+      await previewBindCode(code)
+    } catch (error) {
+      console.error('[StorePartner] scan error', error)
+      PopAlert.show({ title: '扫码没成功', content: '可以手动输入门店合伙人码完成绑定。', type: 'info' })
     }
   }
 
@@ -187,16 +250,17 @@ export default function StorePartnerPage() {
     if (!bindPreviewMerchant) return
     try {
       setLoading(true)
-      const res = await Network.request({ url: `${API}/bind`, method: 'POST', data: { user_id: userId, merchant_id: bindPreviewMerchant.merchant_id, invite_code: bindCode.trim() } })
+      const res = await Network.request({ url: `${API}/bind-by-code`, method: 'POST', data: { user_id: userId, code: bindCode.trim() } })
       console.log('[StorePartner] bind response', res)
+      const alreadyBound = res?.data?.data?.already_bound === true
       setBindPreviewMerchant(null)
       setShowBindPanel(false)
       setBindCode('')
-      Taro.showToast({ title: '门店绑定成功', icon: 'success' })
+      Taro.showToast({ title: alreadyBound ? '这家店已经绑过啦' : '门店绑定成功', icon: 'success' })
       await loadPage()
     } catch (error) {
       console.error('[StorePartner] bind error', error)
-      PopAlert.show({ title: '绑定没成功', content: '推广码可能已失效，检查后再试一次。', type: 'error' })
+      PopAlert.show({ title: '绑定没成功', content: '绑定码可能已失效，检查后再试一次。', type: 'error' })
     } finally {
       setLoading(false)
     }
@@ -267,7 +331,7 @@ export default function StorePartnerPage() {
 
   const renderStores = () => (
     <View className="space-y-4">
-      <Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5"><Text className="block text-2xl font-bold text-[#202027]">绑定门店</Text><Text className="mt-2 block text-sm text-[#77747d]">一店一条关系链，可绑定多家门店，互不影响。</Text><Button className="mt-5 w-full rounded-2xl bg-[#ff563f] text-white" onClick={() => { setBindPreviewMerchant(null); setShowBindPanel(true) }}>＋ 输入推广码绑定门店</Button></CardContent></Card>
+      <Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5"><Text className="mt-5 block text-2xl font-bold text-[#202027]">绑定门店</Text><Text className="mt-2 block text-sm text-[#77747d]">一店一条关系链，可绑定多家门店，互不影响。扫门店合伙人码或输入绑定码都能建立关系。</Text><Button className="mt-5 w-full rounded-2xl bg-[#ff563f] text-white" onClick={() => { setBindPreviewMerchant(null); setShowBindPanel(true) }}><ScanLine size={18} color="#fff" />扫码 / 输码绑定门店</Button></CardContent></Card>
       <Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5"><Text className="block text-xl font-bold text-[#202027]">已绑定的门店</Text>{stores.length === 0 ? <Text className="mt-5 block text-center text-sm text-[#77747d]">还没有绑定门店，先找一家喜欢的店吧。</Text> : stores.map((store) => <View key={store.id} className="mt-5 flex items-center gap-3 border-b border-[#eee9e1] pb-4"><View className="rounded-2xl bg-[#fff0eb] p-3"><Store size={24} color="#ff5a52" /></View><View className="flex-1"><Text className="block font-bold text-[#202027]">{store.merchant_name}</Text><Text className="mt-1 block text-sm text-[#77747d]">{store.merchant_address || '门店关系已建立'} · {store.joined_at?.slice(0, 10)}</Text></View><Text className="rounded-full bg-[#e8f7f0] px-3 py-2 text-sm font-semibold text-[#16805d]">{store.status === 'active' ? '有效' : '暂停'}</Text></View>)}</CardContent></Card>
     </View>
   )
@@ -290,5 +354,5 @@ export default function StorePartnerPage() {
 
   if (!userId) return <View className="min-h-screen bg-[#faf7f2] px-5 pt-16"><Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-6 text-center"><Gift size={48} color="#ff5a52" /><Text className="mt-4 block text-2xl font-bold text-[#202027]">带货合伙人</Text><Text className="mt-2 block text-sm text-[#77747d]">绑定门店，分享活动，奖励按规则到账。</Text><Button className="mt-6 w-full rounded-2xl bg-[#ff563f] text-white" onClick={() => Taro.navigateTo({ url: '/pages/login/index' })}>登录后开启</Button></CardContent></Card></View>
 
-  return <View className="min-h-screen bg-[#faf7f2] pb-6"><View className="border-b border-[#eee9e1] bg-white px-3 py-3"><ScrollView scrollX className="partner-tab-scroll">{TABS.map((tab) => <Text key={tab.key} className={`partner-tab mr-2 ${activeTab === tab.key ? 'partner-tab--active' : ''}`} onClick={() => setActiveTab(tab.key)}>{tab.label}</Text>)}</ScrollView></View>{showBindPanel && <View className="fixed inset-0 z-50 flex items-end bg-black bg-opacity-30"><View className="w-full rounded-t-3xl bg-white p-5"><View className="flex items-center justify-between"><Text className="text-xl font-bold">绑定门店</Text><Text className="text-sm text-[#77747d]" onClick={() => setShowBindPanel(false)}>关闭</Text></View>{bindPreviewMerchant ? <View className="mt-5 rounded-2xl bg-[#fff7f1] p-4"><Text className="block text-lg font-bold">{bindPreviewMerchant.merchant_name}</Text><Text className="mt-2 block text-sm text-[#77747d]">{bindPreviewMerchant.merchant_address || '门店推广关系'}</Text><View className="mt-4 flex gap-3"><Button className="flex-1 rounded-2xl border border-[#e6e1d9] bg-white text-[#202027]" onClick={() => setBindPreviewMerchant(null)}>换一个码</Button><Button className="flex-1 rounded-2xl bg-[#ff563f] text-white" onClick={confirmBind}>确认绑定</Button></View></View> : <View><View className="mt-5 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full" value={bindCode} onInput={(event) => setBindCode(event.detail.value)} placeholder="请输入门店推广码" /></View><Button className="mt-4 w-full rounded-2xl bg-[#ff563f] text-white" onClick={handleBindByCode}>确认推广码</Button></View>}</View></View>}<View className="px-4 pt-5">{activeTab === 'partner' && renderPartner()}{activeTab === 'stores' && renderStores()}{activeTab === 'share' && renderShare()}{activeTab === 'rewards' && renderRewards()}{activeTab === 'withdraw' && renderWithdraw()}</View></View>
+  return <View className="min-h-screen bg-[#faf7f2] pb-6"><View className="border-b border-[#eee9e1] bg-white px-3 py-3"><ScrollView scrollX className="partner-tab-scroll">{TABS.map((tab) => <Text key={tab.key} className={`partner-tab mr-2 ${activeTab === tab.key ? 'partner-tab--active' : ''}`} onClick={() => setActiveTab(tab.key)}>{tab.label}</Text>)}</ScrollView></View>{showBindPanel && <View className="fixed inset-0 z-50 flex items-end bg-black bg-opacity-30"><View className="w-full rounded-t-3xl bg-white p-5"><View className="flex items-center justify-between"><Text className="text-xl font-bold">绑定门店</Text><Text className="text-sm text-[#77747d]" onClick={() => setShowBindPanel(false)}>关闭</Text></View>{bindPreviewMerchant ? <View className="mt-5 rounded-2xl bg-[#fff7f1] p-4"><Text className="block text-lg font-bold">{bindPreviewMerchant.merchant_name}</Text><Text className="mt-2 block text-sm text-[#77747d]">{bindPreviewMerchant.merchant_address || '门店推广关系'}</Text><Text className="mt-2 block text-sm text-[#b84b35]">{bindPreviewMerchant.code_type === 'partner' && bindPreviewMerchant.inviter_name ? `由 ${bindPreviewMerchant.inviter_name} 邀请加入` : '扫码加入本店带货关系'}</Text><View className="mt-4 flex gap-3"><Button className="flex-1 rounded-2xl border border-[#e6e1d9] bg-white text-[#202027]" onClick={() => setBindPreviewMerchant(null)}>换一个码</Button><Button className="flex-1 rounded-2xl bg-[#ff563f] text-white" disabled={loading} onClick={confirmBind}>确认绑定</Button></View></View> : <View><Button className="mt-5 w-full rounded-2xl border border-[#f0b3a5] bg-[#fff7f1] text-[#ff563f]" onClick={handleScanBind}><ScanLine size={18} color="#ff563f" />扫码绑定门店</Button><Text className="mt-4 block text-sm text-[#77747d]">也可以直接输入门店合伙人码</Text><View className="mt-2 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full" value={bindCode} onInput={(event) => setBindCode(event.detail.value)} placeholder="如 PP8K3D9Q" /></View><Button className="mt-4 w-full rounded-2xl bg-[#ff563f] text-white" disabled={loading} onClick={handleBindByCode}>确认绑定码</Button></View>}</View></View>}<View className="px-4 pt-5">{activeTab === 'partner' && renderPartner()}{activeTab === 'stores' && renderStores()}{activeTab === 'share' && renderShare()}{activeTab === 'rewards' && renderRewards()}{activeTab === 'withdraw' && renderWithdraw()}</View></View>
 }
