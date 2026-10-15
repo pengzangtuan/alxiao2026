@@ -53,8 +53,7 @@ export default function MerchantMarketingPage() {
   const [searchKeyword, setSearchKeyword] = useState('')
   const [marketingFeatures, setMarketingFeatures] = useState<Record<string, boolean>>({})
 
-  const isSystemAdmin = from === 'merchant-admin'
-  const isMerchant = !isSystemAdmin
+  const isAdmin = from === 'merchant-admin'
 
   useEffect(() => {
     const instance = Taro.getCurrentInstance()
@@ -66,7 +65,7 @@ export default function MerchantMarketingPage() {
       loadMarketingFeatures(id)
     }
     Taro.setNavigationBarTitle({
-      title: fromParam === 'merchant-admin' || fromParam === 'admin' ? '系统营销模块授权' : '我的门店营销模块',
+      title: fromParam === 'merchant-admin' ? '商家营销模块管理' : '营销模块管理',
     })
   }, [])
 
@@ -83,17 +82,8 @@ export default function MerchantMarketingPage() {
         method: 'GET',
       })
       console.log('loadMarketingFeatures res', res)
-      const features = { ...(res?.data?.data || {}) } as Record<string, boolean>
-      if (features.distribution_authorized === true) {
-        const configRes = await Network.request({
-          url: `/api/distribution/config?merchant_id=${id}`,
-          method: 'GET',
-        })
-        features.distribution = configRes?.data?.data?.enabled === true
-      } else {
-        features.distribution = false
-      }
-      setMarketingFeatures(features)
+      const features = res?.data?.data || {}
+      setMarketingFeatures(features as Record<string, boolean>)
     } catch (err) {
       console.error('loadMarketingFeatures err', err)
     }
@@ -107,13 +97,9 @@ export default function MerchantMarketingPage() {
 
   const handleCardClick = (moduleKey: string) => {
     const enabled = !!marketingFeatures[moduleKey]
-    if (moduleKey === 'distribution' && marketingFeatures.distribution_authorized !== true && isMerchant) {
-      Taro.showToast({ title: '该门店还没有分销权限', icon: 'none', duration: 2500 })
-      return
-    }
-    if (!enabled && isMerchant && moduleKey !== 'distribution') {
+    if (!enabled && !isAdmin) {
       Taro.showToast({
-        title: '请先开启这个模块再进入设置',
+        title: '请联系系统管理员打开该功能后，再进入设置',
         icon: 'none',
         duration: 2500,
       })
@@ -125,57 +111,7 @@ export default function MerchantMarketingPage() {
   }
 
   const handleToggleModule = async (moduleKey: string, checked: boolean) => {
-    if (!merchantId) return
-    if (moduleKey === 'distribution') {
-      if (isSystemAdmin) {
-        setSaving(true)
-        try {
-          await Network.request({
-            url: `/api/merchants/${merchantId}/distribution-authorization`,
-            method: 'PUT',
-            data: { authorized: checked },
-          })
-          setMarketingFeatures((prev) => ({
-            ...prev,
-            distribution_authorized: checked,
-            distribution: checked ? prev.distribution : false,
-          }))
-          Taro.showToast({ title: checked ? '已授权分销模块' : '已收回分销授权', icon: 'success' })
-        } catch (err) {
-          console.error('update distribution authorization err', err)
-          Taro.showToast({ title: '分销权限更新失败', icon: 'none' })
-        } finally {
-          setSaving(false)
-        }
-        return
-      }
-      if (marketingFeatures.distribution_authorized !== true) {
-        Taro.showToast({ title: '该门店还没有分销权限', icon: 'none' })
-        return
-      }
-      setSaving(true)
-      try {
-        const current = await Network.request({
-          url: `/api/distribution/config?merchant_id=${merchantId}`,
-          method: 'GET',
-        })
-        const config = current?.data?.data || {}
-        await Network.request({
-          url: `/api/distribution/config?merchant_id=${merchantId}`,
-          method: 'PUT',
-          data: { ...config, enabled: checked },
-        })
-        setMarketingFeatures((prev) => ({ ...prev, distribution: checked }))
-        Taro.showToast({ title: checked ? '本店分销已开启' : '本店分销已关闭', icon: 'success' })
-      } catch (err) {
-        console.error('toggle distribution err', err)
-        Taro.showToast({ title: '分销开关更新失败', icon: 'none' })
-      } finally {
-        setSaving(false)
-      }
-      return
-    }
-    if (!isSystemAdmin) return
+    if (!merchantId || !isAdmin) return
     setSaving(true)
     try {
       const next = { ...marketingFeatures, [moduleKey]: checked }
@@ -199,7 +135,7 @@ export default function MerchantMarketingPage() {
       <View className="px-4 pt-5 pb-3">
         <View className="flex items-baseline gap-2 mb-1">
           <Text className="block text-xl font-bold text-gray-900">
-            {isSystemAdmin ? '系统营销模块授权' : '我的门店营销模块'}
+            {isAdmin ? '商家营销模块管理' : '营销模块管理'}
           </Text>
         </View>
         <Text className="block text-xs text-gray-400">开启模块后，方可进入配置营销参数</Text>
@@ -262,9 +198,9 @@ export default function MerchantMarketingPage() {
                 <View
                   onClick={(e) => {
                     e.stopPropagation()
-                    if (!isSystemAdmin) {
+                    if (!isAdmin) {
                       Taro.showToast({
-                        title: module.key === 'distribution' ? '分销权限由系统分配，商家可自主开启本店分销' : '模块权限由系统管理员分配',
+                        title: '模块启用状态由系统管理员控制',
                         icon: 'none',
                         duration: 2000,
                       })
@@ -273,8 +209,8 @@ export default function MerchantMarketingPage() {
                 >
                   <Switch
                     checked={enabled}
-                    disabled={saving || (module.key !== 'distribution' && !isSystemAdmin) || (module.key === 'distribution' && isMerchant && marketingFeatures.distribution_authorized !== true)}
-                    onCheckedChange={(checked) => handleToggleModule(module.key, checked)}
+                    disabled={!isAdmin || saving}
+                    onCheckedChange={isAdmin ? (checked) => handleToggleModule(module.key, checked) : undefined}
                   />
                 </View>
               </View>
@@ -293,11 +229,7 @@ export default function MerchantMarketingPage() {
               </Text>
               <View className="flex items-center justify-between">
                 <Text className="block text-xs text-gray-400">
-                  {module.key === 'distribution' && marketingFeatures.distribution_authorized !== true
-                    ? '待系统授权'
-                    : enabled
-                      ? '已启用'
-                      : '未启用'}
+                  {enabled ? '已启用' : '未启用'}
                 </Text>
                 <View
                   className={cn(
@@ -311,11 +243,7 @@ export default function MerchantMarketingPage() {
                       enabled ? 'text-white' : 'text-gray-600'
                     )}
                   >
-                    {module.key === 'distribution' && marketingFeatures.distribution_authorized !== true
-                      ? '未授权'
-                      : enabled
-                        ? '已启用'
-                        : '未启用'}
+                    {enabled ? '已启用' : '未启用'}
                   </Text>
                 </View>
               </View>
