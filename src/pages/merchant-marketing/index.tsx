@@ -105,6 +105,13 @@ export default function MerchantMarketingPage() {
       })
       return
     }
+    // 门店带货合伙人：使用新的门店维度配置页
+    if (moduleKey === 'distribution') {
+      Taro.navigateTo({
+        url: `/pages/store-partner-config/index?merchant_id=${merchantId}&from=${from}`,
+      })
+      return
+    }
     Taro.navigateTo({
       url: `/pages/marketing-config/index?module=${moduleKey}&merchant_id=${merchantId}&from=${from}`,
     })
