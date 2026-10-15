@@ -18,8 +18,7 @@ export default function StorePartnerConfigPage() {
   const [loading, setLoading] = useState(false)
 
   const load = useCallback(async () => {
-    const routeMerchantId = Taro.getCurrentInstance().router?.params?.merchant_id || ''
-    const id = routeMerchantId || Taro.getStorageSync('merchant_id') || Taro.getStorageSync('merchantId') || ''
+    const id = Taro.getStorageSync('merchant_id') || Taro.getStorageSync('merchantId') || ''
     setMerchantId(String(id))
     if (!id) return
     try {

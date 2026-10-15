@@ -273,7 +273,7 @@ const AdminPage = () => {
             { icon: 'megaphone', label: '营销模块', color: '#FF4757', bg: '#fef2f2', page: '', action: 'marketing', adminOnly: false, merchantOnly: true },
             { icon: 'piggy', label: '商家余额', color: '#f97316', bg: '#fff7ed', page: '/pages/merchant-balance/index', adminOnly: false, merchantOnly: true },
             { icon: 'receipt', label: '结算明细', color: '#14b8a6', bg: '#f0fdfa', page: '/pages/settlement-records/index', adminOnly: false, merchantOnly: true },
-          ].filter(item => (!item.adminOnly || roleCode === 2) && (!('merchantOnly' in item) || !item.merchantOnly || roleCode === 1 || roleCode === 2)).map((item) => (
+          ].filter(item => (!item.adminOnly || roleCode === 2) && (!('merchantOnly' in item) || !item.merchantOnly || roleCode === 1)).map((item) => (
             <View
               key={item.label}
               className="flex flex-col items-center py-2"
@@ -283,7 +283,7 @@ const AdminPage = () => {
                     Taro.showToast({ title: '未获取到商家信息', icon: 'none' });
                     return;
                   }
-                  Taro.redirectTo({ url: `/pages/merchant-marketing/index?merchant_id=${merchantId}&from=admin&role=${roleCode}` });
+                  Taro.redirectTo({ url: `/pages/merchant-marketing/index?merchant_id=${merchantId}&from=merchant-admin` });
                 } else {
                   Taro.navigateTo({ url: item.page });
                 }
