@@ -1,5 +1,4 @@
 import { Button } from '@/components/ui/button'
-import { Portal } from '@/components/ui/portal'
 import { Text, View } from '@tarojs/components'
 import { useEffect, useState } from 'react'
 import './index.css'
@@ -91,8 +90,7 @@ export function PopSheetHost() {
   }
 
   return (
-    <Portal>
-      <View className={`popsheet-mask ${state.closing ? 'popsheet-mask--out' : ''}`}>
+    <View className={`popsheet-mask ${state.closing ? 'popsheet-mask--out' : ''}`}>
       <View className="popsheet-panel" onClick={(e) => e.stopPropagation()}>
         <View className="popsheet-grip" />
 
@@ -137,8 +135,7 @@ export function PopSheetHost() {
           <Text className="popsheet-cancel-text">{cancelText}</Text>
         </Button>
       </View>
-      </View>
-    </Portal>
+    </View>
   )
 }
 

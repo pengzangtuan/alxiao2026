@@ -1,5 +1,9 @@
 import { useLaunch } from '@tarojs/taro';
+import { View } from '@tarojs/components';
 import { PropsWithChildren } from 'react';
+import { Toaster } from '@/components/ui/toast';
+import { PopAlertHost } from '@/components/pop-alert';
+import { PopSheetHost } from '@/components/pop-sheet';
 import { injectH5Styles } from './h5-styles';
 import { devDebug } from './dev-debug';
 import { H5Container } from './h5-container';
@@ -22,10 +26,22 @@ export const Preset = ({ children }: PropsWithChildren) => {
   if (IS_H5_ENV) {
     return (
       <H5ErrorBoundary>
-        <H5Container>{children}</H5Container>
+        <H5Container>
+          {children}
+          <Toaster />
+          <PopAlertHost />
+          <PopSheetHost />
+        </H5Container>
       </H5ErrorBoundary>
     );
   }
 
-  return <>{children}</>;
+  return (
+    <View className="preset-root">
+      {children}
+      <Toaster />
+      <PopAlertHost />
+      <PopSheetHost />
+    </View>
+  );
 };
