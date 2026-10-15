@@ -260,13 +260,14 @@ export default function OrderDetail() {
   /** 选择/取消组队优惠券：重新预下单（后端换锁），金额明细实时刷新 */
   const handlePickDiscountCoupon = async () => {
     if (discountCouponsLoading) return
-    let coupons = discountCoupons
+    // 点击入口时强制刷新一次，避免门店信息刚就绪、自动补拉尚未跑完导致拿不到券
+    let coupons = await loadDiscountCoupons()
+    if (coupons.length === 0 && discountCoupons.length > 0) {
+      coupons = discountCoupons
+    }
     if (coupons.length === 0) {
-      coupons = await loadDiscountCoupons()
-      if (coupons.length === 0) {
-        PopAlert.show({ title: '优惠券还在路上', content: '刚到账的券可能需要一点点同步时间，稍后再点这里看看。' })
-        return
-      }
+      PopAlert.show({ title: '优惠券还在路上', content: '刚到账的券可能需要一点点同步时间，稍后再点这里看看。' })
+      return
     }
     const items = [
       { title: '不使用优惠券', desc: '原价下单，不抵扣' },
@@ -886,32 +887,32 @@ export default function OrderDetail() {
                   </View>
                 </>
               )}
-              {/* 组队优惠券：抽奖获得的优惠券可在本单直接抵扣 */}
-              {discountCoupons.length > 0 && (
-                <>
-                  <Separator />
-                  <View className="flex flex-row justify-between items-center py-2" onClick={handlePickDiscountCoupon}>
-                    <View className="flex flex-row items-center gap-1">
-                      <Ticket size={14} color="#FF4757" />
-                      <Text className="block text-sm text-gray-400">组队优惠券</Text>
-                    </View>
-                    <View className="flex flex-row items-center gap-1">
-                      {selectedDiscountCoupon ? (
-                        <Text className="block text-sm font-semibold text-[#FF4757]">
-                          {(() => {
-                            const c = discountCoupons.find((x) => x.code === selectedDiscountCoupon)
-                            const rate = c ? parseFloat(c.discount_rate || '0') : 0
-                            return rate > 0 ? `${rate}折` : '已选 1 张'
-                          })()}
-                        </Text>
-                      ) : (
-                        <Text className="block text-sm text-[#FF4757]">{discountCoupons.length} 张可用</Text>
-                      )}
-                      <ChevronRight size={14} color="#9CA3AF" />
-                    </View>
-                  </View>
-                </>
-              )}
+              {/* 组队优惠券：抽奖获得的优惠券可在本单直接抵扣（常显入口，避免异步到账时点击无反馈） */}
+              <Separator />
+              <View className="flex flex-row justify-between items-center py-2" onClick={handlePickDiscountCoupon}>
+                <View className="flex flex-row items-center gap-1">
+                  <Ticket size={14} color="#FF4757" />
+                  <Text className="block text-sm text-gray-400">组队优惠券</Text>
+                </View>
+                <View className="flex flex-row items-center gap-1">
+                  {selectedDiscountCoupon ? (
+                    <Text className="block text-sm font-semibold text-[#FF4757]">
+                      {(() => {
+                        const c = discountCoupons.find((x) => x.code === selectedDiscountCoupon)
+                        const rate = c ? parseFloat(c.discount_rate || '0') : 0
+                        return rate > 0 ? `${rate}折` : '已选 1 张'
+                      })()}
+                    </Text>
+                  ) : discountCoupons.length > 0 ? (
+                    <Text className="block text-sm text-[#FF4757]">{discountCoupons.length} 张可用</Text>
+                  ) : (
+                    <Text className="block text-sm text-gray-400">
+                      {discountCouponsLoading ? '加载中…' : '暂无可用'}
+                    </Text>
+                  )}
+                  <ChevronRight size={14} color="#9CA3AF" />
+                </View>
+              </View>
               <Separator />
               <View className="flex flex-row justify-between items-center py-2">
                 <Text className="block text-sm text-gray-400">实付金额</Text>
