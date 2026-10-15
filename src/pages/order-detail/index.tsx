@@ -144,6 +144,7 @@ export default function OrderDetail() {
   const [selectedOrchardCoupon, setSelectedOrchardCoupon] = useState<string | null>(null)
   const orchardCouponRef = useRef<string | null>(null)
   const [discountCoupons, setDiscountCoupons] = useState<DiscountCoupon[]>([])
+  const [discountCouponsLoading, setDiscountCouponsLoading] = useState(false)
   const [selectedDiscountCoupon, setSelectedDiscountCoupon] = useState<string | null>(null)
   const discountCouponRef = useRef<string | null>(null)
   const [countdownText, setCountdownText] = useState('')
@@ -198,10 +199,18 @@ export default function OrderDetail() {
 
   // 优惠券按门店过滤：依赖门店 id，确保 packageInfo 异步加载完成后重新过滤
   useEffect(() => {
-    if (order?.status === 'created') {
-      setDiscountCoupons([])
-      loadDiscountCoupons()
-    }
+    if (order?.status !== 'created') return
+    setDiscountCoupons([])
+    void loadDiscountCoupons()
+  }, [order?.status, packageInfo?.merchant_id, order?.merchant_id])
+
+  // 组队券可能在抽奖完成后异步到账，待支付期间自动补拉，避免进入页面过早导致看不到券
+  useEffect(() => {
+    if (order?.status !== 'created') return
+    const timer = setInterval(() => {
+      void loadDiscountCoupons()
+    }, 3000)
+    return () => clearInterval(timer)
   }, [order?.status, packageInfo?.merchant_id, order?.merchant_id])
 
   /** 果园满减券：按订单金额过滤门槛，仅取未使用的券 */
@@ -219,37 +228,49 @@ export default function OrderDetail() {
     }
   }
 
-  /** 组队优惠券：按门店过滤，仅取未使用/锁定的券 */
-  const loadDiscountCoupons = async () => {
+  /** 组队优惠券：按门店过滤，仅取未使用/当前订单锁定的券 */
+  const loadDiscountCoupons = async (): Promise<DiscountCoupon[]> => {
+    const userId = Taro.getStorageSync('user_id')
+    if (!userId || !order) return []
+    const merchantId = Number(packageInfo?.merchant_id || order?.merchant_id || 0)
+    if (!merchantId) return []
+    setDiscountCouponsLoading(true)
     try {
-      const userId = Taro.getStorageSync('user_id')
-      if (!userId || !order) return
-      const merchantId = Number(packageInfo?.merchant_id || order?.merchant_id || 0)
-      // 无有效门店时不展示优惠券入口（避免跨门店误显示）
-      if (!merchantId) {
-        setDiscountCoupons([])
-        return
-      }
       const res = await Network.request({ url: `/api/coupons/${userId}` })
-      console.log('[OrderDetail] 优惠券列表响应:', res.data)
+      console.log('[OrderDetail] 优惠券列表 URL:', `/api/coupons/${userId}`, 'Method: GET', 'Params: {}', 'Response:', res.data)
       const data = (res.data?.data || res.data) as DiscountCoupon[]
-      if (Array.isArray(data)) {
-        const usable = data.filter(
-          (c) => (c.status === 'unused' || c.status === 'locked') && Number(c.merchant_id) === merchantId,
-        )
-        setDiscountCoupons(usable)
-      }
+      if (!Array.isArray(data)) return []
+      const now = Date.now()
+      const usable = data.filter((c) => {
+        const availableStatus = c.status === 'unused' || (c.status === 'locked' && c.used_order_id === order.id)
+        const belongsToMerchant = Number(c.merchant_id) === merchantId
+        const notExpired = !c.expire_at || new Date(c.expire_at).getTime() > now
+        return availableStatus && belongsToMerchant && notExpired
+      })
+      setDiscountCoupons(usable)
+      return usable
     } catch (e) {
       console.warn('[OrderDetail] 优惠券加载失败:', e)
-      setDiscountCoupons([])
+      return []
+    } finally {
+      setDiscountCouponsLoading(false)
     }
   }
 
   /** 选择/取消组队优惠券：重新预下单（后端换锁），金额明细实时刷新 */
-  const handlePickDiscountCoupon = () => {
+  const handlePickDiscountCoupon = async () => {
+    if (discountCouponsLoading) return
+    let coupons = discountCoupons
+    if (coupons.length === 0) {
+      coupons = await loadDiscountCoupons()
+      if (coupons.length === 0) {
+        PopAlert.show({ title: '优惠券还在路上', content: '刚到账的券可能需要一点点同步时间，稍后再点这里看看。' })
+        return
+      }
+    }
     const items = [
       { title: '不使用优惠券', desc: '原价下单，不抵扣' },
-      ...discountCoupons.map((c) => {
+      ...coupons.map((c) => {
         const cap = parseFloat(c.discount_cap || '0')
         const min = parseFloat(c.min_spend || '0')
         const rate = parseFloat(c.discount_rate || '0')
@@ -261,7 +282,7 @@ export default function OrderDetail() {
       }),
     ]
     const currentIdx = selectedDiscountCoupon
-      ? discountCoupons.findIndex((c) => c.code === selectedDiscountCoupon) + 1
+      ? coupons.findIndex((c) => c.code === selectedDiscountCoupon) + 1
       : 0
     PopSheet.show({
       title: '选一张组队券',
@@ -269,7 +290,7 @@ export default function OrderDetail() {
       selectedIndex: currentIdx,
       onSelect: async (index) => {
         if (index === currentIdx) return
-        const code = index === 0 ? null : discountCoupons[index - 1]?.code || null
+        const code = index === 0 ? null : coupons[index - 1]?.code || null
         discountCouponRef.current = code
         setSelectedDiscountCoupon(code)
         const data = await loadPrepay(true)
