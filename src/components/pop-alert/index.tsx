@@ -2,7 +2,6 @@ import Taro from '@tarojs/taro'
 import { View, Text } from '@tarojs/components'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Sparkles, CircleAlert, CircleCheck, Info } from 'lucide-react-taro'
-import { Portal } from '@/components/ui/portal'
 import './index.css'
 
 export type PopAlertType = 'info' | 'success' | 'error' | 'lottery'
@@ -33,13 +32,6 @@ interface AlertState extends PopAlertOptions {
 let seq = 0
 type Listener = (state: AlertState) => void
 const listeners: Listener[] = []
-
-/**
- * 是否使用微信原生弹窗兜底。
- * 默认关闭：使用自绘弹层（视觉统一，通过 RootPortal 挂到小程序根节点，真机可正常显示）。
- * 若线上出现自绘弹层被基础库/审核策略影响，可临时设为 true 切回原生弹窗。
- */
-const USE_NATIVE_MODAL_FALLBACK = false
 
 const isMiniProgram = () =>
   Taro.getEnv() === Taro.ENV_TYPE.WEAPP || Taro.getEnv() === Taro.ENV_TYPE.TT
@@ -102,14 +94,14 @@ const AlertIcon = ({ type }: { type: PopAlertType }) => {
  */
 export const PopAlert = {
   show: (options: PopAlertOptions) => {
-    if (USE_NATIVE_MODAL_FALLBACK && isMiniProgram()) {
+    if (isMiniProgram()) {
       showMiniProgramModal(options, false)
       return
     }
     show({ ...options, showCancel: false })
   },
   confirm: (options: PopAlertOptions) => {
-    if (USE_NATIVE_MODAL_FALLBACK && isMiniProgram()) {
+    if (isMiniProgram()) {
       showMiniProgramModal(options, true)
       return
     }
@@ -121,7 +113,7 @@ export const PopAlert = {
    * 用法：if (await PopAlert.confirmAsync({ content: 'xxx' })) { ... }
    */
   confirmAsync: (options: PopAlertOptions) => {
-    if (USE_NATIVE_MODAL_FALLBACK && isMiniProgram()) {
+    if (isMiniProgram()) {
       return Taro.showModal({
         title: options.title || '提示',
         content: options.content,
@@ -185,7 +177,7 @@ export const PopAlertHost = () => {
   const meta = TYPE_META[type]
   const isLottery = type === 'lottery'
 
-  const panel = (
+  return (
     <View className="popalert-mask" onClick={() => state.maskClosable && close('mask')}>
       <View className="popalert-panel" onClick={(e) => e.stopPropagation()}>
         <View
@@ -222,9 +214,6 @@ export const PopAlertHost = () => {
       </View>
     </View>
   )
-
-  // 小程序端挂到根节点，避免被页面滚动容器 / TabBar / 原生组件层级遮挡
-  return <Portal>{panel}</Portal>
 }
 
 export default PopAlert
