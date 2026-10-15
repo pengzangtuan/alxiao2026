@@ -1,14 +1,12 @@
 import { pgTable, text, timestamp, serial, index, unique, varchar, numeric, integer, boolean, foreignKey, uuid, jsonb, uniqueIndex, check, date, smallint } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
-declare const gen_random_uuid: () => string
-
 
 
 export const notificationTemplateConfigs = pgTable("notification_template_configs", {
 	type: text().primaryKey().notNull(),
-	templateId: text("template_id").default('').notNull(),
-	remark: text().default(''),
+	templateId: text("template_id").default(').notNull(),
+	remark: text().default('),
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow(),
 });
 
@@ -61,9 +59,9 @@ export const lotteryRecords = pgTable("lottery_records", {
 	isWinner: boolean("is_winner").default(false).notNull(),
 	redemptionCode: varchar("redemption_code", { length: 64 }),
 	refundAmount: numeric("refund_amount", { precision: 10, scale:  2 }).default('0').notNull(),
-	refundStatus: varchar("refund_status", { length: 20 }).default('').notNull(),
+	refundStatus: varchar("refund_status", { length: 20 }).default(').notNull(),
 	userWeight: numeric("user_weight", { precision: 10, scale:  2 }).default('0').notNull(),
-	ipAddress: varchar("ip_address", { length: 45 }).default('').notNull(),
+	ipAddress: varchar("ip_address", { length: 45 }).default(').notNull(),
 	nickName: varchar("nick_name", { length: 128 }),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	refundedAt: timestamp("refunded_at", { withTimezone: true, mode: 'string' }),
@@ -214,7 +212,7 @@ export const lotteryLogs = pgTable("lottery_logs", {
 	prizeId: varchar("prize_id", { length: 36 }),
 	prizeName: varchar("prize_name", { length: 128 }),
 	isWinner: boolean("is_winner").default(false).notNull(),
-	ipAddress: varchar("ip_address", { length: 45 }).default('').notNull(),
+	ipAddress: varchar("ip_address", { length: 45 }).default(').notNull(),
 	userAgent: text("user_agent"),
 	detail: jsonb(),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
@@ -395,7 +393,7 @@ export const prizes = pgTable("prizes", {
 	prizeType: varchar("prize_type", { length: 20 }).default('coupon').notNull(),
 	couponAmount: numeric("coupon_amount", { precision: 10, scale:  2 }).default('0').notNull(),
 	couponMinSpend: numeric("coupon_min_spend", { precision: 10, scale:  2 }).default('0').notNull(),
-	productName: varchar("product_name", { length: 128 }).default('').notNull(),
+	productName: varchar("product_name", { length: 128 }).default(').notNull(),
 	productValue: numeric("product_value", { precision: 10, scale:  2 }).default('0').notNull(),
 	merchantId: integer("merchant_id"),
 	validityHours: integer("validity_hours"),
@@ -480,6 +478,7 @@ export const settlementRecords = pgTable("settlement_records", {
 	rebateAmount: numeric("rebate_amount", { precision: 10, scale:  2 }).default('0').notNull(),
 	distributionRate: numeric("distribution_rate", { precision: 5, scale:  2 }).default('0'),
 	distributionAmount: numeric("distribution_amount", { precision: 10, scale:  2 }).default('0'),
+	distributionOverflow: numeric("distribution_overflow", { precision: 12, scale:  2 }).default('0'),
 }, (table) => [
 	foreignKey({
 			columns: [table.orderId],
@@ -688,16 +687,16 @@ export const lotteryRateLimits = pgTable("lottery_rate_limits", {
 
 export const wechatConfig = pgTable("wechat_config", {
 	id: integer().default(1).primaryKey().notNull(),
-	appid: text().default(''),
-	secret: text().default(''),
+	appid: text().default('),
+	secret: text().default('),
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow(),
-	mchId: text("mch_id").default(''),
-	mchSerialNo: text("mch_serial_no").default(''),
-	privateKey: text("private_key").default(''),
-	apiV3Key: text("api_v3_key").default(''),
-	payPublicKey: text("pay_public_key").default(''),
-	payPublicKeyId: text("pay_public_key_id").default(''),
-	payNotifyUrl: text("pay_notify_url").default(''),
+	mchId: text("mch_id").default('),
+	mchSerialNo: text("mch_serial_no").default('),
+	privateKey: text("private_key").default('),
+	apiV3Key: text("api_v3_key").default('),
+	payPublicKey: text("pay_public_key").default('),
+	payPublicKeyId: text("pay_public_key_id").default('),
+	payNotifyUrl: text("pay_notify_url").default('),
 }, (table) => [
 	check("single_row", sql`id = 1`),
 ]);
