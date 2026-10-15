@@ -49,23 +49,31 @@ const MODULES: MarketingModule[] = [
 export default function MerchantMarketingPage() {
   const [merchantId, setMerchantId] = useState('')
   const [from, setFrom] = useState('')
+  const [role, setRole] = useState('')
   const [saving, setSaving] = useState(false)
   const [searchKeyword, setSearchKeyword] = useState('')
   const [marketingFeatures, setMarketingFeatures] = useState<Record<string, boolean>>({})
 
-  const isAdmin = from === 'merchant-admin'
+  // from=merchant-admin：平台管理员从商家收录进入；from=admin：系统管理员从管理后台进入
+  // role=2 表示系统管理员，同样拥有营销模块配置权限
+  const isAdmin = from === 'merchant-admin' || from === 'admin' || role === '2'
 
   useEffect(() => {
     const instance = Taro.getCurrentInstance()
     const id = instance.router?.params?.merchant_id || ''
     const fromParam = instance.router?.params?.from || ''
+    const roleParam = instance.router?.params?.role || ''
     setMerchantId(id)
     setFrom(fromParam)
+    setRole(roleParam)
     if (id) {
       loadMarketingFeatures(id)
     }
     Taro.setNavigationBarTitle({
-      title: fromParam === 'merchant-admin' ? '商家营销模块管理' : '营销模块管理',
+      title:
+        fromParam === 'merchant-admin' || fromParam === 'admin'
+          ? '商家营销模块管理'
+          : '营销模块管理',
     })
   }, [])
 
