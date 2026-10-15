@@ -757,7 +757,6 @@ export default function OrderDetail() {
     : toAmount(order.original_amount) || toAmount(order.price) * (order.quantity || 1)
   const discountAmount = prepayInfo ? prepayInfo.discount_amount : toAmount(order.discount_amount)
   const orchardDiscountAmount = prepayInfo?.orchard_discount_amount || 0
-  const discountCouponAmount = prepayInfo?.discount_coupon_amount || 0
   const payAmount = prepayInfo
     ? prepayInfo.pay_amount
     : Math.max(originalAmount - discountAmount, 0.01)
@@ -889,19 +888,6 @@ export default function OrderDetail() {
                       )}
                       <ChevronRight size={14} color="#9CA3AF" />
                     </View>
-                  </View>
-                </>
-              )}
-              {discountCouponAmount > 0 && (
-                <>
-                  <Separator />
-                  <View className="flex flex-row justify-between items-center py-2">
-                    <Text className="block text-sm text-gray-400">
-                      {prepayInfo?.discount_coupon_name || '组队优惠券抵扣'}
-                    </Text>
-                    <Text className="block text-sm font-semibold text-[#FF4757]">
-                      -¥{discountCouponAmount.toFixed(2)}
-                    </Text>
                   </View>
                 </>
               )}
