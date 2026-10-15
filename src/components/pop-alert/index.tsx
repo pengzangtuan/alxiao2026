@@ -1,3 +1,4 @@
+import Taro from '@tarojs/taro'
 import { View, Text } from '@tarojs/components'
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Sparkles, CircleAlert, CircleCheck, Info } from 'lucide-react-taro'
@@ -31,6 +32,26 @@ interface AlertState extends PopAlertOptions {
 let seq = 0
 type Listener = (state: AlertState) => void
 const listeners: Listener[] = []
+
+const isMiniProgram = () =>
+  Taro.getEnv() === Taro.ENV_TYPE.WEAPP || Taro.getEnv() === Taro.ENV_TYPE.TT
+
+const showMiniProgramModal = (options: PopAlertOptions, showCancel: boolean) => {
+  Taro.showModal({
+    title: options.title || '提示',
+    content: options.content,
+    confirmText: options.confirmText || '知道啦',
+    cancelText: options.cancelText || '先不啦',
+    showCancel,
+  }).then((result) => {
+    if (result.confirm) {
+      options.onConfirm?.()
+    } else if (result.cancel) {
+      options.onCancel?.()
+    }
+    options.onClose?.()
+  })
+}
 
 const show = (options: PopAlertOptions) => {
   seq += 1
@@ -72,15 +93,44 @@ const AlertIcon = ({ type }: { type: PopAlertType }) => {
  *   PopAlert.confirm({ title, content, confirmText, showCancel: true, onConfirm })
  */
 export const PopAlert = {
-  show: (options: PopAlertOptions) => show({ ...options, showCancel: false }),
-  confirm: (options: PopAlertOptions) => show({ ...options, showCancel: true }),
+  show: (options: PopAlertOptions) => {
+    if (isMiniProgram()) {
+      showMiniProgramModal(options, false)
+      return
+    }
+    show({ ...options, showCancel: false })
+  },
+  confirm: (options: PopAlertOptions) => {
+    if (isMiniProgram()) {
+      showMiniProgramModal(options, true)
+      return
+    }
+    show({ ...options, showCancel: true })
+  },
   hide,
   /**
    * Promise 版确认弹窗，返回用户是否点了确认
    * 用法：if (await PopAlert.confirmAsync({ content: 'xxx' })) { ... }
    */
-  confirmAsync: (options: PopAlertOptions) =>
-    new Promise<boolean>((resolve) => {
+  confirmAsync: (options: PopAlertOptions) => {
+    if (isMiniProgram()) {
+      return Taro.showModal({
+        title: options.title || '提示',
+        content: options.content,
+        confirmText: options.confirmText || '知道啦',
+        cancelText: options.cancelText || '先不啦',
+        showCancel: options.showCancel !== false,
+      }).then((result) => {
+        if (result.confirm) {
+          options.onConfirm?.()
+        } else if (result.cancel) {
+          options.onCancel?.()
+        }
+        options.onClose?.()
+        return result.confirm
+      })
+    }
+    return new Promise<boolean>((resolve) => {
       show({
         ...options,
         showCancel: options.showCancel !== false,
@@ -94,7 +144,8 @@ export const PopAlert = {
         },
         onClose: options.onClose,
       })
-    }),
+    })
+  },
 }
 
 /** 挂载在页面/根节点的宿主组件，全站只需一处 */
