@@ -19,6 +19,7 @@ export default defineAppConfig({
     'pages/store-partner/index',
     'pages/store-partner-rewards/index',
     'pages/store-partner-withdraw/index',
+    'pages/store-partner-config/index',
     'pages/team-lottery/index',
     'pages/team-invite-share/index',
     'pages/agreement/index',
@@ -49,7 +50,6 @@ export default defineAppConfig({
     { root: 'pages/merchant-marketing', pages: ['index'] },
     { root: 'pages/marketing-config', pages: ['index'] },
     // ===== 分包：门店带货合伙人后台（商家/平台管理/平台财务）=====
-    { root: 'pages/store-partner-config', pages: ['index'] },
     { root: 'pages/store-partner-audit', pages: ['index'] },
     { root: 'pages/store-partner-finance', pages: ['index'] },
     // ===== 分包：果园模块 =====

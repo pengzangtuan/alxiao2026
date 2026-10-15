@@ -622,6 +622,9 @@ export default function MerchantAdmin() {
                         onClick={() =>
                           Taro.navigateTo({
                             url: `/pages/store-partner-config/index?merchant_id=${merchant.id}&from=merchant-admin`,
+                          }).catch((error) => {
+                            console.error('[MerchantAdmin] open store partner config failed', error)
+                            Taro.showToast({ title: '配置页面打开失败，请重试', icon: 'none' })
                           })
                         }
                       >
