@@ -8,6 +8,7 @@ import { Switch } from '@/components/ui/switch'
 import { Network } from '@/network'
 import { PopAlert } from '@/components/pop-alert'
 import SharePosterModal from '@/components/share-poster-modal'
+import { copyText } from '@/lib/clipboard'
 import './index.css'
 
 export default function StorePartnerConfigPage() {
@@ -106,16 +107,12 @@ export default function StorePartnerConfigPage() {
       return
     }
     console.log('[StorePartnerConfig] copy partner code', code)
-    Taro.setClipboardData({
-      data: code,
-      success: () => {
-        Taro.showToast({ title: '门店合伙人码已复制', icon: 'success', duration: 1500 })
-      },
-      fail: (error) => {
-        console.error('[StorePartnerConfig] clipboard error', error)
-        PopAlert.show({ title: '复制失败，请手动长按复制', content: `门店合伙人码：${code}`, type: 'info' })
-      },
-    })
+    const copied = await copyText(code)
+    if (copied) {
+      Taro.showToast({ title: '门店合伙人码已复制', icon: 'success', duration: 1500 })
+    } else {
+      PopAlert.show({ title: '复制失败，请手动长按复制', content: `门店合伙人码：${code}`, type: 'info' })
+    }
   }
 
   /** 生成/查看门店合伙人推广海报（系统自动生成，含本店店名与合伙人码） */

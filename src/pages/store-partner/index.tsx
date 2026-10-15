@@ -8,6 +8,7 @@ import { Switch } from '@/components/ui/switch'
 import { Network } from '@/network'
 import { PopAlert } from '@/components/pop-alert'
 import { ChevronRight, Copy, Gift, ScanLine, Share2, Store, WalletCards } from 'lucide-react-taro'
+import { copyText } from '@/lib/clipboard'
 import './index.css'
 
 type TabKey = 'partner' | 'stores' | 'share' | 'rewards' | 'withdraw'
@@ -182,9 +183,10 @@ export default function StorePartnerPage() {
     return false
   }
 
-  const handleCopy = (text: string, title: string) => {
+  const handleCopy = async (text: string, title: string) => {
     if (!text) return
-    Taro.setClipboardData({ data: text }).then(() => Taro.showToast({ title, icon: 'success' }))
+    const copied = await copyText(text)
+    Taro.showToast({ title: copied ? title : '复制失败，请手动长按复制', icon: copied ? 'success' : 'none' })
   }
 
   /** 统一预览：门店合伙人码与用户邀请码走同一入口 */

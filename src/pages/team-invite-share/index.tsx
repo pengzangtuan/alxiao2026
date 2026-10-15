@@ -3,6 +3,7 @@ import { View, Text } from '@tarojs/components'
 import Taro, { useShareAppMessage, useLoad } from '@tarojs/taro'
 import { Button } from '@/components/ui/button'
 import { Share2, Users, Copy, Check } from 'lucide-react-taro'
+import { copyText } from '@/lib/clipboard'
 import './index.css'
 
 /**
@@ -43,18 +44,18 @@ export default function TeamInviteShare() {
     }
   })
 
-  const handleCopy = () => {
+  const handleCopy = async () => {
     if (!inviteCode) {
       Taro.showToast({ title: '邀请码还没拿到，返回重试下～', icon: 'none' })
       return
     }
-    Taro.setClipboardData({
-      data: inviteCode,
-      success: () => {
-        setCopied(true)
-        Taro.showToast({ title: '邀请码复制好啦，快去发给朋友', icon: 'none' })
-      },
-    })
+    const ok = await copyText(inviteCode)
+    if (ok) {
+      setCopied(true)
+      Taro.showToast({ title: '邀请码复制好啦，快去发给朋友', icon: 'none' })
+    } else {
+      Taro.showToast({ title: '复制失败，请手动长按复制', icon: 'none' })
+    }
   }
 
   return (
