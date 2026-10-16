@@ -18,6 +18,7 @@ import {
   Sparkles,
 } from 'lucide-react-taro'
 import { formatDateTime } from '@/lib/utils'
+import { goLoginPage } from '@/utils/login-redirect'
 import { buildBoostShare, buildWinShare, fetchShareCoverUrl, trackShare } from '@/lib/share'
 import './index.css'
 
@@ -314,7 +315,7 @@ export default function Lottery() {
       if (isTeamDraw) {
         if (!uid) {
           Taro.showToast({ title: '请先登录', icon: 'none' })
-          setTimeout(() => Taro.redirectTo({ url: '/pages/login/index' }), 1200)
+          setTimeout(() => goLoginPage(), 1200)
           return
         }
         setStage('select')
@@ -327,7 +328,7 @@ export default function Lottery() {
       }
       if (!uid) {
         Taro.showToast({ title: '请先登录', icon: 'none' })
-        setTimeout(() => Taro.redirectTo({ url: '/pages/login/index' }), 1200)
+        setTimeout(() => goLoginPage(), 1200)
         return
       }
       try {

@@ -10,6 +10,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
 import SharePosterModal from '@/components/share-poster-modal'
 import { ensureLogin } from '@/lib/silent-login'
+import { goLoginPage } from '@/utils/login-redirect'
 import {
   Users, Wallet, HandCoins, UserPlus, Zap, Flame, Crown, Rocket, Gift, Coins, TrendingUp,
 } from 'lucide-react-taro'
@@ -159,7 +160,7 @@ export default function DistributionCenter() {
             content: '先登录，再开启门店带货',
             confirmText: '去登录',
             cancelText: '先逛逛',
-            onConfirm: () => Taro.navigateTo({ url: '/pages/login/index' }),
+            onConfirm: () => goLoginPage(),
             onCancel: () => Taro.navigateBack().catch(() => Taro.switchTab({ url: '/pages/user-center/index' })),
           })
           setLoading(false)

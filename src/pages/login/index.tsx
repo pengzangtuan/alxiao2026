@@ -6,6 +6,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Network } from '@/network';
 import { uploadMiniAppImage } from '@/lib/upload-image';
+import { consumeLoginRedirect } from '@/utils/login-redirect';
 import { ChevronLeft, Camera, Phone, Lock, User } from 'lucide-react-taro';
 import './index.css';
 
@@ -53,12 +54,20 @@ const LoginPage: React.FC = () => {
   const [savingProfile, setSavingProfile] = useState(false);
   const finishedRef = useRef(false);
 
-  /** 登录流程收尾：提示并进入「我的」页面（防重入） */
+  /** 登录流程收尾：优先回到登录前浏览的页面，否则进「我的」（防重入） */
   const finishLogin = () => {
     if (finishedRef.current) return;
     finishedRef.current = true;
+    const redirect = consumeLoginRedirect();
     Taro.showToast({ title: '登录成功', icon: 'success' });
     setTimeout(() => {
+      if (redirect) {
+        // 回跳登录前页面（含参数），失败再兜底到「我的」
+        Taro.reLaunch({ url: redirect }).catch(() => {
+          Taro.reLaunch({ url: '/pages/user-center/index' });
+        });
+        return;
+      }
       Taro.reLaunch({ url: '/pages/user-center/index' });
     }, 500);
   };

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PopAlert } from '@/components/pop-alert'
 import { copyText } from '@/lib/clipboard'
+import { goLoginPage } from '@/utils/login-redirect'
 import { Crown, Gift, Users, Share2, Trophy, Sparkles, CircleAlert, MapPin, Navigation, Coins, TicketPercent } from 'lucide-react-taro'
 import './index.css'
 
@@ -284,12 +285,11 @@ export default function TeamLotteryPage() {
   }
 
   const goLogin = () => {
-    // 登录后需要回到本页并保留参数（含 invite_code）
+    // 登录后必须回到本页并保留参数（含 invite_code），不能落回首页
     const pages = Taro.getCurrentPages()
     const current = pages[pages.length - 1]
     const fullPath = `/${current?.route || 'pages/team-lottery/index'}?merchant_id=${merchantId}${packageId ? `&package_id=${packageId}` : ''}${orderId ? `&order_id=${orderId}` : ''}${inviteCode ? `&invite_code=${inviteCode}` : ''}`
-    Taro.setStorageSync('login_redirect', fullPath)
-    Taro.navigateTo({ url: '/pages/login/index' })
+    goLoginPage(fullPath)
   }
 
   const loadAll = async (uid: string) => {

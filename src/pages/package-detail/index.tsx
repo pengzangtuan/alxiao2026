@@ -5,6 +5,7 @@ import { Network } from '@/network'
 import { PopAlert } from '@/components/pop-alert'
 import { TuantuanLoader, TuantuanEmpty } from '@/components/tuantuan-loader'
 import { formatPrice, calcDistanceMeters, formatDistanceText } from '@/lib/utils'
+import { goLoginPage } from '@/utils/login-redirect'
 import { buildPackageShare, buildBrandShare, trackShare } from '@/lib/share'
 import {
   Phone,
@@ -250,7 +251,7 @@ export default function PackageDetail() {
         confirmText: '去登录',
         cancelText: '先逛逛',
         onConfirm: () => {
-          Taro.navigateTo({ url: '/pages/login/index' });
+          goLoginPage();
         },
       });
       return;
@@ -316,7 +317,7 @@ export default function PackageDetail() {
           content: '登录之后才能下单购买哦',
           confirmText: '去登录',
           cancelText: '先逛逛',
-          onConfirm: () => Taro.navigateTo({ url: '/pages/login/index' }),
+          onConfirm: () => goLoginPage(),
         })
         return
       }

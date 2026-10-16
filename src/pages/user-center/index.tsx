@@ -9,6 +9,7 @@ import { getNavSafeAreaTop } from '@/lib/utils';
 import { isRealLogin } from '@/utils/auth-guard';
 import AppTabBar from '@/components/app-tab-bar';
 import CustomerServiceModal from '@/components/customer-service-modal';
+import { goLoginPage, saveLoginRedirect } from '@/utils/login-redirect';
 import {
   ClipboardList, ChevronRight, Pencil,
   Settings, Info, LogOut,
@@ -169,7 +170,7 @@ const UserCenterPage = () => {
       Taro.showToast({ title: '请先勾选并同意协议', icon: 'none' });
       return;
     }
-    Taro.navigateTo({ url: '/pages/login/index' });
+    goLoginPage();
   };
 
   const goToOrderList = (status?: string) => {
@@ -502,6 +503,8 @@ const UserCenterPage = () => {
                 Taro.removeStorageSync('user_role');
                 Taro.removeStorageSync('role_code');
                 Taro.removeStorageSync('merchant_id');
+                // 记录登录后回跳目标：重新登录后仍回到「我的」
+                saveLoginRedirect('/pages/user-center/index');
                 // 直接跳转登录页，关闭所有页面避免停留在中间页
                 Taro.reLaunch({ url: '/pages/login/index' });
               }
