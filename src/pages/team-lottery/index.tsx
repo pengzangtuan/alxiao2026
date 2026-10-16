@@ -729,11 +729,7 @@ export default function TeamLotteryPage() {
                 <Text className="brand-store-nav-text">导航到店</Text>
               </View>
             </View>
-          ) : (
-            <Text className="brand-title block text-center">
-              {isPreviewMode ? '有人喊你来拼团' : '组队抽盲盒'}
-            </Text>
-          )}
+          ) : null}
 
           {showInviteInvalid ? (
             <Text className="brand-subtitle block mt-3 text-center">这个邀请好像过期了，换一个试试？</Text>
