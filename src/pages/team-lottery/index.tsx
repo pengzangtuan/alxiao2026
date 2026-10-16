@@ -179,8 +179,22 @@ export default function TeamLotteryPage() {
           setPreviewError(res.data?.msg || '邀请码无效')
         } else {
           setPreviewGroup(preview)
-          if (preview.merchant_id && !merchantId) {
-            setMerchantId(preview.merchant_id)
+          const previewMerchantId = Number(preview.merchant_id || merchantId || 0)
+          if (previewMerchantId && !merchantId) {
+            setMerchantId(previewMerchantId)
+          }
+          // 邀请预览态也要展示「和发起页一致」的门店信息 + 该门店的奖品配置
+          if (previewMerchantId) {
+            try {
+              const previewPid = preview.package_id || packageId
+              const statusRes = await Network.request({
+                url: `/api/team-lottery/merchants/${previewMerchantId}/status${previewPid ? `?package_id=${previewPid}` : ''}`,
+              })
+              console.log('[TeamLottery] invite preview merchant status', statusRes.data)
+              if (!cancelled) setTeamStatus(statusRes.data?.data || null)
+            } catch (e) {
+              console.warn('[TeamLottery] invite preview status error', e)
+            }
           }
           // 如果当前用户已经在队伍里，直接展示队伍
           if (uid && preview.members?.some((m) => m.user_id === uid)) {
@@ -641,6 +655,13 @@ export default function TeamLotteryPage() {
   const storeInfo: MerchantInfo | null = teamStatus?.merchant || displayGroup?.merchant || null
   const storeLat = Number(storeInfo?.latitude)
   const storeLng = Number(storeInfo?.longitude)
+  // 奖品展示：优先用商家状态接口（配置最全），邀请预览场景回退到队伍接口带回的奖品
+  const leaderPrize: PrizeItem | null = teamStatus?.leader_prize || displayGroup?.leader_prize || null
+  const memberPrizes: PrizeItem[] =
+    (teamStatus?.member_prizes && teamStatus.member_prizes.length > 0
+      ? teamStatus.member_prizes
+      : displayGroup?.member_prizes) || []
+  const packageInfo: PackageInfo | null = teamStatus?.package || displayGroup?.package || null
 
   // 点击导航：有坐标走地图导航，没坐标就复制地址兜底
   const handleNavigateToStore = async () => {
@@ -977,15 +998,15 @@ export default function TeamLotteryPage() {
         </>
       ) : null}
 
-      {/* 奖品展示 */}
-      {teamStatus && (teamStatus?.leader_prize || (teamStatus?.member_prizes && teamStatus?.member_prizes.length > 0)) && (
+      {/* 奖品展示：门店配置的奖品（邀请预览页同样展示） */}
+      {(leaderPrize || memberPrizes.length > 0) && (
         <View className="pop-card mt-4 mb-4">
           <View className="p-5">
             <View className="flex items-center gap-2 mb-4">
               <Gift size={20} color="#FF4757" />
               <Text className="pop-section-title">盒子里都有啥</Text>
             </View>
-            {teamStatus?.leader_prize && (
+            {leaderPrize && (
               <View className="mb-4">
                 <View className="flex items-center gap-2 mb-2">
                   <Trophy size={16} color="#F97316" />
@@ -993,14 +1014,14 @@ export default function TeamLotteryPage() {
                 </View>
                 <View className="pop-card-soft p-3 flex items-center gap-3">
                   <View className="w-16 h-16 rounded-2xl bg-white overflow-hidden shrink-0 flex items-center justify-center shadow-sm">
-                    {teamStatus?.leader_prize.image_url ? (
-                      <Image src={teamStatus?.leader_prize.image_url} className="w-full h-full" mode="aspectFill" />
+                    {leaderPrize.image_url ? (
+                      <Image src={leaderPrize.image_url} className="w-full h-full" mode="aspectFill" />
                     ) : (
                       <Trophy size={28} color="#F97316" />
                     )}
                   </View>
                   <View className="flex-1 min-w-0">
-                    <Text className="block text-sm font-black text-[#2b1417] mb-1">{teamStatus?.leader_prize.name}</Text>
+                    <Text className="block text-sm font-black text-[#2b1417] mb-1">{leaderPrize.name}</Text>
                     <View className="pop-chip bg-amber-100 text-amber-700">
                       <Text className="text-[10px] font-black">👑 队长必得</Text>
                     </View>
@@ -1008,14 +1029,14 @@ export default function TeamLotteryPage() {
                 </View>
               </View>
             )}
-            {teamStatus?.member_prizes && teamStatus?.member_prizes.length > 0 && (
+            {memberPrizes.length > 0 && (
               <View>
                 <View className="flex items-center gap-2 mb-3">
                   <Users size={16} color="#FF4757" />
                   <Text className="block text-sm font-black text-[#2b1417]">人人都有机会</Text>
                 </View>
                 <View className="grid grid-cols-3 gap-3">
-                  {teamStatus?.member_prizes.map((p) => (
+                  {memberPrizes.map((p) => (
                     <View key={p.id} className="bg-rose-50 rounded-2xl p-3 text-center">
                       <View className="w-14 h-14 rounded-2xl bg-white overflow-hidden mx-auto mb-2 flex items-center justify-center shadow-sm">
                         {p.image_url ? <Image src={p.image_url} className="w-full h-full" mode="aspectFill" /> : <Gift size={22} color="#FF4757" />}
@@ -1032,7 +1053,7 @@ export default function TeamLotteryPage() {
       )}
 
       {/* 推荐套餐 */}
-      {teamStatus?.package && (
+      {packageInfo && (
         <View className="pop-card mt-4 mb-4">
           <View className="p-5">
             <View className="flex items-center gap-2 mb-4">
@@ -1041,21 +1062,21 @@ export default function TeamLotteryPage() {
             </View>
             <View className="flex items-start gap-3">
               <View className="w-20 h-20 rounded-2xl bg-rose-50 overflow-hidden shrink-0 flex items-center justify-center">
-                {teamStatus?.package.cover_image ? (
-                  <Image src={teamStatus?.package.cover_image} className="w-full h-full" mode="aspectFill" />
+                {packageInfo.cover_image ? (
+                  <Image src={packageInfo.cover_image} className="w-full h-full" mode="aspectFill" />
                 ) : (
                   <Gift size={28} color="#FF4757" />
                 )}
               </View>
               <View className="flex-1 min-w-0">
-                <Text className="block text-base font-black text-[#2b1417] mb-1">{teamStatus?.package.name}</Text>
-                {teamStatus?.package.description && (
-                  <Text className="block text-xs text-[#8a6a6e] leading-5 mb-2">{teamStatus?.package.description}</Text>
+                <Text className="block text-base font-black text-[#2b1417] mb-1">{packageInfo.name}</Text>
+                {packageInfo.description && (
+                  <Text className="block text-xs text-[#8a6a6e] leading-5 mb-2">{packageInfo.description}</Text>
                 )}
                 <View className="flex items-baseline gap-2">
-                  <Text className="block text-lg font-black text-[#FF4757]">¥{Number(teamStatus?.package.price || 0).toFixed(2)}</Text>
-                  {teamStatus?.package.original_price && Number(teamStatus?.package.original_price) > 0 && (
-                    <Text className="block text-xs text-gray-400 line-through">¥{Number(teamStatus?.package.original_price).toFixed(2)}</Text>
+                  <Text className="block text-lg font-black text-[#FF4757]">¥{Number(packageInfo.price || 0).toFixed(2)}</Text>
+                  {packageInfo.original_price && Number(packageInfo.original_price) > 0 && (
+                    <Text className="block text-xs text-gray-400 line-through">¥{Number(packageInfo.original_price).toFixed(2)}</Text>
                   )}
                 </View>
               </View>
