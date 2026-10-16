@@ -903,6 +903,26 @@ export default function TeamLotteryPage() {
               </View>
             )}
 
+            {/* 队员奖品提示：让被邀请的人一眼看到自己入队后能抽到什么 */}
+            {memberPrizes.length > 0 && !teamFailed && !previewFailed && (
+              <View className="bg-rose-50 rounded-2xl p-3 mb-4">
+                <View className="flex items-center gap-2">
+                  <Gift size={18} color="#FF4757" />
+                  <Text className="block text-sm text-[#be123c] font-bold">队员有机会抽到</Text>
+                </View>
+                <View className="flex flex-row flex-wrap gap-2 mt-2">
+                  {memberPrizes.map((p) => (
+                    <View key={p.id} className="bg-white rounded-full px-3 py-1">
+                      <Text className="text-xs font-bold text-[#be123c]">
+                        {p.name}
+                        {p.probability ? ` ${p.probability}%` : ''}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            )}
+
             {/* 抽奖按钮 / 团长奖 / 已开奖信息（仅已加入队伍时显示） */}
             {!isPreviewMode && !teamFailed && (
               <View className="text-center">
