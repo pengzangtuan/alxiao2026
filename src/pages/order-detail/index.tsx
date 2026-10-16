@@ -151,9 +151,13 @@ export default function OrderDetail() {
   const [selectedOrchardCoupon, setSelectedOrchardCoupon] = useState<string | null>(null)
   const orchardCouponRef = useRef<string | null>(null)
   const [discountCoupons, setDiscountCoupons] = useState<DiscountCoupon[]>([])
+  /** 属于本门店但未达门槛的券：不参与选择，仅用于给出准确提示 */
+  const [blockedDiscountCoupons, setBlockedDiscountCoupons] = useState<DiscountCoupon[]>([])
   const [discountCouponsLoading, setDiscountCouponsLoading] = useState(false)
   const [selectedDiscountCoupon, setSelectedDiscountCoupon] = useState<string | null>(null)
   const discountCouponRef = useRef<string | null>(null)
+  /** 最近一次预下单失败原因（静默预下单时也能透传给用户） */
+  const prepayErrorRef = useRef<string>('')
   const [countdownText, setCountdownText] = useState('')
   const [showPaySuccess, setShowPaySuccess] = useState(false)
   const [communityConfig, setCommunityConfig] = useState<CommunityConfig | null>(null)
@@ -235,7 +239,7 @@ export default function OrderDetail() {
     }
   }
 
-  /** 组队优惠券：按门店过滤，仅取未使用/当前订单锁定的券 */
+  /** 组队优惠券：按门店过滤 + 门槛校验，只有本单真正能用的才计入「可用」 */
   const loadDiscountCoupons = async (): Promise<DiscountCoupon[]> => {
     const userId = Taro.getStorageSync('user_id')
     if (!userId || !order) return []
@@ -248,13 +252,18 @@ export default function OrderDetail() {
       const data = (res.data?.data || res.data) as DiscountCoupon[]
       if (!Array.isArray(data)) return []
       const now = Date.now()
-      const usable = data.filter((c) => {
+      // 门槛与后端一致：按订单原始金额判断（order.original_amount 优先，其次单价×数量）
+      const orderAmount = toAmount(order.original_amount) || toAmount(order.price) * (order.quantity || 1)
+      const merchantCoupons = data.filter((c) => {
         const availableStatus = c.status === 'unused' || (c.status === 'locked' && c.used_order_id === order.id)
         const belongsToMerchant = Number(c.merchant_id) === merchantId
         const notExpired = !c.expire_at || new Date(c.expire_at).getTime() > now
         return availableStatus && belongsToMerchant && notExpired
       })
+      const usable = merchantCoupons.filter((c) => parseFloat(c.min_spend || '0') <= orderAmount)
+      const blocked = merchantCoupons.filter((c) => parseFloat(c.min_spend || '0') > orderAmount)
       setDiscountCoupons(usable)
+      setBlockedDiscountCoupons(blocked)
       return usable
     } catch (e) {
       console.warn('[OrderDetail] 优惠券加载失败:', e)
@@ -263,6 +272,10 @@ export default function OrderDetail() {
       setDiscountCouponsLoading(false)
     }
   }
+
+  /** 本单原始金额（与后端门槛判断口径一致） */
+  const orderOriginalAmount = () =>
+    (order ? toAmount(order.original_amount) || toAmount(order.price) * (order.quantity || 1) : 0)
 
   /** 选择/取消组队优惠券：重新预下单（后端换锁），金额明细实时刷新 */
   const handlePickDiscountCoupon = async () => {
@@ -273,6 +286,18 @@ export default function OrderDetail() {
       coupons = discountCoupons
     }
     if (coupons.length === 0) {
+      // 有券但门槛没到：给出精确原因，避免"点了没反应"
+      const blocked = blockedDiscountCoupons[0]
+      if (blocked) {
+        const min = parseFloat(blocked.min_spend || '0')
+        const amount = orderOriginalAmount()
+        const gap = Math.max(min - amount, 0)
+        PopAlert.show({
+          title: '这张券本单还用不了',
+          content: `「${blocked.title}」需满 ${min} 元可用，本单金额 ¥${amount.toFixed(2)}，还差 ¥${gap.toFixed(2)}。本单先原价下单，券留着下次用～`,
+        })
+        return
+      }
       PopAlert.show({ title: '优惠券还在路上', content: '刚到账的券可能需要一点点同步时间，稍后再点这里看看。' })
       return
     }
@@ -288,22 +313,47 @@ export default function OrderDetail() {
           desc: `${min > 0 ? `满${min}元可用` : '无门槛'} · ${extra}`,
         }
       }),
+      // 门槛未达的券仅作展示并置灰，不可选，避免选了才发现用不了
+      ...blockedDiscountCoupons.map((c) => {
+        const min = parseFloat(c.min_spend || '0')
+        return {
+          title: c.title,
+          desc: `满${min}元可用 · 本单未达门槛`,
+          disabled: true,
+          tag: '未达门槛',
+        }
+      }),
     ]
     const currentIdx = selectedDiscountCoupon
       ? coupons.findIndex((c) => c.code === selectedDiscountCoupon) + 1
       : 0
+    // 禁用项（门槛未达）在 items 中的起始下标：0 是「不使用」，之后依次是可用券
+    const blockedStartIndex = 1 + coupons.length
     PopSheet.show({
       title: '选一张组队券',
       items,
       selectedIndex: currentIdx,
+      onDisabledPress: (index) => {
+        const blocked = blockedDiscountCoupons[index - blockedStartIndex]
+        if (!blocked) return
+        const min = parseFloat(blocked.min_spend || '0')
+        const amount = orderOriginalAmount()
+        const gap = Math.max(min - amount, 0)
+        Taro.showToast({
+          title: `需满${min}元可用，还差¥${gap.toFixed(2)}`,
+          icon: 'none',
+          duration: 2500,
+        })
+      },
       onSelect: async (index) => {
         if (index === currentIdx) return
         const code = index === 0 ? null : coupons[index - 1]?.code || null
         discountCouponRef.current = code
         setSelectedDiscountCoupon(code)
+        prepayErrorRef.current = ''
         const data = await loadPrepay(true)
         if (!data && code) {
-          Taro.showToast({ title: '该优惠券暂不可用', icon: 'none' })
+          Taro.showToast({ title: prepayErrorRef.current || '该优惠券暂不可用', icon: 'none' })
           discountCouponRef.current = null
           setSelectedDiscountCoupon(null)
           loadPrepay(true)
@@ -576,9 +626,10 @@ export default function OrderDetail() {
         }
         return data as PrepayInfo
       }
-      // prepay 失败（如支付通道未配置）：透传后端真实错误，避免静默无反应；自动预取时静默
+      // prepay 失败（如支付通道未配置/券未达门槛）：透传后端真实错误，避免静默无反应；自动预取时静默
+      const errMsg = (res.data as { message?: string })?.message
+      prepayErrorRef.current = errMsg ? String(errMsg) : '获取支付信息失败'
       if (!silent) {
-        const errMsg = (res.data as { message?: string })?.message
         if (errMsg && String(errMsg).includes('未绑定微信')) {
           const bound = await promptBindWechat()
           if (bound) return loadPrepay()
@@ -589,12 +640,13 @@ export default function OrderDetail() {
     } catch (err: any) {
       console.error('[OrderDetail] 预下单失败:', err)
       const errMsg = err?.data?.message
+      prepayErrorRef.current = errMsg ? String(errMsg) : '获取支付信息失败'
       if (errMsg && String(errMsg).includes('未绑定微信')) {
         const bound = await promptBindWechat()
         if (bound) return loadPrepay()
         return null
       }
-      Taro.showToast({ title: errMsg || '获取支付信息失败', icon: 'none' })
+      if (!silent) Taro.showToast({ title: errMsg || '获取支付信息失败', icon: 'none' })
     }
     return null
   }
@@ -929,6 +981,10 @@ export default function OrderDetail() {
                     </Text>
                   ) : discountCoupons.length > 0 ? (
                     <Text className="block text-sm text-[#FF4757]">{discountCoupons.length} 张可用</Text>
+                  ) : blockedDiscountCoupons.length > 0 ? (
+                    <Text className="block text-sm text-amber-500">
+                      {`${blockedDiscountCoupons.length} 张未达门槛`}
+                    </Text>
                   ) : (
                     <Text className="block text-sm text-gray-400">
                       {discountCouponsLoading ? '加载中…' : '暂无可用'}

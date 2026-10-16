@@ -25,6 +25,8 @@ export interface PopSheetOptions {
   cancelText?: string
   /** 选择回调 */
   onSelect: (index: number) => void
+  /** 点击禁用项回调（可选，用于告知禁用原因） */
+  onDisabledPress?: (index: number) => void
   /** 取消回调 */
   onCancel?: () => void
 }
@@ -81,7 +83,7 @@ export function PopSheetHost() {
 
   if (!state.visible) return null
 
-  const { title, items, selectedIndex, cancelText = '取消', onSelect, onCancel } = state
+  const { title, items, selectedIndex, cancelText = '取消', onSelect, onDisabledPress, onCancel } = state
 
   const handleClose = (cb?: () => void) => {
     PopSheet.hide()
@@ -111,7 +113,10 @@ export function PopSheetHost() {
                   item.disabled ? 'popsheet-item--disabled' : ''
                 }`}
                 onClick={() => {
-                  if (item.disabled) return
+                  if (item.disabled) {
+                    onDisabledPress?.(index)
+                    return
+                  }
                   handleClose(() => onSelect(index))
                 }}
               >
