@@ -640,9 +640,10 @@ export default function TeamLotteryPage() {
       )
     }
     return (
-      <View className="pop-prize-note">
+      <View className="pop-prize-body">
         {/* 门店名称/地址/导航已由页面头图承载，核销区不再重复展示 */}
-        {/* 核销码：与普通抽奖的实物奖品保持一致的琥珀色条 */}
+        <View className="pop-ticket-divider" />
+        {/* 核销码：单行胶囊，长码不折行 */}
         {member.redemption_code && (
           <View className="pop-code-strip">
             <Text className="block pop-code-strip-label">核销码</Text>
@@ -651,7 +652,7 @@ export default function TeamLotteryPage() {
         )}
 
         {/* 核销二维码：到店让店员扫一扫 */}
-        <View className="pop-qr-card mt-3">
+        <View className="pop-qr-card">
           {winnerQrUrl ? (
             <Image src={winnerQrUrl} mode="aspectFit" className="pop-qr-img" />
           ) : (
@@ -662,12 +663,29 @@ export default function TeamLotteryPage() {
             </View>
           )}
           <Text className="block pop-qr-caption">
-            {winnerQrUrl ? '店员扫一扫即可核销' : '正在生成核销二维码…'}
+            {winnerQrUrl ? '店员扫一扫码即可核销' : '正在生成核销二维码…'}
           </Text>
         </View>
       </View>
     )
   }
+
+  // 中奖卡：标题 + 奖品胶囊 + 履约内容（整体紧凑，避免大块留白）
+  const renderPrizeCard = (label: string, member: Member | null | undefined) => (
+    <View className="pop-prize-card">
+      <View className="pop-prize-head">
+        <Text className="block pop-prize-label font-black">{label}</Text>
+        {member?.prize_name ? (
+          <View className="pop-prize-chip">
+            <Text className="pop-prize-name font-black">{prizeHeadline(member)}</Text>
+          </View>
+        ) : (
+          <Text className="block pop-prize-empty">奖品已自动到账，「抽奖记录」里可以看</Text>
+        )}
+      </View>
+      {member?.prize_name ? renderPrizeContent(member) : null}
+    </View>
+  )
 
   if (loading) {
     return (
@@ -941,11 +959,11 @@ export default function TeamLotteryPage() {
                 </View>
                 <View className="flex flex-row flex-wrap gap-2 mt-2">
                   {memberPrizes.map((p) => (
-                    <View key={p.id} className="bg-white rounded-full px-3 py-1">
-                      <Text className="text-xs font-bold text-[#be123c]">
-                        {p.name}
-                        {p.probability ? ` ${p.probability}%` : ''}
-                      </Text>
+                    <View key={p.id} className="pop-pool-chip">
+                      <Text className="pop-pool-chip-name">{p.name}</Text>
+                      {p.probability ? (
+                        <Text className="pop-pool-chip-pct">{p.probability}%</Text>
+                      ) : null}
                     </View>
                   ))}
                 </View>
@@ -963,26 +981,10 @@ export default function TeamLotteryPage() {
                     🎁 开我的盲盒
                   </Button>
                 ) : leaderPrizeReady ? (
-                  <View className="pop-prize-card">
-                    <Text className="block pop-prize-label font-black">👑 队伍凑齐啦，队长奖已到账</Text>
-                    {me?.prize_name ? (
-                      <>
-                        <Text className="block pop-prize-name font-black mt-2">{prizeHeadline(me)}</Text>
-                        {renderPrizeContent(me)}
-                      </>
-                    ) : (
-                      <Text className="block text-sm text-amber-700 mt-2">奖品已自动到账，「抽奖记录」里可以看</Text>
-                    )}
-                  </View>
+                  renderPrizeCard('👑 队伍凑齐啦，队长奖已到账', me)
                 ) : alreadyDrewPrize ? (
                   alreadyDrewPrize.is_winner ? (
-                    <View className="pop-prize-card">
-                      <Text className="block pop-prize-label font-black">🎉 手气不错，你抽中了</Text>
-                      <Text className="block pop-prize-name font-black mt-2">
-                        {prizeHeadline(alreadyDrewPrize)}
-                      </Text>
-                      {renderPrizeContent(alreadyDrewPrize)}
-                    </View>
+                    renderPrizeCard('🎉 手气不错，你抽中了', alreadyDrewPrize)
                   ) : (
                     <View className="bg-zinc-100 rounded-3xl px-5 py-6">
                       <Text className="block text-base font-black text-zinc-500 text-center">
