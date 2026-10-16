@@ -254,29 +254,48 @@ export class StorePartnerService {
    * 统一解析绑定码：先按「门店合伙人码」解析门店，再回退按「用户邀请码」解析。
    * 两者在消费者侧表现一致（扫码 / 输码都指向同一家门店），仅决定 L1 归属。
    */
-  async resolveBindCode(code: string) {
-    const trimmed = (code || '').trim();
+  async resolveBindCode(code: string, depth = 0) {
+    const trimmed = (code || '').trim().replace(/\s+/g, '');
     if (!trimmed) throw new BadRequestException('绑定码不能为空');
     const supabase = getSupabaseClient();
 
-    // 1) 门店合伙人码（门店对外投放的一级码）
-    const { data: configRow } = await supabase
-      .from('distribution_store_configs')
-      .select('merchant_id, invite_code')
-      .eq('invite_code', trimmed)
-      .maybeSingle();
-    if (configRow?.merchant_id) {
-      return { merchantId: Number(configRow.merchant_id), inviterUserId: null as string | null, codeType: 'store' as const };
+    // 码本身是全大写生成的，用户手输/OCR 常带小写，这里做大小写兜底
+    const candidates = Array.from(new Set([trimmed, trimmed.toUpperCase(), trimmed.toLowerCase()]));
+
+    for (const candidate of candidates) {
+      // 1) 门店合伙人码（门店对外投放的一级码）
+      const { data: configRow } = await supabase
+        .from('distribution_store_configs')
+        .select('merchant_id, invite_code')
+        .eq('invite_code', candidate)
+        .maybeSingle();
+      if (configRow?.merchant_id) {
+        return { merchantId: Number(configRow.merchant_id), inviterUserId: null as string | null, codeType: 'store' as const };
+      }
+
+      // 2) 用户邀请码（合伙人分享给好友）
+      const { data: memberRow } = await supabase
+        .from('distribution_store_members')
+        .select('user_id, merchant_id, status')
+        .eq('invite_code', candidate)
+        .maybeSingle();
+      if (memberRow && memberRow.status === 'active') {
+        return { merchantId: Number(memberRow.merchant_id), inviterUserId: memberRow.user_id as string, codeType: 'partner' as const };
+      }
     }
 
-    // 2) 用户邀请码（合伙人分享给好友）
-    const { data: memberRow } = await supabase
-      .from('distribution_store_members')
-      .select('user_id, merchant_id, status')
-      .eq('invite_code', trimmed)
-      .maybeSingle();
-    if (memberRow && memberRow.status === 'active') {
-      return { merchantId: Number(memberRow.merchant_id), inviterUserId: memberRow.user_id as string, codeType: 'partner' as const };
+    // 3) 兜底：用户可能拿到的是海报太阳码的 scene 短码，还原出真实码后再解析一次
+    if (depth < 2) {
+      const { data: qrRow } = await supabase
+        .from('share_qr_codes')
+        .select('params')
+        .eq('code', trimmed)
+        .maybeSingle();
+      const params = (qrRow?.params || {}) as Record<string, any>;
+      const inner = params.partner_code || params.invite_code;
+      if (inner && String(inner).toUpperCase() !== trimmed.toUpperCase()) {
+        return this.resolveBindCode(String(inner), depth + 1);
+      }
     }
 
     throw new BadRequestException('绑定码无效或已失效');
