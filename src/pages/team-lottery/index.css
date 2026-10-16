@@ -56,10 +56,11 @@
 }
 
 .brand-subtitle {
-  font-size: 22rpx;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.9);
+  font-size: 27rpx;
+  font-weight: 700;
+  color: #ffffff;
   letter-spacing: 1rpx;
+  text-shadow: 0 2rpx 8rpx rgba(168, 30, 45, 0.3);
 }
 
 /* 头图上的门店信息（店名 + 地址 + 导航）：作为主视觉 */
