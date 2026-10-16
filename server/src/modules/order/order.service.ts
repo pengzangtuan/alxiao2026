@@ -1504,13 +1504,6 @@ export class OrderService {
       .update({ status: 'unused', verify_order_id: null })
       .eq('verify_order_id', order.id)
       .eq('status', 'locked');
-
-    // 解锁该订单锁定的组队优惠券（未支付，券退回券池）
-    await this.client
-      .from('discount_coupons')
-      .update({ status: 'unused', used_order_id: null, locked_at: null })
-      .eq('used_order_id', order.id)
-      .eq('status', 'locked');
   }
 
   // 批量检测过期订单并自动退款

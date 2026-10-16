@@ -826,8 +826,6 @@ export const teamLotteryMembers = pgTable("team_lottery_members", {
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow().notNull(),
 	refundStatus: text("refund_status"),
 	refundedAt: timestamp("refunded_at", { withTimezone: true, mode: 'string' }),
-	redeemedAt: timestamp("redeemed_at", { withTimezone: true, mode: 'string' }),
-	redeemedBy: text("redeemed_by"),
 }, (table) => [
 	index("team_lottery_members_group_id_idx").using("btree", table.groupId.asc().nullsLast().op("text_ops")),
 	index("team_lottery_members_user_id_idx").using("btree", table.userId.asc().nullsLast().op("text_ops")),
