@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PopAlert } from '@/components/pop-alert'
 import { copyText } from '@/lib/clipboard'
-import { Crown, Gift, Users, Share2, Trophy, Sparkles, CircleAlert, MapPin, Navigation } from 'lucide-react-taro'
+import { Crown, Gift, Users, Share2, Trophy, Sparkles, CircleAlert, MapPin, Navigation, Coins, TicketPercent } from 'lucide-react-taro'
 import './index.css'
 
 interface PrizeItem {
@@ -592,29 +592,47 @@ export default function TeamLotteryPage() {
       const isLeaderWinner = member.role === 'leader' || !!member.is_leader || !!displayGroup?.is_leader
       // 团长奖/已下单成员：直接退还抽到的折扣金额，不发放优惠券
       if (refundYuan > 0) {
+        const refundFailed = member.refund_status === 'refund_failed'
         const refundHint =
           member.refund_status === 'refunded'
             ? '已经到账啦，去账户里查收一下～'
-            : member.refund_status === 'refund_failed'
+            : refundFailed
               ? '退款遇到点小状况，我们会尽快处理，也可以联系门店客服～'
               : '退款已原路发起，到账后会有通知～'
         return (
-          <Text className="block text-xs text-amber-700 mt-2 leading-5">
-            {isLeaderWinner
-              ? `队长奖不发优惠券：已按折扣面额把 ¥${refundYuan.toFixed(2)} 原路退还到你的付款账户，${refundHint}`
-              : `已按折扣面额把 ¥${refundYuan.toFixed(2)} 原路退还到你的付款账户，${refundHint}`}
-          </Text>
+          <View className="pop-prize-note">
+            <View className="flex flex-row items-center justify-center gap-2">
+              <Coins size={22} color={refundFailed ? '#e11d48' : '#B45309'} />
+              <Text className="block text-2xl font-black text-[#B45309]">
+                ¥{refundYuan.toFixed(2)}
+              </Text>
+              <Text className="block text-sm font-bold text-[#B45309]">
+                {refundFailed ? '退款待处理' : '已原路退回'}
+              </Text>
+            </View>
+            <Text className="block text-sm text-amber-700 mt-2 text-center leading-6">
+              {isLeaderWinner ? '队长奖不发优惠券，' : ''}已按折扣面额退到你的付款账户，{refundHint}
+            </Text>
+          </View>
         )
       }
       // 队员免费入队抽到折扣券：发放门店优惠券，鼓励到店下单使用
       return (
         <>
-          <Text className="block text-xs text-amber-700 mt-2 leading-5">
-            优惠券已经躺进你的账户啦，去门店下单买套餐，结账时自动抵扣～
-          </Text>
+          <View className="pop-prize-note">
+            <View className="flex flex-row items-center justify-center gap-2">
+              <TicketPercent size={20} color="#FF4757" />
+              <Text className="block text-base font-black text-[#be123c]">
+                优惠券已到账，结账自动抵扣
+              </Text>
+            </View>
+            <Text className="block text-sm text-amber-700 mt-2 text-center leading-6">
+              去门店下单买套餐，付款时自动抵扣～
+            </Text>
+          </View>
           <Button
             onClick={goMerchantHome}
-            className="mt-3 w-full h-11 pop-btn-gold text-sm border-0"
+            className="mt-3 w-full h-12 pop-btn-gold text-base border-0"
           >
             去门店下单
           </Button>
@@ -622,12 +640,17 @@ export default function TeamLotteryPage() {
       )
     }
     return (
-      <>
+      <View className="pop-prize-note">
+        <Text className="block text-sm text-amber-700 text-center leading-6">
+          凭核销码到门店兑换，也可以让店员扫下面的二维码～
+        </Text>
         {member.redemption_code && (
-          <Text className="block text-xs text-amber-700 mt-1">核销码：{member.redemption_code}</Text>
+          <Text className="block text-sm font-black text-[#B45309] text-center mt-2">
+            核销码 {member.redemption_code}
+          </Text>
         )}
         {winnerQrLoading && (
-          <Text className="block text-xs text-amber-500 mt-2">二维码马上就好…</Text>
+          <Text className="block text-xs text-amber-500 mt-2 text-center">二维码马上就好…</Text>
         )}
         {winnerQrUrl && (
           <Image
@@ -636,7 +659,7 @@ export default function TeamLotteryPage() {
             className="mx-auto mt-3 w-44 h-44 rounded-xl bg-white"
           />
         )}
-      </>
+      </View>
     )
   }
 
@@ -934,30 +957,36 @@ export default function TeamLotteryPage() {
                     🎁 开我的盲盒
                   </Button>
                 ) : leaderPrizeReady ? (
-                  <View className="pop-card-soft p-4">
-                    <Text className="block text-sm font-black text-[#2b1417]">
-                      👑 队伍凑齐啦，队长奖已到账
-                    </Text>
+                  <View className="pop-prize-card">
+                    <Text className="block pop-prize-label font-black">👑 队伍凑齐啦，队长奖已到账</Text>
                     {me?.prize_name ? (
                       <>
-                        <Text className="block text-sm text-[#c02a3c] mt-1">
-                          你拿到：{prizeHeadline(me)}
-                        </Text>
+                        <Text className="block pop-prize-name font-black mt-2">{prizeHeadline(me)}</Text>
                         {renderPrizeContent(me)}
                       </>
                     ) : (
-                      <Text className="block text-xs text-amber-700 mt-1">奖品已自动到账，「抽奖记录」里可以看</Text>
+                      <Text className="block text-sm text-amber-700 mt-2">奖品已自动到账，「抽奖记录」里可以看</Text>
                     )}
                   </View>
                 ) : alreadyDrewPrize ? (
-                  <View className="pop-card-soft p-4">
-                    <Text className="block text-sm font-black text-[#2b1417]">
-                      {alreadyDrewPrize.is_winner
-                        ? `🎉 手气不错，抽中：${prizeHeadline(alreadyDrewPrize)}`
-                        : '这次是谢谢参与，下次一定中🫥'}
-                    </Text>
-                    {alreadyDrewPrize.is_winner && renderPrizeContent(alreadyDrewPrize)}
-                  </View>
+                  alreadyDrewPrize.is_winner ? (
+                    <View className="pop-prize-card">
+                      <Text className="block pop-prize-label font-black">🎉 手气不错，你抽中了</Text>
+                      <Text className="block pop-prize-name font-black mt-2">
+                        {prizeHeadline(alreadyDrewPrize)}
+                      </Text>
+                      {renderPrizeContent(alreadyDrewPrize)}
+                    </View>
+                  ) : (
+                    <View className="bg-zinc-100 rounded-3xl px-5 py-6">
+                      <Text className="block text-base font-black text-zinc-500 text-center">
+                        🫥 这次是谢谢参与
+                      </Text>
+                      <Text className="block text-xs text-zinc-400 mt-2 text-center">
+                        下一局接着来，好礼还在盒子里等你～
+                      </Text>
+                    </View>
+                  )
                 ) : g.status === 'active' ? (
                   <View className="bg-rose-50 rounded-full py-3 px-4">
                     <Text className="block text-sm font-bold text-[#c02a3c] text-center">

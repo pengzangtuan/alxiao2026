@@ -131,6 +131,58 @@
   box-shadow: none;
 }
 
+/* ---------------- 中奖结果卡（奖品说明） ---------------- */
+
+.pop-prize-card {
+  position: relative;
+  overflow: hidden;
+  padding: 32rpx 28rpx;
+  border-radius: 30rpx;
+  background: linear-gradient(158deg, #fff9ec 0%, #fff4e3 46%, #fff1f2 100%);
+  border: 2rpx solid #fbd7a4;
+  box-shadow: 0 14rpx 34rpx rgba(249, 115, 22, 0.16);
+}
+
+/* 卡片右上角金色光晕，强化“中奖”氛围 */
+.pop-prize-card::after {
+  content: '';
+  position: absolute;
+  top: -60rpx;
+  right: -40rpx;
+  width: 200rpx;
+  height: 200rpx;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.32) 0%, rgba(251, 191, 36, 0) 70%);
+}
+
+.pop-prize-label {
+  position: relative;
+  z-index: 1;
+  font-size: 22rpx;
+  color: #e11d48;
+  letter-spacing: 2rpx;
+}
+
+.pop-prize-name {
+  position: relative;
+  z-index: 1;
+  font-size: 44rpx;
+  line-height: 1.3;
+  color: #b45309;
+  word-break: break-all;
+}
+
+/* 履约说明内嵌白底块，让金额/券信息从背景里跳出来 */
+.pop-prize-note {
+  position: relative;
+  z-index: 1;
+  margin-top: 22rpx;
+  padding: 22rpx 24rpx;
+  border-radius: 22rpx;
+  background: rgba(255, 255, 255, 0.94);
+  border: 2rpx solid rgba(251, 212, 160, 0.9);
+}
+
 /* 卡片小标题 */
 .pop-section-title {
   font-size: 30rpx;
