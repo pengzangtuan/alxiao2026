@@ -602,15 +602,15 @@ export default function TeamLotteryPage() {
         return (
           <View className="pop-prize-note">
             <View className="flex flex-row items-center justify-center gap-2">
-              <Coins size={22} color={refundFailed ? '#e11d48' : '#B45309'} />
-              <Text className="block text-2xl font-black text-[#B45309]">
+              <Coins size={20} color={refundFailed ? '#e11d48' : '#B45309'} />
+              <Text className="block text-sm font-black text-[#B45309]">
                 ¥{refundYuan.toFixed(2)}
               </Text>
-              <Text className="block text-sm font-bold text-[#B45309]">
+              <Text className="block text-xs font-bold text-[#B45309]">
                 {refundFailed ? '退款待处理' : '已原路退回'}
               </Text>
             </View>
-            <Text className="block text-sm text-amber-700 mt-2 text-center leading-6">
+            <Text className="block text-xs text-amber-700 mt-2 text-center leading-5">
               {isLeaderWinner ? '队长奖不发优惠券，' : ''}已按折扣面额退到你的付款账户，{refundHint}
             </Text>
           </View>
@@ -621,12 +621,12 @@ export default function TeamLotteryPage() {
         <>
           <View className="pop-prize-note">
             <View className="flex flex-row items-center justify-center gap-2">
-              <TicketPercent size={20} color="#FF4757" />
-              <Text className="block text-base font-black text-[#be123c]">
+              <TicketPercent size={18} color="#FF4757" />
+              <Text className="block text-sm font-black text-[#be123c]">
                 优惠券已到账，结账自动抵扣
               </Text>
             </View>
-            <Text className="block text-sm text-amber-700 mt-2 text-center leading-6">
+            <Text className="block text-xs text-amber-700 mt-2 text-center leading-5">
               去门店下单买套餐，付款时自动抵扣～
             </Text>
           </View>
