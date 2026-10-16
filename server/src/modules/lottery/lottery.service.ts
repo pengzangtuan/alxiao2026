@@ -1330,7 +1330,7 @@ export class LotteryService {
     // 合并组队抽奖记录（含实时队伍状态）
     const { data: teamRows } = await this.client
       .from('team_lottery_members')
-      .select('*, team_lottery_groups!inner(id, invite_code, team_size, current_count, status, leader_user_id, leader_refunded, package_id, merchant_id)')
+      .select('*, team_lottery_groups!inner(id, invite_code, team_size, current_count, status, leader_user_id, leader_refunded, package_id, merchant_id, expires_at)')
       .eq('user_id', userId)
       .order('created_at', { ascending: false });
     let teamMapped: any[] = [];
@@ -1360,11 +1360,16 @@ export class LotteryService {
           : ((m as any).refund_status === 'refunded' || (m as any).refund_status === 'refund_failed' ? (m as any).refund_status : null);
         // 团长已发起返现：整队奖品（含团员）全部失效，不再展示核销码
         const hideMemberRedemptionCode = !!g?.leader_refunded || (memberIsFreeMeal && memberRefundStatus !== null);
+        // 实时状态：组队中(active)但已过截止时间 → 视为组队失败(expired)，无需等后台定时清扫
+        const groupNow = new Date().toISOString();
+        const effectiveTeamStatus = g?.status === 'active' && g?.expires_at && g.expires_at <= groupNow
+          ? 'expired'
+          : (g?.status ?? null);
         let teamStatusText = '';
         if (g?.leader_refunded) teamStatusText = '团长已发起返现，本次活动已结束';
-        else if (g?.status === 'active') teamStatusText = `组队中 ${g.current_count || 0}/${g.team_size || 0} 人`;
-        else if (g?.status === 'full') teamStatusText = m.is_winner ? '已成团，已开奖' : '已成团';
-        else if (g?.status === 'expired') teamStatusText = '本次活动已结束';
+        else if (effectiveTeamStatus === 'active') teamStatusText = `组队中 ${g.current_count || 0}/${g.team_size || 0} 人`;
+        else if (effectiveTeamStatus === 'full') teamStatusText = m.is_winner ? '已成团，已开奖' : '已成团';
+        else if (effectiveTeamStatus === 'expired') teamStatusText = '本次活动已结束';
         return {
           id: m.id,
           order_id: m.order_id || null,
@@ -1392,13 +1397,13 @@ export class LotteryService {
           shop_longitude: null,
           lottery_type: 'team',
           team_group_id: m.group_id,
-          team_invite_code: g?.status === 'active' ? (g?.invite_code || '') : '',
+          team_invite_code: effectiveTeamStatus === 'active' ? (g?.invite_code || '') : '',
           merchant_id: g?.merchant_id ?? null,
           package_id: g?.package_id ?? null,
           team_role: isLeader ? 'leader' : 'member',
           team_size: g?.team_size ?? null,
           team_current_count: g?.current_count ?? null,
-          team_status: g?.status ?? null,
+          team_status: effectiveTeamStatus,
           team_status_text: teamStatusText,
           leader_refunded: g?.leader_refunded ?? false,
         };

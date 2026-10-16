@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { View, Text, Image } from '@tarojs/components'
 import { Network } from '@/network'
@@ -84,18 +84,20 @@ export default function LotteryRecordsPage() {
   const [choiceOpen, setChoiceOpen] = useState(false)
   const [choiceOrder, setChoiceOrder] = useState<Order | null>(null)
   const [checking, setChecking] = useState(false)
+  const uidRef = useRef('')
 
   // 页面每次显示时刷新（首次进入 / 从盲盒抽奖页返回都会触发）
   useDidShow(() => {
     const uid = Taro.getStorageSync('user_id') || Taro.getStorageSync('userInfo')?.user_id || ''
+    uidRef.current = uid
     if (uid) {
       loadRecords(uid)
       loadUnparticipated(uid)
     }
   })
 
-  const loadRecords = async (uid: string) => {
-    setLoading(true)
+  const loadRecords = async (uid: string, silent = false) => {
+    if (!silent) setLoading(true)
     try {
       const res = await Network.request({
         url: `/api/lottery/user/${uid}`,
@@ -106,9 +108,19 @@ export default function LotteryRecordsPage() {
     } catch (err) {
       console.error('加载抽奖记录失败:', err)
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }
+
+  // 组队状态实时更新：还有「组队中」的队伍时轮询，到点自动切成组队失败/组队成功
+  const hasActiveTeam = records.some(r => r.lottery_type === 'team' && r.team_status === 'active')
+  useEffect(() => {
+    if (!hasActiveTeam) return
+    const timer = setInterval(() => {
+      if (uidRef.current) loadRecords(uidRef.current, true)
+    }, 8000)
+    return () => clearInterval(timer)
+  }, [hasActiveTeam])
 
   const loadUnparticipated = async (uid: string) => {
     try {
@@ -262,6 +274,20 @@ export default function LotteryRecordsPage() {
       : record.prize_type === 'free_meal' && !(record.lottery_type === 'team' && record.team_role === 'member'))
 
   const getRecordBadge = (record: LotteryRecord) => {
+    // 组队抽奖：右上角标签只跟随队伍实时状态
+    // 组队成功 / 组队失败 / 队长退款奖品回收（组队中单独表示招募期，避免误报成败）
+    if (record.lottery_type === 'team') {
+      if (record.leader_refunded || record.refund_status === 'voided') {
+        return { label: '队长退款奖品回收', className: 'bg-rose-100 text-rose-600' }
+      }
+      if (record.team_status === 'expired' || record.team_status === 'failed') {
+        return { label: '组队失败', className: 'bg-zinc-100 text-zinc-500' }
+      }
+      if (record.team_status === 'full' || record.team_status === 'drawed') {
+        return { label: '组队成功', className: 'bg-emerald-100 text-emerald-700' }
+      }
+      return { label: '组队中', className: 'bg-amber-100 text-amber-700' }
+    }
     if (isVoidedByLeader(record)) {
       return { label: '队长退款后失效', className: 'bg-rose-100 text-rose-600' }
     }
@@ -281,18 +307,14 @@ export default function LotteryRecordsPage() {
       return { label: '已过期', className: 'bg-zinc-100 text-zinc-500' }
     }
     if (record.prize_type === 'free_meal') {
-      if (record.lottery_type !== 'team' || record.team_role !== 'member') {
-        if (record.refund_status === 'refunded') {
-          return { label: '已返现', className: 'bg-emerald-100 text-emerald-700' }
-        }
-        if (record.refund_status === 'refund_failed') {
-          return { label: '返现失败，找客服', className: 'bg-rose-100 text-rose-600' }
-        }
-        return { label: '返现中', className: 'bg-amber-100 text-amber-700' }
+      // 走到这里说明是普通抽奖（组队抽奖已在上方按队伍状态提前返回）
+      if (record.refund_status === 'refunded' || isRedeemed(record)) {
+        return { label: '已返现', className: 'bg-emerald-100 text-emerald-700' }
       }
-      return isRedeemed(record)
-        ? { label: '已返现', className: 'bg-emerald-100 text-emerald-700' }
-        : { label: '返现中', className: 'bg-amber-100 text-amber-700' }
+      if (record.refund_status === 'refund_failed') {
+        return { label: '返现失败，找客服', className: 'bg-rose-100 text-rose-600' }
+      }
+      return { label: '返现中', className: 'bg-amber-100 text-amber-700' }
     }
     if (record.prize_type === 'coupon') {
       // 优惠券：中奖即按折扣差额原路返现到支付账户，无需到店核销
