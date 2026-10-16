@@ -576,16 +576,6 @@ export default function TeamLotteryPage() {
     }
   }, [winnerMember?.id, winnerMember?.redemption_code, winnerMember?.prize_type])
 
-  // 去门店下单购买团购套餐
-  const goBuyPackage = () => {
-    const pid = displayGroup?.package_id || packageId
-    if (pid) {
-      Taro.navigateTo({ url: `/pages/package-detail/index?id=${pid}` })
-    } else {
-      setToast('暂无可购买的团购套餐')
-    }
-  }
-
   // 折扣券奖在两个场景下叫法不同：团长/已下单成员 → 按面额原路退还现金（返现）；队员 → 发放门店优惠券
   const prizeHeadline = (member: Member) =>
     member.prize_type === 'coupon' && Number(member.refund_amount || 0) > 0
@@ -623,7 +613,7 @@ export default function TeamLotteryPage() {
             优惠券已经躺进你的账户啦，去门店下单买套餐，结账时自动抵扣～
           </Text>
           <Button
-            onClick={goBuyPackage}
+            onClick={goMerchantHome}
             className="mt-3 w-full h-11 pop-btn-gold text-sm border-0"
           >
             去门店下单
@@ -690,6 +680,16 @@ export default function TeamLotteryPage() {
       ? teamStatus.member_prizes
       : displayGroup?.member_prizes) || []
   const packageInfo: PackageInfo | null = teamStatus?.package || displayGroup?.package || null
+
+  // 跳转门店首页（门店主页内含套餐列表，可自行挑选下单）
+  const goMerchantHome = () => {
+    const mid = displayGroup?.merchant_id || storeInfo?.id || merchantId
+    if (!mid) {
+      setToast('门店信息还没加载好，稍后再试')
+      return
+    }
+    Taro.navigateTo({ url: `/pages/merchant/index?id=${mid}` })
+  }
 
   // 点击导航：有坐标走地图导航，没坐标就复制地址兜底
   const handleNavigateToStore = async () => {
@@ -1004,13 +1004,7 @@ export default function TeamLotteryPage() {
                 <>
                   <Text className="block text-sm text-[#8a6a6e] mb-4 leading-6">在店里买个套餐，付款成功就能开团啦</Text>
                   <Button
-                    onClick={() => {
-                      if (packageId) {
-                        Taro.navigateTo({ url: `/pages/package-detail/index?id=${packageId}` })
-                      } else {
-                        Taro.navigateBack()
-                      }
-                    }}
+                    onClick={goMerchantHome}
                     className="pop-btn w-full h-12 text-base border-0"
                   >
                     去挑个套餐
