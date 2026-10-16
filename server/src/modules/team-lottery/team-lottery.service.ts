@@ -77,7 +77,7 @@ export class TeamLotteryService {
   private async getMerchant(merchantId: number) {
     const { data, error } = await this.client
       .from('merchants')
-      .select('id, name, marketing_features, wifi_enabled')
+      .select('id, name, address, phone, logo, latitude, longitude, marketing_features, wifi_enabled')
       .eq('id', merchantId)
       .maybeSingle();
     if (error) throw new Error(`查询商家失败: ${error.message}`);
@@ -237,6 +237,9 @@ export class TeamLotteryService {
       address: merchant.address || null,
       phone: merchant.phone || null,
       logo: merchant.logo || null,
+      // 门店定位（库里存的是字符串，统一转成数字给前端做 openLocation 导航）
+      latitude: merchant.latitude ? Number(merchant.latitude) : null,
+      longitude: merchant.longitude ? Number(merchant.longitude) : null,
     };
 
     if (!features.team_lottery) {

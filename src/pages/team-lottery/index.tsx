@@ -5,7 +5,8 @@ import { Network } from '@/network'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { PopAlert } from '@/components/pop-alert'
-import { Crown, Gift, Users, Share2, Trophy, Sparkles, CircleAlert } from 'lucide-react-taro'
+import { copyText } from '@/lib/clipboard'
+import { Crown, Gift, Users, Share2, Trophy, Sparkles, CircleAlert, MapPin, Navigation } from 'lucide-react-taro'
 import './index.css'
 
 interface PrizeItem {
@@ -22,6 +23,8 @@ interface MerchantInfo {
   address: string | null
   phone: string | null
   logo: string | null
+  latitude?: number | null
+  longitude?: number | null
 }
 
 interface PackageInfo {
@@ -634,6 +637,42 @@ export default function TeamLotteryPage() {
   // 邀请链接无效/队伍已结束
   const showInviteInvalid = inviteCode && !!previewError && !previewGroup && !group
 
+  // 头图展示的门店信息（以商家状态接口为准，邀请预览场景回退到队伍里的门店）
+  const storeInfo: MerchantInfo | null = teamStatus?.merchant || displayGroup?.merchant || null
+  const storeLat = Number(storeInfo?.latitude)
+  const storeLng = Number(storeInfo?.longitude)
+
+  // 点击导航：有坐标走地图导航，没坐标就复制地址兜底
+  const handleNavigateToStore = async () => {
+    if (!storeInfo?.name) return
+    const hasCoord = Number.isFinite(storeLat) && Number.isFinite(storeLng) && (storeLat !== 0 || storeLng !== 0)
+    if (hasCoord) {
+      try {
+        await Taro.openLocation({
+          latitude: storeLat,
+          longitude: storeLng,
+          name: storeInfo.name,
+          address: storeInfo.address || '',
+          scale: 18,
+        })
+      } catch (error) {
+        console.log('[TeamLottery] openLocation failed', error)
+        PopAlert.show({ title: '打开地图失败', content: '可以稍后再试，或直接复制门店地址手动导航。', type: 'error' })
+      }
+      return
+    }
+    if (storeInfo.address) {
+      const copied = await copyText(storeInfo.address)
+      if (copied) {
+        Taro.showToast({ title: '已复制门店地址', icon: 'none' })
+      } else {
+        PopAlert.show({ title: storeInfo.name, content: `门店地址：${storeInfo.address}`, type: 'info' })
+      }
+      return
+    }
+    PopAlert.show({ title: '暂无位置信息', content: '这家门店还没有填写定位，先联系门店问问吧。', type: 'info' })
+  }
+
   return (
     <View className="min-h-screen page-canvas pb-24">
       {/* 未登录提示：仅在非邀请预览场景才弹遮罩；邀请预览的登录按钮在卡片内 */}
@@ -657,13 +696,6 @@ export default function TeamLotteryPage() {
       {/* 顶部品牌头图 */}
       <View className="brand-head px-6 pt-6 pb-10">
         <View className="flex flex-col items-center">
-          <View className="w-16 h-16 rounded-full bg-white bg-opacity-25 mb-3 overflow-hidden flex items-center justify-center">
-            {teamStatus?.logo_image_url ? (
-              <Image src={teamStatus?.logo_image_url} className="w-full h-full" mode="aspectFill" />
-            ) : (
-              <Gift size={34} color="#ffffff" />
-            )}
-          </View>
           <Text className="brand-title block text-center">
             {isPreviewMode ? '有人喊你来拼团' : '组队抽盲盒'}
           </Text>
@@ -676,6 +708,21 @@ export default function TeamLotteryPage() {
                 : `凑满 ${displayGroup?.team_size || teamStatus?.team_size || 2} 人就开盒 · 团长有专属好礼 · 人人有份`}
             </Text>
           )}
+
+          {/* 门店信息：店名 + 地址（可导航到店） */}
+          {storeInfo?.name ? (
+            <View className="brand-store">
+              <View className="brand-store-name-row">
+                <MapPin size={15} color="#ffffff" />
+                <Text className="brand-store-name">{storeInfo.name}</Text>
+              </View>
+              {storeInfo.address ? <Text className="brand-store-addr">{storeInfo.address}</Text> : null}
+              <View className="brand-store-nav" onClick={handleNavigateToStore}>
+                <Navigation size={12} color="#FF4757" />
+                <Text className="brand-store-nav-text">导航到店</Text>
+              </View>
+            </View>
+          ) : null}
         </View>
       </View>
 
