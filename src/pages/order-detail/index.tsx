@@ -103,30 +103,37 @@ interface DiscountCoupon {
   merchant_name?: string | null
 }
 
-const STATUS_CONFIG: Record<string, { label: string; bgGradient: string }> = {
+// navColor 必须与 bgGradient 的起始色完全一致，导航栏与状态横幅才能无缝融合
+const STATUS_CONFIG: Record<string, { label: string; navColor: string; bgGradient: string }> = {
   created: {
     label: '待支付',
-    bgGradient: 'linear-gradient(135deg, #FF6B7A 0%, #FF4757 100%)',
+    navColor: '#FF4757',
+    bgGradient: 'linear-gradient(180deg, #FF4757 0%, #FF6B7A 55%, #FF8A7A 100%)',
   },
   paid: {
     label: '待使用',
-    bgGradient: 'linear-gradient(135deg, #FF9F43 0%, #FF6B35 100%)',
+    navColor: '#FF4757',
+    bgGradient: 'linear-gradient(180deg, #FF4757 0%, #FF7A45 50%, #FF9F43 100%)',
   },
   used: {
     label: '已使用',
-    bgGradient: 'linear-gradient(135deg, #52C41A 0%, #389E0D 100%)',
+    navColor: '#52C41A',
+    bgGradient: 'linear-gradient(180deg, #52C41A 0%, #44A915 100%)',
   },
   refunded: {
     label: '已退款',
-    bgGradient: 'linear-gradient(135deg, #999999 0%, #666666 100%)',
+    navColor: '#999999',
+    bgGradient: 'linear-gradient(180deg, #999999 0%, #7F7F7F 100%)',
   },
   expired: {
     label: '已过期',
-    bgGradient: 'linear-gradient(135deg, #999999 0%, #666666 100%)',
+    navColor: '#999999',
+    bgGradient: 'linear-gradient(180deg, #999999 0%, #7F7F7F 100%)',
   },
   closed: {
     label: '已关闭',
-    bgGradient: 'linear-gradient(135deg, #999999 0%, #666666 100%)',
+    navColor: '#999999',
+    bgGradient: 'linear-gradient(180deg, #999999 0%, #7F7F7F 100%)',
   },
 }
 
@@ -746,6 +753,23 @@ export default function OrderDetail() {
   }
 
   const toAmount = (v: string | number | null | undefined) => parseFloat(String(v || '0')) || 0
+
+  // 导航栏跟随订单状态取色，与状态横幅顶部同色，避免上下两块颜色断层
+  useEffect(() => {
+    const st = order?.status
+    if (!st) return
+    const cfg = STATUS_CONFIG[st] || STATUS_CONFIG.paid
+    try {
+      Taro.setNavigationBarColor({
+        frontColor: '#ffffff',
+        backgroundColor: cfg.navColor,
+      }).catch((err) => {
+        console.warn('[OrderDetail] setNavigationBarColor failed', err)
+      })
+    } catch (err) {
+      console.warn('[OrderDetail] setNavigationBarColor error', err)
+    }
+  }, [order?.status])
 
   if (loading) {
     return (
