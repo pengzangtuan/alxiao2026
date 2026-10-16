@@ -273,6 +273,16 @@ export default function LotteryRecordsPage() {
       ? true
       : record.prize_type === 'free_meal' && !(record.lottery_type === 'team' && record.team_role === 'member'))
 
+  // 核销弹窗里的「奖品」行：中奖奖品名称（霸王餐展示所购套餐）
+  const dialogPrizeLine = (() => {
+    const r = currentRecord
+    if (!r) return null
+    const isFreeMeal = r.prize_type === 'free_meal' || /霸王餐|免单/.test(r.prize_name || '')
+    const value = isFreeMeal ? r.product_name || '' : r.prize_name || r.product_name || ''
+    if (!value) return null
+    return { label: isFreeMeal ? '霸王餐商品' : '奖品', value }
+  })()
+
   const getRecordBadge = (record: LotteryRecord) => {
     // 组队抽奖：右上角标签只跟随队伍实时状态
     // 组队成功 / 组队失败 / 队长退款奖品回收（组队中单独表示招募期，避免误报成败）
@@ -564,12 +574,12 @@ export default function LotteryRecordsPage() {
             </DialogTitle>
           </DialogHeader>
           <View className="w-full flex flex-col items-center mt-2">
-            {/* 具体商品（霸王餐显示所购套餐） */}
-            {currentRecord?.product_name && (
+            {/* 奖品名称（霸王餐展示所购套餐） */}
+            {dialogPrizeLine ? (
               <Text className="block text-sm text-[#5b3a3d] mb-2 text-center">
-                {currentRecord.prize_type === 'free_meal' ? '霸王餐商品' : '商品'}：{currentRecord.product_name}
+                {dialogPrizeLine.label}：{dialogPrizeLine.value}
               </Text>
-            )}
+            ) : null}
             {/* 商家信息卡片：店名 + 地址 + 导航 */}
             {currentRecord?.shop_name && (
               <View

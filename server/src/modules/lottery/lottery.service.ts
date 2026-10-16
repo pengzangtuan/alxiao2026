@@ -1207,6 +1207,16 @@ export class LotteryService {
     return record;
   }
 
+  /** 经纬度归一化（数据库中可能以 varchar 存储） */
+  private toCoord(v: unknown): number | null {
+    if (typeof v === 'number' && Number.isFinite(v)) return v;
+    if (typeof v === 'string' && v.trim() !== '') {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : null;
+    }
+    return null;
+  }
+
   async getUserRecords(userId: string): Promise<any[]> {
     const { data, error } = await this.client
       .from('lottery_records')
@@ -1268,17 +1278,11 @@ export class LotteryService {
         .in('name', shopNames);
       (shops || []).forEach((s: any) => {
         // 独立坐标列（varchar 存储，需转数字）
-        const toNum = (v: unknown): number | null => {
-          if (typeof v === 'number' && Number.isFinite(v)) return v;
-          if (typeof v === 'string' && v.trim() !== '') {
-            const n = Number(v);
-            return Number.isFinite(n) ? n : null;
-          }
-          return null;
-        };
-        const latitude = toNum(s.latitude);
-        const longitude = toNum(s.longitude);
-        shopMap.set(s.name, { address: s.address || '', latitude, longitude });
+        shopMap.set(s.name, {
+          address: s.address || '',
+          latitude: this.toCoord(s.latitude),
+          longitude: this.toCoord(s.longitude),
+        });
       });
     }
 
@@ -1348,9 +1352,27 @@ export class LotteryService {
           .in('id', teamPkgIds);
         (pkgs || []).forEach((p: any) => teamPkgMap.set(p.id, p));
       }
+      // 批量补门店名称 / 地址 / 坐标：组队抽奖记录也要能认出是哪家门店，并支持导航
+      const teamMerchantIds = [...new Set(teamList.map(m => m.team_lottery_groups?.merchant_id).filter(Boolean))];
+      const teamShopMap = new Map<any, { name: string; address: string; latitude: number | null; longitude: number | null }>();
+      if (teamMerchantIds.length > 0) {
+        const { data: teamShops } = await this.client
+          .from('merchants')
+          .select('id, name, address, latitude, longitude')
+          .in('id', teamMerchantIds);
+        (teamShops || []).forEach((s: any) => {
+          teamShopMap.set(s.id, {
+            name: s.name || '',
+            address: s.address || '',
+            latitude: this.toCoord(s.latitude),
+            longitude: this.toCoord(s.longitude),
+          });
+        });
+      }
       teamMapped = teamList.map(m => {
         const g = m.team_lottery_groups;
         const pkg = g?.package_id ? teamPkgMap.get(g.package_id) : null;
+        const teamShop = g?.merchant_id ? teamShopMap.get(g.merchant_id) || null : null;
         const isLeader = g ? m.user_id === g.leader_user_id : false;
         // 组队霸王餐：已全额原路退款（仅团长场景）→ 不再展示核销码
         const memberPrizeType = m.prize_type || '';
@@ -1382,7 +1404,8 @@ export class LotteryService {
           coupon_condition: m.coupon_min_spend ?? null,
           discount_rate: m.discount_rate ?? 0,
           discount_cap: m.discount_cap ?? 0,
-          product_name: m.product_name || pkg?.name || '',
+          // 非霸王餐奖品：不要把所购套餐当成"具体商品"，避免误显示成套餐名
+          product_name: m.product_name || (memberIsFreeMeal ? pkg?.name || '' : ''),
           product_value: null,
           prize_image: m.image_url || m.prize_image || '',
           redemption_code: hideMemberRedemptionCode ? null : (m.redemption_code || null),
@@ -1391,10 +1414,10 @@ export class LotteryService {
           refunded_at: (m as any).refunded_at || null,
           created_at: m.created_at || m.drew_at,
           order_package_name: pkg?.name || '',
-          shop_name: '',
-          shop_address: '',
-          shop_latitude: null,
-          shop_longitude: null,
+          shop_name: teamShop?.name || '',
+          shop_address: teamShop?.address || '',
+          shop_latitude: teamShop?.latitude ?? null,
+          shop_longitude: teamShop?.longitude ?? null,
           lottery_type: 'team',
           team_group_id: m.group_id,
           team_invite_code: effectiveTeamStatus === 'active' ? (g?.invite_code || '') : '',
