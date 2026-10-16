@@ -183,6 +183,119 @@
   border: 2rpx solid rgba(251, 212, 160, 0.9);
 }
 
+/* 到店核销：门店信息与位置 */
+.pop-store-inline {
+  border-radius: 20rpx;
+  padding: 20rpx 22rpx;
+  background: #fff7f8;
+  border: 2rpx solid #ffe0e4;
+}
+
+.pop-store-inline-head {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.pop-store-inline-main {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  min-width: 0;
+}
+
+.pop-store-inline-name {
+  margin-left: 10rpx;
+  font-size: 26rpx;
+  font-weight: 800;
+  color: #2b1417;
+  line-height: 1.4;
+}
+
+.pop-store-inline-nav {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6rpx;
+  padding: 8rpx 20rpx;
+  border-radius: 999rpx;
+  background: linear-gradient(135deg, #ff6b7a 0%, #ff4757 100%);
+  box-shadow: 0 6rpx 16rpx rgba(255, 71, 87, 0.26);
+}
+
+.pop-store-inline-nav-text {
+  font-size: 22rpx;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.pop-store-inline-addr {
+  margin-top: 8rpx;
+  font-size: 22rpx;
+  color: #71717a;
+  line-height: 1.6;
+}
+
+/* 核销码条（与普通抽奖的实物奖品保持一致） */
+.pop-code-strip {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 16rpx;
+  padding: 16rpx 24rpx;
+  border-radius: 20rpx;
+  background: #fffbeb;
+  border: 2rpx solid #fde68a;
+}
+
+.pop-code-strip-label {
+  font-size: 22rpx;
+  color: #d97706;
+}
+
+.pop-code-strip-value {
+  font-size: 32rpx;
+  font-weight: 800;
+  color: #92400e;
+  letter-spacing: 2rpx;
+}
+
+/* 核销二维码卡 */
+.pop-qr-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24rpx;
+  border-radius: 24rpx;
+  background: #ffffff;
+  border: 2rpx solid #ffe9c7;
+  box-shadow: 0 8rpx 24rpx rgba(249, 115, 22, 0.1);
+}
+
+.pop-qr-img {
+  width: 320rpx;
+  height: 320rpx;
+  border-radius: 12rpx;
+  background: #ffffff;
+}
+
+.pop-qr-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pop-qr-caption {
+  margin-top: 14rpx;
+  font-size: 22rpx;
+  color: #a16207;
+}
+
 /* 卡片小标题 */
 .pop-section-title {
   font-size: 30rpx;

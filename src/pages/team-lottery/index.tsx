@@ -641,24 +641,47 @@ export default function TeamLotteryPage() {
     }
     return (
       <View className="pop-prize-note">
-        <Text className="block text-sm text-amber-700 text-center leading-6">
-          凭核销码到门店兑换，也可以让店员扫下面的二维码～
-        </Text>
+        {/* 实物奖要带二维码到店核销：先展示门店信息与位置，可直接导航过去 */}
+        {storeInfo?.name && (
+          <View className="pop-store-inline">
+            <View className="pop-store-inline-head">
+              <View className="pop-store-inline-main">
+                <MapPin size={18} color="#FF4757" />
+                <Text className="block pop-store-inline-name">{storeInfo.name}</Text>
+              </View>
+              <View className="pop-store-inline-nav" onClick={handleNavigateToStore}>
+                <Navigation size={12} color="#ffffff" />
+                <Text className="block pop-store-inline-nav-text">导航</Text>
+              </View>
+            </View>
+            {storeInfo.address ? (
+              <Text className="block pop-store-inline-addr">{storeInfo.address}</Text>
+            ) : null}
+          </View>
+        )}
+        {/* 核销码：与普通抽奖的实物奖品保持一致的琥珀色条 */}
         {member.redemption_code && (
-          <Text className="block text-sm font-black text-[#B45309] text-center mt-2">
-            核销码 {member.redemption_code}
+          <View className="pop-code-strip mt-3">
+            <Text className="block pop-code-strip-label">核销码</Text>
+            <Text className="block pop-code-strip-value">{member.redemption_code}</Text>
+          </View>
+        )}
+
+        {/* 核销二维码：到店让店员扫一扫 */}
+        <View className="pop-qr-card mt-3">
+          {winnerQrUrl ? (
+            <Image src={winnerQrUrl} mode="aspectFit" className="pop-qr-img" />
+          ) : (
+            <View className="pop-qr-img pop-qr-placeholder">
+              <Text className="block text-xs text-amber-600 text-center">
+                {winnerQrLoading ? '二维码马上就好…' : '二维码生成中，稍等片刻'}
+              </Text>
+            </View>
+          )}
+          <Text className="block pop-qr-caption">
+            {winnerQrUrl ? '店员扫一扫即可核销' : '正在生成核销二维码…'}
           </Text>
-        )}
-        {winnerQrLoading && (
-          <Text className="block text-xs text-amber-500 mt-2 text-center">二维码马上就好…</Text>
-        )}
-        {winnerQrUrl && (
-          <Image
-            src={winnerQrUrl}
-            mode="aspectFit"
-            className="mx-auto mt-3 w-44 h-44 rounded-xl bg-white"
-          />
-        )}
+        </View>
       </View>
     )
   }
