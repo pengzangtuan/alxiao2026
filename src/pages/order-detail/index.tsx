@@ -154,6 +154,8 @@ export default function OrderDetail() {
   const [discountCouponsLoading, setDiscountCouponsLoading] = useState(false)
   const [selectedDiscountCoupon, setSelectedDiscountCoupon] = useState<string | null>(null)
   const discountCouponRef = useRef<string | null>(null)
+  /** 最近一次预下单失败的后端原因（静默预取时也能透出给用户） */
+  const prepayErrorRef = useRef<string>('')
   const [countdownText, setCountdownText] = useState('')
   const [showPaySuccess, setShowPaySuccess] = useState(false)
   const [communityConfig, setCommunityConfig] = useState<CommunityConfig | null>(null)
@@ -276,16 +278,24 @@ export default function OrderDetail() {
       PopAlert.show({ title: '优惠券还在路上', content: '刚到账的券可能需要一点点同步时间，稍后再点这里看看。' })
       return
     }
+    // 门槛判定：与后端 prepay 一致，未达门槛的券展示但不可选，避免点了才报错
+    const thresholdAmount =
+      parseFloat(String(order?.original_amount || '0')) ||
+      parseFloat(String(order?.price || '0')) * (Number(order?.quantity) || 1)
+    const entries = coupons.map((c) => {
+      const min = parseFloat(String(c.min_spend || '0'))
+      return { coupon: c, min, met: min <= thresholdAmount + 0.001 }
+    })
     const items = [
       { title: '不使用优惠券', desc: '原价下单，不抵扣' },
-      ...coupons.map((c) => {
+      ...entries.map(({ coupon: c, min, met }) => {
         const cap = parseFloat(c.discount_cap || '0')
-        const min = parseFloat(c.min_spend || '0')
         const rate = parseFloat(c.discount_rate || '0')
         const extra = rate > 0 ? (cap > 0 ? `${rate}折 · 最高减${cap}元` : `${rate}折`) : '优惠券'
+        const base = `${min > 0 ? `满${min}元可用` : '无门槛'} · ${extra}`
         return {
           title: c.title,
-          desc: `${min > 0 ? `满${min}元可用` : '无门槛'} · ${extra}`,
+          desc: met ? base : `${base} · 本单 ¥${thresholdAmount.toFixed(2)} 暂不满足`,
         }
       }),
     ]
@@ -298,12 +308,20 @@ export default function OrderDetail() {
       selectedIndex: currentIdx,
       onSelect: async (index) => {
         if (index === currentIdx) return
-        const code = index === 0 ? null : coupons[index - 1]?.code || null
+        const picked = index === 0 ? null : entries[index - 1]
+        if (picked && !picked.met) {
+          Taro.showToast({ title: `该券满${picked.min}元可用，本单金额不足`, icon: 'none' })
+          return
+        }
+        const code = picked?.coupon.code || null
         discountCouponRef.current = code
         setSelectedDiscountCoupon(code)
         const data = await loadPrepay(true)
         if (!data && code) {
-          Taro.showToast({ title: '该优惠券暂不可用', icon: 'none' })
+          Taro.showToast({
+            title: prepayErrorRef.current ? prepayErrorRef.current.slice(0, 30) : '该优惠券暂不可用',
+            icon: 'none',
+          })
           discountCouponRef.current = null
           setSelectedDiscountCoupon(null)
           loadPrepay(true)
@@ -335,7 +353,10 @@ export default function OrderDetail() {
         setSelectedOrchardCoupon(code)
         const data = await loadPrepay(true, code)
         if (!data && code) {
-          Taro.showToast({ title: '该券暂不可用', icon: 'none' })
+          Taro.showToast({
+            title: prepayErrorRef.current ? prepayErrorRef.current.slice(0, 30) : '该券暂不可用',
+            icon: 'none',
+          })
           orchardCouponRef.current = null
           setSelectedOrchardCoupon(null)
           loadPrepay(true, null)
@@ -550,6 +571,7 @@ export default function OrderDetail() {
 
   /** 预下单：后端金额引擎计算实付（含抽奖券+果园券抵扣），前端只展示 */
   const loadPrepay = async (silent = false, orchardCouponCode?: string | null): Promise<PrepayInfo | null> => {
+    prepayErrorRef.current = ''
     try {
       const userId = Taro.getStorageSync('user_id')
       if (!userId) return null
@@ -579,16 +601,20 @@ export default function OrderDetail() {
       // prepay 失败（如支付通道未配置）：透传后端真实错误，避免静默无反应；自动预取时静默
       if (!silent) {
         const errMsg = (res.data as { message?: string })?.message
+        prepayErrorRef.current = errMsg ? String(errMsg) : ''
         if (errMsg && String(errMsg).includes('未绑定微信')) {
           const bound = await promptBindWechat()
           if (bound) return loadPrepay()
           return null
         }
         Taro.showToast({ title: errMsg ? String(errMsg).slice(0, 30) : '获取支付信息失败', icon: 'none' })
+      } else {
+        prepayErrorRef.current = String((res.data as { message?: string })?.message || '')
       }
     } catch (err: any) {
       console.error('[OrderDetail] 预下单失败:', err)
       const errMsg = err?.data?.message
+      prepayErrorRef.current = errMsg ? String(errMsg) : ''
       if (errMsg && String(errMsg).includes('未绑定微信')) {
         const bound = await promptBindWechat()
         if (bound) return loadPrepay()
@@ -807,6 +833,26 @@ export default function OrderDetail() {
     ? prepayInfo.pay_amount
     : Math.max(originalAmount - discountAmount, 0.01)
 
+  // 组队券门槛判定金额：与后端 prepay 的 originalAmountForThreshold 保持一致
+  const discountThresholdAmount =
+    parseFloat(String(order?.original_amount || '0')) ||
+    parseFloat(String(order?.price || '0')) * (Number(order?.quantity) || 1)
+
+  /** 本单金额已达门槛、真正可抵扣的组队券 */
+  const usableDiscountCoupons = discountCoupons.filter(
+    (c) => parseFloat(String(c.min_spend || '0')) <= discountThresholdAmount + 0.001
+  )
+
+  /** 有券但门槛未达时的提示（取最低门槛） */
+  const lowestMinSpend = discountCoupons.reduce(
+    (min, c) => Math.min(min, parseFloat(String(c.min_spend || '0'))),
+    Number.POSITIVE_INFINITY
+  )
+  const couponBlockedHint =
+    discountCoupons.length > 0 && Number.isFinite(lowestMinSpend) && lowestMinSpend > 0
+      ? `${discountCoupons.length} 张需满${lowestMinSpend}元`
+      : '本单暂无可用'
+
   return (
     <View className="flex flex-col h-screen bg-gray-100">
       {/* 状态横幅 */}
@@ -927,8 +973,12 @@ export default function OrderDetail() {
                         return rate > 0 ? `${rate}折` : '已选 1 张'
                       })()}
                     </Text>
+                  ) : usableDiscountCoupons.length > 0 ? (
+                    <Text className="block text-sm text-[#FF4757]">
+                      {usableDiscountCoupons.length} 张可用
+                    </Text>
                   ) : discountCoupons.length > 0 ? (
-                    <Text className="block text-sm text-[#FF4757]">{discountCoupons.length} 张可用</Text>
+                    <Text className="block text-sm text-gray-400">{couponBlockedHint}</Text>
                   ) : (
                     <Text className="block text-sm text-gray-400">
                       {discountCouponsLoading ? '加载中…' : '暂无可用'}
