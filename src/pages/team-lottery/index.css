@@ -55,15 +55,6 @@
   text-shadow: 0 4rpx 14rpx rgba(168, 30, 45, 0.32);
 }
 
-/* 「组队抽盲盒」副标题：门店信息之后出现，层级低于店名 */
-.brand-title-aside {
-  font-size: 28rpx;
-  font-weight: 800;
-  color: #ffffff;
-  letter-spacing: 4rpx;
-  text-shadow: 0 3rpx 10rpx rgba(168, 30, 45, 0.28);
-}
-
 .brand-subtitle {
   font-size: 22rpx;
   font-weight: 600;
@@ -87,12 +78,12 @@
   max-width: 640rpx;
 }
 .brand-store-name {
-  margin-left: 10rpx;
-  font-size: 44rpx;
-  font-weight: 900;
-  letter-spacing: 2rpx;
+  margin-left: 8rpx;
+  font-size: 34rpx;
+  font-weight: 800;
+  letter-spacing: 1rpx;
   color: #ffffff;
-  text-shadow: 0 4rpx 14rpx rgba(168, 30, 45, 0.34);
+  text-shadow: 0 3rpx 12rpx rgba(168, 30, 45, 0.3);
 }
 .brand-store-addr {
   display: block;

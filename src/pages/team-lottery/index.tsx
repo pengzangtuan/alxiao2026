@@ -693,13 +693,13 @@ export default function TeamLotteryPage() {
         </View>
       )}
 
-      {/* 顶部品牌头图：门店信息是主视觉，组队抽盲盒作为副标题 */}
+      {/* 顶部品牌头图：门店信息是主视觉 */}
       <View className="brand-head px-6 pt-6 pb-10">
         <View className="flex flex-col items-center">
           {storeInfo?.name ? (
             <View className="brand-store">
               <View className="brand-store-name-row">
-                <MapPin size={24} color="#ffffff" />
+                <MapPin size={20} color="#ffffff" />
                 <Text className="brand-store-name">{storeInfo.name}</Text>
               </View>
               {storeInfo.address ? <Text className="brand-store-addr">{storeInfo.address}</Text> : null}
@@ -714,15 +714,10 @@ export default function TeamLotteryPage() {
             </Text>
           )}
 
-          {storeInfo?.name ? (
-            <Text className="brand-title-aside block mt-4 text-center">
-              {isPreviewMode ? '有人喊你来拼团' : '组队抽盲盒'}
-            </Text>
-          ) : null}
           {showInviteInvalid ? (
-            <Text className="brand-subtitle block mt-2 text-center">这个邀请好像过期了，换一个试试？</Text>
+            <Text className="brand-subtitle block mt-3 text-center">这个邀请好像过期了，换一个试试？</Text>
           ) : (
-            <Text className="brand-subtitle block mt-2 text-center">
+            <Text className="brand-subtitle block mt-3 text-center">
               {isPreviewMode
                 ? `${displayGroup?.members.length || 1} 位小伙伴已经在队里，就等你啦`
                 : `凑满 ${displayGroup?.team_size || teamStatus?.team_size || 2} 人就开盒 · 团长有专属好礼 · 人人有份`}
