@@ -84,14 +84,18 @@ export class MerchantController {
     return { code: 200, msg: 'success', data };
   }
 
-  /** 管理端：更新商家营销模块配置 */
+  /** 管理端：更新商家营销模块配置（仅系统管理员，门店端无权自行开启） */
   @Put(':id/marketing-features')
   @HttpCode(HttpStatus.OK)
   async updateMarketingFeatures(
     @Param('id') id: string,
-    @Body() body: { features?: Record<string, boolean> },
+    @Body() body: { features?: Record<string, boolean>; admin_user_id?: string },
   ) {
-    const data = await this.merchantService.updateMarketingFeatures(Number(id), body.features || {});
+    const data = await this.merchantService.updateMarketingFeatures(
+      Number(id),
+      body.features || {},
+      body.admin_user_id,
+    );
     return { code: 200, msg: 'success', data };
   }
 

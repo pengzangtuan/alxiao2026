@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 
 /** 结算配置必填校验（系统管理员在商家编辑页配置，未填无法保存商家） */
@@ -260,15 +260,42 @@ export class MerchantService {
     return (data.marketing_features as Record<string, boolean>) || { wifi: false };
   }
 
+  /**
+   * 平台（系统）管理员校验：
+   * 门店能否使用营销模块、能否设置模块参数，统一由系统账号管理，门店端无权自行打开。
+   */
+  private async assertPlatformAdmin(adminUserId?: string) {
+    if (!adminUserId) {
+      throw new ForbiddenException('缺少操作人身份，营销模块开关仅系统管理员可操作');
+    }
+    const { data: adminUser } = await this.client
+      .from('users')
+      .select('role')
+      .eq('user_id', adminUserId)
+      .maybeSingle();
+    const roleText = String((adminUser as any)?.role || '').toLowerCase();
+    if (!adminUser || roleText !== 'admin') {
+      throw new ForbiddenException('营销模块开关由系统管理员统一管理，门店端无权自行开启');
+    }
+  }
+
   /** 管理端：更新商家营销模块配置 */
-  async updateMarketingFeatures(id: number, features: Record<string, boolean>) {
+  async updateMarketingFeatures(
+    id: number,
+    features: Record<string, boolean>,
+    adminUserId?: string,
+  ) {
     if (!id || Number.isNaN(id)) {
       throw new BadRequestException('商家 ID 无效');
     }
+    await this.assertPlatformAdmin(adminUserId);
+    // 合并写入：只覆盖本次显式传入的模块，避免旧页面提交导致其它模块被整体清空
+    const current = await this.getMarketingFeatures(id);
+    const merged = { ...current, ...(features || {}) };
     const { data, error } = await this.client
       .from('merchants')
       .update({
-        marketing_features: features || { wifi: false },
+        marketing_features: merged,
         updated_at: new Date().toISOString(),
       })
       .eq('id', id)

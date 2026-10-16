@@ -56,8 +56,11 @@ export default function MerchantMarketingPage() {
   /** 是否为系统管理员：以当前登录账号的真实角色为准，而非入口来源 */
   const [isSuperAdmin, setIsSuperAdmin] = useState(false)
 
-  /** 系统管理员（平台方）或从商家收录页进入，均可控制模块开关 */
-  const isAdmin = isSuperAdmin || from === 'merchant-admin'
+  /**
+   * 模块开关（即"能否使用营销模块及设置其参数"）只由系统管理员统一管理，
+   * 门店端无论从哪个入口进入都无权自行打开，因此这里只以账号真实角色为准。
+   */
+  const canManageModule = isSuperAdmin
 
   useEffect(() => {
     const instance = Taro.getCurrentInstance()
@@ -120,7 +123,7 @@ export default function MerchantMarketingPage() {
 
   const handleCardClick = (moduleKey: string) => {
     const enabled = !!marketingFeatures[moduleKey]
-    if (!enabled && !isAdmin) {
+    if (!enabled && !canManageModule) {
       Taro.showToast({
         title: '请联系系统管理员打开该功能后，再进入设置',
         icon: 'none',
@@ -141,14 +144,15 @@ export default function MerchantMarketingPage() {
   }
 
   const handleToggleModule = async (moduleKey: string, checked: boolean) => {
-    if (!merchantId || !isAdmin) return
+    if (!merchantId || !canManageModule) return
     setSaving(true)
     try {
+      const userId = Taro.getStorageSync('user_id')
       const next = { ...marketingFeatures, [moduleKey]: checked }
       await Network.request({
         url: `/api/merchants/${merchantId}/marketing-features`,
         method: 'PUT',
-        data: { features: next },
+        data: { features: next, admin_user_id: userId },
       })
       setMarketingFeatures(next)
       Taro.showToast({ title: checked ? '已启用' : '已停用', icon: 'success' })
@@ -165,10 +169,14 @@ export default function MerchantMarketingPage() {
       <View className="px-4 pt-5 pb-3">
         <View className="flex items-baseline gap-2 mb-1">
           <Text className="block text-xl font-bold text-gray-900">
-            {isAdmin ? '商家营销模块管理' : '营销模块管理'}
+            {canManageModule ? '商家营销模块管理' : '营销模块管理'}
           </Text>
         </View>
-        <Text className="block text-xs text-gray-400">开启模块后，方可进入配置营销参数</Text>
+        <Text className="block text-xs text-gray-400">
+          {canManageModule
+            ? '开启模块后，门店方可进入配置营销参数'
+            : '模块开关由系统管理员统一管理，开启后方可进入配置营销参数'}
+        </Text>
       </View>
 
       <View className="px-4 pb-3">
@@ -228,9 +236,9 @@ export default function MerchantMarketingPage() {
                 <View
                   onClick={(e) => {
                     e.stopPropagation()
-                    if (!isAdmin) {
+                    if (!canManageModule) {
                       Taro.showToast({
-                        title: '模块启用状态由系统管理员控制',
+                        title: '模块开关由系统管理员统一管理，请联系管理员',
                         icon: 'none',
                         duration: 2000,
                       })
@@ -239,8 +247,10 @@ export default function MerchantMarketingPage() {
                 >
                   <Switch
                     checked={enabled}
-                    disabled={!isAdmin || saving}
-                    onCheckedChange={isAdmin ? (checked) => handleToggleModule(module.key, checked) : undefined}
+                    disabled={!canManageModule || saving}
+                    onCheckedChange={
+                      canManageModule ? (checked) => handleToggleModule(module.key, checked) : undefined
+                    }
                   />
                 </View>
               </View>
