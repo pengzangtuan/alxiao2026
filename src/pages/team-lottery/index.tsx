@@ -641,27 +641,10 @@ export default function TeamLotteryPage() {
     }
     return (
       <View className="pop-prize-note">
-        {/* 实物奖要带二维码到店核销：先展示门店信息与位置，可直接导航过去 */}
-        {storeInfo?.name && (
-          <View className="pop-store-inline">
-            <View className="pop-store-inline-head">
-              <View className="pop-store-inline-main">
-                <MapPin size={18} color="#FF4757" />
-                <Text className="block pop-store-inline-name">{storeInfo.name}</Text>
-              </View>
-              <View className="pop-store-inline-nav" onClick={handleNavigateToStore}>
-                <Navigation size={12} color="#ffffff" />
-                <Text className="block pop-store-inline-nav-text">导航</Text>
-              </View>
-            </View>
-            {storeInfo.address ? (
-              <Text className="block pop-store-inline-addr">{storeInfo.address}</Text>
-            ) : null}
-          </View>
-        )}
+        {/* 门店名称/地址/导航已由页面头图承载，核销区不再重复展示 */}
         {/* 核销码：与普通抽奖的实物奖品保持一致的琥珀色条 */}
         {member.redemption_code && (
-          <View className="pop-code-strip mt-3">
+          <View className="pop-code-strip">
             <Text className="block pop-code-strip-label">核销码</Text>
             <Text className="block pop-code-strip-value">{member.redemption_code}</Text>
           </View>
