@@ -473,7 +473,8 @@ export class TeamLotteryService {
             couponAmount = 0;
             return prize.discount_rate ? `${prize.discount_rate}折优惠券` : (prize.name || '优惠券');
           }
-          return `${refundAmount}元消费券`;
+          // 有订单（团长必得奖 / 已下单成员）→ 按折扣面额原路退还现金，不发优惠券
+          return `${refundAmount}元返现`;
         })()
       : prize.prize_type === 'free_meal'
         ? '霸王餐免单券'
@@ -804,6 +805,10 @@ export class TeamLotteryService {
         prize_type: m.prize_type,
         redemption_code: m.redemption_code,
         coupon_code: m.coupon_code,
+        // 折扣券奖：有订单时按面额原路退还现金（团长必得奖/已下单成员），前端据此区分话术
+        refund_amount: m.refund_amount != null ? Number(m.refund_amount) : null,
+        refund_status: m.refund_status || null,
+        refunded_at: m.refunded_at || null,
         drew_at: m.drew_at,
         joined_at: m.created_at,
       };
@@ -1063,6 +1068,8 @@ export class TeamLotteryService {
                       prize_type: grant.prize_type,
                       redemption_code: grant.redemption_code || null,
                       refund_amount: grant.refund_amount || null,
+                      refund_status: grant.refund_status || null,
+                      refunded_at: grant.refunded_at || null,
                       drew_at: this.now(),
                     })
                     .eq('group_id', actualGroupId)

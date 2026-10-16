@@ -586,9 +586,37 @@ export default function TeamLotteryPage() {
     }
   }
 
-  // 中奖结果内容：优惠券 → 去门店下单引导；霸王餐/商品 → 核销二维码
+  // 折扣券奖在两个场景下叫法不同：团长/已下单成员 → 按面额原路退还现金（返现）；队员 → 发放门店优惠券
+  const prizeHeadline = (member: Member) =>
+    member.prize_type === 'coupon' && Number(member.refund_amount || 0) > 0
+      ? `${Number(member.refund_amount).toFixed(2)}元折扣返现`
+      : (member.prize_name || '奖品')
+
+  // 中奖结果内容：
+  // - 折扣券 + 有订单（团长必得奖 / 已下单成员）→ 按折扣面额原路退还现金，不发券、无需下单
+  // - 折扣券 + 免费入队（队员）→ 发放门店优惠券，引导到店下单抵扣
+  // - 霸王餐 / 实物 → 核销二维码
   const renderPrizeContent = (member: Member) => {
     if (member.prize_type === 'coupon') {
+      const refundYuan = Number(member.refund_amount || 0)
+      const isLeaderWinner = member.role === 'leader' || !!member.is_leader || !!displayGroup?.is_leader
+      // 团长奖/已下单成员：直接退还抽到的折扣金额，不发放优惠券
+      if (refundYuan > 0) {
+        const refundHint =
+          member.refund_status === 'refunded'
+            ? '已经到账啦，去账户里查收一下～'
+            : member.refund_status === 'refund_failed'
+              ? '退款遇到点小状况，我们会尽快处理，也可以联系门店客服～'
+              : '退款已原路发起，到账后会有通知～'
+        return (
+          <Text className="block text-xs text-amber-700 mt-2 leading-5">
+            {isLeaderWinner
+              ? `队长奖不发优惠券：已按折扣面额把 ¥${refundYuan.toFixed(2)} 原路退还到你的付款账户，${refundHint}`
+              : `已按折扣面额把 ¥${refundYuan.toFixed(2)} 原路退还到你的付款账户，${refundHint}`}
+          </Text>
+        )
+      }
+      // 队员免费入队抽到折扣券：发放门店优惠券，鼓励到店下单使用
       return (
         <>
           <Text className="block text-xs text-amber-700 mt-2 leading-5">
@@ -893,7 +921,7 @@ export default function TeamLotteryPage() {
                     {me?.prize_name ? (
                       <>
                         <Text className="block text-sm text-[#c02a3c] mt-1">
-                          你拿到：{me.prize_name}
+                          你拿到：{prizeHeadline(me)}
                         </Text>
                         {renderPrizeContent(me)}
                       </>
@@ -905,7 +933,7 @@ export default function TeamLotteryPage() {
                   <View className="pop-card-soft p-4">
                     <Text className="block text-sm font-black text-[#2b1417]">
                       {alreadyDrewPrize.is_winner
-                        ? `🎉 手气不错，抽中：${alreadyDrewPrize.prize_name || '奖品'}`
+                        ? `🎉 手气不错，抽中：${prizeHeadline(alreadyDrewPrize)}`
                         : '这次是谢谢参与，下次一定中🫥'}
                     </Text>
                     {alreadyDrewPrize.is_winner && renderPrizeContent(alreadyDrewPrize)}
