@@ -1293,12 +1293,14 @@ export class LotteryService {
       const orderShopName = orderRow?.shop_name || '';
       const orderShop = orderShopName ? shopMap.get(orderShopName) || null : null;
       const isFreeMealPrize = prize?.prize_type === 'free_meal' || /霸王餐|免单/.test(r.prize_name || '');
-      // 退款状态归一化：兼容历史数据的 refunded / refund_failed
+      // 退款/核销状态归一化：refunded / refund_failed（已返现）与 redeemed（已核销）都要回传给前端
       const rawRefundStatus = (r as any).refund_status;
-      const normalizedRefundStatus =
-        rawRefundStatus === 'refunded' || rawRefundStatus === 'refund_failed' ? rawRefundStatus : null;
-      // 霸王餐中奖已全额原路退款 → 无需再展示核销码
-      const hideRedemptionCode = isFreeMealPrize && normalizedRefundStatus !== null;
+      const normalizedRefundStatus = ['refunded', 'refund_failed', 'redeemed'].includes(rawRefundStatus)
+        ? rawRefundStatus
+        : null;
+      const isRefundedStatus = normalizedRefundStatus === 'refunded' || normalizedRefundStatus === 'refund_failed';
+      // 霸王餐中奖已全额原路退款 → 无需再展示核销码（已核销仍保留核销码，便于查看核销记录）
+      const hideRedemptionCode = isFreeMealPrize && isRefundedStatus;
       const result: any = {
         ...r,
         refund_status: normalizedRefundStatus,
@@ -1377,11 +1379,14 @@ export class LotteryService {
         // 组队霸王餐：已全额原路退款（仅团长场景）→ 不再展示核销码
         const memberPrizeType = m.prize_type || '';
         const memberIsFreeMeal = memberPrizeType === 'free_meal' || /霸王餐|免单/.test(m.prize_name || '');
+        // 保留原始状态：refunded/refund_failed（已返现）与 redeemed（已核销）都要回传给前端
+        const memberRawStatus = (m as any).refund_status;
         const memberRefundStatus = g?.leader_refunded
           ? 'voided'
-          : ((m as any).refund_status === 'refunded' || (m as any).refund_status === 'refund_failed' ? (m as any).refund_status : null);
-        // 团长已发起返现：整队奖品（含团员）全部失效，不再展示核销码
-        const hideMemberRedemptionCode = !!g?.leader_refunded || (memberIsFreeMeal && memberRefundStatus !== null);
+          : (['refunded', 'refund_failed', 'redeemed'].includes(memberRawStatus) ? memberRawStatus : null);
+        // 团长已发起返现：整队奖品（含团员）全部失效，不再展示核销码（已核销仍保留，便于查看核销记录）
+        const memberIsRefunded = memberRefundStatus === 'refunded' || memberRefundStatus === 'refund_failed';
+        const hideMemberRedemptionCode = !!g?.leader_refunded || (memberIsFreeMeal && memberIsRefunded);
         // 实时状态：组队中(active)但已过截止时间 → 视为组队失败(expired)，无需等后台定时清扫
         const groupNow = new Date().toISOString();
         const effectiveTeamStatus = g?.status === 'active' && g?.expires_at && g.expires_at <= groupNow
@@ -1555,8 +1560,9 @@ export class LotteryService {
       const u = userMap.get(r.user_id);
       const merchantId = prize?.merchant_id ?? null;
       const rawRefundStatus = (r as any).refund_status;
-      const normalizedRefundStatus =
-        rawRefundStatus === 'refunded' || rawRefundStatus === 'refund_failed' ? rawRefundStatus : null;
+      const normalizedRefundStatus = ['refunded', 'refund_failed', 'redeemed'].includes(rawRefundStatus)
+        ? rawRefundStatus
+        : null;
       const result: any = {
         ...r,
         refund_status: normalizedRefundStatus,
@@ -1596,10 +1602,10 @@ export class LotteryService {
         prize_type: prizeType || '',
         is_winner: m.is_winner,
         redemption_code: m.redemption_code || null,
-        refund_status: (m as any).refund_status === 'refunded' || (m as any).refund_status === 'refund_failed' ? (m as any).refund_status : null,
+        refund_status: ['refunded', 'refund_failed', 'redeemed'].includes((m as any).refund_status) ? (m as any).refund_status : null,
         refund_amount: m.refund_amount || null,
         refunded_at: (m as any).refunded_at || null,
-        redeemed_at: null,
+        redeemed_at: (m as any).redeemed_at || null,
         expired: false,
         expiry_date: null,
         created_at: m.created_at || m.drew_at,

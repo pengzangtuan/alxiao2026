@@ -28,6 +28,8 @@ interface LotteryRecord {
   redemption_code?: string
   refund_amount?: string | number | null
   refund_status?: string
+  /** 核销时间：核销后由后端回传，用于展示「已核销」状态 */
+  redeemed_at?: string | null
   created_at: string
   expired?: boolean
   expiry_date?: string
@@ -204,8 +206,8 @@ export default function LotteryRecordsPage() {
     return map[type] || 'bg-gray-100 text-gray-700'
   }
 
-  const isRedeemed = (record: LotteryRecord) =>
-    record.refund_status === 'redeemed' || record.refund_status === 'completed'
+  const isRedeemed = (record?: LotteryRecord | null) =>
+    !!record && (record.refund_status === 'redeemed' || record.refund_status === 'completed')
 
   // 点击"参与抽奖"：先查订单抽奖状态（互斥兜底），未参与时弹出选择弹窗
   // 选择普通抽奖：跳盲盒抽奖页
@@ -283,6 +285,10 @@ export default function LotteryRecordsPage() {
       if (record.team_status === 'expired' || record.team_status === 'failed') {
         return { label: '组队失败', className: 'bg-zinc-100 text-zinc-500' }
       }
+      // 已成团且奖品已到店核销：优先展示核销状态，避免仍显示「组队成功」
+      if ((record.team_status === 'full' || record.team_status === 'drawed') && record.is_winner && isRedeemed(record)) {
+        return { label: '已核销', className: 'bg-emerald-100 text-emerald-700' }
+      }
       if (record.team_status === 'full' || record.team_status === 'drawed') {
         return { label: '组队成功', className: 'bg-emerald-100 text-emerald-700' }
       }
@@ -308,7 +314,11 @@ export default function LotteryRecordsPage() {
     }
     if (record.prize_type === 'free_meal') {
       // 走到这里说明是普通抽奖（组队抽奖已在上方按队伍状态提前返回）
-      if (record.refund_status === 'refunded' || isRedeemed(record)) {
+      // 已到店核销优先展示核销状态，避免「已核销」被误显示成「已返现」
+      if (isRedeemed(record)) {
+        return { label: '已核销', className: 'bg-emerald-100 text-emerald-700' }
+      }
+      if (record.refund_status === 'refunded') {
         return { label: '已返现', className: 'bg-emerald-100 text-emerald-700' }
       }
       if (record.refund_status === 'refund_failed') {
@@ -598,6 +608,17 @@ export default function LotteryRecordsPage() {
                 </Text>
                 <Text className="block text-xs text-[#b09a9d] mt-1 text-center">有疑问可以直接问商家</Text>
               </View>
+            ) : isRedeemed(currentRecord) ? (
+              <>
+                <View className="bg-emerald-50 rounded-2xl py-8 px-4 flex flex-col items-center justify-center">
+                  <Text className="block text-base font-black text-emerald-600">该奖品已核销</Text>
+                  <Text className="block text-xs text-emerald-700 mt-2 text-center">
+                    {currentRecord?.redeemed_at
+                      ? `核销时间 ${formatExpiryDate(currentRecord.redeemed_at)}`
+                      : '同一张券无法重复核销'}
+                  </Text>
+                </View>
+              </>
             ) : (
               <>
                 {/* 二维码 */}
