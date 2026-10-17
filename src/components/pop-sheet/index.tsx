@@ -52,8 +52,17 @@ const defaultState: SheetState = {
  * PopSheet.show({ title, items, selectedIndex, onSelect })
  */
 export const PopSheet = {
-  show(options: PopSheetOptions) {
-    updateState?.({ ...options, visible: true, closing: false })
+  /**
+   * 打开抽屉
+   * @returns false 表示宿主未挂载（此刻弹层不会显示），调用方可据此降级
+   */
+  show(options: PopSheetOptions): boolean {
+    if (!updateState) {
+      console.warn('[PopSheet] 宿主未挂载，抽屉无法显示')
+      return false
+    }
+    updateState({ ...options, visible: true, closing: false })
+    return true
   },
   hide() {
     updateState?.({ closing: true })

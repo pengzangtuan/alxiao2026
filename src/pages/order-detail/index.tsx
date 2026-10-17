@@ -215,14 +215,15 @@ export default function OrderDetail() {
     void loadDiscountCoupons()
   }, [order?.status, packageInfo?.merchant_id, order?.merchant_id])
 
-  // 组队券可能在抽奖完成后异步到账，待支付期间自动补拉，避免进入页面过早导致看不到券
+  // 组队券可能在抽奖完成后异步到账，待支付期间自动补拉；已拿到可用券就不再轮询，避免反复请求
   useEffect(() => {
     if (order?.status !== 'created') return
+    if (discountCoupons.length > 0) return
     const timer = setInterval(() => {
       void loadDiscountCoupons()
-    }, 3000)
+    }, 5000)
     return () => clearInterval(timer)
-  }, [order?.status, packageInfo?.merchant_id, order?.merchant_id])
+  }, [order?.status, packageInfo?.merchant_id, order?.merchant_id, discountCoupons.length])
 
   /** 果园满减券：按订单金额过滤门槛，仅取未使用的券 */
   const loadOrchardCoupons = async () => {
@@ -240,17 +241,17 @@ export default function OrderDetail() {
   }
 
   /** 组队优惠券：按门店过滤 + 门槛校验，只有本单真正能用的才计入「可用」 */
-  const loadDiscountCoupons = async (): Promise<DiscountCoupon[]> => {
+  const loadDiscountCoupons = async (): Promise<{ usable: DiscountCoupon[]; blocked: DiscountCoupon[] }> => {
     const userId = Taro.getStorageSync('user_id')
-    if (!userId || !order) return []
+    if (!userId || !order) return { usable: [], blocked: [] }
     const merchantId = Number(packageInfo?.merchant_id || order?.merchant_id || 0)
-    if (!merchantId) return []
+    if (!merchantId) return { usable: [], blocked: [] }
     setDiscountCouponsLoading(true)
     try {
       const res = await Network.request({ url: `/api/coupons/${userId}` })
       console.log('[OrderDetail] 优惠券列表 URL:', `/api/coupons/${userId}`, 'Method: GET', 'Params: {}', 'Response:', res.data)
       const data = (res.data?.data || res.data) as DiscountCoupon[]
-      if (!Array.isArray(data)) return []
+      if (!Array.isArray(data)) return { usable: [], blocked: [] }
       const now = Date.now()
       // 门槛与后端一致：按订单原始金额判断（order.original_amount 优先，其次单价×数量）
       const orderAmount = toAmount(order.original_amount) || toAmount(order.price) * (order.quantity || 1)
@@ -264,10 +265,10 @@ export default function OrderDetail() {
       const blocked = merchantCoupons.filter((c) => parseFloat(c.min_spend || '0') > orderAmount)
       setDiscountCoupons(usable)
       setBlockedDiscountCoupons(blocked)
-      return usable
+      return { usable, blocked }
     } catch (e) {
       console.warn('[OrderDetail] 优惠券加载失败:', e)
-      return []
+      return { usable: [], blocked: [] }
     } finally {
       setDiscountCouponsLoading(false)
     }
@@ -279,15 +280,19 @@ export default function OrderDetail() {
 
   /** 选择/取消组队优惠券：重新预下单（后端换锁），金额明细实时刷新 */
   const handlePickDiscountCoupon = async () => {
-    if (discountCouponsLoading) return
-    // 点击入口时强制刷新一次，避免门店信息刚就绪、自动补拉尚未跑完导致拿不到券
-    let coupons = await loadDiscountCoupons()
-    if (coupons.length === 0 && discountCoupons.length > 0) {
-      coupons = discountCoupons
+    // 已有券数据时立即弹层，避免网络抖动导致"点了没反应"；没有数据才等待一次
+    let coupons = discountCoupons
+    let blockedList = blockedDiscountCoupons
+    if (coupons.length === 0) {
+      const fetched = await loadDiscountCoupons()
+      coupons = fetched.usable
+      blockedList = fetched.blocked
+    } else {
+      void loadDiscountCoupons()
     }
     if (coupons.length === 0) {
       // 有券但门槛没到：给出精确原因，避免"点了没反应"
-      const blocked = blockedDiscountCoupons[0]
+      const blocked = blockedList[0]
       if (blocked) {
         const min = parseFloat(blocked.min_spend || '0')
         const amount = orderOriginalAmount()
@@ -314,7 +319,7 @@ export default function OrderDetail() {
         }
       }),
       // 门槛未达的券仅作展示并置灰，不可选，避免选了才发现用不了
-      ...blockedDiscountCoupons.map((c) => {
+      ...blockedList.map((c) => {
         const min = parseFloat(c.min_spend || '0')
         return {
           title: c.title,
@@ -329,12 +334,26 @@ export default function OrderDetail() {
       : 0
     // 禁用项（门槛未达）在 items 中的起始下标：0 是「不使用」，之后依次是可用券
     const blockedStartIndex = 1 + coupons.length
-    PopSheet.show({
+    const applyCoupon = async (index: number) => {
+      if (index === currentIdx) return
+      const code = index === 0 ? null : coupons[index - 1]?.code || null
+      discountCouponRef.current = code
+      setSelectedDiscountCoupon(code)
+      prepayErrorRef.current = ''
+      const data = await loadPrepay(true)
+      if (!data && code) {
+        Taro.showToast({ title: prepayErrorRef.current || '该优惠券暂不可用', icon: 'none' })
+        discountCouponRef.current = null
+        setSelectedDiscountCoupon(null)
+        void loadPrepay(true)
+      }
+    }
+    const shown = PopSheet.show({
       title: '选一张组队券',
       items,
       selectedIndex: currentIdx,
       onDisabledPress: (index) => {
-        const blocked = blockedDiscountCoupons[index - blockedStartIndex]
+        const blocked = blockedList[index - blockedStartIndex]
         if (!blocked) return
         const min = parseFloat(blocked.min_spend || '0')
         const amount = orderOriginalAmount()
@@ -345,21 +364,26 @@ export default function OrderDetail() {
           duration: 2500,
         })
       },
-      onSelect: async (index) => {
-        if (index === currentIdx) return
-        const code = index === 0 ? null : coupons[index - 1]?.code || null
-        discountCouponRef.current = code
-        setSelectedDiscountCoupon(code)
-        prepayErrorRef.current = ''
-        const data = await loadPrepay(true)
-        if (!data && code) {
-          Taro.showToast({ title: prepayErrorRef.current || '该优惠券暂不可用', icon: 'none' })
-          discountCouponRef.current = null
-          setSelectedDiscountCoupon(null)
-          loadPrepay(true)
-        }
-      },
+      onSelect: applyCoupon,
     })
+    // 兜底：自定义抽屉未挂载时用原生选择器，保证用户一定能选（原生最多 6 项）
+    if (!shown) {
+      const nativeList = [
+        '不使用优惠券（原价下单）',
+        ...coupons.slice(0, 5).map((c) => {
+          const min = parseFloat(c.min_spend || '0')
+          return min > 0 ? `${c.title}（满${min}元可用）` : c.title
+        }),
+      ]
+      try {
+        const res = await Taro.showActionSheet({ itemList: nativeList })
+        if (typeof res.tapIndex === 'number') {
+          await applyCoupon(res.tapIndex)
+        }
+      } catch (err) {
+        console.warn('[OrderDetail] 原生优惠券选择器已取消:', err)
+      }
+    }
   }
 
   /** 选择/取消果园券：重新预下单（后端换锁），金额明细实时刷新 */
