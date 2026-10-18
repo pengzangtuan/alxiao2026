@@ -1020,11 +1020,11 @@ export default function TeamLotteryPage() {
                     params.push(`invite_code=${share.inviteCode}`)
                     Taro.navigateTo({ url: `/pages/team-invite-share/index?${params.join('&')}` })
                   }}
-                  className="w-full pop-btn-ghost h-12 border-0"
+                  className="w-full pop-btn-primary h-12 border-0"
                 >
                   <View className="flex flex-row items-center justify-center gap-2">
-                    <Share2 size={18} color="#FF4757" />
-                    <Text className="block text-[#FF4757] font-black">喊人来组队</Text>
+                    <Share2 size={18} color="#FFFFFF" />
+                    <Text className="block text-white font-black">喊人来组队</Text>
                   </View>
                 </Button>
               </View>

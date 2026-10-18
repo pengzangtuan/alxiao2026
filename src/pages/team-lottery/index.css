@@ -373,6 +373,19 @@
   transform: translateY(3rpx) scale(0.985);
 }
 
+.pop-btn-primary {
+  background: linear-gradient(135deg, #ff4757 0%, #ff7a45 100%);
+  border-radius: 999px;
+  color: #ffffff;
+  font-weight: 900;
+  box-shadow: 0 12rpx 26rpx rgba(255, 71, 87, 0.42);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.pop-btn-primary:active {
+  transform: translateY(3rpx) scale(0.985);
+  box-shadow: 0 6rpx 16rpx rgba(255, 71, 87, 0.34);
+}
+
 .pop-btn-ghost {
   background: #ffffff;
   border-radius: 999px;
