@@ -267,15 +267,6 @@ export default function OrderDetail() {
     }
   }, [order?.status, order?.pay_expire_at])
 
-  // 门店变化时先清空旧券：新数据由预下单响应统一下发，不再单独请求券列表
-  useEffect(() => {
-    if (order?.status !== 'created') return
-    setDiscountCoupons([])
-    setBlockedDiscountCoupons([])
-    setCouponLoadError('')
-    couponRetryRef.current = 0
-  }, [order?.status, packageInfo?.merchant_id, order?.merchant_id])
-
   // 组队券可能在抽奖完成后异步到账：待支付期间用「预下单」轻量补拉（最多 5 次），
   // 统一走已跑通的 prepay 链路，不再依赖单独的 /api/coupons 请求
   useEffect(() => {
@@ -693,7 +684,14 @@ export default function OrderDetail() {
       if (data?.prepay_id) {
         setPrepayInfo(data)
         // 预下单随附的券清单：直接用，前端不再单独请求券列表
-        applyPrepayCoupons(data.discount_coupons)
+        // 注意：这里绝不能"先清空再等预下单"，因为 packageInfo 异步到货会触发重渲染，
+        // 一旦在预下单之后清空，界面上就会出现「有券却显示暂无可用」。
+        if (Array.isArray(data.discount_coupons)) {
+          applyPrepayCoupons(data.discount_coupons)
+        } else if (!couponFromPrepayRef.current) {
+          // 兼容旧版后端（响应里没有券清单）：退回单独请求一次
+          void loadDiscountCoupons()
+        }
         // 恢复此前会话中已锁定的果园券选中态
         if (orchardCouponCode === undefined && data.orchard_coupon_code && !orchardCouponRef.current) {
           orchardCouponRef.current = data.orchard_coupon_code
@@ -708,6 +706,8 @@ export default function OrderDetail() {
       // prepay 失败（如支付通道未配置/券未达门槛）：透传后端真实错误，避免静默无反应；自动预取时静默
       const errMsg = (res.data as { message?: string })?.message
       prepayErrorRef.current = errMsg ? String(errMsg) : '获取支付信息失败'
+      // 预下单失败时兜底：单独拉一次券列表，至少让用户看到手里的券
+      if (!couponFromPrepayRef.current) void loadDiscountCoupons()
       if (!silent) {
         if (errMsg && String(errMsg).includes('未绑定微信')) {
           const bound = await promptBindWechat()
