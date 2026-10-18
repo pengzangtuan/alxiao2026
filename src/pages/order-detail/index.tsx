@@ -102,6 +102,22 @@ interface DiscountCoupon {
   merchant_name?: string | null
 }
 
+/** 给请求加超时：网络挂住时必须让 Promise 落地，否则 UI 会永远停在「加载中」 */
+const withTimeout = <T,>(task: Promise<T>, ms: number, label: string): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label}超时 ${ms}ms`)), ms)
+    task.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (err) => {
+        clearTimeout(timer)
+        reject(err)
+      }
+    )
+  })
+
 // navColor 必须与 bgGradient 的起始色完全一致，导航栏与状态横幅才能无缝融合
 const STATUS_CONFIG: Record<string, { label: string; navColor: string; bgGradient: string }> = {
   created: {
@@ -160,6 +176,11 @@ export default function OrderDetail() {
   const [orchardSheetOpen, setOrchardSheetOpen] = useState(false)
   /** 最近一次预下单失败原因（静默预下单时也能透传给用户） */
   const prepayErrorRef = useRef<string>('')
+  /** 券请求序号：并发时只认最后一次，避免旧请求把 loading 状态挂死 */
+  const couponReqSeqRef = useRef(0)
+  /** 自动补拉次数：有上限，避免网络异常时无限重试让界面一直「加载中」 */
+  const couponRetryRef = useRef(0)
+  const [couponLoadError, setCouponLoadError] = useState('')
   const [countdownText, setCountdownText] = useState('')
   const [showPaySuccess, setShowPaySuccess] = useState(false)
   const [communityConfig, setCommunityConfig] = useState<CommunityConfig | null>(null)
@@ -214,18 +235,25 @@ export default function OrderDetail() {
   useEffect(() => {
     if (order?.status !== 'created') return
     setDiscountCoupons([])
+    setCouponLoadError('')
+    couponRetryRef.current = 0
     void loadDiscountCoupons()
   }, [order?.status, packageInfo?.merchant_id, order?.merchant_id])
 
-  // 组队券可能在抽奖完成后异步到账，待支付期间自动补拉；已拿到可用券就不再轮询，避免反复请求
+  // 组队券可能在抽奖完成后异步到账，待支付期间自动补拉（次数有上限，避免异常时无限请求）
   useEffect(() => {
     if (order?.status !== 'created') return
-    if (discountCoupons.length > 0) return
+    if (discountCoupons.length > 0 || couponLoadError) return
     const timer = setInterval(() => {
+      if (couponRetryRef.current >= 6 || discountCoupons.length > 0) {
+        clearInterval(timer)
+        return
+      }
+      couponRetryRef.current += 1
       void loadDiscountCoupons()
     }, 5000)
     return () => clearInterval(timer)
-  }, [order?.status, packageInfo?.merchant_id, order?.merchant_id, discountCoupons.length])
+  }, [order?.status, packageInfo?.merchant_id, order?.merchant_id, discountCoupons.length, couponLoadError])
 
   /** 果园满减券：按订单金额过滤门槛，仅取未使用的券 */
   const loadOrchardCoupons = async () => {
@@ -248,12 +276,28 @@ export default function OrderDetail() {
     if (!userId || !order) return { usable: [], blocked: [] }
     const merchantId = Number(packageInfo?.merchant_id || order?.merchant_id || 0)
     if (!merchantId) return { usable: [], blocked: [] }
+    const seq = ++couponReqSeqRef.current
     setDiscountCouponsLoading(true)
     try {
-      const res = await Network.request({ url: `/api/coupons/${userId}` })
-      console.log('[OrderDetail] 优惠券列表 URL:', `/api/coupons/${userId}`, 'Method: GET', 'Params: {}', 'Response:', res.data)
+      // 6 秒超时兜底：宁可提示「加载失败，点击重试」，也不能一直转圈
+      const res = await withTimeout(
+        Network.request({ url: `/api/coupons/${userId}` }),
+        6000,
+        '优惠券列表'
+      )
+      console.log(
+        '[OrderDetail] 优惠券列表 URL:',
+        `/api/coupons/${userId}`,
+        'Method: GET',
+        'Response:',
+        res.data
+      )
+      if (seq !== couponReqSeqRef.current) return { usable: [], blocked: [] }
       const data = (res.data?.data || res.data) as DiscountCoupon[]
-      if (!Array.isArray(data)) return { usable: [], blocked: [] }
+      if (!Array.isArray(data)) {
+        setCouponLoadError('优惠券数据格式异常')
+        return { usable: [], blocked: [] }
+      }
       const now = Date.now()
       // 门槛与后端一致：按订单原始金额判断（order.original_amount 优先，其次单价×数量）
       const orderAmount = toAmount(order.original_amount) || toAmount(order.price) * (order.quantity || 1)
@@ -267,12 +311,15 @@ export default function OrderDetail() {
       const blocked = merchantCoupons.filter((c) => parseFloat(c.min_spend || '0') > orderAmount)
       setDiscountCoupons(usable)
       setBlockedDiscountCoupons(blocked)
+      setCouponLoadError('')
+      couponRetryRef.current = 0
       return { usable, blocked }
     } catch (e) {
       console.warn('[OrderDetail] 优惠券加载失败:', e)
+      if (seq === couponReqSeqRef.current) setCouponLoadError('加载失败，点击重试')
       return { usable: [], blocked: [] }
     } finally {
-      setDiscountCouponsLoading(false)
+      if (seq === couponReqSeqRef.current) setDiscountCouponsLoading(false)
     }
   }
 
@@ -325,7 +372,8 @@ export default function OrderDetail() {
       blockedDiscountCoupons.length
     )
     setDiscountSheetOpen(true)
-    // 面板已打开，后台静默刷新一次，不阻塞交互
+    // 点开就是一次新的加载机会：重置重试计数并立即拉一次
+    couponRetryRef.current = 0
     void loadDiscountCoupons()
   }
 
@@ -945,6 +993,8 @@ export default function OrderDetail() {
                     <Text className="block text-sm text-amber-500">
                       {`${blockedDiscountCoupons.length} 张未达门槛`}
                     </Text>
+                  ) : couponLoadError ? (
+                    <Text className="block text-sm text-[#FF4757]">{couponLoadError}</Text>
                   ) : (
                     <Text className="block text-sm text-gray-400">
                       {discountCouponsLoading ? '加载中…' : '暂无可用'}
@@ -1504,15 +1554,36 @@ export default function OrderDetail() {
           >
             <View className="flex flex-row items-center justify-between px-4 pt-4 pb-3">
               <Text className="block text-base font-bold text-gray-900">选一张组队优惠券</Text>
-              <Text className="block text-sm text-gray-400" onClick={() => setDiscountSheetOpen(false)}>
-                关闭
-              </Text>
+              <View className="flex flex-row items-center gap-4">
+                <Text
+                  className="block text-sm text-[#FF4757]"
+                  onClick={() => {
+                    couponRetryRef.current = 0
+                    void loadDiscountCoupons()
+                  }}
+                >
+                  刷新
+                </Text>
+                <Text className="block text-sm text-gray-400" onClick={() => setDiscountSheetOpen(false)}>
+                  关闭
+                </Text>
+              </View>
             </View>
             <ScrollView scrollY style={{ maxHeight: '52vh' }}>
               {sortedDiscountCoupons.length === 0 && blockedDiscountCoupons.length === 0 && (
-                <View className="px-4 py-8 items-center">
+                <View
+                  className="px-4 py-8 items-center"
+                  onClick={() => {
+                    couponRetryRef.current = 0
+                    void loadDiscountCoupons()
+                  }}
+                >
                   <Text className="block text-sm text-gray-400 text-center">
-                    {discountCouponsLoading ? '正在加载优惠券…' : '暂无可用优惠券，可原价下单'}
+                    {discountCouponsLoading
+                      ? '正在加载优惠券…'
+                      : couponLoadError
+                        ? `${couponLoadError}（点此重试）`
+                        : '暂无可用优惠券，可原价下单'}
                   </Text>
                 </View>
               )}
