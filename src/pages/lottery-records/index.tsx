@@ -718,7 +718,7 @@ export default function LotteryRecordsPage() {
                   当团长 100% 必得：{teamPerk.leaderPrizeName}
                 </Text>
                 <Text className="block text-xs text-[#b98a4e] mt-1">
-                  凑满 {teamPerk.teamSize} 人立刻开盒，队员也有机会中奖
+                  凑满 {teamPerk.teamSize} 人立刻开盒，队员随机抽、人人有奖
                 </Text>
               </View>
             </View>

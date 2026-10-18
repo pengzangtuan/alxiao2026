@@ -955,7 +955,7 @@ export default function TeamLotteryPage() {
               <View className="bg-rose-50 rounded-2xl p-3 mb-4">
                 <View className="flex items-center gap-2">
                   <Gift size={18} color="#FF4757" />
-                  <Text className="block text-sm text-[#be123c] font-bold">队员有机会抽到</Text>
+                  <Text className="block text-sm text-[#be123c] font-bold">队员人人有奖（随机开盒）</Text>
                 </View>
                 <View className="flex flex-row flex-wrap gap-2 mt-2">
                   {memberPrizes.map((p) => (
