@@ -36,6 +36,9 @@ export class SettlementController {
     package_id: string;
     settlement_type: number;
     commission_rate?: number;
+    /** 每笔佣金金额（元）——按套餐固定抽佣模式使用 */
+    commission_amount?: number;
+    /** 历史字段（旧「套餐结算价」模式），保留兼容 */
     settlement_price?: number;
   }) {
     const data = await this.settlementService.saveConfig(body);

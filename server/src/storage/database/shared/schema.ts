@@ -181,6 +181,8 @@ export const packageSettlementConfigs = pgTable("package_settlement_configs", {
 	settlementType: integer("settlement_type").default(1).notNull(),
 	commissionRate: numeric("commission_rate", { precision: 5, scale:  2 }).default('0'),
 	settlementPrice: numeric("settlement_price", { precision: 10, scale:  2 }).default('0'),
+	/** 每笔佣金金额（元）：settlement_type=2 时按此金额逐笔抽佣，余额结算给商家 */
+	commissionAmount: numeric("commission_amount", { precision: 10, scale:  2 }),
 	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).defaultNow(),
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow(),
 }, (table) => [

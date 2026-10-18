@@ -13,7 +13,10 @@ interface SettlementConfig {
   package_id: string;
   settlement_type: number;
   commission_rate: number;
-  settlement_price: number;
+  /** 每笔佣金金额（元）——固定佣金模式使用 */
+  commission_amount: number;
+  /** 历史字段：旧「套餐结算价」模式，保留兼容 */
+  settlement_price?: number;
 }
 
 export default function PackageSettlementConfigPage() {
@@ -23,7 +26,7 @@ export default function PackageSettlementConfigPage() {
     package_id: packageId,
     settlement_type: 1,
     commission_rate: 10,
-    settlement_price: 0,
+    commission_amount: 0,
   });
   const [saving, setSaving] = useState(false);
   const [, setLoading] = useState(false);
@@ -68,6 +71,9 @@ export default function PackageSettlementConfigPage() {
         setConfig({
           ...data,
           package_id: packageId,
+          settlement_type: Number(data.settlement_type) || 1,
+          commission_rate: Number(data.commission_rate) || 0,
+          commission_amount: Number(data.commission_amount) || 0,
         });
       }
     } catch (error) {
@@ -150,15 +156,15 @@ export default function PackageSettlementConfigPage() {
                   </Label>
                 </View>
 
-                {/* 套餐结算价 */}
+                {/* 按套餐设置佣金金额 */}
                 <View className="flex items-center space-x-3 p-3 bg-gray-50 rounded-xl">
                   <RadioGroupItem value="2" id="type-2" />
                   <Label className="flex-1">
                     <View className="flex items-center">
                       <Wallet size={18} color="#4ECDC4" className="mr-2" />
                       <View>
-                        <Text className="block text-sm font-medium text-gray-800">套餐结算价</Text>
-                        <Text className="block text-xs text-gray-500">按固定价格与商家结算</Text>
+                        <Text className="block text-sm font-medium text-gray-800">按套餐设置佣金金额</Text>
+                        <Text className="block text-xs text-gray-500">每笔订单扣掉固定佣金后结算给商家</Text>
                       </View>
                     </View>
                   </Label>
@@ -187,16 +193,16 @@ export default function PackageSettlementConfigPage() {
               </View>
             ) : (
               <View>
-                <Label className="block text-sm text-gray-600 mb-2">套餐结算价（元）</Label>
+                <Label className="block text-sm text-gray-600 mb-2">每笔佣金金额（元）</Label>
                 <Input
                   type="digit"
-                  value={config.settlement_price.toString()}
-                  onInput={(e) => setConfig({ ...config, settlement_price: parseFloat(e.detail.value) || 0 })}
-                  placeholder="请输入结算价"
+                  value={config.commission_amount.toString()}
+                  onInput={(e) => setConfig({ ...config, commission_amount: parseFloat(e.detail.value) || 0 })}
+                  placeholder="请输入每笔佣金金额"
                   className="mb-2"
                 />
                 <Text className="block text-xs text-gray-400">
-                  商家按此价格与平台结算，超出部分归商家所有
+                  商家实收 = 订单实付金额 − 每笔佣金金额 × 核销份数；填 0 表示平台不抽佣
                 </Text>
               </View>
             )}

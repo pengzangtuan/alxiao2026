@@ -5,7 +5,7 @@ import { getSupabaseClient } from '@/storage/database/supabase-client';
 function validateSettlementConfig(body: { settlement_type?: number; commission_rate?: number; settlement_price?: number }) {
   const type = Number(body.settlement_type);
   if (!type || (type !== 1 && type !== 2)) {
-    throw new BadRequestException('请选择结算配置方式（佣金百分比或套餐结算价）');
+    throw new BadRequestException('请选择结算配置方式（佣金百分比或按套餐设置佣金金额）');
   }
   if (type === 1) {
     const rate = Number(body.commission_rate);
@@ -13,7 +13,7 @@ function validateSettlementConfig(body: { settlement_type?: number; commission_r
       throw new BadRequestException('请填写有效的佣金百分比（0-100）');
     }
   }
-  // type === 2（套餐结算价）：结算价按套餐逐个配置，保存商家时由前端逐套餐调用配置接口，此处仅要求选择结算方式
+  // type === 2（按套餐固定佣金金额）：每笔佣金金额按套餐逐个配置，保存商家时由前端逐套餐调用配置接口，此处仅要求选择结算方式
 }
 
 export interface CreateMerchantDto {

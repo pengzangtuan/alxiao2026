@@ -825,10 +825,9 @@ export class OrderService {
         ...(merchantUserId ? { verified_by: merchantUserId } : {}),
       })
       .eq('id', order.id);
-    // verified_count 为 0 时使用 IS NULL 兜底，兼容历史老数据
-    updateQuery = currentVerified === 0 && !order.verified_count
-      ? updateQuery.is('verified_count', null)
-      : updateQuery.eq('verified_count', currentVerified);
+    // 首次核销（verified_count 为 0）也统一用等值条件：
+    // verified_count 是非空列且默认 0，历史 IS NULL 分支在非空列上永远匹配不到行
+    updateQuery = updateQuery.eq('verified_count', currentVerified);
 
     const { data, error } = await updateQuery
       .select()
@@ -836,6 +835,7 @@ export class OrderService {
 
     if (error) throw new Error(`核销失败: ${error.message}`);
     if (!data) {
+      console.warn('[verify] 核销乐观锁未命中', { orderId: order.id, currentVerified, newVerifiedCount, totalQty, refundedQty });
       throw new BadRequestException('该订单核销状态已变更（可能被并发核销或退款），请刷新后重试');
     }
 

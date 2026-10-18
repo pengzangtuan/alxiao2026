@@ -9,10 +9,10 @@ export class SettlementService {
 
   constructor(private readonly notificationService: NotificationService) {}
 
-  /** 商家端数据脱敏：剔除结算配置数字（佣金率/结算价仅平台管理员可见） */
+  /** 商家端数据脱敏：剔除结算配置数字（佣金率/佣金金额仅平台管理员可见） */
   private stripConfigFields<T extends Record<string, any>>(rows: T[] | null): T[] {
     return (rows || []).map((row) => {
-      const { settlement_type, commission_rate, settlement_price, ...rest } = row;
+      const { settlement_type, commission_rate, settlement_price, commission_amount, ...rest } = row;
       return rest as T;
     });
   }
@@ -61,14 +61,42 @@ export class SettlementService {
     return { cleared: packageIds.length };
   }
 
-  /** 保存套餐结算配置 */
+  /**
+   * 保存套餐结算配置
+   * - settlement_type=1：按订单金额百分比抽佣（commission_rate，单位 %）
+   * - settlement_type=2：按该套餐固定的「每笔佣金金额」抽佣（commission_amount，单位 元）
+   */
   async saveConfig(body: {
     package_id: string;
     settlement_type: number;
     commission_rate?: number;
+    commission_amount?: number;
+    /** 历史字段：旧「套餐结算价」模式，仅做兼容写入 */
     settlement_price?: number;
   }) {
-    const { package_id, settlement_type, commission_rate, settlement_price } = body;
+    const { package_id, settlement_type, commission_rate, commission_amount } = body;
+    if (!package_id) {
+      throw new BadRequestException('缺少套餐 ID');
+    }
+
+    // 佣金金额：必填且不能为负，按分四舍五入（单位：元）
+    let normalizedCommissionAmount = 0;
+    if (settlement_type === 2) {
+      const raw = Number(commission_amount);
+      if (commission_amount === undefined || commission_amount === null || Number.isNaN(raw) || raw < 0) {
+        throw new BadRequestException('请填写该套餐的每笔佣金金额（单位：元，可为 0）');
+      }
+      normalizedCommissionAmount = Math.round(raw * 100) / 100;
+    }
+    const normalizedRate = settlement_type === 1 ? Math.max(Number(commission_rate) || 0, 0) : 0;
+
+    const payload = {
+      settlement_type,
+      commission_rate: normalizedRate,
+      // 固定佣金模式下不再使用「结算价」字段，写 0 保证历史逻辑不会覆盖新口径
+      settlement_price: 0,
+      commission_amount: normalizedCommissionAmount,
+    };
 
     // 检查是否已存在配置
     const { data: existing } = await this.supabase
@@ -78,37 +106,25 @@ export class SettlementService {
       .single();
 
     if (existing) {
-      // 更新
       const { data, error } = await this.supabase
         .from('package_settlement_configs')
-        .update({
-          settlement_type,
-          commission_rate: settlement_type === 1 ? commission_rate : 0,
-          settlement_price: settlement_type === 2 ? settlement_price : 0,
-          updated_at: new Date().toISOString(),
-        })
+        .update({ ...payload, updated_at: new Date().toISOString() })
         .eq('package_id', package_id)
         .select()
         .single();
 
       if (error) throw error;
       return data;
-    } else {
-      // 新建
-      const { data, error } = await this.supabase
-        .from('package_settlement_configs')
-        .insert({
-          package_id,
-          settlement_type,
-          commission_rate: settlement_type === 1 ? commission_rate : 0,
-          settlement_price: settlement_type === 2 ? settlement_price : 0,
-        })
-        .select()
-        .single();
-
-      if (error) throw error;
-      return data;
     }
+
+    const { data, error } = await this.supabase
+      .from('package_settlement_configs')
+      .insert({ package_id, ...payload })
+      .select()
+      .single();
+
+    if (error) throw error;
+    return data;
   }
 
   /** 获取商家的套餐结算配置列表 */
@@ -790,20 +806,30 @@ export class SettlementService {
 
     let settlementType: number;
     let commissionRate = 0;
-    let settlementPrice = 0;
+    let fixedCommission = 0;
+    /** 历史「套餐结算价」兜底（旧配置只有 settlement_price，没有 commission_amount） */
+    let legacySettlementPrice = 0;
 
     if (merchantConfig?.settlement_type === 2) {
-      // 结算价模式：取该套餐的结算价配置，未配置则无法结算
+      // 固定佣金模式：取该套餐配置的「每笔佣金金额」，未配置则无法结算
       const { data: packageConfig } = await this.supabase
         .from('package_settlement_configs')
-        .select('settlement_price')
+        .select('commission_amount, settlement_price')
         .eq('package_id', order.package_id)
         .single();
-      if (!packageConfig || packageConfig.settlement_price == null || Number(packageConfig.settlement_price) <= 0) {
-        throw new BadRequestException('该套餐未配置结算价，请先在管理后台编辑商家完成套餐结算价设置');
+      const rawCommission = (packageConfig as any)?.commission_amount;
+      const commissionValue = Number(rawCommission);
+      const legacyPrice = Number((packageConfig as any)?.settlement_price) || 0;
+      const hasCommission = !!packageConfig && rawCommission != null && !Number.isNaN(commissionValue) && commissionValue >= 0;
+      if (!hasCommission && legacyPrice <= 0) {
+        throw new BadRequestException('该套餐未配置每笔佣金金额，请先在管理后台编辑商家完成套餐佣金设置');
       }
       settlementType = 2;
-      settlementPrice = Number(packageConfig.settlement_price);
+      if (hasCommission) {
+        fixedCommission = commissionValue;
+      } else {
+        legacySettlementPrice = legacyPrice;
+      }
     } else if (merchantConfig?.settlement_type === 1 && merchantConfig.commission_rate != null) {
       // 佣金百分比模式：使用商家级佣金率
       settlementType = 1;
@@ -812,18 +838,29 @@ export class SettlementService {
       throw new BadRequestException('商家未配置结算方式，请先在管理后台编辑商家完成结算配置');
     }
 
-    // 计算结算金额
+    // 计算结算金额（金额单位：元）
+    const orderAmountValue = Math.round((Number(order.pay_amount) || 0) * 100) / 100;
+    const orderQty = Math.max(Number(order.quantity) || 1, 1);
     let commissionAmount = 0;
     let settlementAmount = 0;
 
     if (settlementType === 1) {
-      // 佣金百分比
-      commissionAmount = (order.pay_amount * commissionRate) / 100;
-      settlementAmount = order.pay_amount - commissionAmount;
+      // 佣金百分比：commissionRate 为 ×100 存储的百分比
+      commissionAmount = Math.round(((orderAmountValue * commissionRate) / 100) * 100) / 100;
+      settlementAmount = Math.round((orderAmountValue - commissionAmount) * 100) / 100;
+    } else if (legacySettlementPrice > 0) {
+      // 历史「套餐结算价」：商家按协议价收款，实付与协议价差额为平台佣金
+      settlementAmount = Math.round(legacySettlementPrice * orderQty * 100) / 100;
+      if (settlementAmount > orderAmountValue) settlementAmount = orderAmountValue;
+      commissionAmount = Math.round((orderAmountValue - settlementAmount) * 100) / 100;
+      if (commissionAmount < 0) commissionAmount = 0;
+      commissionRate = orderAmountValue > 0 ? Math.round((commissionAmount / orderAmountValue) * 10000) / 100 : 0;
     } else {
-      // 套餐结算价
-      settlementAmount = settlementPrice * order.quantity;
-      commissionAmount = order.pay_amount - settlementAmount;
+      // 固定佣金：每笔订单（每份）按配置的佣金金额抽佣，剩余全额结算给商家
+      commissionAmount = Math.round(fixedCommission * orderQty * 100) / 100;
+      if (commissionAmount > orderAmountValue) commissionAmount = orderAmountValue;
+      settlementAmount = Math.round((orderAmountValue - commissionAmount) * 100) / 100;
+      commissionRate = orderAmountValue > 0 ? Math.round((commissionAmount / orderAmountValue) * 10000) / 100 : 0;
     }
 
     // 计算结算日期（T+7）
@@ -1038,9 +1075,17 @@ export class SettlementService {
 
       if (config) {
         settlementType = Number((config as any).settlement_type) || 1;
+        const fixedCommission = (config as any).commission_amount;
         const settlementPrice = (config as any).settlement_price;
-        if (settlementType === 2 && settlementPrice !== null && settlementPrice !== undefined) {
-          // 协议结算价模式：商家按协议价结算并扣除返现分摊，实付与协议价的差额为平台佣金
+        if (settlementType === 2 && fixedCommission !== null && fixedCommission !== undefined) {
+          // 固定佣金模式：每份核销按后台配置的「每笔佣金金额」抽佣，余额结算给商家
+          const perUnitCommission = Math.max(Number(fixedCommission) || 0, 0);
+          commissionAmount = Math.round(perUnitCommission * verifyCount * 100) / 100;
+          if (commissionAmount > effectiveAmount) commissionAmount = effectiveAmount; // 佣金不超过待结算金额
+          settlementAmount = Math.max(0, Math.round((effectiveAmount - commissionAmount) * 100) / 100);
+          commissionRate = orderAmount > 0 ? Math.round((commissionAmount / orderAmount) * 10000) / 100 : 0;
+        } else if (settlementType === 2 && settlementPrice !== null && settlementPrice !== undefined) {
+          // 历史「套餐结算价」模式（旧配置兼容）：商家按协议价结算并扣除返现分摊，实付与协议价的差额为平台佣金
           const baseAmount = Math.round(Number(settlementPrice) * verifyCount * 100) / 100;
           settlementAmount = Math.max(0, Math.round((baseAmount - rebateShare) * 100) / 100);
           commissionAmount = Math.round((orderAmount - baseAmount) * 100) / 100;

@@ -50,8 +50,8 @@ export default function MerchantAdmin() {
   const [tempCloseTime, setTempCloseTime] = useState('22:00');
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingImages, setUploadingImages] = useState(false);
-  // 结算价模式下的套餐结算价列表（逐个套餐设置）
-  const [packagePrices, setPackagePrices] = useState<Array<{ id: string; name: string; price: number; settlement_price: string }>>([]);
+  // 按套餐固定佣金模式下的「每笔佣金金额」列表（逐个套餐设置）
+  const [packagePrices, setPackagePrices] = useState<Array<{ id: string; name: string; price: number; commission_amount: string }>>([]);
   const [loadingPackages, setLoadingPackages] = useState(false);
   const [saving, setSaving] = useState(false);
   // 图片裁剪状态：选择图片后先弹裁剪窗调节显示区域，确认后再上传
@@ -123,23 +123,26 @@ export default function MerchantAdmin() {
     setShowForm(true);
   };
 
-  /** 加载商家所有套餐及其结算价（结算价模式下逐个设置） */
+  /** 加载商家所有套餐及其「每笔佣金金额」（固定佣金模式下逐个设置） */
   const loadPackagePrices = async (merchantId: number) => {
     setLoadingPackages(true);
     try {
       const res = await Network.request({ url: `/api/settlement/config/merchant/${merchantId}` });
-      console.log('套餐结算配置响应:', res.data);
+      console.log('套餐佣金配置响应:', res.data);
       const list = (res.data as any)?.data || [];
       setPackagePrices(
         list.map((p: any) => ({
           id: p.id,
           name: p.name,
           price: p.price,
-          settlement_price: p.config?.settlement_price != null && Number(p.config.settlement_price) > 0 ? String(p.config.settlement_price) : '',
+          commission_amount:
+            Number(p.config?.settlement_type) === 2 && p.config?.commission_amount != null
+              ? String(p.config.commission_amount)
+              : '',
         }))
       );
     } catch (error) {
-      console.error('加载套餐结算价失败:', error);
+      console.error('加载套餐佣金配置失败:', error);
       setPackagePrices([]);
     } finally {
       setLoadingPackages(false);
@@ -391,16 +394,16 @@ export default function MerchantAdmin() {
         return;
       }
     }
-    // 结算价模式：每个套餐的结算价必填，有空值跳窗提示
+    // 固定佣金模式：每个套餐的每笔佣金金额必填，有空值跳窗提示
     if (formData.settlement_type === 2 && packagePrices.length > 0) {
       const emptyPkgs = packagePrices.filter((p) => {
-        const v = Number(p.settlement_price);
-        return p.settlement_price.trim() === '' || Number.isNaN(v) || v <= 0;
+        const v = Number(p.commission_amount);
+        return p.commission_amount.trim() === '' || Number.isNaN(v) || v < 0;
       });
       if (emptyPkgs.length > 0) {
         PopAlert.show({
-          title: '结算价还没填全',
-          content: `这些套餐的结算价是空的或者不对：\n${emptyPkgs.map((p) => `· ${p.name}`).join('\n')}\n\n一个一个补上再保存吧`,
+          title: '佣金金额还没填全',
+          content: `这些套餐的每笔佣金金额是空的或者不对：\n${emptyPkgs.map((p) => `· ${p.name}`).join('\n')}\n\n一个一个补上再保存吧`,
           confirmText: '去填写',
           type: 'error',
         });
@@ -457,7 +460,7 @@ export default function MerchantAdmin() {
         }
       }
 
-      // 结算价模式：商家保存成功后，逐套餐写入结算价配置
+      // 固定佣金模式：商家保存成功后，逐套餐写入每笔佣金金额
       if (formData.settlement_type === 2 && packagePrices.length > 0) {
         const merchantId = editingMerchant?.id ?? (res.data as any)?.data?.id;
         const results = await Promise.all(
@@ -470,7 +473,7 @@ export default function MerchantAdmin() {
                 merchant_id: merchantId,
                 settlement_type: 2,
                 commission_rate: 0,
-                settlement_price: Number(pkg.settlement_price),
+                commission_amount: Number(pkg.commission_amount),
               },
             })
           )
@@ -479,7 +482,7 @@ export default function MerchantAdmin() {
         if (failed.length > 0) {
           PopAlert.show({
             title: '有套餐没存上',
-            content: '商家信息已经保存好了，但有几个套餐的结算价没写进去，重新编辑这家店检查一下吧',
+            content: '商家信息已经保存好了，但有几个套餐的佣金金额没写进去，重新编辑这家店检查一下吧',
             confirmText: '知道啦',
             type: 'error',
           });
@@ -937,8 +940,8 @@ export default function MerchantAdmin() {
                         <View className="flex items-center">
                           <Coins size={18} color="#f59e0b" className="mr-2" />
                           <View>
-                            <Text className="block text-sm font-medium text-gray-800">套餐结算价</Text>
-                            <Text className="block text-xs text-gray-500">按固定价格与商家结算</Text>
+                            <Text className="block text-sm font-medium text-gray-800">按套餐设置佣金金额</Text>
+                            <Text className="block text-xs text-gray-500">每个套餐单独设置每笔佣金，订单金额扣掉佣金后结算给商家</Text>
                           </View>
                         </View>
                       </Label>
@@ -960,7 +963,7 @@ export default function MerchantAdmin() {
                 )}
                 {formData.settlement_type === 2 && (
                   <View className="mt-3">
-                    <Text className="block text-sm font-medium text-gray-800 mb-2">套餐结算价（逐个套餐设置）</Text>
+                    <Text className="block text-sm font-medium text-gray-800 mb-2">每笔佣金金额（逐个套餐设置）</Text>
                     {loadingPackages ? (
                       <View className="bg-white rounded-xl p-4 text-center">
                         <Text className="block text-sm text-gray-400">正在加载门店套餐...</Text>
@@ -968,7 +971,7 @@ export default function MerchantAdmin() {
                     ) : packagePrices.length === 0 ? (
                       <View className="bg-amber-50 rounded-xl p-3 border border-amber-100">
                         <Text className="block text-xs text-amber-600">
-                          {editingMerchant ? '该商家暂无套餐，保存后请先添加套餐，再回到本页逐个设置结算价' : '新建商家保存并添加套餐后，可回到本页逐个设置结算价'}
+                          {editingMerchant ? '该商家暂无套餐，保存后请先添加套餐，再回到本页逐个设置佣金金额' : '新建商家保存并添加套餐后，可回到本页逐个设置佣金金额'}
                         </Text>
                       </View>
                     ) : (
@@ -983,12 +986,12 @@ export default function MerchantAdmin() {
                               <Text className="text-sm text-gray-400 mr-1">¥</Text>
                               <Input
                                 className="flex-1 text-sm"
-                                placeholder="结算价"
+                                placeholder="佣金金额"
                                 type="digit"
-                                value={pkg.settlement_price}
+                                value={pkg.commission_amount}
                                 onInput={(e) => {
                                   const next = [...packagePrices];
-                                  next[idx] = { ...next[idx], settlement_price: e.detail.value };
+                                  next[idx] = { ...next[idx], commission_amount: e.detail.value };
                                   setPackagePrices(next);
                                 }}
                               />
@@ -998,7 +1001,10 @@ export default function MerchantAdmin() {
                       </View>
                     )}
                     {packagePrices.length > 0 && (
-                      <Text className="block text-xs text-gray-400 mt-2">每个套餐都必须填写结算价，留空将无法保存</Text>
+                      <View className="mt-2 space-y-1">
+                        <Text className="block text-xs text-gray-400">每个套餐都必须填写每笔佣金金额（填 0 表示平台不抽佣），留空将无法保存</Text>
+                        <Text className="block text-xs text-gray-400">结算规则：商家实收 = 订单实付金额 − 每笔佣金金额 × 核销份数</Text>
+                      </View>
                     )}
                   </View>
                 )}
