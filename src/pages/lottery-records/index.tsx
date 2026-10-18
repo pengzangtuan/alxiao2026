@@ -85,6 +85,12 @@ export default function LotteryRecordsPage() {
   // 选择抽奖方式弹窗状态
   const [choiceOpen, setChoiceOpen] = useState(false)
   const [choiceOrder, setChoiceOrder] = useState<Order | null>(null)
+  // 组队玩法情报：团长必得奖品与成团人数，用于「想怎么抽」弹窗的诱惑文案
+  const [teamPerk, setTeamPerk] = useState<{ enabled: boolean; leaderPrizeName: string; teamSize: number }>({
+    enabled: false,
+    leaderPrizeName: '',
+    teamSize: 2,
+  })
   const [checking, setChecking] = useState(false)
   const uidRef = useRef('')
 
@@ -208,6 +214,39 @@ export default function LotteryRecordsPage() {
 
   const isRedeemed = (record?: LotteryRecord | null) =>
     !!record && (record.refund_status === 'redeemed' || record.refund_status === 'completed')
+
+  // 打开「想怎么抽」弹窗前拉取组队玩法情报（团长必得奖品 / 成团人数）
+  useEffect(() => {
+    const merchantId = choiceOrder?.merchant_id
+    if (!merchantId) return
+    let cancelled = false
+    const loadPerk = async () => {
+      try {
+        const packageId = choiceOrder?.package_id
+        const res = await Network.request({
+          url: `/api/team-lottery/merchants/${merchantId}/status${packageId ? `?package_id=${packageId}` : ''}`,
+        })
+        const data = (res.data as any)?.data
+        console.log('[Records] 组队玩法情报', {
+          enabled: data?.enabled,
+          leaderPrize: data?.leader_prize?.name,
+          teamSize: data?.team_size,
+        })
+        if (cancelled || !data) return
+        setTeamPerk({
+          enabled: data.enabled === true,
+          leaderPrizeName: data.leader_prize?.name || '',
+          teamSize: Number(data.team_size) || 2,
+        })
+      } catch (err) {
+        console.error('[Records] 获取组队玩法情报失败', err)
+      }
+    }
+    void loadPerk()
+    return () => {
+      cancelled = true
+    }
+  }, [choiceOrder?.merchant_id, choiceOrder?.package_id])
 
   // 点击"参与抽奖"：先查订单抽奖状态（互斥兜底），未参与时弹出选择弹窗
   // 选择普通抽奖：跳盲盒抽奖页
@@ -670,6 +709,20 @@ export default function LotteryRecordsPage() {
           <Text className="block text-sm text-[#8a6a6e] text-center mt-1 leading-6">
             「{choiceOrder?.package_name || choiceOrder?.shop_name || '该订单'}」两种玩法二选一，选好就不能反悔咯
           </Text>
+          {/* 诱惑点：团长必得奖品 */}
+          {teamPerk.enabled && teamPerk.leaderPrizeName && (
+            <View className="w-full mt-3 rounded-2xl px-3 py-2 flex flex-row items-center bg-[#FFF7EA] border border-[#FFE0A3]">
+              <Gift size={16} color="#D97706" />
+              <View className="flex flex-col ml-2">
+                <Text className="block text-xs font-black text-[#B45309]">
+                  当团长 100% 必得：{teamPerk.leaderPrizeName}
+                </Text>
+                <Text className="block text-xs text-[#b98a4e] mt-1">
+                  凑满 {teamPerk.teamSize} 人立刻开盒，队员也有机会中奖
+                </Text>
+              </View>
+            </View>
+          )}
           <View className="w-full flex flex-col gap-3 mt-4">
             <Button
               className="w-full pop-btn h-12 border-0"
