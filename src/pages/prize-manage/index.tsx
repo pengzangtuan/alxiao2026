@@ -427,7 +427,7 @@ export default function PrizeManagePage() {
                       <Text className="block text-xs text-gray-400">
                         库存 <Text className="text-gray-600 font-semibold">{prize.stock}</Text>
                         {prize.stock_auto_replenish && prize.stock_replenish_cycle
-                          ? `（${prize.stock_replenish_cycle === 'weekly' ? '每周' : '每月'}自动补 ${prize.stock_replenish_qty || 0}）`
+                          ? `（${prize.stock_replenish_cycle === 'weekly' ? '每周' : '每月'}重置为 ${prize.stock_replenish_qty || 0}）`
                           : ''}
                       </Text>
                     </>
@@ -644,7 +644,7 @@ export default function PrizeManagePage() {
                     <View className="flex flex-row items-center justify-between">
                       <View className="flex-1 min-w-0 pr-3">
                         <Text className="block text-sm text-gray-800 font-medium">库存自动补充</Text>
-                        <Text className="block text-xs text-gray-400 mt-1">按周或按月自动加回库存，适合长期常驻的奖品</Text>
+                        <Text className="block text-xs text-gray-400 mt-1">按周或按月把库存重置为固定份数，适合长期常驻的奖品</Text>
                       </View>
                       <Switch
                         checked={prizeForm.stock_auto_replenish}
@@ -672,7 +672,7 @@ export default function PrizeManagePage() {
                         </View>
                         <View className="flex flex-row items-center mt-2">
                           <Text className="block text-sm text-gray-600 mr-2">
-                            {prizeForm.stock_replenish_cycle === 'monthly' ? '每月补' : '每周补'}
+                            {prizeForm.stock_replenish_cycle === 'monthly' ? '每月重置为' : '每周重置为'}
                           </Text>
                           <View className="flex-1 bg-white rounded-lg px-3 py-2 border border-gray-200">
                             <Input
@@ -686,7 +686,7 @@ export default function PrizeManagePage() {
                           <Text className="block text-sm text-gray-600 ml-2">份</Text>
                         </View>
                         <Text className="block text-xs text-gray-400 mt-1">
-                          {prizeForm.stock_replenish_cycle === 'monthly' ? '每月 1 号' : '每周一'}自动把库存加上 {Number(prizeForm.stock_replenish_qty) || 0} 份（与原库存叠加）
+                          {prizeForm.stock_replenish_cycle === 'monthly' ? '每月 1 号' : '每周一'}自动把库存重置为 {Number(prizeForm.stock_replenish_qty) || 0} 份（不是叠加）
                         </Text>
                       </View>
                     )}

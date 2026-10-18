@@ -17,7 +17,7 @@ export interface ReplenishResult {
  * - 组队团长必得奖品（merchant_team_lottery_configs.leader_prize_stock）
  *
  * 周期为「每周」（周一 00:00 起算）或「每月」（1 号 00:00 起算），
- * 每个周期内只补一次，每次补 N 份（叠加到当前库存）。
+ * 每个周期内只执行一次，把库存**重置为** N 份（不是叠加，后台设 300 就是每周期回到 300）。
  */
 @Injectable()
 export class StockReplenishService {
@@ -79,14 +79,15 @@ export class StockReplenishService {
     } else {
       for (const row of (prizeRows || []) as any[]) {
         result.prizes_scanned += 1;
-        const qty = Math.floor(Number(row.stock_replenish_qty) || 0);
-        if (qty <= 0) continue;
+        // 目标库存：每周期把 stock 重置为该值
+        const target = Math.floor(Number(row.stock_replenish_qty) || 0);
+        if (target <= 0) continue;
         if (!this.isDue(row.stock_replenish_cycle, row.stock_replenished_at, now)) continue;
         const currentStock = Number(row.stock) || 0;
         const { data: updated, error } = await this.client
           .from('prizes')
           .update({
-            stock: currentStock + qty,
+            stock: target,
             stock_replenished_at: now.toISOString(),
             updated_at: now.toISOString(),
           })
@@ -98,7 +99,7 @@ export class StockReplenishService {
         } else if (updated && updated.length > 0) {
           result.prizes_replenished += 1;
           this.logger.log(
-            `奖品「${row.name}」(${row.id}) 自动补库存 +${qty}：${currentStock} → ${currentStock + qty}（周期 ${row.stock_replenish_cycle}）`,
+            `奖品「${row.name}」(${row.id}) 库存已重置：${currentStock} → ${target}（周期 ${row.stock_replenish_cycle}）`,
           );
         }
       }
@@ -116,8 +117,9 @@ export class StockReplenishService {
     } else {
       for (const row of (configRows || []) as any[]) {
         result.leader_scanned += 1;
-        const qty = Math.floor(Number(row.leader_stock_replenish_qty) || 0);
-        if (qty <= 0) continue;
+        // 目标库存：每周期把团长奖库存重置为该值
+        const target = Math.floor(Number(row.leader_stock_replenish_qty) || 0);
+        if (target <= 0) continue;
         // 不限量（null）无需补充
         if (row.leader_prize_stock === null || row.leader_prize_stock === undefined) continue;
         if (!this.isDue(row.leader_stock_replenish_cycle, row.leader_stock_replenished_at, now)) continue;
@@ -125,7 +127,7 @@ export class StockReplenishService {
         const { data: updated, error } = await this.client
           .from('merchant_team_lottery_configs')
           .update({
-            leader_prize_stock: currentStock + qty,
+            leader_prize_stock: target,
             // 补库存后自动恢复组队抽奖入口
             enabled: true,
             leader_prize_sold_out: false,
@@ -140,7 +142,7 @@ export class StockReplenishService {
         } else if (updated && updated.length > 0) {
           result.leader_replenished += 1;
           this.logger.log(
-            `团长奖（商户 ${row.merchant_id}）自动补库存 +${qty}：${currentStock} → ${currentStock + qty}，入口已恢复（周期 ${row.leader_stock_replenish_cycle}）`,
+            `团长奖（商户 ${row.merchant_id}）库存已重置：${currentStock} → ${target}，入口已恢复（周期 ${row.leader_stock_replenish_cycle}）`,
           );
         }
       }

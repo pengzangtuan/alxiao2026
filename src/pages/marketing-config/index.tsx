@@ -811,7 +811,7 @@ export default function MarketingConfigPage() {
                             <Text className="block text-xs text-gray-400 mt-1">
                               {teamLotteryConfig.leader_prize_stock === null
                                 ? '当前为不限量，无需自动补充'
-                                : '按周/按月自动加回团长奖库存，补足后会自动重新开启组队抽奖入口'}
+                                : '按周/按月把团长奖库存重置为固定份数，重置后会自动重新开启组队抽奖入口'}
                             </Text>
                           </View>
                           <Switch
@@ -847,7 +847,7 @@ export default function MarketingConfigPage() {
                             </View>
                             <View className="flex flex-row items-center mt-2">
                               <Text className="block text-sm text-gray-600 mr-2">
-                                {teamLotteryConfig.leader_stock_replenish_cycle === 'monthly' ? '每月补' : '每周补'}
+                                {teamLotteryConfig.leader_stock_replenish_cycle === 'monthly' ? '每月重置为' : '每周重置为'}
                               </Text>
                               <View className="flex-1 bg-white rounded-lg px-3 py-2 border border-gray-200">
                                 <Input
