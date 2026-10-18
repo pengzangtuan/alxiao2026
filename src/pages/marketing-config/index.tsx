@@ -42,6 +42,8 @@ interface TeamLotteryConfig {
   leader_prize_id: string | null
   /** 团长奖独立库存：null = 不限量，不消耗门店奖品库存 */
   leader_prize_stock: number | null
+  /** 团长奖库存是否已发完（发完会自动关闭入口，补库存后自动恢复） */
+  leader_prize_sold_out: boolean
   member_prize_ids: string[]
   leader_bonus_prize_ids: string[]
   leader_bonus_rate: number
@@ -65,6 +67,7 @@ const DEFAULT_TEAM_LOTTERY: TeamLotteryConfig = {
   duration_hours: 24,
   leader_prize_id: null,
   leader_prize_stock: null,
+  leader_prize_sold_out: false,
   member_prize_ids: [],
   leader_bonus_prize_ids: [],
   leader_bonus_rate: 0,
@@ -184,6 +187,7 @@ export default function MarketingConfigPage() {
               data.leader_prize_stock === null || data.leader_prize_stock === undefined
                 ? null
                 : Number(data.leader_prize_stock),
+            leader_prize_sold_out: !!data.leader_prize_sold_out,
             member_prize_ids: Array.isArray(data.member_prize_ids) ? data.member_prize_ids : [],
             leader_bonus_prize_ids: Array.isArray(data.leader_bonus_prize_ids) ? data.leader_bonus_prize_ids : [],
             leader_bonus_rate: Number(data.leader_bonus_rate ?? 0),
@@ -634,9 +638,24 @@ export default function MarketingConfigPage() {
                       <Text className="text-sm text-gray-600">在套餐详情页展示组队抽奖入口</Text>
                       <Switch
                         checked={teamLotteryConfig.enabled}
-                        onCheckedChange={(checked) => setTeamLotteryConfig((prev) => ({ ...prev, enabled: checked }))}
+                        onCheckedChange={(checked) => {
+                          if (
+                            checked &&
+                            teamLotteryConfig.leader_prize_stock !== null &&
+                            teamLotteryConfig.leader_prize_stock <= 0
+                          ) {
+                            void Taro.showToast({ title: '团长奖库存为 0，请先补足库存', icon: 'none' })
+                            return
+                          }
+                          setTeamLotteryConfig((prev) => ({ ...prev, enabled: checked }))
+                        }}
                       />
                     </View>
+                    {teamLotteryConfig.leader_prize_sold_out && !teamLotteryConfig.enabled && (
+                      <Text className="block text-xs text-red-500 mt-2">
+                        团长奖库存已发完，入口已自动关闭；补足团长奖库存后会自动重新开启。
+                      </Text>
+                    )}
                   </View>
 
                   <View className="mb-4">

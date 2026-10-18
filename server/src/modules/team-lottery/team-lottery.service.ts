@@ -112,6 +112,8 @@ export class TeamLotteryService {
       leader_prize_stock: config?.leader_prize_stock === null || config?.leader_prize_stock === undefined
         ? null
         : Number(config.leader_prize_stock),
+      /** 团长奖库存是否已发完（发完会自动关闭 enabled，补库存后自动恢复） */
+      leader_prize_sold_out: !!config?.leader_prize_sold_out,
       member_prize_ids: (config?.member_prize_ids as string[]) || [],
       leader_bonus_prize_ids: (config?.leader_bonus_prize_ids as string[]) || [],
       leader_bonus_rate: Number(config?.leader_bonus_rate ?? 0),
@@ -155,13 +157,30 @@ export class TeamLotteryService {
     // 仅在库表已有该字段、或本次显式传入时才写入，避免未升级的库报"列不存在"。
     const leaderStockProvided = dto.leader_prize_stock !== undefined;
     const leaderStockSupported = existing?.leader_prize_stock !== undefined;
+    const nextLeaderStock =
+      dto.leader_prize_stock === undefined
+        ? ((existing as any)?.leader_prize_stock ?? null)
+        : dto.leader_prize_stock === null
+          ? null
+          : Math.max(0, Math.floor(Number(dto.leader_prize_stock) || 0));
     if (leaderStockProvided || leaderStockSupported) {
-      (payload as any).leader_prize_stock =
-        dto.leader_prize_stock === undefined
-          ? ((existing as any)?.leader_prize_stock ?? null)
-          : dto.leader_prize_stock === null
-            ? null
-            : Math.max(0, Math.floor(Number(dto.leader_prize_stock) || 0));
+      (payload as any).leader_prize_stock = nextLeaderStock;
+    }
+
+    // 团长奖库存为 0 时不允许开启入口（前端会一起校验，这里兜底）
+    const wantEnabled = dto.enabled === true || (dto.enabled === undefined && !!existing?.enabled);
+    if (wantEnabled && nextLeaderStock !== null && nextLeaderStock <= 0) {
+      throw new BadRequestException('团长奖库存为 0，请先补足团长奖库存再启用组队抽奖');
+    }
+
+    // 补足库存后自动恢复：只要之前是因库存发完被自动关闭的，就重新打开入口
+    const wasSoldOut = !!(existing as any)?.leader_prize_sold_out;
+    const stockRestored = nextLeaderStock === null || nextLeaderStock > 0;
+    if (wasSoldOut && stockRestored) {
+      (payload as any).leader_prize_sold_out = false;
+      if (dto.enabled === undefined) (payload as any).enabled = true;
+    } else if (leaderStockProvided && stockRestored) {
+      (payload as any).leader_prize_sold_out = false;
     }
 
     let data: any;
@@ -194,6 +213,7 @@ export class TeamLotteryService {
       leader_prize_stock: data.leader_prize_stock === null || data.leader_prize_stock === undefined
         ? null
         : Number(data.leader_prize_stock),
+      leader_prize_sold_out: !!(data as any).leader_prize_sold_out,
       member_prize_ids: data.member_prize_ids as string[],
       leader_bonus_prize_ids: (data.leader_bonus_prize_ids as string[]) || [],
       leader_bonus_rate: Number(data.leader_bonus_rate ?? 0),
@@ -948,13 +968,25 @@ export class TeamLotteryService {
       if (current === null || current === undefined) return 'unlimited';
       const left = Number(current);
       if (!Number.isFinite(left) || left <= 0) return 'sold_out';
+      const nextLeft = left - 1;
+      const patch: Record<string, unknown> = { leader_prize_stock: nextLeft, updated_at: this.now() };
+      if (nextLeft <= 0) {
+        // 团长奖发完了：自动关闭组队抽奖入口，避免用户组队后拿不到必得奖
+        patch.leader_prize_sold_out = true;
+        patch.enabled = false;
+      }
       const { data: updated, error } = await this.client
         .from('merchant_team_lottery_configs')
-        .update({ leader_prize_stock: left - 1, updated_at: this.now() })
+        .update(patch)
         .eq('id', config.id)
         .eq('leader_prize_stock', left)
         .select('id');
-      if (!error && updated && updated.length > 0) return 'ok';
+      if (!error && updated && updated.length > 0) {
+        if (nextLeft <= 0) {
+          this.logger.warn(`团长奖库存已发完，已自动关闭组队抽奖入口 merchant=${config.merchant_id}`);
+        }
+        return 'ok';
+      }
       await new Promise((r) => setTimeout(r, 80 * (attempt + 1)));
     }
     return 'sold_out';

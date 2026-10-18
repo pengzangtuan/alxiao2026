@@ -725,6 +725,7 @@ export const merchantTeamLotteryConfigs = pgTable("merchant_team_lottery_configs
 	durationHours: integer("duration_hours").default(24).notNull(),
 	leaderPrizeId: varchar("leader_prize_id", { length: 36 }),
 	leaderPrizeStock: integer("leader_prize_stock"),
+	leaderPrizeSoldOut: boolean("leader_prize_sold_out").default(false),
 	memberPrizeIds: jsonb("member_prize_ids").default([]).notNull(),
 	shareTitle: varchar("share_title", { length: 120 }).default('组队抽奖，免费抽大奖').notNull(),
 	shareDesc: varchar("share_desc", { length: 240 }).default('好友组队，满员开奖，100%中奖').notNull(),
