@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Switch } from '@/components/ui/switch';
 import { Plus, Pencil, Trash2, Gift, Check, ChevronRight, Store, ShieldCheck, X, Search } from 'lucide-react-taro';
 
 interface Prize {
@@ -18,6 +19,9 @@ interface Prize {
   probability: string;
   image_url: string | null;
   stock: number;
+  stock_auto_replenish?: boolean;
+  stock_replenish_cycle?: 'weekly' | 'monthly' | null;
+  stock_replenish_qty?: number;
   is_active: boolean;
   prize_type: 'coupon' | 'product' | 'free_meal';
   coupon_amount: string;
@@ -47,6 +51,7 @@ export default function PrizeManagePage() {
   const [editingPrize, setEditingPrize] = useState<Prize | null>(null);
   const [prizeForm, setPrizeForm] = useState({
     name: '', description: '', probability: '0', stock: '0',
+    stock_auto_replenish: false, stock_replenish_cycle: '' as '' | 'weekly' | 'monthly', stock_replenish_qty: '',
     prize_type: 'coupon' as 'coupon' | 'product' | 'free_meal',
     discount_rate: '8.5', discount_cap: '', coupon_min_spend: '',
     product_name: '', product_value: '', validity_hours: '',
@@ -129,7 +134,7 @@ export default function PrizeManagePage() {
   const openCreatePrize = () => {
     setEditingPrize(null);
     // 自动填入当前商家维度下的剩余可分配概率，填完一个下一个自动递减
-    setPrizeForm({ name: '', description: '', probability: String(remainingProbability(merchantId ?? null)), stock: '100', prize_type: 'coupon', discount_rate: '8.5', discount_cap: '', coupon_min_spend: '', product_name: '', product_value: '', validity_hours: '', image_url: '', is_fallback: false });
+    setPrizeForm({ name: '', description: '', probability: String(remainingProbability(merchantId ?? null)), stock: '100', stock_auto_replenish: false, stock_replenish_cycle: '', stock_replenish_qty: '', prize_type: 'coupon', discount_rate: '8.5', discount_cap: '', coupon_min_spend: '', product_name: '', product_value: '', validity_hours: '', image_url: '', is_fallback: false });
     setFormMerchantId(merchantId); // 商家账号默认本店；超管默认全部门店通用
     setShowDialog(true);
   };
@@ -138,7 +143,11 @@ export default function PrizeManagePage() {
     setEditingPrize(prize);
     setPrizeForm({
       name: prize.name, description: prize.description || '', probability: prize.probability,
-      stock: String(prize.stock), prize_type: prize.prize_type || 'coupon',
+      stock: String(prize.stock),
+      stock_auto_replenish: !!prize.stock_auto_replenish,
+      stock_replenish_cycle: (prize.stock_replenish_cycle || '') as '' | 'weekly' | 'monthly',
+      stock_replenish_qty: Number(prize.stock_replenish_qty) > 0 ? String(prize.stock_replenish_qty) : '',
+      prize_type: prize.prize_type || 'coupon',
       discount_rate: prize.discount_rate || '8.5', discount_cap: prize.discount_cap || '',
       coupon_min_spend: Number(prize.coupon_min_spend) > 0 ? String(Number(prize.coupon_min_spend)) : '',
       product_name: prize.product_name || '', product_value: prize.product_value || '',
@@ -180,6 +189,10 @@ export default function PrizeManagePage() {
         // 兜底奖：不设概率与库存，仅作为候补（未中其他奖品时必中）
         probability: prizeForm.is_fallback ? '0' : prizeForm.probability,
         stock: prizeForm.is_fallback ? 0 : Number(prizeForm.stock),
+        // 库存自动补充：每周/每月自动加回 N 份
+        stock_auto_replenish: prizeForm.is_fallback ? false : prizeForm.stock_auto_replenish,
+        stock_replenish_cycle: prizeForm.stock_auto_replenish ? (prizeForm.stock_replenish_cycle || null) : null,
+        stock_replenish_qty: prizeForm.stock_auto_replenish ? Number(prizeForm.stock_replenish_qty) || 0 : 0,
         prize_type: prizeForm.prize_type, is_fallback: prizeForm.is_fallback,
         discount_rate: Number(prizeForm.discount_rate) || 0, discount_cap: Number(prizeForm.discount_cap) || 0,
         // 使用门槛：0 表示无门槛（折扣券发到用户手里后，订单金额需达到该门槛才可抵扣）
@@ -413,6 +426,9 @@ export default function PrizeManagePage() {
                       </Text>
                       <Text className="block text-xs text-gray-400">
                         库存 <Text className="text-gray-600 font-semibold">{prize.stock}</Text>
+                        {prize.stock_auto_replenish && prize.stock_replenish_cycle
+                          ? `（${prize.stock_replenish_cycle === 'weekly' ? '每周' : '每月'}自动补 ${prize.stock_replenish_qty || 0}）`
+                          : ''}
                       </Text>
                     </>
                   )}
@@ -620,6 +636,60 @@ export default function PrizeManagePage() {
                         <Input className="w-full" style={{ backgroundColor: 'transparent' }} value={prizeForm.stock} placeholder="如 100" onInput={(e) => setPrizeForm({ ...prizeForm, stock: e.detail.value })} />
                       </View>
                     </View>
+                  </View>
+                )}
+                {/* 库存自动补充：按周/按月定时加回库存 */}
+                {!prizeForm.is_fallback && (
+                  <View className="rounded-xl px-3 py-3 border border-gray-200 bg-white">
+                    <View className="flex flex-row items-center justify-between">
+                      <View className="flex-1 min-w-0 pr-3">
+                        <Text className="block text-sm text-gray-800 font-medium">库存自动补充</Text>
+                        <Text className="block text-xs text-gray-400 mt-1">按周或按月自动加回库存，适合长期常驻的奖品</Text>
+                      </View>
+                      <Switch
+                        checked={prizeForm.stock_auto_replenish}
+                        onCheckedChange={(checked: boolean) =>
+                          setPrizeForm({
+                            ...prizeForm,
+                            stock_auto_replenish: checked,
+                            stock_replenish_cycle: checked ? (prizeForm.stock_replenish_cycle || 'weekly') : '',
+                          })
+                        }
+                      />
+                    </View>
+                    {prizeForm.stock_auto_replenish && (
+                      <View className="mt-3">
+                        <View className="flex flex-row gap-2">
+                          {[{ v: 'weekly', l: '每周' }, { v: 'monthly', l: '每月' }].map((opt) => (
+                            <View
+                              key={opt.v}
+                              className={`flex-1 rounded-xl px-3 py-2 border text-center ${prizeForm.stock_replenish_cycle === opt.v ? 'border-[#FF4757] bg-red-50' : 'border-gray-200 bg-white'}`}
+                              onClick={() => setPrizeForm({ ...prizeForm, stock_replenish_cycle: opt.v as 'weekly' | 'monthly' })}
+                            >
+                              <Text className={`block text-sm ${prizeForm.stock_replenish_cycle === opt.v ? 'text-red-600 font-medium' : 'text-gray-600'}`}>{opt.l}</Text>
+                            </View>
+                          ))}
+                        </View>
+                        <View className="flex flex-row items-center mt-2">
+                          <Text className="block text-sm text-gray-600 mr-2">
+                            {prizeForm.stock_replenish_cycle === 'monthly' ? '每月补' : '每周补'}
+                          </Text>
+                          <View className="flex-1 bg-white rounded-lg px-3 py-2 border border-gray-200">
+                            <Input
+                              type="number"
+                              className="w-full"
+                              value={prizeForm.stock_replenish_qty}
+                              placeholder="如 50"
+                              onInput={(e) => setPrizeForm({ ...prizeForm, stock_replenish_qty: e.detail.value })}
+                            />
+                          </View>
+                          <Text className="block text-sm text-gray-600 ml-2">份</Text>
+                        </View>
+                        <Text className="block text-xs text-gray-400 mt-1">
+                          {prizeForm.stock_replenish_cycle === 'monthly' ? '每月 1 号' : '每周一'}自动把库存加上 {Number(prizeForm.stock_replenish_qty) || 0} 份（与原库存叠加）
+                        </Text>
+                      </View>
+                    )}
                   </View>
                 )}
                 <View>

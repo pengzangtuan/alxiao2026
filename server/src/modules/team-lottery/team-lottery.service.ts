@@ -20,6 +20,10 @@ export interface UpdateTeamLotteryConfigDto {
   leader_prize_id?: string | null;
   /** 团长奖独立库存：null = 不限量；数字 = 份数上限（不消耗门店奖品库存） */
   leader_prize_stock?: number | null;
+  /** 团长奖库存自动补充 */
+  leader_stock_auto_replenish?: boolean;
+  leader_stock_replenish_cycle?: 'weekly' | 'monthly' | null;
+  leader_stock_replenish_qty?: number;
   member_prize_ids?: string[];
   leader_bonus_prize_ids?: string[];
   leader_bonus_rate?: number;
@@ -114,6 +118,9 @@ export class TeamLotteryService {
         : Number(config.leader_prize_stock),
       /** 团长奖库存是否已发完（发完会自动关闭 enabled，补库存后自动恢复） */
       leader_prize_sold_out: !!config?.leader_prize_sold_out,
+      leader_stock_auto_replenish: !!config?.leader_stock_auto_replenish,
+      leader_stock_replenish_cycle: (config?.leader_stock_replenish_cycle || null) as 'weekly' | 'monthly' | null,
+      leader_stock_replenish_qty: Number(config?.leader_stock_replenish_qty) || 0,
       member_prize_ids: (config?.member_prize_ids as string[]) || [],
       leader_bonus_prize_ids: (config?.leader_bonus_prize_ids as string[]) || [],
       leader_bonus_rate: Number(config?.leader_bonus_rate ?? 0),
@@ -167,6 +174,20 @@ export class TeamLotteryService {
       (payload as any).leader_prize_stock = nextLeaderStock;
     }
 
+    // 团长奖库存自动补充设置
+    if (dto.leader_stock_auto_replenish !== undefined) {
+      (payload as any).leader_stock_auto_replenish = !!dto.leader_stock_auto_replenish;
+    }
+    if (dto.leader_stock_replenish_cycle !== undefined) {
+      (payload as any).leader_stock_replenish_cycle =
+        dto.leader_stock_replenish_cycle === 'weekly' || dto.leader_stock_replenish_cycle === 'monthly'
+          ? dto.leader_stock_replenish_cycle
+          : null;
+    }
+    if (dto.leader_stock_replenish_qty !== undefined) {
+      (payload as any).leader_stock_replenish_qty = Math.max(Math.floor(Number(dto.leader_stock_replenish_qty) || 0), 0);
+    }
+
     // 团长奖库存为 0 时不允许开启入口（前端会一起校验，这里兜底）
     const wantEnabled = dto.enabled === true || (dto.enabled === undefined && !!existing?.enabled);
     if (wantEnabled && nextLeaderStock !== null && nextLeaderStock <= 0) {
@@ -214,6 +235,9 @@ export class TeamLotteryService {
         ? null
         : Number(data.leader_prize_stock),
       leader_prize_sold_out: !!(data as any).leader_prize_sold_out,
+      leader_stock_auto_replenish: !!(data as any).leader_stock_auto_replenish,
+      leader_stock_replenish_cycle: ((data as any).leader_stock_replenish_cycle || null) as 'weekly' | 'monthly' | null,
+      leader_stock_replenish_qty: Number((data as any).leader_stock_replenish_qty) || 0,
       member_prize_ids: data.member_prize_ids as string[],
       leader_bonus_prize_ids: (data.leader_bonus_prize_ids as string[]) || [],
       leader_bonus_rate: Number(data.leader_bonus_rate ?? 0),

@@ -44,6 +44,10 @@ interface TeamLotteryConfig {
   leader_prize_stock: number | null
   /** 团长奖库存是否已发完（发完会自动关闭入口，补库存后自动恢复） */
   leader_prize_sold_out: boolean
+  /** 团长奖库存自动补充 */
+  leader_stock_auto_replenish: boolean
+  leader_stock_replenish_cycle: 'weekly' | 'monthly' | null
+  leader_stock_replenish_qty: number
   member_prize_ids: string[]
   leader_bonus_prize_ids: string[]
   leader_bonus_rate: number
@@ -68,6 +72,9 @@ const DEFAULT_TEAM_LOTTERY: TeamLotteryConfig = {
   leader_prize_id: null,
   leader_prize_stock: null,
   leader_prize_sold_out: false,
+  leader_stock_auto_replenish: false,
+  leader_stock_replenish_cycle: null,
+  leader_stock_replenish_qty: 0,
   member_prize_ids: [],
   leader_bonus_prize_ids: [],
   leader_bonus_rate: 0,
@@ -188,6 +195,9 @@ export default function MarketingConfigPage() {
                 ? null
                 : Number(data.leader_prize_stock),
             leader_prize_sold_out: !!data.leader_prize_sold_out,
+            leader_stock_auto_replenish: !!data.leader_stock_auto_replenish,
+            leader_stock_replenish_cycle: (data.leader_stock_replenish_cycle || null) as 'weekly' | 'monthly' | null,
+            leader_stock_replenish_qty: Number(data.leader_stock_replenish_qty) || 0,
             member_prize_ids: Array.isArray(data.member_prize_ids) ? data.member_prize_ids : [],
             leader_bonus_prize_ids: Array.isArray(data.leader_bonus_prize_ids) ? data.leader_bonus_prize_ids : [],
             leader_bonus_rate: Number(data.leader_bonus_rate ?? 0),
@@ -365,6 +375,9 @@ export default function MarketingConfigPage() {
             duration_hours: teamLotteryConfig.duration_hours,
             leader_prize_id: teamLotteryConfig.leader_prize_id,
             leader_prize_stock: teamLotteryConfig.leader_prize_stock,
+            leader_stock_auto_replenish: teamLotteryConfig.leader_stock_auto_replenish,
+            leader_stock_replenish_cycle: teamLotteryConfig.leader_stock_replenish_cycle,
+            leader_stock_replenish_qty: teamLotteryConfig.leader_stock_replenish_qty,
             member_prize_ids: teamLotteryConfig.member_prize_ids,
             leader_bonus_prize_ids: teamLotteryConfig.leader_bonus_prize_ids,
             leader_bonus_rate: Math.max(0, Math.min(100, Number(teamLotteryConfig.leader_bonus_rate) || 0)),
@@ -789,6 +802,73 @@ export default function MarketingConfigPage() {
                       <Text className="block text-xs text-gray-400 mt-1">
                         团长奖使用独立库存，发放时不扣减「奖品管理」里的门店奖品库存；留空 = 不限量，填 0 = 暂停发放。
                       </Text>
+
+                      {/* 团长奖库存自动补充 */}
+                      <View className="mt-3 pt-3 border-t border-gray-200">
+                        <View className="flex flex-row items-center justify-between">
+                          <View className="flex-1 min-w-0 pr-3">
+                            <Text className="block text-sm text-gray-800 font-medium">库存自动补充</Text>
+                            <Text className="block text-xs text-gray-400 mt-1">
+                              {teamLotteryConfig.leader_prize_stock === null
+                                ? '当前为不限量，无需自动补充'
+                                : '按周/按月自动加回团长奖库存，补足后会自动重新开启组队抽奖入口'}
+                            </Text>
+                          </View>
+                          <Switch
+                            checked={teamLotteryConfig.leader_stock_auto_replenish}
+                            onCheckedChange={(checked: boolean) =>
+                              setTeamLotteryConfig((prev) => ({
+                                ...prev,
+                                leader_stock_auto_replenish: checked,
+                                leader_stock_replenish_cycle: checked ? (prev.leader_stock_replenish_cycle || 'weekly') : null,
+                              }))
+                            }
+                          />
+                        </View>
+                        {teamLotteryConfig.leader_stock_auto_replenish && (
+                          <View className="mt-3">
+                            <View className="flex flex-row gap-2">
+                              {[{ v: 'weekly', l: '每周' }, { v: 'monthly', l: '每月' }].map((opt) => (
+                                <View
+                                  key={opt.v}
+                                  className={`flex-1 rounded-xl px-3 py-2 border text-center ${teamLotteryConfig.leader_stock_replenish_cycle === opt.v ? 'border-[#FF4757] bg-red-50' : 'border-white bg-white'}`}
+                                  onClick={() =>
+                                    setTeamLotteryConfig((prev) => ({
+                                      ...prev,
+                                      leader_stock_replenish_cycle: opt.v as 'weekly' | 'monthly',
+                                    }))
+                                  }
+                                >
+                                  <Text className={`block text-sm ${teamLotteryConfig.leader_stock_replenish_cycle === opt.v ? 'text-red-600 font-medium' : 'text-gray-600'}`}>
+                                    {opt.l}
+                                  </Text>
+                                </View>
+                              ))}
+                            </View>
+                            <View className="flex flex-row items-center mt-2">
+                              <Text className="block text-sm text-gray-600 mr-2">
+                                {teamLotteryConfig.leader_stock_replenish_cycle === 'monthly' ? '每月补' : '每周补'}
+                              </Text>
+                              <View className="flex-1 bg-white rounded-lg px-3 py-2 border border-gray-200">
+                                <Input
+                                  type="number"
+                                  className="w-full bg-transparent border-0 p-0"
+                                  value={teamLotteryConfig.leader_stock_replenish_qty > 0 ? String(teamLotteryConfig.leader_stock_replenish_qty) : ''}
+                                  placeholder="如 10"
+                                  onInput={(e) => {
+                                    const v = parseInt(e.detail.value, 10)
+                                    setTeamLotteryConfig((prev) => ({
+                                      ...prev,
+                                      leader_stock_replenish_qty: Number.isNaN(v) || v < 0 ? 0 : v,
+                                    }))
+                                  }}
+                                />
+                              </View>
+                              <Text className="block text-sm text-gray-600 ml-2">份</Text>
+                            </View>
+                          </View>
+                        )}
+                      </View>
                     </View>
                   </View>
 

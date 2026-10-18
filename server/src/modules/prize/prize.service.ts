@@ -22,6 +22,10 @@ export interface Prize {
   validity_hours: number | null;
   daily_quota: number | null;
   is_fallback: boolean;
+  /** 库存自动补充：每周期补 stock_replenish_qty 份 */
+  stock_auto_replenish: boolean;
+  stock_replenish_cycle: 'weekly' | 'monthly' | null;
+  stock_replenish_qty: number;
   created_at: string;
   updated_at: string | null;
 }
@@ -29,6 +33,11 @@ export interface Prize {
 @Injectable()
 export class PrizeService {
   private client = getSupabaseClient();
+
+  /** 补库存周期只允许 weekly / monthly，其它值一律按"未设置" */
+  private normalizeCycle(cycle: unknown): 'weekly' | 'monthly' | null {
+    return cycle === 'weekly' || cycle === 'monthly' ? cycle : null;
+  }
 
   async findAll(merchantId?: string): Promise<Prize[]> {
     let query = this.client
@@ -148,6 +157,9 @@ export class PrizeService {
     validity_hours?: number | null;
     daily_quota?: number | null;
     is_fallback?: boolean;
+    stock_auto_replenish?: boolean;
+    stock_replenish_cycle?: 'weekly' | 'monthly' | null;
+    stock_replenish_qty?: number;
   }): Promise<Prize> {
     if (!body.name) throw new BadRequestException('奖品名称不能为空');
     if ((body.prize_type || 'coupon') === 'coupon') {
@@ -187,6 +199,9 @@ export class PrizeService {
         validity_hours: body.validity_hours ?? null,
         daily_quota: body.daily_quota ?? null,
         is_fallback: body.is_fallback ?? false,
+        stock_auto_replenish: body.stock_auto_replenish ?? false,
+        stock_replenish_cycle: this.normalizeCycle(body.stock_replenish_cycle),
+        stock_replenish_qty: Math.max(Math.floor(Number(body.stock_replenish_qty) || 0), 0),
       })
       .select()
       .single();
@@ -212,6 +227,9 @@ export class PrizeService {
     validity_hours: number | null;
     daily_quota: number | null;
     is_fallback: boolean;
+    stock_auto_replenish: boolean;
+    stock_replenish_cycle: 'weekly' | 'monthly' | null;
+    stock_replenish_qty: number;
   }>): Promise<Prize> {
     const existing = await this.findOne(id);
 
@@ -263,6 +281,13 @@ export class PrizeService {
     if (body.validity_hours !== undefined) updateData.validity_hours = body.validity_hours;
     if (body.daily_quota !== undefined) updateData.daily_quota = body.daily_quota;
     if (body.is_fallback !== undefined) updateData.is_fallback = body.is_fallback;
+    if (body.stock_auto_replenish !== undefined) updateData.stock_auto_replenish = body.stock_auto_replenish;
+    if (body.stock_replenish_cycle !== undefined) {
+      updateData.stock_replenish_cycle = this.normalizeCycle(body.stock_replenish_cycle);
+    }
+    if (body.stock_replenish_qty !== undefined) {
+      updateData.stock_replenish_qty = Math.max(Math.floor(Number(body.stock_replenish_qty) || 0), 0);
+    }
     updateData.updated_at = new Date().toISOString();
 
     const { data, error } = await this.client
