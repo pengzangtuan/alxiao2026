@@ -21,6 +21,7 @@ import {
   X,
   Sparkles,
 } from 'lucide-react-taro'
+import './index.css'
 
 interface Package {
   id: string
@@ -414,6 +415,15 @@ export default function PackageDetail() {
     ...(pkg.cover_image ? [pkg.cover_image] : []),
     ...envImages
   ]
+  // 图片详情：去掉与头图重复的同一张图，避免"同一张图上看两遍"
+  const detailImages: string[] = (() => {
+    const seen = new Set<string>()
+    return (envImages as string[]).filter((img) => {
+      if (!img || img === pkg.cover_image || seen.has(img)) return false
+      seen.add(img)
+      return true
+    })
+  })()
 
   return (
     <View className="min-h-screen bg-gray-50 pb-24">
@@ -611,18 +621,27 @@ export default function PackageDetail() {
           </View>
         )}
 
-        {/* 图片详情：完整展示不裁切，点击可放大预览 */}
-        {allImages.length > 1 && (
+        {/* 图片详情：按宽度自适应高度，长图完整展示不裁切；点击可放大 */}
+        {detailImages.length > 0 && (
           <View className="bg-white mt-2 px-4 py-4">
-            <Text className="block text-base font-bold text-gray-800 mb-4">图片详情</Text>
+            <View className="flex flex-row items-center justify-between mb-3">
+              <Text className="block text-base font-bold text-gray-800">图片详情</Text>
+              <Text className="block text-xs text-gray-400">点击图片可放大</Text>
+            </View>
             <View className="flex flex-col gap-3">
-              {allImages.map((img: string, idx: number) => (
-                <View key={idx} className="w-full h-52 rounded-lg bg-gray-100 overflow-hidden">
+              {detailImages.map((img: string, idx: number) => (
+                <View
+                  key={`${idx}-${img}`}
+                  className="w-full rounded-2xl overflow-hidden bg-gray-50"
+                  style={{ borderWidth: 1, borderColor: 'rgba(17, 24, 39, 0.06)' }}
+                >
                   <Image
                     src={img}
-                    className="w-full h-full"
-                    mode="aspectFill"
-                    onClick={() => Taro.previewImage({ current: img, urls: allImages })}
+                    mode="widthFix"
+                    lazyLoad
+                    className="pkg-detail-img block w-full"
+                    style={{ width: '100%' }}
+                    onClick={() => Taro.previewImage({ current: img, urls: detailImages })}
                   />
                 </View>
               ))}

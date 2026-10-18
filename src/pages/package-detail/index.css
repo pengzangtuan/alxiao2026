@@ -1,0 +1,8 @@
+/* 图片详情：按容器宽度自适应高度，长图完整展示不裁切
+   小程序端靠 Image 的 widthFix；H5 端 taro-image-core 内部的 img 需要兜底 height:auto */
+.pkg-detail-img,
+.pkg-detail-img img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
