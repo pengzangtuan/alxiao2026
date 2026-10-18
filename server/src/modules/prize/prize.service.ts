@@ -179,7 +179,7 @@ export class PrizeService {
         merchant_id: body.merchant_id ?? null,
         prize_type: body.prize_type || 'coupon',
         coupon_amount: body.coupon_amount ?? 0,
-        coupon_min_spend: body.coupon_min_spend ?? 0,
+        coupon_min_spend: Math.max(Number(body.coupon_min_spend) || 0, 0),
         discount_rate: body.discount_rate ?? 0,
         discount_cap: body.discount_cap ?? 0,
         product_name: body.product_name || '',
@@ -252,7 +252,9 @@ export class PrizeService {
     if (body.is_active !== undefined) updateData.is_active = body.is_active;
     if (body.prize_type !== undefined) updateData.prize_type = body.prize_type;
     if (body.coupon_amount !== undefined) updateData.coupon_amount = body.coupon_amount;
-    if (body.coupon_min_spend !== undefined) updateData.coupon_min_spend = body.coupon_min_spend;
+    if (body.coupon_min_spend !== undefined) {
+      updateData.coupon_min_spend = Math.max(Number(body.coupon_min_spend) || 0, 0);
+    }
     if (body.discount_rate !== undefined) updateData.discount_rate = body.discount_rate;
     if (body.discount_cap !== undefined) updateData.discount_cap = body.discount_cap;
     if (body.product_name !== undefined) updateData.product_name = body.product_name;

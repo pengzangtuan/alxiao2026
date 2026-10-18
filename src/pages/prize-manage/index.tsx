@@ -48,7 +48,7 @@ export default function PrizeManagePage() {
   const [prizeForm, setPrizeForm] = useState({
     name: '', description: '', probability: '0', stock: '0',
     prize_type: 'coupon' as 'coupon' | 'product' | 'free_meal',
-    discount_rate: '8.5', discount_cap: '',
+    discount_rate: '8.5', discount_cap: '', coupon_min_spend: '',
     product_name: '', product_value: '', validity_hours: '',
     image_url: '',
     is_fallback: false,
@@ -129,7 +129,7 @@ export default function PrizeManagePage() {
   const openCreatePrize = () => {
     setEditingPrize(null);
     // 自动填入当前商家维度下的剩余可分配概率，填完一个下一个自动递减
-    setPrizeForm({ name: '', description: '', probability: String(remainingProbability(merchantId ?? null)), stock: '100', prize_type: 'coupon', discount_rate: '8.5', discount_cap: '', product_name: '', product_value: '', validity_hours: '', image_url: '', is_fallback: false });
+    setPrizeForm({ name: '', description: '', probability: String(remainingProbability(merchantId ?? null)), stock: '100', prize_type: 'coupon', discount_rate: '8.5', discount_cap: '', coupon_min_spend: '', product_name: '', product_value: '', validity_hours: '', image_url: '', is_fallback: false });
     setFormMerchantId(merchantId); // 商家账号默认本店；超管默认全部门店通用
     setShowDialog(true);
   };
@@ -140,6 +140,7 @@ export default function PrizeManagePage() {
       name: prize.name, description: prize.description || '', probability: prize.probability,
       stock: String(prize.stock), prize_type: prize.prize_type || 'coupon',
       discount_rate: prize.discount_rate || '8.5', discount_cap: prize.discount_cap || '',
+      coupon_min_spend: Number(prize.coupon_min_spend) > 0 ? String(Number(prize.coupon_min_spend)) : '',
       product_name: prize.product_name || '', product_value: prize.product_value || '',
       validity_hours: prize.validity_hours ? String(prize.validity_hours) : '',
       image_url: prize.image_url || '',
@@ -181,6 +182,8 @@ export default function PrizeManagePage() {
         stock: prizeForm.is_fallback ? 0 : Number(prizeForm.stock),
         prize_type: prizeForm.prize_type, is_fallback: prizeForm.is_fallback,
         discount_rate: Number(prizeForm.discount_rate) || 0, discount_cap: Number(prizeForm.discount_cap) || 0,
+        // 使用门槛：0 表示无门槛（折扣券发到用户手里后，订单金额需达到该门槛才可抵扣）
+        coupon_min_spend: Number(prizeForm.coupon_min_spend) || 0,
         product_name: prizeForm.product_name, product_value: Number(prizeForm.product_value) || 0,
         image_url: prizeForm.image_url || null,
       };
@@ -417,6 +420,9 @@ export default function PrizeManagePage() {
                     <Text className="block text-xs text-gray-400">
                       折扣 <Text className="text-[#FF4757] font-semibold">{prize.discount_rate}折</Text>
                       {Number(prize.discount_cap) > 0 && `（单笔最高优惠¥${prize.discount_cap}）`}
+                      {Number(prize.coupon_min_spend) > 0
+                        ? `｜满¥${Number(prize.coupon_min_spend)}可用`
+                        : '｜无门槛'}
                     </Text>
                   )}
                   {prize.prize_type === 'product' && (
@@ -553,8 +559,20 @@ export default function PrizeManagePage() {
                         </View>
                       </View>
                     </View>
+                    <View>
+                      <Text className="block text-sm text-gray-700 font-medium mb-1">使用门槛（元）</Text>
+                      <View className="bg-white rounded-xl px-3 py-2 border border-gray-200">
+                        <Input type="digit" className="w-full" style={{ backgroundColor: 'transparent' }} value={prizeForm.coupon_min_spend} placeholder="如 20，留空/0 表示无门槛" onInput={(e) => setPrizeForm({ ...prizeForm, coupon_min_spend: e.detail.value })} />
+                      </View>
+                      <Text className="block text-xs text-gray-400 mt-1">
+                        {Number(prizeForm.coupon_min_spend) > 0
+                          ? `订单金额满 ¥${Number(prizeForm.coupon_min_spend)} 才能用这张券`
+                          : '不设门槛，任意金额订单都能用'}
+                        （仅对之后发出的券生效，已发出的券保持原门槛）
+                      </Text>
+                    </View>
                     <View className="bg-orange-50 rounded-xl px-3 py-2">
-                      <Text className="block text-xs text-orange-600">中奖后按订单金额自动返还折扣差额（如8.5折返还15%），超过单笔最高优惠按上限返还；返还即时到账并直接核销，订单退款时将从退款中扣除已返还金额。</Text>
+                      <Text className="block text-xs text-orange-600">中奖后按订单金额自动返还折扣差额（如8.5折返还15%），超过单笔最高优惠按上限返还；返还即时到账并直接核销，订单退款时将从退款中扣除已返还金额。用户用这张券下单抵扣时，同样按这里的折扣与门槛校验。</Text>
                     </View>
                   </>
                 )}
