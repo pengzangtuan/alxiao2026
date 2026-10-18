@@ -6,3 +6,9 @@
   width: 100%;
   height: auto;
 }
+
+/* 图片卡片：1rpx 极细描边（内联 px 描边在高清屏上显得偏粗） */
+.pkg-detail-card {
+  box-sizing: border-box;
+  border: 1rpx solid rgba(17, 24, 39, 0.05);
+}

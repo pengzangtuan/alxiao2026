@@ -632,8 +632,7 @@ export default function PackageDetail() {
               {detailImages.map((img: string, idx: number) => (
                 <View
                   key={`${idx}-${img}`}
-                  className="w-full rounded-2xl overflow-hidden bg-gray-50"
-                  style={{ borderWidth: 1, borderColor: 'rgba(17, 24, 39, 0.06)' }}
+                  className="pkg-detail-card w-full rounded-2xl overflow-hidden bg-gray-50"
                 >
                   <Image
                     src={img}
