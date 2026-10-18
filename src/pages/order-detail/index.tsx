@@ -155,6 +155,9 @@ export default function OrderDetail() {
   const [discountCouponsLoading, setDiscountCouponsLoading] = useState(false)
   const [selectedDiscountCoupon, setSelectedDiscountCoupon] = useState<string | null>(null)
   const discountCouponRef = useRef<string | null>(null)
+  /** 优惠券选择面板（页面内自绘，不依赖全局弹层宿主或原生 API，点击必定有响应） */
+  const [discountSheetOpen, setDiscountSheetOpen] = useState(false)
+  const [orchardSheetOpen, setOrchardSheetOpen] = useState(false)
   /** 最近一次预下单失败原因（静默预下单时也能透传给用户） */
   const prepayErrorRef = useRef<string>('')
   const [countdownText, setCountdownText] = useState('')
@@ -277,44 +280,10 @@ export default function OrderDetail() {
   const orderOriginalAmount = () =>
     (order ? toAmount(order.original_amount) || toAmount(order.price) * (order.quantity || 1) : 0)
 
-  /** 原生选择器选券：undefined=取消，null=选择「不使用」，字符串=选中的券码 */
-  const pickCouponViaActionSheet = async (
-    options: { code: string; label: string }[],
-    noneLabel: string
-  ): Promise<string | null | undefined> => {
-    // 微信原生 showActionSheet 最多 6 项：4 张券 + 「更多」 + 「不使用」
-    const PAGE_SIZE = 4
-    let page = 0
-    while (page * PAGE_SIZE < options.length) {
-      const slice = options.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE)
-      const rest = options.length - (page + 1) * PAGE_SIZE
-      const hasNext = rest > 0
-      const itemList = slice.map((o) => o.label)
-      if (hasNext) itemList.push(`更多优惠券（还有 ${rest} 张）›`)
-      itemList.push(noneLabel)
-      let tapIndex = -1
-      try {
-        const res = await Taro.showActionSheet({ itemList })
-        tapIndex = typeof res.tapIndex === 'number' ? res.tapIndex : -1
-      } catch (e) {
-        console.log('[OrderDetail] 优惠券选择已取消:', e)
-        return undefined
-      }
-      if (tapIndex < 0) return undefined
-      if (tapIndex < slice.length) return slice[tapIndex].code
-      if (hasNext && tapIndex === slice.length) {
-        page += 1
-        continue
-      }
-      return null
-    }
-    return null
-  }
-
-  /** 券文案：原生弹窗只有单行文字，把门槛一并带上 */
+  /** 券门槛文案 */
   const formatDiscountCouponLabel = (c: DiscountCoupon) => {
     const min = parseFloat(c.min_spend || '0')
-    return min > 0 ? `${c.title}（满${min}元可用）` : `${c.title}（无门槛）`
+    return min > 0 ? `满${min}元可用` : '无门槛'
   }
 
   /** 粗略估算抵扣金额，用于把更划算的券排前面 */
@@ -342,61 +311,42 @@ export default function OrderDetail() {
     }
   }
 
-  /** 选择/取消组队优惠券：改用微信原生选择器，保证一定能选中 */
-  const handlePickDiscountCoupon = async () => {
-    // 已有券数据时直接弹选择器，避免网络抖动导致"点了没反应"；没有数据才等待一次
-    let coupons = discountCoupons
-    let blockedList = blockedDiscountCoupons
-    if (coupons.length === 0) {
-      const fetched = await loadDiscountCoupons()
-      coupons = fetched.usable
-      blockedList = fetched.blocked
-    } else {
-      void loadDiscountCoupons()
-    }
-    if (coupons.length === 0) {
-      // 有券但门槛没到：给出精确原因，避免"点了没反应"
-      const blocked = blockedList[0]
-      if (blocked) {
-        const min = parseFloat(blocked.min_spend || '0')
-        const amount = orderOriginalAmount()
-        const gap = Math.max(min - amount, 0)
-        PopAlert.show({
-          title: '这张券本单还用不了',
-          content: `「${blocked.title}」需满 ${min} 元可用，本单金额 ¥${amount.toFixed(2)}，还差 ¥${gap.toFixed(2)}。本单先原价下单，券留着下次用～`,
-        })
-        return
-      }
-      PopAlert.show({ title: '优惠券还在路上', content: '刚到账的券可能需要一点点同步时间，稍后再点这里看看。' })
-      return
-    }
-    // 抵扣更多的券排前面，翻页时也能优先看到最划算的
-    const sorted = [...coupons].sort((a, b) => estimateDiscountAmount(b) - estimateDiscountAmount(a))
-    const options = sorted.map((c) => ({ code: c.code, label: formatDiscountCouponLabel(c) }))
-    const picked = await pickCouponViaActionSheet(options, '不使用优惠券（原价下单）')
-    if (picked === undefined) return
-    await applyDiscountCoupon(picked)
+  /** 抵扣更多的券排前面 */
+  const sortedDiscountCoupons = [...discountCoupons].sort(
+    (a, b) => estimateDiscountAmount(b) - estimateDiscountAmount(a)
+  )
+
+  /** 打开组队优惠券选择面板（页面内自绘，点击必定有响应） */
+  const handlePickDiscountCoupon = () => {
+    console.log(
+      '[OrderDetail] 打开组队优惠券面板, 可用:',
+      discountCoupons.length,
+      '未达门槛:',
+      blockedDiscountCoupons.length
+    )
+    setDiscountSheetOpen(true)
+    // 面板已打开，后台静默刷新一次，不阻塞交互
+    void loadDiscountCoupons()
   }
 
-  /** 选择/取消果园券：重新预下单（后端换锁），金额明细实时刷新 */
-  const handlePickOrchardCoupon = async () => {
-    if (orchardCoupons.length === 0) return
-    const options = orchardCoupons.map((c) => ({
-      code: c.code,
-      label: `满${c.threshold}减${c.amount}元`,
-    }))
-    const picked = await pickCouponViaActionSheet(options, '不使用优惠券（原价下单）')
-    if (picked === undefined) return
-    if (picked === (selectedOrchardCoupon || null)) return
-    orchardCouponRef.current = picked
-    setSelectedOrchardCoupon(picked)
-    const data = await loadPrepay(true, picked)
-    if (!data && picked) {
+  /** 应用果园券（null 表示不使用）：重新预下单（后端换锁），金额明细实时刷新 */
+  const applyOrchardCoupon = async (code: string | null) => {
+    if (code === (selectedOrchardCoupon || null)) return
+    orchardCouponRef.current = code
+    setSelectedOrchardCoupon(code)
+    const data = await loadPrepay(true, code)
+    if (!data && code) {
       Taro.showToast({ title: '该券暂不可用', icon: 'none' })
       orchardCouponRef.current = null
       setSelectedOrchardCoupon(null)
       void loadPrepay(true, null)
     }
+  }
+
+  /** 打开果园券选择面板 */
+  const handlePickOrchardCoupon = () => {
+    console.log('[OrderDetail] 打开果园券面板, 可用:', orchardCoupons.length)
+    setOrchardSheetOpen(true)
   }
 
   const loadOrder = async () => {
@@ -1512,6 +1462,201 @@ export default function OrderDetail() {
             >
               <Text className="block text-sm text-gray-600">查看订单</Text>
             </Button>
+          </View>
+        </View>
+      )}
+
+      {/* 组队优惠券选择面板：页面内自绘，不依赖全局弹层宿主或原生 API，点击必定有响应 */}
+      {discountSheetOpen && (
+        <View
+          style={{
+            position: 'fixed',
+            top: 0,
+            right: 0,
+            bottom: 0,
+            left: 0,
+            zIndex: 9999,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'flex-end',
+          }}
+        >
+          <View
+            style={{
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              backgroundColor: 'rgba(17,24,39,0.45)',
+            }}
+            onClick={() => setDiscountSheetOpen(false)}
+          />
+          <View
+            style={{
+              position: 'relative',
+              backgroundColor: '#FFFFFF',
+              borderTopLeftRadius: 32,
+              borderTopRightRadius: 32,
+              paddingBottom: 'env(safe-area-inset-bottom)',
+              maxHeight: '70vh',
+            }}
+          >
+            <View className="flex flex-row items-center justify-between px-4 pt-4 pb-3">
+              <Text className="block text-base font-bold text-gray-900">选一张组队优惠券</Text>
+              <Text className="block text-sm text-gray-400" onClick={() => setDiscountSheetOpen(false)}>
+                关闭
+              </Text>
+            </View>
+            <ScrollView scrollY style={{ maxHeight: '52vh' }}>
+              {sortedDiscountCoupons.length === 0 && blockedDiscountCoupons.length === 0 && (
+                <View className="px-4 py-8 items-center">
+                  <Text className="block text-sm text-gray-400 text-center">
+                    {discountCouponsLoading ? '正在加载优惠券…' : '暂无可用优惠券，可原价下单'}
+                  </Text>
+                </View>
+              )}
+              {sortedDiscountCoupons.map((c) => {
+                const active = selectedDiscountCoupon === c.code
+                return (
+                  <View
+                    key={c.code}
+                    className="mx-4 mb-2 rounded-xl px-3 py-3 flex flex-row items-center justify-between"
+                    style={{
+                      borderWidth: 1,
+                      borderColor: active ? '#FF4757' : '#F1F2F4',
+                      backgroundColor: active ? '#FFF5F6' : '#FFFFFF',
+                    }}
+                    onClick={() => {
+                      setDiscountSheetOpen(false)
+                      void applyDiscountCoupon(c.code)
+                    }}
+                  >
+                    <View className="flex flex-col">
+                      <Text className="block text-sm font-semibold text-gray-900">{c.title}</Text>
+                      <Text className="block text-xs text-gray-400 mt-1">{formatDiscountCouponLabel(c)}</Text>
+                    </View>
+                    <Text className="block text-sm font-bold text-[#FF4757]">
+                      {`省 ¥${estimateDiscountAmount(c).toFixed(2)}`}
+                    </Text>
+                  </View>
+                )
+              })}
+              {blockedDiscountCoupons.map((c) => {
+                const min = parseFloat(c.min_spend || '0')
+                const gap = Math.max(min - orderOriginalAmount(), 0)
+                return (
+                  <View
+                    key={`blocked-${c.code}`}
+                    className="mx-4 mb-2 rounded-xl px-3 py-3 flex flex-row items-center justify-between bg-gray-50"
+                    style={{ borderWidth: 1, borderColor: '#F1F2F4' }}
+                    onClick={() =>
+                      Taro.showToast({ title: `需满${min}元可用，还差¥${gap.toFixed(2)}`, icon: 'none' })
+                    }
+                  >
+                    <View className="flex flex-col">
+                      <Text className="block text-sm text-gray-400">{c.title}</Text>
+                      <Text className="block text-xs text-gray-300 mt-1">{`满${min}元可用`}</Text>
+                    </View>
+                    <Text className="block text-xs text-gray-300">未达门槛</Text>
+                  </View>
+                )
+              })}
+              <View
+                className="mx-4 mb-4 mt-1 rounded-xl px-3 py-3 flex flex-row items-center justify-center bg-gray-50"
+                onClick={() => {
+                  setDiscountSheetOpen(false)
+                  void applyDiscountCoupon(null)
+                }}
+              >
+                <Text className="block text-sm text-gray-600">不使用优惠券（原价下单）</Text>
+              </View>
+            </ScrollView>
+          </View>
+        </View>
+      )}
+
+      {/* 果园券选择面板 */}
+      {orchardSheetOpen && (
+        <View
+          style={{
+            position: 'fixed',
+            top: 0,
+            right: 0,
+            bottom: 0,
+            left: 0,
+            zIndex: 9999,
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'flex-end',
+          }}
+        >
+          <View
+            style={{
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              bottom: 0,
+              left: 0,
+              backgroundColor: 'rgba(17,24,39,0.45)',
+            }}
+            onClick={() => setOrchardSheetOpen(false)}
+          />
+          <View
+            style={{
+              position: 'relative',
+              backgroundColor: '#FFFFFF',
+              borderTopLeftRadius: 32,
+              borderTopRightRadius: 32,
+              paddingBottom: 'env(safe-area-inset-bottom)',
+              maxHeight: '70vh',
+            }}
+          >
+            <View className="flex flex-row items-center justify-between px-4 pt-4 pb-3">
+              <Text className="block text-base font-bold text-gray-900">选一张果园券</Text>
+              <Text className="block text-sm text-gray-400" onClick={() => setOrchardSheetOpen(false)}>
+                关闭
+              </Text>
+            </View>
+            <ScrollView scrollY style={{ maxHeight: '52vh' }}>
+              {orchardCoupons.length === 0 && (
+                <View className="px-4 py-8 items-center">
+                  <Text className="block text-sm text-gray-400 text-center">暂无可用果园券</Text>
+                </View>
+              )}
+              {orchardCoupons.map((c) => {
+                const active = selectedOrchardCoupon === c.code
+                return (
+                  <View
+                    key={c.code}
+                    className="mx-4 mb-2 rounded-xl px-3 py-3 flex flex-row items-center justify-between"
+                    style={{
+                      borderWidth: 1,
+                      borderColor: active ? '#16A34A' : '#F1F2F4',
+                      backgroundColor: active ? '#F0FDF4' : '#FFFFFF',
+                    }}
+                    onClick={() => {
+                      setOrchardSheetOpen(false)
+                      void applyOrchardCoupon(c.code)
+                    }}
+                  >
+                    <Text className="block text-sm font-semibold text-gray-900">
+                      {`满${c.threshold}减${c.amount}元`}
+                    </Text>
+                    <Text className="block text-sm font-bold text-[#16A34A]">{`-¥${c.amount}`}</Text>
+                  </View>
+                )
+              })}
+              <View
+                className="mx-4 mb-4 mt-1 rounded-xl px-3 py-3 flex flex-row items-center justify-center bg-gray-50"
+                onClick={() => {
+                  setOrchardSheetOpen(false)
+                  void applyOrchardCoupon(null)
+                }}
+              >
+                <Text className="block text-sm text-gray-600">不使用果园券（原价下单）</Text>
+              </View>
+            </ScrollView>
           </View>
         </View>
       )}
