@@ -219,23 +219,44 @@ export class PaymentService {
       );
     }
 
-    // 组队优惠券：跨订单抵扣，需校验归属门店/状态/门槛（仅在组队抽奖下发，锁定门店使用）
-    let discountCoupon: DiscountCoupon | null = null;
-    const requestedDiscountCode = String(body.discount_coupon_code || '').trim();
-    if (requestedDiscountCode && order.package_id) {
+    // 归属门店：优先套餐所属门店，其次订单上的 merchant_id
+    let orderMerchantId = Number((order as any).merchant_id || 0);
+    if (!orderMerchantId && order.package_id) {
       const { data: pkgRow } = await this.client
         .from('packages')
         .select('merchant_id')
         .eq('id', order.package_id)
         .maybeSingle();
-      const merchantId = Number(pkgRow?.merchant_id || 0);
-      if (merchantId > 0) {
-        discountCoupon = await this.couponsService.getCouponForPrepay(
-          requestedDiscountCode,
+      orderMerchantId = Number(pkgRow?.merchant_id || 0);
+    }
+
+    // 组队优惠券：跨订单抵扣，需校验归属门店/状态/门槛（仅在组队抽奖下发，锁定门店使用）
+    let discountCoupon: DiscountCoupon | null = null;
+    const requestedDiscountCode = String(body.discount_coupon_code || '').trim();
+    if (requestedDiscountCode && orderMerchantId > 0) {
+      discountCoupon = await this.couponsService.getCouponForPrepay(
+        requestedDiscountCode,
+        body.user_id,
+        orderMerchantId,
+        originalAmountForThreshold,
+      );
+    }
+
+    // 本单适用的组队优惠券清单随预下单一起下发：
+    // 前端无需再单独请求券列表（小程序端曾出现该请求挂住导致「优惠券一直在加载中」）
+    let discountCouponOptions: Awaited<
+      ReturnType<CouponsService['listCouponsForOrder']>
+    > = [];
+    if (orderMerchantId > 0) {
+      try {
+        discountCouponOptions = await this.couponsService.listCouponsForOrder(
           body.user_id,
-          merchantId,
+          orderMerchantId,
           originalAmountForThreshold,
+          order.id,
         );
+      } catch (err: any) {
+        this.logger.warn(`优惠券清单查询失败（不影响支付）: ${err?.message}`);
       }
     }
 
@@ -383,6 +404,7 @@ export class PaymentService {
             discount_coupon_code: newDiscountCode,
             discount_coupon_amount: calc.discountCouponAmount,
             discount_coupon_name: calc.discountCouponName,
+            discount_coupons: discountCouponOptions,
             pay_expire_at: order.pay_expire_at,
           };
         }
@@ -419,6 +441,7 @@ export class PaymentService {
       discount_coupon_code: newDiscountCode,
       discount_coupon_amount: calc.discountCouponAmount,
       discount_coupon_name: calc.discountCouponName,
+      discount_coupons: discountCouponOptions,
       pay_expire_at: order.pay_expire_at,
     };
   }

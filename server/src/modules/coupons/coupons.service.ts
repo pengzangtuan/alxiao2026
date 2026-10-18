@@ -60,6 +60,55 @@ export class CouponsService {
     });
   }
 
+  /**
+   * 预下单随附：本单可用的组队优惠券清单
+   * 目的：前端不再需要单独请求 /api/coupons/:userId 才能拿到券，
+   * 避免小程序端该请求挂住时「优惠券一直在加载中」。
+   */
+  async listCouponsForOrder(
+    userId: string,
+    merchantId: number,
+    orderAmount: number,
+    orderId?: string,
+  ): Promise<
+    Array<{
+      code: string;
+      title: string;
+      merchant_id: number;
+      discount_rate: number;
+      discount_cap: number;
+      min_spend: number;
+      min_spend_gap: number;
+      usable: boolean;
+      expire_at: string | null;
+    }>
+  > {
+    if (!userId || !Number(merchantId)) return [];
+    const coupons = await this.getMyCoupons(userId);
+    return coupons
+      .filter((c) => {
+        const availableStatus =
+          c.status === 'unused' ||
+          (c.status === 'locked' && (!c.used_order_id || c.used_order_id === orderId));
+        return availableStatus && Number(c.merchant_id) === Number(merchantId);
+      })
+      .map((c) => {
+        const minSpend = Number(c.min_spend || 0);
+        return {
+          code: c.code,
+          title: c.title,
+          merchant_id: Number(c.merchant_id),
+          discount_rate: Number(c.discount_rate || 0),
+          discount_cap: Number(c.discount_cap || 0),
+          min_spend: minSpend,
+          min_spend_gap: Math.max(Number((minSpend - Number(orderAmount || 0)).toFixed(2)), 0),
+          usable: minSpend <= Number(orderAmount || 0),
+          expire_at: c.expire_at,
+        };
+      })
+      .sort((a, b) => (a.usable === b.usable ? a.min_spend - b.min_spend : a.usable ? -1 : 1));
+  }
+
   /** 预下单前置校验（不锁券）：校验券归属/门店/状态/有效期/门槛，返回券信息 */
   async getCouponForPrepay(
     code: string,

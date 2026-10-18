@@ -71,6 +71,8 @@ interface PrepayInfo {
   discount_coupon_amount?: number | null
   discount_coupon_name?: string | null
   discount_coupon_code?: string | null
+  /** 本单适用的组队优惠券清单：由后端随预下单一起返回，前端无需二次请求 */
+  discount_coupons?: PrepayCouponOption[]
   /** 微信通道：小程序调起支付参数（后端二次签名） */
   wechat_pay?: {
     timeStamp: string
@@ -79,6 +81,19 @@ interface PrepayInfo {
     signType: 'RSA'
     paySign: string
   }
+}
+
+/** 预下单返回的券选项（后端已按门店 + 门槛过滤） */
+interface PrepayCouponOption {
+  code: string
+  title: string
+  merchant_id: number
+  discount_rate: number
+  discount_cap: number
+  min_spend: number
+  min_spend_gap: number
+  usable: boolean
+  expire_at: string | null
 }
 
 interface DiscountCoupon {
@@ -100,6 +115,25 @@ interface DiscountCoupon {
   expire_at: string | null
   created_at: string
   merchant_name?: string | null
+}
+
+/** 券字段可能是字符串也可能是数字，统一安全转成数字（NaN 归零，避免券被两边过滤都漏掉） */
+const toCouponNumber = (value: string | number | null | undefined): number => {
+  if (value === null || value === undefined || value === '') return 0
+  const num = typeof value === 'number' ? value : parseFloat(String(value))
+  return Number.isFinite(num) ? num : 0
+}
+
+/** 页面展示用的券（兼容 /api/coupons 的完整券 与 prepay 下发的精简券选项） */
+type CouponOption = {
+  code: string
+  title: string
+  merchant_id: number
+  discount_rate: string | number
+  discount_cap: string | number
+  min_spend: string | number
+  expire_at?: string | null
+  status?: string
 }
 
 /** 给请求加超时：网络挂住时必须让 Promise 落地，否则 UI 会永远停在「加载中」 */
@@ -165,9 +199,9 @@ export default function OrderDetail() {
   const [orchardCoupons, setOrchardCoupons] = useState<OrchardCoupon[]>([])
   const [selectedOrchardCoupon, setSelectedOrchardCoupon] = useState<string | null>(null)
   const orchardCouponRef = useRef<string | null>(null)
-  const [discountCoupons, setDiscountCoupons] = useState<DiscountCoupon[]>([])
+  const [discountCoupons, setDiscountCoupons] = useState<CouponOption[]>([])
   /** 属于本门店但未达门槛的券：不参与选择，仅用于给出准确提示 */
-  const [blockedDiscountCoupons, setBlockedDiscountCoupons] = useState<DiscountCoupon[]>([])
+  const [blockedDiscountCoupons, setBlockedDiscountCoupons] = useState<CouponOption[]>([])
   const [discountCouponsLoading, setDiscountCouponsLoading] = useState(false)
   const [selectedDiscountCoupon, setSelectedDiscountCoupon] = useState<string | null>(null)
   const discountCouponRef = useRef<string | null>(null)
@@ -180,6 +214,8 @@ export default function OrderDetail() {
   const couponReqSeqRef = useRef(0)
   /** 自动补拉次数：有上限，避免网络异常时无限重试让界面一直「加载中」 */
   const couponRetryRef = useRef(0)
+  /** 券清单是否已由预下单响应下发（下发过就不再单独请求 /api/coupons，规避小程序端该请求挂住） */
+  const couponFromPrepayRef = useRef(false)
   const [couponLoadError, setCouponLoadError] = useState('')
   const [countdownText, setCountdownText] = useState('')
   const [showPaySuccess, setShowPaySuccess] = useState(false)
@@ -231,29 +267,30 @@ export default function OrderDetail() {
     }
   }, [order?.status, order?.pay_expire_at])
 
-  // 优惠券按门店过滤：依赖门店 id，确保 packageInfo 异步加载完成后重新过滤
+  // 门店变化时先清空旧券：新数据由预下单响应统一下发，不再单独请求券列表
   useEffect(() => {
     if (order?.status !== 'created') return
     setDiscountCoupons([])
+    setBlockedDiscountCoupons([])
     setCouponLoadError('')
     couponRetryRef.current = 0
-    void loadDiscountCoupons()
   }, [order?.status, packageInfo?.merchant_id, order?.merchant_id])
 
-  // 组队券可能在抽奖完成后异步到账，待支付期间自动补拉（次数有上限，避免异常时无限请求）
+  // 组队券可能在抽奖完成后异步到账：待支付期间用「预下单」轻量补拉（最多 5 次），
+  // 统一走已跑通的 prepay 链路，不再依赖单独的 /api/coupons 请求
   useEffect(() => {
     if (order?.status !== 'created') return
-    if (discountCoupons.length > 0 || couponLoadError) return
+    if (couponFromPrepayRef.current) return
     const timer = setInterval(() => {
-      if (couponRetryRef.current >= 6 || discountCoupons.length > 0) {
+      if (couponRetryRef.current >= 5) {
         clearInterval(timer)
         return
       }
       couponRetryRef.current += 1
-      void loadDiscountCoupons()
-    }, 5000)
+      void loadPrepay(true)
+    }, 8000)
     return () => clearInterval(timer)
-  }, [order?.status, packageInfo?.merchant_id, order?.merchant_id, discountCoupons.length, couponLoadError])
+  }, [order?.status, packageInfo?.merchant_id, order?.merchant_id])
 
   /** 果园满减券：按订单金额过滤门槛，仅取未使用的券 */
   const loadOrchardCoupons = async () => {
@@ -271,7 +308,12 @@ export default function OrderDetail() {
   }
 
   /** 组队优惠券：按门店过滤 + 门槛校验，只有本单真正能用的才计入「可用」 */
-  const loadDiscountCoupons = async (): Promise<{ usable: DiscountCoupon[]; blocked: DiscountCoupon[] }> => {
+  const loadDiscountCoupons = async (): Promise<{ usable: CouponOption[]; blocked: CouponOption[] }> => {
+    // 预下单已下发券清单：直接用，不再单独请求（小程序端该请求曾长期挂住导致一直「加载中」）
+    if (couponFromPrepayRef.current) {
+      setDiscountCouponsLoading(false)
+      return { usable: discountCoupons, blocked: blockedDiscountCoupons }
+    }
     const userId = Taro.getStorageSync('user_id')
     if (!userId || !order) return { usable: [], blocked: [] }
     const merchantId = Number(packageInfo?.merchant_id || order?.merchant_id || 0)
@@ -307,8 +349,9 @@ export default function OrderDetail() {
         const notExpired = !c.expire_at || new Date(c.expire_at).getTime() > now
         return availableStatus && belongsToMerchant && notExpired
       })
-      const usable = merchantCoupons.filter((c) => parseFloat(c.min_spend || '0') <= orderAmount)
-      const blocked = merchantCoupons.filter((c) => parseFloat(c.min_spend || '0') > orderAmount)
+      // 用 toCouponNumber 兜底：字段若是异常格式也不会出现「两边都不命中」导致券凭空消失
+      const usable = merchantCoupons.filter((c) => toCouponNumber(c.min_spend) <= orderAmount)
+      const blocked = merchantCoupons.filter((c) => toCouponNumber(c.min_spend) > orderAmount)
       setDiscountCoupons(usable)
       setBlockedDiscountCoupons(blocked)
       setCouponLoadError('')
@@ -328,16 +371,16 @@ export default function OrderDetail() {
     (order ? toAmount(order.original_amount) || toAmount(order.price) * (order.quantity || 1) : 0)
 
   /** 券门槛文案 */
-  const formatDiscountCouponLabel = (c: DiscountCoupon) => {
-    const min = parseFloat(c.min_spend || '0')
+  const formatDiscountCouponLabel = (c: CouponOption) => {
+    const min = toCouponNumber(c.min_spend)
     return min > 0 ? `满${min}元可用` : '无门槛'
   }
 
   /** 粗略估算抵扣金额，用于把更划算的券排前面 */
-  const estimateDiscountAmount = (c: DiscountCoupon) => {
+  const estimateDiscountAmount = (c: CouponOption) => {
     const amount = orderOriginalAmount()
-    const rate = parseFloat(c.discount_rate || '0')
-    const cap = parseFloat(c.discount_cap || '0')
+    const rate = toCouponNumber(c.discount_rate)
+    const cap = toCouponNumber(c.discount_cap)
     let discount = rate > 0 && rate < 10 ? (amount * (10 - rate)) / 10 : amount
     if (cap > 0 && discount > cap) discount = cap
     return Math.min(discount, amount)
@@ -372,9 +415,8 @@ export default function OrderDetail() {
       blockedDiscountCoupons.length
     )
     setDiscountSheetOpen(true)
-    // 点开就是一次新的加载机会：重置重试计数并立即拉一次
-    couponRetryRef.current = 0
-    void loadDiscountCoupons()
+    // 点开就是一次新的加载机会：顺手刷新一次券清单
+    refreshCouponOptions()
   }
 
   /** 应用果园券（null 表示不使用）：重新预下单（后端换锁），金额明细实时刷新 */
@@ -601,7 +643,39 @@ export default function OrderDetail() {
     }
   }
 
-  /** 预下单：后端金额引擎计算实付（含抽奖券+果园券抵扣），前端只展示 */
+  /** 用预下单下发的券清单刷新券状态（后端已按门店 + 门槛过滤，前端无需再算一遍） */
+  const applyPrepayCoupons = (options?: PrepayCouponOption[]) => {
+    if (!Array.isArray(options)) return
+    couponFromPrepayRef.current = true
+    // 让在途的 /api/coupons 请求结果失效，避免旧响应把新数据覆盖
+    couponReqSeqRef.current += 1
+    const usable = options.filter((o) => o.usable)
+    const blocked = options.filter((o) => !o.usable)
+    setDiscountCoupons(usable)
+    setBlockedDiscountCoupons(blocked)
+    setDiscountCouponsLoading(false)
+    setCouponLoadError('')
+    couponRetryRef.current = 0
+    console.log(
+      '[OrderDetail] 预下单下发券清单: 可用',
+      usable.length,
+      '张 / 未达门槛',
+      blocked.length,
+      '张'
+    )
+  }
+
+  /** 刷新券清单：优先用预下单（顺带刷新券状态），否则单独拉一次 */
+  const refreshCouponOptions = () => {
+    couponRetryRef.current = 0
+    if (couponFromPrepayRef.current) {
+      void loadPrepay(true)
+    } else {
+      void loadDiscountCoupons()
+    }
+  }
+
+  /** 预下单：后端金额引擎计算实付（含抽奖券 + 果园券抵扣），前端只负责展示 */
   const loadPrepay = async (silent = false, orchardCouponCode?: string | null): Promise<PrepayInfo | null> => {
     try {
       const userId = Taro.getStorageSync('user_id')
@@ -618,6 +692,8 @@ export default function OrderDetail() {
       const data = res.data?.data || res.data
       if (data?.prepay_id) {
         setPrepayInfo(data)
+        // 预下单随附的券清单：直接用，前端不再单独请求券列表
+        applyPrepayCoupons(data.discount_coupons)
         // 恢复此前会话中已锁定的果园券选中态
         if (orchardCouponCode === undefined && data.orchard_coupon_code && !orchardCouponRef.current) {
           orchardCouponRef.current = data.orchard_coupon_code
@@ -978,7 +1054,7 @@ export default function OrderDetail() {
                     <Text className="block text-sm font-semibold text-[#FF4757]">
                       {(() => {
                         const c = discountCoupons.find((x) => x.code === selectedDiscountCoupon)
-                        const rate = c ? parseFloat(c.discount_rate || '0') : 0
+                        const rate = c ? toCouponNumber(c.discount_rate) : 0
                         return rate > 0 ? `${rate}折` : '已选 1 张'
                       })()}
                     </Text>
@@ -1557,10 +1633,7 @@ export default function OrderDetail() {
               <View className="flex flex-row items-center gap-4">
                 <Text
                   className="block text-sm text-[#FF4757]"
-                  onClick={() => {
-                    couponRetryRef.current = 0
-                    void loadDiscountCoupons()
-                  }}
+                  onClick={() => refreshCouponOptions()}
                 >
                   刷新
                 </Text>
@@ -1573,10 +1646,7 @@ export default function OrderDetail() {
               {sortedDiscountCoupons.length === 0 && blockedDiscountCoupons.length === 0 && (
                 <View
                   className="px-4 py-8 items-center"
-                  onClick={() => {
-                    couponRetryRef.current = 0
-                    void loadDiscountCoupons()
-                  }}
+                  onClick={() => refreshCouponOptions()}
                 >
                   <Text className="block text-sm text-gray-400 text-center">
                     {discountCouponsLoading
@@ -1614,7 +1684,7 @@ export default function OrderDetail() {
                 )
               })}
               {blockedDiscountCoupons.map((c) => {
-                const min = parseFloat(c.min_spend || '0')
+                const min = toCouponNumber(c.min_spend)
                 const gap = Math.max(min - orderOriginalAmount(), 0)
                 return (
                   <View
