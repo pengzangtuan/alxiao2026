@@ -1,12 +1,14 @@
 import { Controller, Get, Post, Param, Body, Query, HttpCode, NotFoundException } from '@nestjs/common';
 import { OrderService, Order } from './order.service';
 import { OrderExpireRefundService } from './order-expire-refund.service';
+import { OrderPaySweepService } from './order-pay-sweep.service';
 
 @Controller('orders')
 export class OrderController {
   constructor(
     private readonly orderService: OrderService,
     private readonly expireRefundService: OrderExpireRefundService,
+    private readonly paySweepService: OrderPaySweepService,
   ) {}
 
   /**
@@ -16,6 +18,19 @@ export class OrderController {
   @Get('sweep-expired-refund')
   async sweepExpiredRefund(): Promise<{ code: number; data: { scanned: number; refunded: number } }> {
     const data = await this.expireRefundService.sweepOnce('manual');
+    return { code: 200, data };
+  }
+
+  /**
+   * 手动触发「待支付订单超时关单 + 优惠券回流」扫描（测试/紧急补偿用；生产常态由每 5 分钟 cron 执行）
+   * GET /api/orders/sweep-expired-pay
+   */
+  @Get('sweep-expired-pay')
+  async sweepExpiredPay(): Promise<{
+    code: number;
+    data: { scanned: number; closed: number; coupons_released: number };
+  }> {
+    const data = await this.paySweepService.sweepOnce('manual');
     return { code: 200, data };
   }
 

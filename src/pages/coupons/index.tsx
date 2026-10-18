@@ -180,6 +180,11 @@ function CouponCard({ coupon }: { coupon: DiscountCoupon }) {
             <Text className="block text-xs text-gray-400 mt-1">
               {coupon.expire_at ? `有效期至 ${formatDateTime(coupon.expire_at)}` : '长期有效'}
             </Text>
+            {coupon.status === 'locked' ? (
+              <Text className="block text-xs mt-1" style={{ color: '#B45309' }}>
+                订单待支付中占用，超时未支付会自动退回
+              </Text>
+            ) : null}
           </View>
         </View>
       </CardContent>

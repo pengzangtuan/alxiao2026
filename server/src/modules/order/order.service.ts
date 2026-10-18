@@ -4,6 +4,7 @@ import * as QRCode from 'qrcode';
 import { NotificationService } from '../notification/notification.service';
 import { SettlementService } from '../settlement/settlement.service';
 import { DistributionService } from '../distribution/distribution.service';
+import { CouponsService } from '../coupons/coupons.service';
 
 export interface Order {
   id: string;
@@ -79,6 +80,7 @@ export class OrderService {
     private readonly notificationService: NotificationService,
     private readonly settlementService: SettlementService,
     private readonly distributionService: DistributionService,
+    private readonly couponsService: CouponsService,
   ) {}
 
   /**
@@ -1461,11 +1463,15 @@ export class OrderService {
 
   // 超时关单（可被懒触发或定时任务复用）
   private async closeOrder(order: Order): Promise<void> {
-    await this.client
+    // 条件更新：仅当仍为待支付时才关单，避免与「刚支付成功」并发时误退库存/券
+    const { data: closedRow } = await this.client
       .from('orders')
       .update({ status: 'closed', updated_at: new Date().toISOString() })
       .eq('id', order.id)
-      .eq('status', 'created');
+      .eq('status', 'created')
+      .select('id')
+      .maybeSingle();
+    if (!closedRow) return;
 
     // 回补套餐库存
     if (order.package_id) {
@@ -1504,6 +1510,45 @@ export class OrderService {
       .update({ status: 'unused', verify_order_id: null })
       .eq('verify_order_id', order.id)
       .eq('status', 'locked');
+
+    // 解锁该订单占用的组队抽奖优惠券（未支付，券退回券池供下次下单使用）
+    try {
+      await this.couponsService.unlockCouponsByOrder(order.id);
+    } catch (e) {
+      console.error(`[closeOrder] 解锁组队优惠券失败 order=${order.id}:`, e);
+    }
+  }
+
+  /**
+   * 主动扫描全量「待支付且已超时」订单并关单（供定时任务/手动补偿端点调用）。
+   * 关单会回补套餐库存、作废抽奖折扣券与支付单，并释放订单占用的优惠券（组队券 / 果园券）。
+   * 不依赖用户打开订单页，保证「长时间未支付 → 自动关单 → 优惠券回流」。
+   */
+  async sweepExpiredCreatedOrders(limit = 200): Promise<{ scanned: number; closed: number }> {
+    const { data, error } = await this.client
+      .from('orders')
+      .select('*')
+      .eq('status', 'created')
+      .not('pay_expire_at', 'is', null)
+      .order('pay_expire_at', { ascending: true })
+      .limit(limit);
+    if (error) throw new Error(`查询待支付订单失败: ${error.message}`);
+
+    const now = Date.now();
+    const expired = ((data || []) as any[]).filter(
+      (o) => o.pay_expire_at && new Date(o.pay_expire_at).getTime() < now,
+    );
+
+    let closed = 0;
+    for (const order of expired) {
+      try {
+        await this.closeOrder(order as Order);
+        closed += 1;
+      } catch (e) {
+        console.error(`[sweepExpiredCreatedOrders] 关单失败 order=${order.id}:`, e);
+      }
+    }
+    return { scanned: (data || []).length, closed };
   }
 
   // 批量检测过期订单并自动退款

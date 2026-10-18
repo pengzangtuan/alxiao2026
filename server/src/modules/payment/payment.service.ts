@@ -239,6 +239,7 @@ export class PaymentService {
         body.user_id,
         orderMerchantId,
         originalAmountForThreshold,
+        order.id,
       );
     }
 

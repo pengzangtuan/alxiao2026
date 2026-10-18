@@ -38,6 +38,9 @@ export class CouponsService {
     const coupons = (data || []) as any[];
     if (coupons.length === 0) return [];
 
+    // 自愈：锁定中的券若所属订单已关闭/取消/已超时未支付 → 立刻退回券池，避免长期卡「使用中」
+    await this.releaseOrphanLocks(coupons);
+
     // 补齐门店名
     const merchantIds = [...new Set(coupons.map((c) => Number(c.merchant_id)).filter(Boolean))];
     let nameMap: Record<number, string> = {};
@@ -58,6 +61,88 @@ export class CouponsService {
         status: expired ? 'expired' : c.status,
       };
     });
+  }
+
+  /**
+   * 券是否被「仍在待支付有效期内的订单」占用
+   * 只有 created/pending 且未过 pay_expire_at 的订单才算真实占用，其余（closed/cancelled/已超时）一律视为需释放
+   */
+  private async isOrderStillPayable(orderId?: string | null): Promise<boolean> {
+    if (!orderId) return false;
+    const { data } = await this.client
+      .from('orders')
+      .select('id, status, pay_expire_at')
+      .eq('id', orderId)
+      .maybeSingle();
+    if (!data) return false;
+    const status = String((data as any).status || '');
+    if (status !== 'created' && status !== 'pending') return false;
+    const expireAt = (data as any).pay_expire_at;
+    if (expireAt && new Date(expireAt).getTime() < Date.now()) return false;
+    return true;
+  }
+
+  /**
+   * 自愈回收：把「锁在已失效订单上」的券退回 unused（原地修改传入数组，供调用方直接返回）
+   * 触发场景：订单超时关闭/取消/被退款后，券应自动回到券池供下次下单使用
+   */
+  private async releaseOrphanLocks(coupons: any[]): Promise<number> {
+    const locked = coupons.filter((c) => c.status === 'locked');
+    if (locked.length === 0) return 0;
+    const orderIds = [...new Set(locked.map((c) => c.used_order_id).filter(Boolean))] as string[];
+    const validOrderIds = new Set<string>();
+    if (orderIds.length > 0) {
+      const { data: orders } = await this.client
+        .from('orders')
+        .select('id, status, pay_expire_at')
+        .in('id', orderIds);
+      const now = Date.now();
+      (orders || []).forEach((o: any) => {
+        const status = String(o.status || '');
+        if (status !== 'created' && status !== 'pending') return;
+        if (o.pay_expire_at && new Date(o.pay_expire_at).getTime() < now) return;
+        validOrderIds.add(o.id);
+      });
+    }
+    const releaseIds = locked
+      .filter((c) => !c.used_order_id || !validOrderIds.has(c.used_order_id))
+      .map((c) => c.id);
+    if (releaseIds.length === 0) return 0;
+
+    await this.client
+      .from('discount_coupons')
+      .update({ status: 'unused', used_order_id: null, locked_at: null })
+      .in('id', releaseIds);
+
+    const releaseSet = new Set(releaseIds);
+    coupons.forEach((c) => {
+      if (releaseSet.has(c.id)) {
+        c.status = 'unused';
+        c.used_order_id = null;
+        c.locked_at = null;
+      }
+    });
+    return releaseIds.length;
+  }
+
+  /**
+   * 定时兜底：扫全量锁定券，回收锁在已失效订单上的券
+   * 不依赖用户打开券列表，保证「未支付超时 → 券自动回流」
+   */
+  async releaseStaleLocks(limit = 200): Promise<{ scanned: number; released: number }> {
+    const { data, error } = await this.client
+      .from('discount_coupons')
+      .select('*')
+      .eq('status', 'locked')
+      .order('locked_at', { ascending: true })
+      .limit(limit);
+    if (error) {
+      throw new Error(`查询锁定优惠券失败: ${error.message}`);
+    }
+    const coupons = (data || []) as any[];
+    if (coupons.length === 0) return { scanned: 0, released: 0 };
+    const released = await this.releaseOrphanLocks(coupons);
+    return { scanned: coupons.length, released };
   }
 
   /**
@@ -115,6 +200,7 @@ export class CouponsService {
     userId: string,
     merchantId: number,
     orderAmount: number,
+    orderId?: string,
   ): Promise<DiscountCoupon> {
     const { data: c } = await this.client
       .from('discount_coupons')
@@ -126,7 +212,23 @@ export class CouponsService {
     if (Number(c.merchant_id) !== Number(merchantId)) {
       throw new BadRequestException('该优惠券仅限指定门店使用');
     }
-    if (c.status === 'locked' && c.used_order_id) return c as DiscountCoupon; // 幂等复用
+    if (c.status === 'locked') {
+      // 本单已锁定的券：幂等复用
+      if (orderId && c.used_order_id === orderId) return c as DiscountCoupon;
+      // 锁在别的订单上：若那笔订单已关闭/超时未支付 → 释放后继续使用；仍在待支付 → 拦截
+      const occupied = await this.isOrderStillPayable(c.used_order_id);
+      if (occupied) {
+        throw new BadRequestException('该优惠券正在另一笔待支付订单中使用，请先取消那笔订单');
+      }
+      await this.client
+        .from('discount_coupons')
+        .update({ status: 'unused', used_order_id: null, locked_at: null })
+        .eq('id', c.id)
+        .eq('status', 'locked');
+      c.status = 'unused';
+      c.used_order_id = null;
+      c.locked_at = null;
+    }
     if (c.status !== 'unused') throw new BadRequestException('该优惠券已被使用');
     if (c.expire_at && new Date(c.expire_at) < new Date()) {
       await this.client
