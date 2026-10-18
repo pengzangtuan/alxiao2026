@@ -18,6 +18,8 @@ export interface UpdateTeamLotteryConfigDto {
   team_size?: number;
   duration_hours?: number;
   leader_prize_id?: string | null;
+  /** 团长奖独立库存：null = 不限量；数字 = 份数上限（不消耗门店奖品库存） */
+  leader_prize_stock?: number | null;
   member_prize_ids?: string[];
   leader_bonus_prize_ids?: string[];
   leader_bonus_rate?: number;
@@ -107,6 +109,9 @@ export class TeamLotteryService {
       team_size: config?.team_size || 3,
       duration_hours: config?.duration_hours || 24,
       leader_prize_id: config?.leader_prize_id || null,
+      leader_prize_stock: config?.leader_prize_stock === null || config?.leader_prize_stock === undefined
+        ? null
+        : Number(config.leader_prize_stock),
       member_prize_ids: (config?.member_prize_ids as string[]) || [],
       leader_bonus_prize_ids: (config?.leader_bonus_prize_ids as string[]) || [],
       leader_bonus_rate: Number(config?.leader_bonus_rate ?? 0),
@@ -146,6 +151,19 @@ export class TeamLotteryService {
       updated_at: this.now(),
     };
 
+    // 团长奖独立库存：null = 不限量（不消耗门店奖品库存）；0 = 暂停发放。
+    // 仅在库表已有该字段、或本次显式传入时才写入，避免未升级的库报"列不存在"。
+    const leaderStockProvided = dto.leader_prize_stock !== undefined;
+    const leaderStockSupported = existing?.leader_prize_stock !== undefined;
+    if (leaderStockProvided || leaderStockSupported) {
+      (payload as any).leader_prize_stock =
+        dto.leader_prize_stock === undefined
+          ? ((existing as any)?.leader_prize_stock ?? null)
+          : dto.leader_prize_stock === null
+            ? null
+            : Math.max(0, Math.floor(Number(dto.leader_prize_stock) || 0));
+    }
+
     let data: any;
     if (existing) {
       const { data: updated, error } = await this.client
@@ -173,6 +191,9 @@ export class TeamLotteryService {
       team_size: data.team_size,
       duration_hours: data.duration_hours,
       leader_prize_id: data.leader_prize_id,
+      leader_prize_stock: data.leader_prize_stock === null || data.leader_prize_stock === undefined
+        ? null
+        : Number(data.leader_prize_stock),
       member_prize_ids: data.member_prize_ids as string[],
       leader_bonus_prize_ids: (data.leader_bonus_prize_ids as string[]) || [],
       leader_bonus_rate: Number(data.leader_bonus_rate ?? 0),
@@ -910,6 +931,36 @@ export class TeamLotteryService {
   }
 
   /**
+   * 扣减团长奖独立库存（merchant_team_lottery_configs.leader_prize_stock）：
+   * - null / 未设置 → 不限量，直接放行，不写库；
+   * - 有限份数 → CAS 扣减，发完返回 sold_out。
+   * 注意：团长奖不消耗 prizes.stock，门店奖品库存在奖品管理里只服务于普通抽奖/队员奖池。
+   */
+  private async consumeLeaderPrizeStock(config: any): Promise<'unlimited' | 'ok' | 'sold_out'> {
+    if (!config?.id) return 'unlimited';
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { data: fresh } = await this.client
+        .from('merchant_team_lottery_configs')
+        .select('id, leader_prize_stock')
+        .eq('id', config.id)
+        .maybeSingle();
+      const current = (fresh as any)?.leader_prize_stock;
+      if (current === null || current === undefined) return 'unlimited';
+      const left = Number(current);
+      if (!Number.isFinite(left) || left <= 0) return 'sold_out';
+      const { data: updated, error } = await this.client
+        .from('merchant_team_lottery_configs')
+        .update({ leader_prize_stock: left - 1, updated_at: this.now() })
+        .eq('id', config.id)
+        .eq('leader_prize_stock', left)
+        .select('id');
+      if (!error && updated && updated.length > 0) return 'ok';
+      await new Promise((r) => setTimeout(r, 80 * (attempt + 1)));
+    }
+    return 'sold_out';
+  }
+
+  /**
    * 发放团长奖（组队满员时团长必得）：写回团长成员记录。
    * 虚拟奖品（券/现金/霸王餐）库存为 0 时按「必得」兜底发放，不因库存拦截；
    * 实物奖品库存不足则跳过并告警。
@@ -930,24 +981,11 @@ export class TeamLotteryService {
       this.logger.warn(`团长奖不存在 group=${group.id} prize=${leaderPrizeId}`);
       return false;
     }
-    let stockOk = false;
-    for (let i = 0; i < 3; i++) {
-      const result = await this.atomicDecrementStock(leaderPrizeId);
-      if (result !== -1) {
-        stockOk = true;
-        break;
-      }
-      await new Promise((r) => setTimeout(r, 150 * (i + 1)));
-    }
-    if (!stockOk) {
-      const isVirtualPrize = ['coupon', 'cash', 'free_meal'].includes(String((leaderPrizeRow as any).prize_type || ''));
-      if (isVirtualPrize) {
-        stockOk = true;
-        this.logger.warn(`团长奖库存为 0，按虚拟奖品兜底发放 group=${group.id} prize=${leaderPrizeId}`);
-      } else {
-        this.logger.warn(`团长奖库存不足 group=${group.id} prize=${leaderPrizeId}`);
-        return false;
-      }
+    // 团长奖走「独立库存」：不消耗门店奖品（prizes.stock）的库存
+    const stockState = await this.consumeLeaderPrizeStock(config);
+    if (stockState === 'sold_out') {
+      this.logger.warn(`团长奖独立库存已发完，跳过发放 group=${group.id} prize=${leaderPrizeId}`);
+      return false;
     }
     const grant = await this.grantPrize(group.leader_user_id, leaderPrizeRow as any, leaderOrder, {
       merchant_id: group.merchant_id,

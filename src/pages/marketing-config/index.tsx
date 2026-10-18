@@ -40,6 +40,8 @@ interface TeamLotteryConfig {
   team_size: number
   duration_hours: number
   leader_prize_id: string | null
+  /** 团长奖独立库存：null = 不限量，不消耗门店奖品库存 */
+  leader_prize_stock: number | null
   member_prize_ids: string[]
   leader_bonus_prize_ids: string[]
   leader_bonus_rate: number
@@ -62,6 +64,7 @@ const DEFAULT_TEAM_LOTTERY: TeamLotteryConfig = {
   team_size: 3,
   duration_hours: 24,
   leader_prize_id: null,
+  leader_prize_stock: null,
   member_prize_ids: [],
   leader_bonus_prize_ids: [],
   leader_bonus_rate: 0,
@@ -177,6 +180,10 @@ export default function MarketingConfigPage() {
             team_size: Number(data.team_size) || 3,
             duration_hours: Number(data.duration_hours) || 24,
             leader_prize_id: data.leader_prize_id || null,
+            leader_prize_stock:
+              data.leader_prize_stock === null || data.leader_prize_stock === undefined
+                ? null
+                : Number(data.leader_prize_stock),
             member_prize_ids: Array.isArray(data.member_prize_ids) ? data.member_prize_ids : [],
             leader_bonus_prize_ids: Array.isArray(data.leader_bonus_prize_ids) ? data.leader_bonus_prize_ids : [],
             leader_bonus_rate: Number(data.leader_bonus_rate ?? 0),
@@ -353,6 +360,7 @@ export default function MarketingConfigPage() {
             team_size: teamLotteryConfig.team_size,
             duration_hours: teamLotteryConfig.duration_hours,
             leader_prize_id: teamLotteryConfig.leader_prize_id,
+            leader_prize_stock: teamLotteryConfig.leader_prize_stock,
             member_prize_ids: teamLotteryConfig.member_prize_ids,
             leader_bonus_prize_ids: teamLotteryConfig.leader_bonus_prize_ids,
             leader_bonus_rate: Math.max(0, Math.min(100, Number(teamLotteryConfig.leader_bonus_rate) || 0)),
@@ -714,7 +722,7 @@ export default function MarketingConfigPage() {
                                   : p.prize_type === 'product'
                                     ? `实物 ${p.product_name || p.name}`
                                     : '其他'}
-                                · 库存 {p.stock}
+                                · 走团长奖独立库存
                               </Text>
                             </View>
                             <View
@@ -728,6 +736,40 @@ export default function MarketingConfigPage() {
                           </View>
                         ))
                       )}
+                    </View>
+
+                    {/* 团长奖独立库存：不占用门店奖品库存，满员发一次扣一次 */}
+                    <View className="mt-3 bg-gray-50 rounded-xl px-4 py-3">
+                      <View className="flex flex-row items-center justify-between mb-1">
+                        <Text className="block text-sm font-medium text-gray-800">团长奖库存（份）</Text>
+                        <Text className="block text-xs text-gray-400">
+                          {teamLotteryConfig.leader_prize_stock === null ? '不限量' : `剩 ${teamLotteryConfig.leader_prize_stock} 份`}
+                        </Text>
+                      </View>
+                      <View className="flex flex-row items-center bg-white rounded-lg px-3 py-2">
+                        <Input
+                          className="flex-1 bg-transparent border-0 focus-visible:ring-0 p-0"
+                          type="number"
+                          value={teamLotteryConfig.leader_prize_stock === null ? '' : String(teamLotteryConfig.leader_prize_stock)}
+                          placeholder="留空表示不限量"
+                          onInput={(e) => {
+                            const raw = e.detail.value
+                            if (raw === '') {
+                              setTeamLotteryConfig((prev) => ({ ...prev, leader_prize_stock: null }))
+                              return
+                            }
+                            const v = parseInt(raw, 10)
+                            setTeamLotteryConfig((prev) => ({
+                              ...prev,
+                              leader_prize_stock: Number.isNaN(v) || v < 0 ? 0 : v,
+                            }))
+                          }}
+                        />
+                        <Text className="text-xs text-gray-400 ml-2">份</Text>
+                      </View>
+                      <Text className="block text-xs text-gray-400 mt-1">
+                        团长奖使用独立库存，发放时不扣减「奖品管理」里的门店奖品库存；留空 = 不限量，填 0 = 暂停发放。
+                      </Text>
                     </View>
                   </View>
 
