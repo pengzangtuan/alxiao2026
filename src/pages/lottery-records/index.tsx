@@ -301,8 +301,12 @@ export default function LotteryRecordsPage() {
   const isVoidedByLeader = (record: LotteryRecord) =>
     record.lottery_type === 'team' && (record.leader_refunded || record.refund_status === 'voided')
   // 组队未开奖（组队中/已成团待开奖）：显示"未开奖"而非"未中奖"
+  // 已经有奖品 或 团长本人（团长奖满员即发放、本人不能再抽）都不算"没开盒"
   const isTeamPendingDraw = (record: LotteryRecord) =>
-    record.lottery_type === 'team' && (record.team_status === 'active' || record.team_status === 'full')
+    record.lottery_type === 'team' &&
+    !record.prize_name &&
+    !record.prize_id &&
+    (record.team_status === 'active' || (record.team_status === 'full' && record.team_role !== 'leader'))
   // 组队已开奖（有奖品信息）：展示奖品而非组队状态
   const isTeamDrawed = (record: LotteryRecord) =>
     record.lottery_type === 'team' && (record.team_status === 'drawed' || !!record.prize_id)
@@ -426,9 +430,13 @@ export default function LotteryRecordsPage() {
                               <Text className="text-base font-black text-[#2b1417] truncate">
                                 {isTeamFailed(record) && !isVoidedByLeader(record)
                                   ? '这轮没成'
+                                  : record.prize_name
+                                  ? record.prize_name
                                   : isTeamPendingDraw(record)
                                   ? '还没开盒'
-                                  : record.prize_name || (isTeamDrawed(record) ? '已开盒' : '差一点点')}
+                                  : isTeamDrawed(record)
+                                  ? '已开盒'
+                                  : '差一点点'}
                               </Text>
                               {record.lottery_type === 'team' ? (
                                 <Badge className="bg-purple-100 text-purple-700 text-xs shrink-0">

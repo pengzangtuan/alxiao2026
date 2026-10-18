@@ -909,6 +909,123 @@ export class TeamLotteryService {
     return this.getGroupDetail((group as any).id, currentUserId);
   }
 
+  /**
+   * 发放团长奖（组队满员时团长必得）：写回团长成员记录。
+   * 虚拟奖品（券/现金/霸王餐）库存为 0 时按「必得」兜底发放，不因库存拦截；
+   * 实物奖品库存不足则跳过并告警。
+   */
+  private async grantLeaderPrize(
+    group: { id: string; merchant_id: number; leader_user_id: string },
+    leaderOrder: any,
+  ): Promise<boolean> {
+    const config = await this.getConfigRow(group.merchant_id);
+    const leaderPrizeId = (config as any)?.leader_prize_id as string | null;
+    if (!leaderPrizeId) {
+      this.logger.warn(`团长奖未配置 group=${group.id} merchant=${group.merchant_id}`);
+      return false;
+    }
+    const prizeRows = await this.getPrizeDetails([leaderPrizeId]);
+    const leaderPrizeRow = prizeRows[0];
+    if (!leaderPrizeRow) {
+      this.logger.warn(`团长奖不存在 group=${group.id} prize=${leaderPrizeId}`);
+      return false;
+    }
+    let stockOk = false;
+    for (let i = 0; i < 3; i++) {
+      const result = await this.atomicDecrementStock(leaderPrizeId);
+      if (result !== -1) {
+        stockOk = true;
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 150 * (i + 1)));
+    }
+    if (!stockOk) {
+      const isVirtualPrize = ['coupon', 'cash', 'free_meal'].includes(String((leaderPrizeRow as any).prize_type || ''));
+      if (isVirtualPrize) {
+        stockOk = true;
+        this.logger.warn(`团长奖库存为 0，按虚拟奖品兜底发放 group=${group.id} prize=${leaderPrizeId}`);
+      } else {
+        this.logger.warn(`团长奖库存不足 group=${group.id} prize=${leaderPrizeId}`);
+        return false;
+      }
+    }
+    const grant = await this.grantPrize(group.leader_user_id, leaderPrizeRow as any, leaderOrder, {
+      merchant_id: group.merchant_id,
+      group_id: group.id,
+      is_leader: true,
+    });
+    if (!grant) return false;
+    await this.client
+      .from('team_lottery_members')
+      .update({
+        is_winner: grant.is_winner,
+        prize_id: leaderPrizeId,
+        prize_name: grant.prize_name,
+        prize_type: grant.prize_type,
+        redemption_code: grant.redemption_code || null,
+        refund_amount: grant.refund_amount || null,
+        refund_status: grant.refund_status || null,
+        refunded_at: grant.refunded_at || null,
+        drew_at: this.now(),
+      })
+      .eq('group_id', group.id)
+      .eq('user_id', group.leader_user_id);
+    this.logger.log(`团长奖已自动发放 group=${group.id} leader=${group.leader_user_id} prize=${grant.prize_name}`);
+    return true;
+  }
+
+  /**
+   * 修复历史「已成团但一直显示未开盒」的队伍：
+   * 1) 团长行缺奖品（多为团长奖库存为 0 被跳过）→ 补发团长奖；
+   * 2) 除团长外全员已抽奖 → 队伍状态推进为 drawn。
+   */
+  async repairDrawStates(limit = 200) {
+    const { data: groups, error } = await this.client
+      .from('team_lottery_groups')
+      .select('*')
+      .eq('status', 'full')
+      .order('created_at', { ascending: false })
+      .limit(limit);
+    if (error) throw new Error(`查询队伍失败: ${error.message}`);
+    let drewFixed = 0;
+    let leaderPrizeFixed = 0;
+    for (const raw of (groups || []) as any[]) {
+      const g = raw;
+      const { data: memberRows } = await this.client
+        .from('team_lottery_members')
+        .select('*')
+        .eq('group_id', g.id);
+      const members = (memberRows || []) as any[];
+      if (!members.length) continue;
+      const leaderRow = members.find((m) => m.user_id === g.leader_user_id);
+      const others = members.filter((m) => m.user_id !== g.leader_user_id);
+      if (leaderRow && !leaderRow.prize_id) {
+        const { data: leaderOrder } = await this.client
+          .from('orders')
+          .select('*')
+          .eq('id', g.leader_order_id)
+          .maybeSingle();
+        if (leaderOrder) {
+          const ok = await this.grantLeaderPrize(
+            { id: g.id, merchant_id: g.merchant_id, leader_user_id: g.leader_user_id },
+            leaderOrder,
+          );
+          if (ok) leaderPrizeFixed += 1;
+        }
+      }
+      const allOthersDrew = others.length > 0 && others.every((m) => !!m.drew_at);
+      if (allOthersDrew) {
+        const { error: upErr } = await this.client
+          .from('team_lottery_groups')
+          .update({ status: 'drawed', updated_at: this.now() })
+          .eq('id', g.id)
+          .eq('status', 'full');
+        if (!upErr) drewFixed += 1;
+      }
+    }
+    return { scanned: (groups || []).length, drew_fixed: drewFixed, leader_prize_fixed: leaderPrizeFixed };
+  }
+
   /** 加入队伍（支持 groupId 或 invite_code） */
   async joinGroup(groupId: string, dto: JoinGroupDto) {
     if (!dto.user_id) throw new BadRequestException('请先登录后再加入队伍');
@@ -1034,60 +1151,25 @@ export class TeamLotteryService {
     if (isFull) {
       // 团长奖：直接发放 leader_prize（不参与盲盒抽取）
       try {
-        const config = await this.getConfigRow(g.merchant_id);
-        const leaderPrizeId = config?.leader_prize_id as string | null;
-        if (leaderPrizeId) {
-          const { data: leaderOrder, error: loErr } = await this.client
-            .from('orders')
-            .select('*')
-            .eq('id', g.leader_order_id)
-            .maybeSingle();
-          if (loErr) this.logger.warn(`查团长订单失败: ${loErr.message}`);
-          if (leaderOrder) {
-            // 查 leader prize 详情拿 stock/type
-            const prizeRows = await this.getPrizeDetails([leaderPrizeId]);
-            const leaderPrizeRow = prizeRows[0];
-            if (leaderPrizeRow) {
-              // 原子扣库存
-              let stockOk = false;
-              for (let i = 0; i < 3; i++) {
-                const result = await this.atomicDecrementStock(leaderPrizeId);
-                if (result !== -1) { stockOk = true; break; }
-                await new Promise((r) => setTimeout(r, 150 * (i + 1)));
-              }
-              if (stockOk) {
-                const grant = await this.grantPrize(g.leader_user_id, leaderPrizeRow as any, leaderOrder as any, { merchant_id: g.merchant_id, group_id: actualGroupId, is_leader: true });
-                if (grant) {
-                  // 写入团长成员记录
-                  await this.client
-                    .from('team_lottery_members')
-                    .update({
-                      is_winner: grant.is_winner,
-                      prize_id: leaderPrizeId,
-                      prize_name: grant.prize_name,
-                      prize_type: grant.prize_type,
-                      redemption_code: grant.redemption_code || null,
-                      refund_amount: grant.refund_amount || null,
-                      refund_status: grant.refund_status || null,
-                      refunded_at: grant.refunded_at || null,
-                      drew_at: this.now(),
-                    })
-                    .eq('group_id', actualGroupId)
-                    .eq('user_id', g.leader_user_id);
-                  this.logger.log(`团长奖已自动发放 group=${actualGroupId} leader=${g.leader_user_id} prize=${grant.prize_name}`);
-                  // 发中奖通知
-                  try {
-                    await this.notificationService.notify(g.leader_user_id, 'prize_won', {
-                      prize_name: String(grant.prize_name || '奖品'),
-                      expire_time: `组队成功，您作为团长已获得团长奖`,
-                    });
-                  } catch (e: any) {
-                    this.logger.warn(`团长奖通知失败: ${e?.message}`);
-                  }
-                }
-              } else {
-                this.logger.warn(`团长奖库存不足 group=${actualGroupId} prize=${leaderPrizeId}`);
-              }
+        const { data: leaderOrder, error: loErr } = await this.client
+          .from('orders')
+          .select('*')
+          .eq('id', g.leader_order_id)
+          .maybeSingle();
+        if (loErr) this.logger.warn(`查团长订单失败: ${loErr.message}`);
+        if (leaderOrder) {
+          const ok = await this.grantLeaderPrize(
+            { id: actualGroupId, merchant_id: g.merchant_id, leader_user_id: g.leader_user_id },
+            leaderOrder,
+          );
+          if (ok) {
+            try {
+              await this.notificationService.notify(g.leader_user_id, 'prize_won', {
+                prize_name: '团长奖',
+                expire_time: '组队成功，您作为团长已获得团长奖',
+              });
+            } catch (e: any) {
+              this.logger.warn(`团长奖通知失败: ${e?.message}`);
             }
           }
         }
@@ -1224,13 +1306,15 @@ export class TeamLotteryService {
       this.logger.warn(`组队中奖通知失败 user=${dto.user_id}: ${e?.message}`);
     }
 
-    // 全部成员都抽完奖后，将队伍标记为已开奖
+    // 全部（除团长外）成员都抽完奖后，将队伍标记为已开奖
+    // 团长奖在满员时自动发放、团长本人不能再抽，所以不能把团长计入"待抽奖"
     const { data: undrawn } = await this.client
       .from('team_lottery_members')
-      .select('id')
+      .select('id, user_id')
       .eq('group_id', groupId)
       .is('drew_at', null);
-    if ((undrawn || []).length === 0) {
+    const pendingMembers = (undrawn || []).filter((row: any) => row.user_id !== g.leader_user_id);
+    if (pendingMembers.length === 0) {
       await this.client
         .from('team_lottery_groups')
         .update({ status: 'drawed', updated_at: this.now() })

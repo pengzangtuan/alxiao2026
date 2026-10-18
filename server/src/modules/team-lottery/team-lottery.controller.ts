@@ -147,6 +147,14 @@ export class TeamLotteryController {
     return { code: 200, msg: 'success', data };
   }
 
+  /** 手动触发：修复「已成团却一直显示未开盒」的队伍（补发团长奖 + 推进为已开奖） */
+  @Post('jobs/repair-draws')
+  @HttpCode(HttpStatus.OK)
+  async repairDraws(@Body() body: { limit?: number }) {
+    const data = await this.teamLotteryService.repairDrawStates(Number(body?.limit) || 200);
+    return { code: 200, msg: 'success', data };
+  }
+
   /** 定时任务/手动触发：解散过期队伍 */
   @Post('jobs/expire')
   @HttpCode(HttpStatus.OK)
