@@ -33,6 +33,17 @@ interface Merchant {
   marketing_features?: Record<string, boolean> | null;
 }
 
+/**
+ * 商家联系电话校验：支持 11 位手机号 或 带区号座机（如 0576-85128801 / 85128801）
+ */
+const isValidContactPhone = (raw: string): boolean => {
+  const v = (raw || '').replace(/[\s-]/g, '')
+  if (!v) return true
+  if (/^1\d{10}$/.test(v)) return true
+  if (/^0\d{9,11}$/.test(v)) return true
+  return /^\d{7,8}$/.test(v)
+}
+
 export default function MerchantAdmin() {
   const [merchants, setMerchants] = useState<Merchant[]>([]);
   const [allMerchants, setAllMerchants] = useState<Merchant[]>([]);
@@ -213,8 +224,8 @@ export default function MerchantAdmin() {
   };
 
   const handlePhoneInput = (value: string) => {
-    // 只允许数字，最多11位
-    const cleaned = value.replace(/\D/g, '').slice(0, 11);
+    // 允许数字与短横线（座机区号），最长 20 位
+    const cleaned = value.replace(/[^\d-]/g, '').slice(0, 20);
     setFormData({ ...formData, phone: cleaned });
   };
 
@@ -358,9 +369,9 @@ export default function MerchantAdmin() {
       return;
     }
 
-    // 验证手机号
-    if (formData.phone && !/^1\d{10}$/.test(formData.phone)) {
-      Taro.showToast({ title: '请输入正确的11位手机号', icon: 'none' });
+    // 验证联系电话（手机号或座机均可）
+    if (formData.phone && !isValidContactPhone(formData.phone)) {
+      Taro.showToast({ title: '联系电话格式不正确，请填11位手机号或带区号座机', icon: 'none' });
       return;
     }
 
@@ -742,20 +753,22 @@ export default function MerchantAdmin() {
 
               {/* 联系电话 */}
               <View className="mb-4">
-                <Text className="block text-sm font-medium text-gray-800 mb-2">联系电话</Text>
+                <Text className="block text-sm font-medium text-gray-800 mb-2">商家联系电话</Text>
                 <Input
                   className="w-full"
-                  placeholder="请输入11位手机号"
+                  placeholder="11位手机号或带区号座机，如 0576-85128801"
                   value={formData.phone}
                   onInput={(e) => handlePhoneInput(e.detail.value)}
-                  maxlength={11}
-                  type="number"
+                  maxlength={20}
+                  type="text"
                 />
-                {formData.phone && formData.phone.length === 11 && (
-                  <Text className="block text-xs text-green-600 mt-1">✓ 手机号格式正确</Text>
+                {formData.phone && isValidContactPhone(formData.phone) && (
+                  <Text className="block text-xs text-green-600 mt-1">✓ 联系方式格式正确</Text>
                 )}
-                {formData.phone && formData.phone.length > 0 && formData.phone.length < 11 && (
-                  <Text className="block text-xs text-[#FF4757] mt-1">请输入11位手机号</Text>
+                {formData.phone && !isValidContactPhone(formData.phone) && (
+                  <Text className="block text-xs text-[#FF4757] mt-1">
+                    请填11位手机号，或带区号的座机（如 0576-85128801）
+                  </Text>
                 )}
               </View>
 
