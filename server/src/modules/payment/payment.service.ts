@@ -328,14 +328,18 @@ export class PaymentService {
       payment = created as PaymentRecord;
     }
 
-    // 果园券锁定：换券/取消选券时先解锁旧券，再锁定新券（防止一券多单并发占用）
-    await this.orchardService.syncCouponLock(newCouponCode, order.id, body.user_id);
-
-    // 优惠券锁定：prepay 成功即锁定，换券/取消时同步解锁旧券
-    if (newDiscountCode) {
-      await this.couponsService.syncCouponLock(newDiscountCode, order.id, body.user_id);
-    } else {
-      await this.couponsService.unlockCouponsByOrder(order.id);
+    // 券锁定：属于「辅助流程」，任何异常都不能阻断支付（重要：曾因表结构差异导致预下单 500 → 支付弹不出来）
+    try {
+      // 果园券锁定：换券/取消选券时先解锁旧券，再锁定新券（防止一券多单并发占用）
+      await this.orchardService.syncCouponLock(newCouponCode, order.id, body.user_id);
+      // 优惠券锁定：prepay 成功即锁定，换券/取消时同步解锁旧券
+      if (newDiscountCode) {
+        await this.couponsService.syncCouponLock(newDiscountCode, order.id, body.user_id);
+      } else {
+        await this.couponsService.unlockCouponsByOrder(order.id);
+      }
+    } catch (err: any) {
+      this.logger.warn(`券锁定/解锁失败（不影响支付）: ${err?.message}`);
     }
 
     // ===== 微信通道：支付配置齐全且用户已微信授权（有 open_id）时走真实下单 =====
@@ -350,11 +354,19 @@ export class PaymentService {
         if (openId) {
           let outTradeNo = (payment as any).out_trade_no || '';
           let prepayId = payment.prepay_id;
+          // 微信 prepay_id 有效期约 2 小时：超过 100 分钟一律重新下单，
+          // 否则微信端会直接拒绝调起支付（表现为「点支付没反应/弹不出来」）
+          const prepayAgeMs = (() => {
+            const ts = (payment as any).updated_at || (payment as any).created_at;
+            const t = ts ? new Date(ts).getTime() : 0;
+            return t ? Date.now() - t : Number.MAX_SAFE_INTEGER;
+          })();
           const needNewOrder =
             amountChanged ||
             payment.channel !== 'wechat' ||
             !prepayId ||
-            prepayId.startsWith('mock_');
+            prepayId.startsWith('mock_') ||
+            prepayAgeMs > 100 * 60 * 1000;
           if (needNewOrder) {
             // 金额变更需先关闭旧微信订单，再用全新商户订单号重新下单
             // 注意：微信商户订单号一旦使用（即使已关闭）不可复用，否则报「201 商户订单号重复」

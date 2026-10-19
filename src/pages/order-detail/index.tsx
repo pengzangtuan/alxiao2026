@@ -786,19 +786,32 @@ export default function OrderDetail() {
     // 支付点击瞬间同步请求订阅授权（订单付款/核销/退款结果通知），不阻断支付流程
     requestSubscribeByScene('order')
     setPaying(true)
+    // 立即给出反馈：避免「点了支付却毫无反应」的观感
+    Taro.showLoading({ title: '正在拉起支付…', mask: true })
     try {
-      let prepay = prepayInfo
+      // 点击支付时重新预下单一次，确保拿到新鲜可用的 prepay_id / 支付签名
+      // （旧的 prepay_id 可能已过期或被关闭，微信端会直接拒绝调起支付）
+      let prepay: PrepayInfo | null = await withTimeout(loadPrepay(), 25000, '获取支付参数').catch(
+        (err: any) => {
+          console.error('[OrderDetail] 获取支付参数失败/超时:', err?.message || err)
+          return null
+        },
+      )
       if (!prepay?.prepay_id) {
-        prepay = await loadPrepay()
+        // 兜底：刷新失败但本地已有可用参数时，仍尝试调起支付
+        prepay = prepayInfo
       }
       if (!prepay?.prepay_id) {
+        Taro.hideLoading()
         setPaying(false)
+        Taro.showToast({ title: prepayErrorRef.current || '获取支付参数失败，请重试', icon: 'none' })
         return
       }
 
       // ===== 微信通道：小程序端调起真实微信支付，订单状态以微信回调为准 =====
       if (prepay.channel === 'wechat' && prepay.wechat_pay && Taro.getEnv() === Taro.ENV_TYPE.WEAPP) {
         console.log('[OrderDetail] 调起微信支付, prepay_id:', prepay.prepay_id)
+        Taro.hideLoading()
         try {
           await Taro.requestPayment({
             timeStamp: prepay.wechat_pay.timeStamp,
@@ -808,7 +821,8 @@ export default function OrderDetail() {
             paySign: prepay.wechat_pay.paySign,
           })
         } catch (payErr: any) {
-          console.warn('[OrderDetail] 微信支付未完成:', payErr?.errMsg)
+          console.error('[OrderDetail] 微信支付调起失败:', payErr?.errMsg || payErr)
+          Taro.hideLoading()
           Taro.showToast({
             title: payErr?.errMsg?.includes('cancel') ? '已取消支付' : '支付未完成，请重试',
             icon: 'none',
@@ -829,7 +843,8 @@ export default function OrderDetail() {
       }
 
       // ===== Mock 通道（H5 / 开发态）：模拟微信异步回调 =====
-      console.log('[OrderDetail] 发起 Mock 支付回调, prepay_id:', prepay.prepay_id)
+      console.log('[OrderDetail] 发起 Mock 支付回调, prepay_id:', prepay.prepay_id, 'channel:', prepay.channel)
+      Taro.hideLoading()
       const res = await Network.request({
         url: '/api/payment/mock-notify',
         method: 'POST',
@@ -856,6 +871,7 @@ export default function OrderDetail() {
       }
       Taro.showToast({ title: errMsg || '支付失败，请重试', icon: 'none' })
     } finally {
+      Taro.hideLoading()
       setPaying(false)
     }
   }
