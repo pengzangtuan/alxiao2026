@@ -1047,7 +1047,7 @@ export default function OrderDetail() {
               <View className="flex flex-row justify-between items-center py-2" onClick={handlePickDiscountCoupon}>
                 <View className="flex flex-row items-center gap-1">
                   <Ticket size={14} color="#FF4757" />
-                  <Text className="block text-sm text-gray-400">组队优惠券</Text>
+                  <Text className="block text-sm text-gray-400">优惠券</Text>
                 </View>
                 <View className="flex flex-row items-center gap-1">
                   {selectedDiscountCoupon ? (
@@ -1629,7 +1629,7 @@ export default function OrderDetail() {
             }}
           >
             <View className="flex flex-row items-center justify-between px-4 pt-4 pb-3">
-              <Text className="block text-base font-bold text-gray-900">选一张组队优惠券</Text>
+              <Text className="block text-base font-bold text-gray-900">选一张优惠券</Text>
               <View className="flex flex-row items-center gap-4">
                 <Text
                   className="block text-sm text-[#FF4757]"
