@@ -84,6 +84,20 @@ const DEFAULT_TEAM_LOTTERY: TeamLotteryConfig = {
   logo_image_url: null,
 }
 
+/** 系统内置分享话术（与后端 share-copy.ts 一致，仅用于后台预览展示） */
+const SHARE_COPY_POOL: { title: string; desc: string }[] = [
+  { title: '火锅我先吃了，奖品留你一份', desc: '三个人就成团，满员立马开奖，一分钱不花' },
+  { title: '就差你一个了，进来就开奖', desc: '队里还空着一个位置，手快有手慢无' },
+  { title: '这顿我请，奖品你拿', desc: '免费组队抽奖，中奖直接抵扣这单' },
+  { title: '刚抽中，替你试过水了', desc: '组队抽奖必中奖，就差你凑齐这一队' },
+  { title: '别刷了，进来抽个奖再说', desc: '三步组队，满员开奖，中奖立减' },
+  { title: '手气一般的也能中，试试', desc: '每个位置都有奖，不玩虚的' },
+  { title: '帮你占了个位置，别浪费', desc: '满员就开奖，中奖率 100%' },
+  { title: '白吃一顿的机会，就剩这个', desc: '免费抽奖，中奖当单直接减' },
+  { title: '我把名额留给你了，速来', desc: '组队差一人，成团立刻开奖' },
+  { title: '来抽个奖，中了请你喝奶茶', desc: '免费组队，成团即开，不中也不亏' },
+]
+
 interface DistributionConfig {
   enabled: boolean
   level1_rate: number
@@ -119,6 +133,8 @@ export default function MarketingConfigPage() {
   const [merchantId, setMerchantId] = useState('')
   const [moduleKey, setModuleKey] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  // 分享文案预览轮换起点（后台仅预览用）
+  const [sharePreviewStart, setSharePreviewStart] = useState(0)
   const [loading, setLoading] = useState(false)
 
   // wifi
@@ -1003,26 +1019,29 @@ export default function MarketingConfigPage() {
                   </View>
 
                   <View className="mb-4">
-                    <Text className="block text-sm font-medium text-gray-800 mb-2">分享标题</Text>
-                    <View className="bg-gray-50 rounded-xl px-4 py-3">
-                      <Input
-                        className="w-full bg-transparent border-0 focus-visible:ring-0 p-0"
-                        placeholder="如：组队抽大奖"
-                        value={teamLotteryConfig.share_title}
-                        onInput={(e) => setTeamLotteryConfig((prev) => ({ ...prev, share_title: e.detail.value }))}
-                      />
+                    <View className="flex flex-row items-center justify-between mb-2">
+                      <Text className="block text-sm font-medium text-gray-800">分享文案（系统自动生成）</Text>
+                      <Text className="text-xs text-red-500" onClick={() => setSharePreviewStart((prev) => (prev + 1) % SHARE_COPY_POOL.length)}>
+                        换一批
+                      </Text>
                     </View>
-                  </View>
-
-                  <View className="mb-4">
-                    <Text className="block text-sm font-medium text-gray-800 mb-2">分享描述</Text>
-                    <View className="bg-gray-50 rounded-xl px-4 py-3">
-                      <Input
-                        className="w-full bg-transparent border-0 focus-visible:ring-0 p-0"
-                        placeholder="如：我组了个队，快来一起免费抽奖"
-                        value={teamLotteryConfig.share_desc}
-                        onInput={(e) => setTeamLotteryConfig((prev) => ({ ...prev, share_desc: e.detail.value }))}
-                      />
+                    <View className="rounded-xl p-3" style={{ backgroundColor: '#FFF1F0' }}>
+                      {[0, 1, 2].map((offset) => {
+                        const item = SHARE_COPY_POOL[(sharePreviewStart + offset) % SHARE_COPY_POOL.length]
+                        return (
+                          <View key={item.title} className={offset === 0 ? '' : 'mt-3'}>
+                            <Text className="block text-sm font-semibold" style={{ color: '#1F2937' }}>
+                              「{item.title}」
+                            </Text>
+                            <Text className="block text-xs mt-1" style={{ color: '#6B7280' }}>
+                              {item.desc}
+                            </Text>
+                          </View>
+                        )
+                      })}
+                      <Text className="block text-xs mt-3" style={{ color: '#9CA3AF' }}>
+                        共 {SHARE_COPY_POOL.length} 套口语化文案，用户每次分享自动切换下一套，无需手动填写
+                      </Text>
                     </View>
                   </View>
 
@@ -1063,7 +1082,9 @@ export default function MarketingConfigPage() {
 
                   <View className="mb-4">
                     <Text className="block text-sm font-medium text-gray-800 mb-1">分享封面图</Text>
-                    <Text className="block text-xs text-gray-400 mb-3">建议上传 5:4 比例营销图，分享卡片展示效果更佳</Text>
+                    <Text className="block text-xs text-gray-400 mb-3">
+                      系统已内置 3 张 5:4 营销封面自动轮换；上传自定义封面后，你的封面会加入轮换并优先展示
+                    </Text>
                     <View className="flex flex-row items-center gap-4">
                       {teamLotteryConfig.share_image_url ? (
                         <View className="rounded-xl overflow-hidden bg-gray-50 p-2 border border-gray-100">

@@ -248,6 +248,13 @@ export default function TeamLotteryPage() {
     try { Taro.setStorageSync('team_share_invite_code', shareDataRef.current.inviteCode) } catch (e) {}
   }
 
+  // 分享话术 / 封面轮换：每次触发分享切到下一套，避免反复刷屏同一句
+  const shareRotateRef = useRef(0)
+  const sharePoolRef = useRef<{
+    variants: { title: string; desc: string }[]
+    covers: string[]
+  }>({ variants: [], covers: [] })
+
   useShareAppMessage(() => {
     const share = shareDataRef.current
     // ref 优先；若分享瞬间 group 尚未加载导致 inviteCode 为空，从 storage 兜底最近一次邀请码
@@ -260,11 +267,19 @@ export default function TeamLotteryPage() {
     if (invite) qs.push(`invite_code=${invite}`)
     const path = `/pages/team-lottery/index?${qs.join('&')}`
     console.log('[TeamLottery] onShareAppMessage build path =', path, JSON.stringify(share), 'invite=', invite)
-    return {
-      title: teamStatus?.share_title || '快来组队抽盲盒，满员即开奖！',
-      path,
-      imageUrl: teamStatus?.share_image_url || undefined,
+    const pool = sharePoolRef.current
+    const rotate = shareRotateRef.current
+    shareRotateRef.current = rotate + 1
+
+    let title = teamStatus?.share_title || '快来组队抽盲盒，满员即开奖！'
+    if (pool.variants.length > 0) {
+      title = pool.variants[rotate % pool.variants.length].title || title
     }
+    let imageUrl = teamStatus?.share_image_url || undefined
+    if (pool.covers.length > 0) {
+      imageUrl = pool.covers[rotate % pool.covers.length] || imageUrl
+    }
+    return { title, path, imageUrl }
   })
 
   const showToast = (msg: string) => {
@@ -325,7 +340,16 @@ export default function TeamLotteryPage() {
       console.log('[TeamLottery] status', statusRes.data)
       console.log('[TeamLottery] orders', ordersRes.data)
       console.log('[TeamLottery] myGroups', myGroupsRes.data)
-      setTeamStatus(statusRes.data?.data || null)
+      const statusData = statusRes.data?.data || null
+      setTeamStatus(statusData)
+      if (statusData) {
+        sharePoolRef.current = {
+          variants: Array.isArray(statusData.share_variants) ? statusData.share_variants : [],
+          covers: Array.isArray(statusData.share_covers) ? statusData.share_covers : [],
+        }
+        // 每次进入页面随机起一个轮换位置，避免所有用户看到同一句
+        shareRotateRef.current = Math.floor(Math.random() * 1000)
+      }
       setOrders(ordersRes.data?.data || [])
 
       // 指定订单场景下：若该订单尚未入队/开团，则不兜底跳到旧队伍，让用户在新订单上开团

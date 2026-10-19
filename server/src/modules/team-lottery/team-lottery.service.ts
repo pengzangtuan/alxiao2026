@@ -12,6 +12,12 @@ import { NotificationService } from '../notification/notification.service';
 import { WechatPayService } from '../payment/wechat-pay.service';
 import { PaymentService } from '../payment/payment.service';
 import { CouponsService } from '../coupons/coupons.service';
+import {
+  TEAM_SHARE_COPIES,
+  TEAM_SHARE_COVERS,
+  pickShareCopy,
+  pickShareCover,
+} from './share-copy';
 
 export interface UpdateTeamLotteryConfigDto {
   enabled?: boolean;
@@ -385,13 +391,28 @@ export class TeamLotteryService {
       this.getPrizeDetails((config.leader_bonus_prize_ids as string[]) || []),
     ]);
 
+    const shareSeed = `${merchantId}`;
+    const shareVariant = pickShareCopy(shareSeed);
+    const customCover = (config.share_image_url as string) || '';
+    // 封面池：商家自定义封面排在最前，其后是系统内置营销图，一起轮换
+    const shareCoverPool = customCover
+      ? [customCover, ...TEAM_SHARE_COVERS.filter((url) => url !== customCover)]
+      : TEAM_SHARE_COVERS;
+    const shareCover = customCover || pickShareCover(shareSeed);
+
     return {
       enabled: true,
       team_size: config.team_size || 3,
       duration_hours: config.duration_hours || 24,
-      share_title: config.share_title || '',
-      share_desc: config.share_desc || '',
-      share_image_url: config.share_image_url || null,
+      // 分享参数由系统自动生成（按门店稳定挑选一套），商家无需填写
+      share_title: shareVariant.title,
+      share_desc: shareVariant.desc,
+      share_image_url: shareCover,
+      // 轮换池：前端每次分享切换到下一套文案 / 下一张封面
+      share_variants: TEAM_SHARE_COPIES,
+      share_covers: shareCoverPool,
+      /** 商家是否上传了自定义封面（自定义封面会排进轮换池首位） */
+      share_cover_custom: !!customCover,
       logo_image_url: config.logo_image_url || null,
       merchant: merchantInfo,
       package: packageInfo,
