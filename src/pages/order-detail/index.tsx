@@ -299,9 +299,12 @@ export default function OrderDetail() {
   }
 
   /** 组队优惠券：按门店过滤 + 门槛校验，只有本单真正能用的才计入「可用」 */
-  const loadDiscountCoupons = async (): Promise<{ usable: CouponOption[]; blocked: CouponOption[] }> => {
+  const loadDiscountCoupons = async (
+    force = false
+  ): Promise<{ usable: CouponOption[]; blocked: CouponOption[] }> => {
     // 预下单已下发券清单：直接用，不再单独请求（小程序端该请求曾长期挂住导致一直「加载中」）
-    if (couponFromPrepayRef.current) {
+    // force=true 用于手动刷新/打开面板：预下单没给到券时强制走一次列表兜底，避免「有券却显示暂无」
+    if (couponFromPrepayRef.current && !force) {
       setDiscountCouponsLoading(false)
       return { usable: discountCoupons, blocked: blockedDiscountCoupons }
     }
@@ -406,8 +409,9 @@ export default function OrderDetail() {
       blockedDiscountCoupons.length
     )
     setDiscountSheetOpen(true)
-    // 点开就是一次新的加载机会：顺手刷新一次券清单
-    refreshCouponOptions()
+    // 点开就是一次新的加载机会：先显示加载态，再拉一次真实券清单
+    setDiscountCouponsLoading(discountCoupons.length === 0)
+    void refreshCouponOptions()
   }
 
   /** 应用果园券（null 表示不使用）：重新预下单（后端换锁），金额明细实时刷新 */
@@ -637,6 +641,13 @@ export default function OrderDetail() {
   /** 用预下单下发的券清单刷新券状态（后端已按门店 + 门槛过滤，前端无需再算一遍） */
   const applyPrepayCoupons = (options?: PrepayCouponOption[]) => {
     if (!Array.isArray(options)) return
+    if (options.length === 0) {
+      // 预下单没有下发券（后端查券失败或该门店暂无券）：不覆盖已有列表，
+      // 也不锁定「只用预下单」模式，保留 /api/coupons 兜底能力
+      console.log('[OrderDetail] 预下单未返回券清单，保留本地券列表')
+      setDiscountCouponsLoading(false)
+      return
+    }
     couponFromPrepayRef.current = true
     // 让在途的 /api/coupons 请求结果失效，避免旧响应把新数据覆盖
     couponReqSeqRef.current += 1
@@ -657,12 +668,13 @@ export default function OrderDetail() {
   }
 
   /** 刷新券清单：优先用预下单（顺带刷新券状态），否则单独拉一次 */
-  const refreshCouponOptions = () => {
+  const refreshCouponOptions = async () => {
     couponRetryRef.current = 0
-    if (couponFromPrepayRef.current) {
-      void loadPrepay(true)
-    } else {
-      void loadDiscountCoupons()
+    const data = await loadPrepay(true)
+    const prepayCoupons = data?.discount_coupons
+    if (!Array.isArray(prepayCoupons) || prepayCoupons.length === 0) {
+      // 预下单没给出券清单时强制兜底拉一次，保证「有券」的场景不会显示成暂无可用
+      await loadDiscountCoupons(true)
     }
   }
 
@@ -1633,7 +1645,7 @@ export default function OrderDetail() {
               <View className="flex flex-row items-center gap-4">
                 <Text
                   className="block text-sm text-[#FF4757]"
-                  onClick={() => refreshCouponOptions()}
+                  onClick={() => void refreshCouponOptions()}
                 >
                   刷新
                 </Text>
@@ -1646,15 +1658,27 @@ export default function OrderDetail() {
               {sortedDiscountCoupons.length === 0 && blockedDiscountCoupons.length === 0 && (
                 <View
                   className="px-4 py-8 items-center"
-                  onClick={() => refreshCouponOptions()}
+                  onClick={() => void refreshCouponOptions()}
                 >
                   <Text className="block text-sm text-gray-400 text-center">
                     {discountCouponsLoading
                       ? '正在加载优惠券…'
                       : couponLoadError
                         ? `${couponLoadError}（点此重试）`
-                        : '暂无可用优惠券，可原价下单'}
+                        : '本店暂无可用优惠券，可原价下单'}
                   </Text>
+                  {!discountCouponsLoading && (
+                    <Text
+                      className="block text-sm text-center mt-3"
+                      style={{ color: '#FF4757' }}
+                      onClick={() => {
+                        setDiscountSheetOpen(false)
+                        void Taro.navigateTo({ url: '/pages/coupons/index' })
+                      }}
+                    >
+                      去「我的优惠券」看看
+                    </Text>
+                  )}
                 </View>
               )}
               {sortedDiscountCoupons.map((c) => {
