@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Put, Body, Param, Query, HttpCode, BadRequestException } from '@nestjs/common';
 import { StorePartnerService } from './store-partner.service';
 import { StorePartnerPayoutService } from './store-partner-payout.service';
+import { StorePartnerStatsService } from './store-partner-stats.service';
 import { ShareService } from '../share/share.service';
 
 /**
@@ -12,6 +13,7 @@ export class StorePartnerController {
   constructor(
     private readonly partnerService: StorePartnerService,
     private readonly payoutService: StorePartnerPayoutService,
+    private readonly statsService: StorePartnerStatsService,
     private readonly shareService: ShareService,
   ) {}
 
@@ -192,6 +194,18 @@ export class StorePartnerController {
     @Body() body: { voucher_url?: string; paid?: boolean },
   ) {
     const data = await this.payoutService.uploadVoucher(id, body?.voucher_url || '', body?.paid !== false);
+    return { code: 200, msg: 'success', data };
+  }
+
+  /**
+   * 商家端：带货推广数据（合伙人人数、带货订单、二级人头与业绩）
+   * 数据每日更新一次；带 refresh=1 可强制重算
+   */
+  @Get('merchant/:merchantId/overview')
+  async merchantOverview(@Param('merchantId') merchantId: string, @Query('refresh') refresh?: string) {
+    const id = Number(merchantId);
+    if (!Number.isInteger(id) || id <= 0) throw new BadRequestException('门店 ID 不合法');
+    const data = await this.statsService.getMerchantOverview(id, refresh === '1');
     return { code: 200, msg: 'success', data };
   }
 

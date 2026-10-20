@@ -11,6 +11,63 @@ import SharePosterModal from '@/components/share-poster-modal'
 import { copyText } from '@/lib/clipboard'
 import './index.css'
 
+interface PartnerStatRow {
+  user_id: string
+  nick_name: string
+  avatar_url: string
+  joined_at: string | null
+  is_active: boolean
+  order_count: number
+  order_amount: number
+  commission_amount: number
+  level2_count: number
+  level2_order_count: number
+  level2_order_amount: number
+  level2_commission_amount: number
+  children?: Array<{
+    user_id: string
+    nick_name: string
+    joined_at: string | null
+    order_count: number
+    order_amount: number
+    commission_amount: number
+  }>
+}
+
+interface PartnerOverview {
+  merchant_id: number
+  stat_date: string
+  refreshed_at: string
+  cached: boolean
+  totals: {
+    partner_count: number
+    active_partner_count: number
+    level2_count: number
+    order_count: number
+    order_amount: number
+    commission_amount: number
+    today_order_count: number
+    today_order_amount: number
+    today_commission_amount: number
+    today_new_partner_count: number
+  }
+  partners: PartnerStatRow[]
+}
+
+/** 金额展示：整数不带小数，其余保留两位 */
+const fmtMoney = (value?: number): string => {
+  const num = Number(value || 0)
+  if (!Number.isFinite(num)) return '0'
+  return Number.isInteger(num) ? String(num) : num.toFixed(2)
+}
+
+const formatDay = (iso?: string | null): string => {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return '—'
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 export default function StorePartnerConfigPage() {
   const [merchantId, setMerchantId] = useState('')
   const [level1Rate, setLevel1Rate] = useState('8')
@@ -24,6 +81,10 @@ export default function StorePartnerConfigPage() {
   const [qrLoading, setQrLoading] = useState(false)
   const [posterVisible, setPosterVisible] = useState(false)
   const [merchantName, setMerchantName] = useState('')
+  const [overview, setOverview] = useState<PartnerOverview | null>(null)
+  const [overviewLoading, setOverviewLoading] = useState(false)
+  /** 展开查看二级人头明细的合伙人 */
+  const [expandedPartner, setExpandedPartner] = useState('')
 
   const router = useRouter()
 
@@ -74,6 +135,26 @@ export default function StorePartnerConfigPage() {
     }
   }, [])
 
+  /** 带货推广数据：每日更新一次，可手动刷新 */
+  const loadOverview = useCallback(async (id: string, refresh = false) => {
+    if (!id) return
+    setOverviewLoading(true)
+    try {
+      const res = await Network.request({
+        url: `/api/distribution/store/merchant/${id}/overview${refresh ? '?refresh=1' : ''}`,
+        method: 'GET',
+      })
+      console.log('[StorePartnerConfig] overview response', res)
+      const data = res?.data?.data || null
+      setOverview(data)
+    } catch (error) {
+      console.error('[StorePartnerConfig] overview error', error)
+      setOverview(null)
+    } finally {
+      setOverviewLoading(false)
+    }
+  }, [])
+
   const load = useCallback(async () => {
     const { id, name } = await resolveMerchant()
     setMerchantId(id)
@@ -89,11 +170,12 @@ export default function StorePartnerConfigPage() {
       setLevel1Rate(String(config.level1_rate ?? 8)); setLevel2Rate(String(config.level2_rate ?? 2)); setMinAmount(String(config.min_withdraw_amount ?? 20)); setSettlementDays(String(config.settlement_days ?? 7)); setEnabled(config.enabled !== false)
       setPartnerCode(config.invite_code || '')
       await loadQrCode(id)
+      void loadOverview(id)
     } catch (error) {
       console.error('[StorePartnerConfig] load error', error)
       Taro.showToast({ title: '门店配置加载失败', icon: 'none' })
     }
-  }, [loadQrCode, resolveMerchant])
+  }, [loadQrCode, loadOverview, resolveMerchant])
   useEffect(() => { load() }, [load])
 
   /** 复制合伙人码：任何一种结果都给出明确反馈，失败则弹窗展示码便于手动复制 */
@@ -139,7 +221,128 @@ export default function StorePartnerConfigPage() {
     } catch (error) { console.error('[StorePartnerConfig] save error', error); PopAlert.show({ title: '保存失败', content: '请检查填写内容后重试。', type: 'error' }) } finally { setLoading(false) }
   }
 
+  const totals = overview?.totals
+  const partners = overview?.partners || []
+
   return <View className="min-h-screen bg-[#faf7f2] px-4 py-5">
+    <Card className="mb-4 rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5">
+      <View className="flex flex-row items-start justify-between">
+        <View>
+          <Text className="block text-2xl font-bold text-[#202027]">推广数据</Text>
+          <Text className="mt-1 block text-xs text-[#77747d]">
+            {overview ? `统计日期 ${overview.stat_date} · 数据每日更新一次` : '正在统计推广数据…'}
+          </Text>
+        </View>
+        <Text
+          className="text-sm text-[#ff563f]"
+          onClick={() => { if (merchantId) { void loadOverview(merchantId, true) } }}
+        >
+          {overviewLoading ? '刷新中…' : '刷新'}
+        </Text>
+      </View>
+
+      <View className="mt-4 flex flex-row">
+        <View className="mr-2 flex-1 rounded-2xl bg-[#fff7f1] p-3">
+          <Text className="block text-xs text-[#77747d]">带货合伙人</Text>
+          <Text className="mt-1 block text-xl font-bold text-[#202027]">{totals?.partner_count ?? 0}</Text>
+          <Text className="mt-1 block text-xs text-[#c08a5a]">二级 {totals?.level2_count ?? 0} 人</Text>
+        </View>
+        <View className="ml-2 flex-1 rounded-2xl bg-[#fff7f1] p-3">
+          <Text className="block text-xs text-[#77747d]">推广订单</Text>
+          <Text className="mt-1 block text-xl font-bold text-[#202027]">{totals?.order_count ?? 0}</Text>
+          <Text className="mt-1 block text-xs text-[#c08a5a]">今日 {totals?.today_order_count ?? 0} 单</Text>
+        </View>
+      </View>
+
+      <View className="mt-3 flex flex-row">
+        <View className="mr-2 flex-1 rounded-2xl bg-[#fff3dc] p-3">
+          <Text className="block text-xs text-[#765619]">推广销售额</Text>
+          <Text className="mt-1 block text-xl font-bold text-[#202027]">¥{fmtMoney(totals?.order_amount)}</Text>
+          <Text className="mt-1 block text-xs text-[#765619]">今日 ¥{fmtMoney(totals?.today_order_amount)}</Text>
+        </View>
+        <View className="ml-2 flex-1 rounded-2xl bg-[#fff3dc] p-3">
+          <Text className="block text-xs text-[#765619]">佣金支出</Text>
+          <Text className="mt-1 block text-xl font-bold text-[#202027]">¥{fmtMoney(totals?.commission_amount)}</Text>
+          <Text className="mt-1 block text-xs text-[#765619]">今日 ¥{fmtMoney(totals?.today_commission_amount)}</Text>
+        </View>
+      </View>
+
+      <Text className="mt-3 block text-xs text-[#77747d]">
+        今日新增合伙人 {totals?.today_new_partner_count ?? 0} 人 · 有效合伙人 {totals?.active_partner_count ?? 0} 人
+      </Text>
+    </CardContent></Card>
+
+    <Card className="mb-4 rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5">
+      <Text className="block text-2xl font-bold text-[#202027]">合伙人带货明细</Text>
+      <Text className="mt-1 block text-xs text-[#77747d]">按带货销售额排序，含二级人头与二级业绩</Text>
+      {partners.length === 0 ? (
+        <Text className="mt-4 block text-xs text-[#77747d]">
+          {overviewLoading ? '加载中…' : '还没有合伙人绑定，把上面的合伙人码放到台卡或海报里，顾客扫码即可绑定。'}
+        </Text>
+      ) : partners.map((partner) => (
+        <View key={partner.user_id} className="mt-3 rounded-2xl bg-[#fff7f1] p-4">
+          <View className="flex flex-row items-center justify-between">
+            <Text className="block font-bold text-[#202027]">{partner.nick_name}</Text>
+            <Text
+              className="text-xs text-[#c08a5a]"
+              onClick={() => setExpandedPartner(expandedPartner === partner.user_id ? '' : partner.user_id)}
+            >
+              二级 {partner.level2_count} 人{partner.level2_count > 0 ? (expandedPartner === partner.user_id ? ' 收起' : ' 展开') : ''}
+            </Text>
+          </View>
+          <Text className="mt-1 block text-xs text-[#77747d]">
+            加入 {formatDay(partner.joined_at)}{partner.is_active ? '' : ' · 已停用'}
+          </Text>
+          <View className="mt-3 flex flex-row">
+            <View className="flex-1">
+              <Text className="block text-xs text-[#77747d]">带货订单</Text>
+              <Text className="mt-1 block font-bold text-[#202027]">{partner.order_count} 单</Text>
+            </View>
+            <View className="flex-1">
+              <Text className="block text-xs text-[#77747d]">销售额</Text>
+              <Text className="mt-1 block font-bold text-[#202027]">¥{fmtMoney(partner.order_amount)}</Text>
+            </View>
+            <View className="flex-1">
+              <Text className="block text-xs text-[#77747d]">佣金</Text>
+              <Text className="mt-1 block font-bold text-[#202027]">¥{fmtMoney(partner.commission_amount)}</Text>
+            </View>
+          </View>
+          <View className="mt-3 flex flex-row rounded-2xl bg-white p-3">
+            <View className="flex-1">
+              <Text className="block text-xs text-[#77747d]">二级带货</Text>
+              <Text className="mt-1 block text-sm font-bold text-[#202027]">
+                {partner.level2_order_count} 单 · ¥{fmtMoney(partner.level2_order_amount)}
+              </Text>
+            </View>
+            <View className="flex-1">
+              <Text className="block text-xs text-[#77747d]">二级佣金</Text>
+              <Text className="mt-1 block text-sm font-bold text-[#202027]">¥{fmtMoney(partner.level2_commission_amount)}</Text>
+            </View>
+          </View>
+          {expandedPartner === partner.user_id && (partner.children?.length || 0) > 0 ? (
+            <View className="mt-3 rounded-2xl bg-white p-3">
+              <Text className="block text-xs text-[#77747d]">二级人头明细</Text>
+              {(partner.children || []).map((child) => (
+                <View key={child.user_id} className="mt-2 flex flex-row items-center justify-between">
+                  <View style={{ flex: 1 }}>
+                    <Text className="block text-sm text-[#202027]">{child.nick_name}</Text>
+                    <Text className="mt-1 block text-xs text-[#a39c92]">加入 {formatDay(child.joined_at)}</Text>
+                  </View>
+                  <View>
+                    <Text className="block text-xs text-[#202027] text-right">
+                      {child.order_count} 单 · ¥{fmtMoney(child.order_amount)}
+                    </Text>
+                    <Text className="mt-1 block text-xs text-[#c08a5a] text-right">
+                      贡献佣金 ¥{fmtMoney(child.commission_amount)}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </View>
+      ))}
+    </CardContent></Card>
     <Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5">
       <Text className="block text-2xl font-bold text-[#202027]">门店合伙人码</Text>
       <Text className="mt-2 block text-sm text-[#77747d]">把这个码放在台卡或海报上，顾客扫码即可与本店建立带货关系。</Text>
