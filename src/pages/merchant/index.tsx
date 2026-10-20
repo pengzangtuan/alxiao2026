@@ -344,7 +344,7 @@ export default function MerchantPage() {
               </View>
             )}
             {gallery.length > 1 && (
-              <View className="absolute bottom-4 right-4 bg-black bg-opacity-50 rounded-full px-3 py-1 flex flex-row items-center gap-1">
+              <View className="absolute bottom-4 right-4 rounded-full px-3 py-1 flex flex-row items-center gap-1" style={{ backgroundColor: 'rgba(0,0,0,0.45)' }}>
                 <Images size={13} color="#ffffff" />
                 <Text className="text-white text-xs">{swiperIndex + 1}/{gallery.length}</Text>
               </View>

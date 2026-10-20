@@ -163,7 +163,8 @@ export default function MerchantQualification() {
             onClick={() => preview(url)}
           />
           <View
-            className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black bg-opacity-50 flex items-center justify-center"
+            className="absolute top-2 right-2 w-7 h-7 rounded-full flex items-center justify-center"
+            style={{ backgroundColor: 'rgba(0,0,0,0.45)' }}
             onClick={() => clearSingle(field)}
           >
             <X size={14} color="#ffffff" />
@@ -239,7 +240,8 @@ export default function MerchantQualification() {
                         onClick={() => preview(url)}
                       />
                       <View
-                        className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-black bg-opacity-50 flex items-center justify-center"
+                        className="absolute -top-2 -right-2 w-6 h-6 rounded-full flex items-center justify-center"
+                        style={{ backgroundColor: 'rgba(0,0,0,0.45)' }}
                         onClick={() => removeOther(index)}
                       >
                         <X size={12} color="#ffffff" />
