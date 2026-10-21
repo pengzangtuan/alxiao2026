@@ -25,7 +25,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
@@ -227,10 +226,12 @@ export default function NotifyTemplateConfigPage() {
 
             <View className="min-w-0 flex-1">
               <View className="flex flex-row items-center gap-2">
-                <Text className="text-sm font-semibold text-gray-900">{item.displayName}</Text>
+                <View className="min-w-0 flex-1">
+                  <Text className="block truncate text-sm font-semibold text-gray-900">{item.displayName}</Text>
+                </View>
                 <Badge
                   variant="secondary"
-                  className={`flex-shrink-0 whitespace-nowrap rounded-full px-2 py-0 text-[10px] leading-4 ${
+                  className={`flex-shrink-0 whitespace-nowrap rounded-full px-2 py-0 text-xs leading-4 ${
                     item.configured
                       ? 'bg-green-50 text-green-600'
                       : 'bg-gray-100 text-gray-400'
@@ -248,7 +249,9 @@ export default function NotifyTemplateConfigPage() {
                       handleCopy(item.templateId, '模板 ID 已复制')
                     }}
                   >
-                    <Text className="min-w-0 flex-1 truncate text-xs text-gray-400">{item.templateId}</Text>
+                    <View className="min-w-0 flex-1">
+                      <Text className="block truncate text-xs text-gray-400">{item.templateId}</Text>
+                    </View>
                     <Copy size={12} color="#9ca3af" />
                   </View>
                   <Text
@@ -281,7 +284,7 @@ export default function NotifyTemplateConfigPage() {
   const previewKeywords = selectedTpl?.keywords?.length ? selectedTpl.keywords : editTarget?.keywords || []
 
   return (
-    <View className="min-h-screen bg-gray-50 pb-8">
+    <View className="min-h-screen w-full overflow-x-hidden bg-gray-50 pb-8">
       {/* 头部概览卡 */}
       <View className="mx-4 mt-4 rounded-3xl bg-gradient-to-br from-red-500 to-rose-400 p-5 shadow-lg shadow-red-100">
         <View className="flex flex-row items-center justify-between">
@@ -351,85 +354,99 @@ export default function NotifyTemplateConfigPage() {
 
       {/* 编辑弹窗 */}
       <Dialog open={!!editTarget} onOpenChange={(open) => !open && setEditTarget(null)}>
-        <DialogContent className="w-4/5 max-w-sm" style={{ maxHeight: '82vh', overflowY: 'auto' }}>
-          <DialogHeader className="pr-6">
-            <DialogTitle>配置「{editTarget?.displayName}」</DialogTitle>
-          </DialogHeader>
-          <View className="mt-2">
-            <Text className="mb-2 block text-xs leading-relaxed text-gray-500">
-              粘贴微信公众平台订阅消息模板 ID，保存时会自动读取模板字段；清空后保存可停用微信推送
-            </Text>
-            <Input
-              className="h-11 rounded-xl border-gray-200"
-              placeholder="粘贴模板 ID"
-              value={editTemplateId}
-              onInput={(e) => setEditTemplateId(e.detail.value)}
-            />
+        <DialogContent className="overflow-hidden" style={{ width: '86%', maxWidth: '92%' }}>
+          <View className="flex w-full min-w-0 flex-col">
+            <DialogHeader className="w-full pr-8">
+              <DialogTitle className="text-base break-words">
+                配置「{editTarget?.displayName}」
+              </DialogTitle>
+            </DialogHeader>
 
-            {!!previewKeywords.length && (
-              <View className="mt-3 rounded-xl bg-gray-50 p-3">
-                <View className="flex flex-row items-center gap-1">
-                  <ListChecks size={12} color="#6b7280" />
-                  <Text className="text-xs font-semibold text-gray-700">
-                    {editTarget?.synced || selectedTpl ? '该模板字段' : '模板字段待同步'}
-                  </Text>
-                </View>
-                <Text className="mt-1 block text-xs leading-relaxed text-gray-500">
-                  {previewKeywords.join('、')}
+            <ScrollView scrollY className="mt-2 w-full overflow-hidden" style={{ height: '46vh' }}>
+              <View className="flex w-full min-w-0 flex-col pb-1">
+                <Text className="mb-2 block text-xs leading-relaxed text-gray-500">
+                  粘贴微信公众平台订阅消息模板 ID，保存时会自动读取模板字段；清空后保存可停用微信推送
                 </Text>
-              </View>
-            )}
+                <Input
+                  className="h-11 rounded-xl border-gray-200"
+                  placeholder="粘贴模板 ID"
+                  value={editTemplateId}
+                  onInput={(e) => setEditTemplateId(e.detail.value)}
+                />
 
-            {/* 从微信模板库选择 */}
-            <View className="mt-3">
-              <View className="mb-2 flex flex-row items-center justify-between">
-                <Text className="block text-xs font-semibold text-gray-700">本小程序已申请的模板</Text>
-                {templateLib.length > 0 && (
-                  <Text className="block text-xs text-gray-400">{templateLib.length} 个 · 上下滑动查看</Text>
-                )}
-              </View>
-              {libLoading ? (
-                <Skeleton className="h-16 w-full rounded-xl" />
-              ) : templateLib.length === 0 ? (
-                <Text className="block text-xs text-gray-400">
-                  未读取到模板库，请先在微信公众平台申请订阅消息模板
-                </Text>
-              ) : (
-                <ScrollView scrollY className="h-48 rounded-xl" style={{ overflowY: 'auto' }}>
-                  <View className="flex flex-col gap-2 pb-1">
-                    {templateLib.map((tpl) => {
-                      const active = tpl.priTmplId === editTemplateId.trim()
-                      return (
-                        <View
-                          key={tpl.priTmplId}
-                          className={`rounded-xl border px-3 py-2 ${
-                            active ? 'border-red-400 bg-red-50' : 'border-gray-200 bg-white'
-                          }`}
-                          onClick={() => setEditTemplateId(tpl.priTmplId)}
-                        >
-                          <Text className={`block text-xs font-semibold ${active ? 'text-red-500' : 'text-gray-800'}`}>
-                            {tpl.title}
-                          </Text>
-                          <Text className="mt-1 block truncate text-xs leading-4 text-gray-400">
-                            {tpl.label || (tpl.keywords?.length ? tpl.keywords.join('、') : tpl.priTmplId)}
-                          </Text>
-                        </View>
-                      )
-                    })}
+                {!!previewKeywords.length && (
+                  <View className="mt-3 w-full min-w-0 rounded-xl bg-gray-50 p-3">
+                    <View className="flex flex-row items-center gap-1">
+                      <ListChecks size={12} color="#6b7280" />
+                      <Text className="text-xs font-semibold text-gray-700">
+                        {editTarget?.synced || selectedTpl ? '该模板字段' : '模板字段待同步'}
+                      </Text>
+                    </View>
+                    <Text className="mt-1 block text-xs leading-relaxed text-gray-500 break-all">
+                      {previewKeywords.join('、')}
+                    </Text>
                   </View>
-                </ScrollView>
-              )}
+                )}
+
+                {/* 从微信模板库选择 */}
+                <View className="mt-3 w-full min-w-0">
+                  <View className="mb-2 flex flex-row items-center justify-between">
+                    <Text className="block text-xs font-semibold text-gray-700">本小程序已申请的模板</Text>
+                    {templateLib.length > 0 && (
+                      <Text className="block text-xs text-gray-400">{templateLib.length} 个</Text>
+                    )}
+                  </View>
+                  {libLoading ? (
+                    <Skeleton className="h-16 w-full rounded-xl" />
+                  ) : templateLib.length === 0 ? (
+                    <Text className="block text-xs text-gray-400 break-words">
+                      未读取到模板库，请先在微信公众平台申请订阅消息模板
+                    </Text>
+                  ) : (
+                    <View className="flex w-full min-w-0 flex-col gap-2">
+                      {templateLib.map((tpl) => {
+                        const active = tpl.priTmplId === editTemplateId.trim()
+                        return (
+                          <View
+                            key={tpl.priTmplId}
+                            className={`w-full min-w-0 overflow-hidden rounded-xl border px-3 py-2 ${
+                              active ? 'border-red-400 bg-red-50' : 'border-gray-200 bg-white'
+                            }`}
+                            onClick={() => setEditTemplateId(tpl.priTmplId)}
+                          >
+                            <Text
+                              className={`block text-xs font-semibold break-words ${
+                                active ? 'text-red-500' : 'text-gray-800'
+                              }`}
+                            >
+                              {tpl.title}
+                            </Text>
+                            <Text className="mt-1 block text-xs leading-4 text-gray-400 break-all">
+                              {tpl.label || (tpl.keywords?.length ? tpl.keywords.join('、') : tpl.priTmplId)}
+                            </Text>
+                          </View>
+                        )
+                      })}
+                    </View>
+                  )}
+                </View>
+              </View>
+            </ScrollView>
+
+            <View className="mt-4 flex w-full flex-row items-center gap-3">
+              <View className="min-w-0 flex-1">
+                <Button variant="outline" className="w-full rounded-xl" onClick={() => setEditTarget(null)}>
+                  取消
+                </Button>
+              </View>
+              <View className="min-w-0 flex-1">
+                <Button className="w-full rounded-xl bg-red-500 text-white" disabled={saving} onClick={handleSave}>
+                  <SquarePen size={16} color="#fff" />
+                  <Text className="ml-1 text-white">{saving ? '保存中…' : '保存'}</Text>
+                </Button>
+              </View>
             </View>
           </View>
-          <DialogFooter className="mt-4 flex-row gap-3">
-            <Button variant="outline" className="flex-1 rounded-xl" onClick={() => setEditTarget(null)}>
-              取消
-            </Button>
-            <Button className="flex-1 rounded-xl bg-red-500 text-white" disabled={saving} onClick={handleSave}>
-              <SquarePen size={16} color="#fff" />
-              <Text className="ml-1 text-white">{saving ? '保存中…' : '保存'}</Text>
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
     </View>
