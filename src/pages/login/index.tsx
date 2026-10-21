@@ -34,9 +34,15 @@ interface ApiResponse<T> {
 const LoginPage: React.FC = () => {
   const isMiniApp = Taro.getEnv() === Taro.ENV_TYPE.WEAPP;
 
-  // 视图：select = 登录方式选择（简洁首页），password = 手机号密码登录
-  const [view, setView] = useState<'select' | 'password'>('select');
+  // 视图：select = 登录方式选择（简洁首页），password = 手机号密码登录，merchant = 商家登录
+  const [view, setView] = useState<'select' | 'password' | 'merchant'>('select');
   const [agreed, setAgreed] = useState(false);
+
+  // 商家入驻引导弹窗（拉取客服配置展示二维码）
+  const [enrollOpen, setEnrollOpen] = useState(false);
+  const [enrollQr, setEnrollQr] = useState('');
+  const [enrollTip, setEnrollTip] = useState('');
+  const [enrollLoading, setEnrollLoading] = useState(false);
 
   // 密码登录
   const [pwdPhone, setPwdPhone] = useState('');
@@ -124,26 +130,33 @@ const LoginPage: React.FC = () => {
     finishLogin();
   };
 
+  /** 写入本地登录态，返回用户主键（失败返回空串） */
+  const persistLogin = (user?: LoginUser | null): string => {
+    // 后端返回的用户主键为 user_id（supabase snake_case），兼容 id 字段
+    const userId = user?.user_id || user?.id || '';
+    if (!user || !userId) {
+      Taro.showToast({ title: '登录响应异常', icon: 'none' });
+      return '';
+    }
+    Taro.setStorageSync('is_logged_in', true);
+    Taro.setStorageSync('user_id', userId);
+    Taro.setStorageSync('login_via', 'page');
+    Taro.setStorageSync('user_role', user.role);
+    Taro.setStorageSync('role_code', user.role_code);
+    Taro.setStorageSync('merchant_id', user.merchant_id || '');
+    Taro.setStorageSync('user_phone', user.phone || '');
+    Taro.setStorageSync('nick_name', user.nick_name || '');
+    Taro.setStorageSync('avatar_url', user.avatar_url || '');
+    return userId;
+  };
+
   const handleResponse = (res: { data: ApiResponse<LoginUser> }, options?: { skipProfileGuide?: boolean }) => {
     console.log('[Login] response raw data:', res.data);
     const body = res.data;
     if (body.code === 200) {
       const user = body.data;
-      // 后端返回的用户主键为 user_id（supabase snake_case），兼容 id 字段
-      const userId = user?.user_id || user?.id;
-      if (!user || !userId) {
-        Taro.showToast({ title: '登录响应异常', icon: 'none' });
-        return;
-      }
-      Taro.setStorageSync('is_logged_in', true);
-      Taro.setStorageSync('user_id', userId);
-      Taro.setStorageSync('login_via', 'page');
-      Taro.setStorageSync('user_role', user.role);
-      Taro.setStorageSync('role_code', user.role_code);
-      Taro.setStorageSync('merchant_id', user.merchant_id || '');
-      Taro.setStorageSync('user_phone', user.phone || '');
-      Taro.setStorageSync('nick_name', user.nick_name || '');
-      Taro.setStorageSync('avatar_url', user.avatar_url || '');
+      const userId = persistLogin(user);
+      if (!userId) return;
 
       // 资料缺失（无头像 / 无昵称 / 仍是系统随机昵称）时，引导完善微信头像昵称
       // 仅微信一键登录触发；密码登录直接进入个人中心，资料可在个人中心自行编辑
@@ -243,6 +256,119 @@ const LoginPage: React.FC = () => {
     }
   };
 
+  // ===== 商家登录 / 入驻 =====
+  /** 商家身份判断：role_code 1=商家、2=平台管理员，或已绑定门店 */
+  const isMerchantRole = (roleCode?: number | string, merchantId?: string | number | null) => {
+    const code = Number(roleCode);
+    return code === 1 || code === 2 || !!merchantId;
+  };
+
+  /** 入驻引导弹窗：拉取客服配置里的二维码与文案 */
+  const openEnrollDialog = async () => {
+    setEnrollOpen(true);
+    if (enrollQr) return;
+    setEnrollLoading(true);
+    try {
+      const res = await Network.request({ url: '/api/customer-service/config' });
+      console.log('[Login] customer-service config:', res.data);
+      const cfg = (((res.data as { data?: unknown })?.data ?? res.data) || {}) as {
+        qrcode_url?: string;
+        welcome_text?: string;
+      };
+      if (cfg.qrcode_url) setEnrollQr(cfg.qrcode_url);
+      if (cfg.welcome_text) setEnrollTip(cfg.welcome_text);
+    } catch (e) {
+      console.error('[Login] load customer-service config error:', e);
+    } finally {
+      setEnrollLoading(false);
+    }
+  };
+
+  /** 次按钮入口：已登录且有商家权限直接进后台，否则进商家登录 / 入驻引导 */
+  const handleMerchantEntry = async () => {
+    const loggedIn = Taro.getStorageSync('is_logged_in');
+    const uid = Taro.getStorageSync('user_id');
+    const roleCode = Taro.getStorageSync('role_code');
+    const merchantId = Taro.getStorageSync('merchant_id');
+    console.log('[Login] 商家入口:', { loggedIn, uid, roleCode, merchantId });
+
+    if (!loggedIn || !uid) {
+      setView('merchant');
+      return;
+    }
+    if (isMerchantRole(roleCode, merchantId)) {
+      Taro.navigateTo({ url: '/pages/admin/index' });
+      return;
+    }
+    // 本地缓存可能过期，向后端再确认一次权限
+    try {
+      const res = await Network.request({ url: `/api/users/${uid}/permissions` });
+      console.log('[Login] permissions:', res.data);
+      const perms = (((res.data as { data?: unknown })?.data ?? res.data) || {}) as {
+        can_access_admin?: boolean;
+      };
+      if (perms.can_access_admin) {
+        Taro.navigateTo({ url: '/pages/admin/index' });
+        return;
+      }
+    } catch (e) {
+      console.error('[Login] load permissions error:', e);
+    }
+    openEnrollDialog();
+  };
+
+  /** 商家登录：手机号 + 密码，校验商家身份后直进后台 */
+  const handleMerchantLogin = async () => {
+    if (!agreed) {
+      Taro.showToast({ title: '请先勾选并同意协议', icon: 'none' });
+      return;
+    }
+    if (!/^1\d{10}$/.test(pwdPhone.trim())) {
+      Taro.showToast({ title: '请输入正确的11位手机号', icon: 'none' });
+      return;
+    }
+    if (!password || password.length < 6) {
+      Taro.showToast({ title: '请输入至少6位密码', icon: 'none' });
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await Network.request({
+        url: '/api/users/login/password',
+        method: 'POST',
+        data: { phone: pwdPhone.trim(), password }
+      });
+      console.log('[Login] merchant login response:', res.data);
+      const body = res.data as ApiResponse<LoginUser>;
+      if (body?.code !== 200 || !body.data) {
+        // 兼容业务信封 msg 与 NestJS 错误体的 message（如「密码错误」）
+        const errMsg =
+          (body as { msg?: string })?.msg || (body as { message?: string })?.message || '登录失败，请重试';
+        Taro.showToast({ title: String(errMsg).slice(0, 30), icon: 'none' });
+        return;
+      }
+      const user = body.data;
+      if (!isMerchantRole(user.role_code, user.merchant_id)) {
+        Taro.showToast({ title: '该账号未开通商家权限', icon: 'none' });
+        setTimeout(() => {
+          openEnrollDialog();
+        }, 600);
+        return;
+      }
+      if (!persistLogin(user)) return;
+      Taro.showToast({ title: '登录成功', icon: 'success' });
+      setTimeout(() => {
+        Taro.reLaunch({ url: '/pages/admin/index' });
+      }, 500);
+    } catch (e) {
+      console.error('[Login] merchant login error:', e);
+      const errMsg = (e as { data?: { message?: string } })?.data?.message || '登录失败，请重试';
+      Taro.showToast({ title: errMsg, icon: 'none' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   // 勾选协议：点击立即给出 toast 反馈（真机上可直接确认点击是否生效），颜色用内联样式确保选中态 100% 可见
   const toggleAgreed = () => {
     const next = !agreed;
@@ -280,6 +406,149 @@ const LoginPage: React.FC = () => {
       />
     </InputGroup>
   );
+
+  // 协议勾选（各视图复用）：整条可点，直接 JSX + 内联颜色，规避小程序端类名转义与组件边界事件问题
+  const renderAgreement = (suffix?: string, marginClass = 'mt-8') => (
+    <View className={`${marginClass} px-6 py-3 flex flex-row items-center justify-center`} onClick={toggleAgreed}>
+      <View
+        className="h-5 w-5 rounded-full border-2 flex items-center justify-center shrink-0 mr-2"
+        style={{
+          backgroundColor: agreed ? '#FF4757' : '#ffffff',
+          borderColor: agreed ? '#FF4757' : '#d1d5db'
+        }}
+      >
+        {agreed && <Text className="text-xs text-white leading-none">✓</Text>}
+      </View>
+      <View className="flex-1 flex flex-row flex-wrap items-center">
+        <Text className="text-xs text-gray-500 leading-5">我已阅读并同意</Text>
+        <View
+          className="shrink-0"
+          onClick={(e) => {
+            e.stopPropagation();
+            openProtocol('/pages/agreement/index');
+          }}
+        >
+          <Text className="text-xs text-[#FF4757] leading-5">《用户服务协议》</Text>
+        </View>
+        <Text className="text-xs text-gray-500 leading-5">、</Text>
+        <View
+          className="shrink-0"
+          onClick={(e) => {
+            e.stopPropagation();
+            openProtocol('/pages/privacy/index');
+          }}
+        >
+          <Text className="text-xs text-[#FF4757] leading-5">《隐私政策》</Text>
+        </View>
+        {!!suffix && <Text className="text-xs text-gray-500 leading-5">{suffix}</Text>}
+      </View>
+    </View>
+  );
+
+  // 入驻引导弹窗（商家登录视图 / 首页都可弹出）
+  const enrollDialog = (
+    <Dialog open={enrollOpen} onOpenChange={setEnrollOpen}>
+      <DialogContent className="rounded-3xl border-0 bg-white p-6">
+        <View className="flex flex-col items-center w-full">
+          <Text className="block text-lg font-bold text-gray-900 text-center">申请商家入驻</Text>
+          <Text className="block text-xs text-gray-400 text-center mt-2 leading-5">
+            商家账号由平台运营开通，扫码添加客服提交入驻资料
+          </Text>
+
+          <View className="mt-5 mb-2 flex flex-col items-center">
+            {enrollQr ? (
+              <Image src={enrollQr} className="w-40 h-40 rounded-2xl" mode="aspectFill" />
+            ) : (
+              <View className="w-40 h-40 rounded-2xl bg-[#FFF0F2] flex items-center justify-center">
+                <Text className="block text-xs text-gray-400 text-center px-4">
+                  {enrollLoading ? '客服二维码加载中...' : '请联系平台运营开通商家账号'}
+                </Text>
+              </View>
+            )}
+            {!!enrollQr && (
+              <Text className="block text-xs text-gray-400 text-center mt-2">
+                {enrollTip || '长按识别二维码添加客服'}
+              </Text>
+            )}
+          </View>
+
+          <Button
+            className="w-full h-12 rounded-full text-base font-semibold text-white border-0 mt-4"
+            style={{ background: 'linear-gradient(135deg, #FF4757 0%, #FF8A5C 100%)' }}
+            onClick={() => setEnrollOpen(false)}
+          >
+            我知道了
+          </Button>
+          <Text
+            className="block text-xs text-gray-400 text-center mt-3"
+            onClick={() => {
+              setEnrollOpen(false);
+              setView('merchant');
+            }}
+          >
+            已有商家账号，去商家登录
+          </Text>
+        </View>
+      </DialogContent>
+    </Dialog>
+  );
+
+  // ===== 视图三：商家登录（手机号 + 密码）=====
+  if (view === 'merchant') {
+    return (
+      <View className="min-h-screen bg-gradient-to-b from-[#FFECEF] via-white to-white">
+        {/* 顶部返回 */}
+        <View className="flex flex-row items-center px-4 pt-4">
+          <View className="p-2" onClick={() => setView('select')}>
+            <ChevronLeft size={24} color="#1F2937" />
+          </View>
+          <Text className="text-lg font-semibold text-gray-900 ml-2">商家登录</Text>
+        </View>
+
+        {/* 说明 */}
+        <View className="px-8 mt-6">
+          <Text className="block text-sm text-gray-500 leading-5">
+            商家账号由平台运营开通，使用开通时登记的手机号登录，登录后进入商家后台
+          </Text>
+        </View>
+
+        {/* 表单 */}
+        <View className="px-8 mt-6 flex flex-col gap-4">
+          {renderField(
+            <Phone size={18} color="#FF4757" />,
+            '请输入商家手机号',
+            pwdPhone,
+            setPwdPhone,
+            { number: true, maxLength: 11 }
+          )}
+          {renderField(
+            <Lock size={18} color="#FF4757" />,
+            '请输入密码（至少6位）',
+            password,
+            setPassword,
+            { password: true }
+          )}
+
+          <Button
+            className="w-full h-12 rounded-full text-base font-semibold border-0 text-white mt-4"
+            style={{ background: 'linear-gradient(90deg,#FF4757,#ff6b7a)', boxShadow: '0 6px 16px rgba(255,71,87,0.30)' }}
+            onClick={handleMerchantLogin}
+            disabled={loading}
+          >
+            {loading ? '登录中...' : '登录商家后台'}
+          </Button>
+
+          <View className="flex flex-row items-center justify-center mt-2" onClick={openEnrollDialog}>
+            <Text className="text-xs text-gray-400">还不是商家？</Text>
+            <Text className="text-xs text-[#FF4757] font-medium">申请入驻</Text>
+          </View>
+        </View>
+
+        {renderAgreement(undefined, 'mt-8')}
+        {enrollDialog}
+      </View>
+    );
+  }
 
   // ===== 视图二：手机号密码登录 =====
   if (view === 'password') {
@@ -326,41 +595,8 @@ const LoginPage: React.FC = () => {
           </Button>
         </View>
 
-        {/* 协议勾选：整条可点，直接 JSX + 内联颜色，规避小程序端类名转义与组件边界事件问题 */}
-        <View className="mt-10 px-6 py-3 flex flex-row items-center justify-center" onClick={toggleAgreed}>
-          <View
-            className="h-5 w-5 rounded-full border-2 flex items-center justify-center shrink-0 mr-2"
-            style={{
-              backgroundColor: agreed ? '#FF4757' : '#ffffff',
-              borderColor: agreed ? '#FF4757' : '#d1d5db'
-            }}
-          >
-            {agreed && <Text className="text-xs text-white leading-none">✓</Text>}
-          </View>
-          <View className="flex-1 flex flex-row flex-wrap items-center">
-            <Text className="text-xs text-gray-500 leading-5">我已阅读并同意</Text>
-            <View
-              className="shrink-0"
-              onClick={(e) => {
-                e.stopPropagation();
-                openProtocol('/pages/agreement/index');
-              }}
-            >
-              <Text className="text-xs text-[#FF4757] leading-5">《用户服务协议》</Text>
-            </View>
-            <Text className="text-xs text-gray-500 leading-5">、</Text>
-            <View
-              className="shrink-0"
-              onClick={(e) => {
-                e.stopPropagation();
-                openProtocol('/pages/privacy/index');
-              }}
-            >
-              <Text className="text-xs text-[#FF4757] leading-5">《隐私政策》</Text>
-            </View>
-            <Text className="text-xs text-gray-500 leading-5">，未注册的手机号将自动创建账号</Text>
-          </View>
-        </View>
+        {renderAgreement('，未注册的手机号将自动创建账号', 'mt-10')}
+        {enrollDialog}
       </View>
     );
   }
@@ -388,7 +624,7 @@ const LoginPage: React.FC = () => {
 
       {/* 登录按钮区 */}
       <View className="px-8 mt-20">
-        {/* 主按钮：微信授权登录（手机号一键登录） */}
+        {/* 主按钮：微信一键登录（授权手机号，拒绝也可静默登录） */}
         {isMiniApp && (
           <Button
             openType="getPhoneNumber"
@@ -397,55 +633,30 @@ const LoginPage: React.FC = () => {
             className="w-full h-12 rounded-full text-base font-semibold border-0 text-white mb-4"
             style={{ background: 'linear-gradient(90deg,#FF4757,#ff6b7a)', boxShadow: '0 6px 16px rgba(255,71,87,0.30)' }}
           >
-            {loading ? '登录中...' : '手机号一键登录'}
+            {loading ? '登录中...' : '微信一键登录'}
           </Button>
         )}
 
-        {/* 次按钮：跳转到手机号密码登录 */}
+        {/* 次按钮：商家登录 / 入驻（已登录且有商家权限直接进后台） */}
         <Button
           variant="outline"
           className="w-full h-12 rounded-full text-base font-medium border-2 border-[#FFD6DC] text-[#FF4757] bg-white"
-          onClick={() => setView('password')}
+          onClick={handleMerchantEntry}
         >
-          手机号登录/注册
+          商家登录/入驻
         </Button>
+
+        {/* H5 端保留普通用户手机号登录入口（小程序端由微信一键登录覆盖） */}
+        {!isMiniApp && (
+          <View className="flex flex-row items-center justify-center mt-4" onClick={() => setView('password')}>
+            <Text className="text-xs text-gray-400">我是普通用户，</Text>
+            <Text className="text-xs text-[#FF4757] font-medium">手机号登录/注册</Text>
+          </View>
+        )}
       </View>
 
-      {/* 协议勾选：整条可点，直接 JSX + 内联颜色，规避小程序端类名转义与组件边界事件问题 */}
-      <View className="mt-14 px-6 py-3 flex flex-row items-center justify-center" onClick={toggleAgreed}>
-        <View
-          className="h-5 w-5 rounded-full border-2 flex items-center justify-center shrink-0 mr-2"
-          style={{
-            backgroundColor: agreed ? '#FF4757' : '#ffffff',
-            borderColor: agreed ? '#FF4757' : '#d1d5db'
-          }}
-        >
-          {agreed && <Text className="text-xs text-white leading-none">✓</Text>}
-        </View>
-        <View className="flex-1 flex flex-row flex-wrap items-center">
-          <Text className="text-xs text-gray-500 leading-5">我已阅读并同意</Text>
-          <View
-            className="shrink-0"
-            onClick={(e) => {
-              e.stopPropagation();
-              openProtocol('/pages/agreement/index');
-            }}
-          >
-            <Text className="text-xs text-[#FF4757] leading-5">《用户服务协议》</Text>
-          </View>
-          <Text className="text-xs text-gray-500 leading-5">、</Text>
-          <View
-            className="shrink-0"
-            onClick={(e) => {
-              e.stopPropagation();
-              openProtocol('/pages/privacy/index');
-            }}
-          >
-            <Text className="text-xs text-[#FF4757] leading-5">《隐私政策》</Text>
-          </View>
-          <Text className="text-xs text-gray-500 leading-5">，未注册的手机号将自动创建账号</Text>
-        </View>
-      </View>
+      {renderAgreement(undefined, 'mt-14')}
+      {enrollDialog}
 
       {/* 登录成功后的微信资料完善弹窗（头像 + 昵称） */}
       <Dialog
