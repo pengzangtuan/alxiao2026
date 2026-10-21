@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { View, Text } from '@tarojs/components'
+import { View, Text, ScrollView } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { Network } from '@/network'
 import {
@@ -277,6 +277,9 @@ export default function NotifyTemplateConfigPage() {
     )
   }
 
+  const selectedTpl = templateLib.find((tpl) => tpl.priTmplId === editTemplateId.trim())
+  const previewKeywords = selectedTpl?.keywords?.length ? selectedTpl.keywords : editTarget?.keywords || []
+
   return (
     <View className="min-h-screen bg-gray-50 pb-8">
       {/* 头部概览卡 */}
@@ -348,8 +351,8 @@ export default function NotifyTemplateConfigPage() {
 
       {/* 编辑弹窗 */}
       <Dialog open={!!editTarget} onOpenChange={(open) => !open && setEditTarget(null)}>
-        <DialogContent className="w-4/5 max-w-sm">
-          <DialogHeader>
+        <DialogContent className="w-4/5 max-w-sm" style={{ maxHeight: '82vh', overflowY: 'auto' }}>
+          <DialogHeader className="pr-6">
             <DialogTitle>配置「{editTarget?.displayName}」</DialogTitle>
           </DialogHeader>
           <View className="mt-2">
@@ -363,25 +366,28 @@ export default function NotifyTemplateConfigPage() {
               onInput={(e) => setEditTemplateId(e.detail.value)}
             />
 
-            {!!editTarget?.keywords?.length && (
+            {!!previewKeywords.length && (
               <View className="mt-3 rounded-xl bg-gray-50 p-3">
                 <View className="flex flex-row items-center gap-1">
                   <ListChecks size={12} color="#6b7280" />
                   <Text className="text-xs font-semibold text-gray-700">
-                    {editTarget.synced ? '当前模板字段' : '模板字段待同步'}
+                    {editTarget?.synced || selectedTpl ? '该模板字段' : '模板字段待同步'}
                   </Text>
                 </View>
                 <Text className="mt-1 block text-xs leading-relaxed text-gray-500">
-                  {editTarget.keywords.join('、')}
+                  {previewKeywords.join('、')}
                 </Text>
               </View>
             )}
 
             {/* 从微信模板库选择 */}
             <View className="mt-3">
-              <Text className="mb-2 block text-xs font-semibold text-gray-700">
-                本小程序已申请的模板
-              </Text>
+              <View className="mb-2 flex flex-row items-center justify-between">
+                <Text className="block text-xs font-semibold text-gray-700">本小程序已申请的模板</Text>
+                {templateLib.length > 0 && (
+                  <Text className="block text-xs text-gray-400">{templateLib.length} 个 · 上下滑动查看</Text>
+                )}
+              </View>
               {libLoading ? (
                 <Skeleton className="h-16 w-full rounded-xl" />
               ) : templateLib.length === 0 ? (
@@ -389,25 +395,29 @@ export default function NotifyTemplateConfigPage() {
                   未读取到模板库，请先在微信公众平台申请订阅消息模板
                 </Text>
               ) : (
-                <View className="flex flex-col gap-2">
-                  {templateLib.slice(0, 20).map((tpl) => {
-                    const active = tpl.priTmplId === editTemplateId.trim()
-                    return (
-                      <View
-                        key={tpl.priTmplId}
-                        className={`rounded-xl border p-2 ${
-                          active ? 'border-red-400 bg-red-50' : 'border-gray-200 bg-white'
-                        }`}
-                        onClick={() => setEditTemplateId(tpl.priTmplId)}
-                      >
-                        <Text className={`block text-xs font-semibold ${active ? 'text-red-500' : 'text-gray-800'}`}>
-                          {tpl.title}
-                        </Text>
-                        <Text className="mt-1 block text-xs leading-4 text-gray-400">{tpl.label}</Text>
-                      </View>
-                    )
-                  })}
-                </View>
+                <ScrollView scrollY className="h-48 rounded-xl" style={{ overflowY: 'auto' }}>
+                  <View className="flex flex-col gap-2 pb-1">
+                    {templateLib.map((tpl) => {
+                      const active = tpl.priTmplId === editTemplateId.trim()
+                      return (
+                        <View
+                          key={tpl.priTmplId}
+                          className={`rounded-xl border px-3 py-2 ${
+                            active ? 'border-red-400 bg-red-50' : 'border-gray-200 bg-white'
+                          }`}
+                          onClick={() => setEditTemplateId(tpl.priTmplId)}
+                        >
+                          <Text className={`block text-xs font-semibold ${active ? 'text-red-500' : 'text-gray-800'}`}>
+                            {tpl.title}
+                          </Text>
+                          <Text className="mt-1 block truncate text-xs leading-4 text-gray-400">
+                            {tpl.label || (tpl.keywords?.length ? tpl.keywords.join('、') : tpl.priTmplId)}
+                          </Text>
+                        </View>
+                      )
+                    })}
+                  </View>
+                </ScrollView>
               )}
             </View>
           </View>
