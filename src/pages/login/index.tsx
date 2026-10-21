@@ -31,6 +31,19 @@ interface ApiResponse<T> {
   data: T;
 }
 
+/** 微信/系统占位昵称：不算用户真实资料，登录时不会覆盖真实昵称 */
+const isPlaceholderNick = (nick?: string | null) => {
+  const n = String(nick || '').trim();
+  if (!n) return true;
+  return /^微信用户/.test(n) || /^邻居/.test(n) || /^匿名用户/.test(n) || n === '用户';
+};
+
+/** 资料是否缺失：缺头像或缺真实昵称时，首次登录引导授权微信头像昵称 */
+const isProfileIncomplete = (user?: LoginUser | null) => {
+  if (!user) return false;
+  return isPlaceholderNick(user.nick_name) || !user.avatar_url;
+};
+
 const LoginPage: React.FC = () => {
   const isMiniApp = Taro.getEnv() === Taro.ENV_TYPE.WEAPP;
 
@@ -102,27 +115,33 @@ const LoginPage: React.FC = () => {
 
   /** 保存头像昵称到用户资料并收尾登录 */
   const handleSaveProfile = async () => {
-    if (savingProfile) return;
+    if (savingProfile || avatarUploading) return;
     const userId = Taro.getStorageSync('user_id');
     const nickname = wxNickname.trim();
-    if (!nickname && !wxAvatar) {
-      finishLogin();
+    // 首次登录要求授权微信昵称+头像：昵称必填（微信键盘上方可一键填入）
+    if (isPlaceholderNick(nickname)) {
+      Taro.showToast({ title: '请点昵称输入框，选择微信昵称', icon: 'none' });
+      return;
+    }
+    if (!wxAvatar) {
+      Taro.showToast({ title: '请点圆圈选择微信头像，或点下方暂不设置', icon: 'none' });
       return;
     }
     setSavingProfile(true);
     try {
-      const body: Record<string, string> = {};
-      if (nickname) body.nick_name = nickname;
-      if (wxAvatar) body.avatar_url = wxAvatar;
+      const body: Record<string, string> = { nick_name: nickname, avatar_url: wxAvatar };
       const res = await Network.request({ url: `/api/users/${userId}`, method: 'PUT', data: body });
       console.log('[Login] update profile response:', res.data);
       const rbody = res.data as { code?: number };
       if (rbody?.code === 200) {
-        if (nickname) Taro.setStorageSync('nick_name', nickname);
-        if (wxAvatar) Taro.setStorageSync('avatar_url', wxAvatar);
+        Taro.setStorageSync('nick_name', nickname);
+        Taro.setStorageSync('avatar_url', wxAvatar);
+      } else {
+        Taro.showToast({ title: '资料保存失败，可稍后在个人中心修改', icon: 'none' });
       }
     } catch (err) {
       console.error('[Login] update profile error:', err);
+      Taro.showToast({ title: '资料保存失败，可稍后在个人中心修改', icon: 'none' });
     } finally {
       setSavingProfile(false);
     }
@@ -157,13 +176,14 @@ const LoginPage: React.FC = () => {
       const userId = persistLogin(user);
       if (!userId) return;
 
-      // 资料缺失（无头像 / 无昵称 / 仍是系统随机昵称）时，引导完善微信头像昵称
+      // 资料缺失（无头像 / 无昵称 / 仍是微信占位昵称）时，引导一次授权微信头像昵称
       // 仅微信一键登录触发；密码登录直接进入个人中心，资料可在个人中心自行编辑
-      const needProfile =
-        !options?.skipProfileGuide &&
-        isMiniApp &&
-        (!user.avatar_url || !user.nick_name || String(user.nick_name).startsWith('邻居'));
+      const needProfile = !options?.skipProfileGuide && isMiniApp && isProfileIncomplete(user);
       if (needProfile) {
+        // 预填已有内容：占位昵称不预填，真实昵称与头像保留给用户确认
+        setWxNickname(isPlaceholderNick(user.nick_name) ? '' : String(user.nick_name));
+        setWxAvatar(user.avatar_url || '');
+        setWxAvatarLocal(user.avatar_url || '');
         setProfileDialogOpen(true);
         return;
       }
@@ -676,9 +696,9 @@ const LoginPage: React.FC = () => {
       >
         <DialogContent className="rounded-3xl border-0 bg-white p-6">
           <View className="flex flex-col items-center w-full">
-            <Text className="block text-lg font-bold text-gray-900 text-center">完善你的资料</Text>
+            <Text className="block text-lg font-bold text-gray-900 text-center">授权微信头像和昵称</Text>
             <Text className="block text-xs text-gray-400 text-center mt-1">
-              头像和昵称将展示在团团活动中
+              只需授权一次，之后登录仅需手机号即可自动匹配
             </Text>
 
             {/* 微信头像选择（chooseAvatar 默认提供微信头像） */}

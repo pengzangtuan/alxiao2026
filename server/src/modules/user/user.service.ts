@@ -113,6 +113,32 @@ export class UserService {
     };
   }
 
+  /** 系统/微信占位昵称：既不能代表用户真实资料，也不允许覆盖已设置的真实昵称 */
+  private isPlaceholderNick(name?: string | null): boolean {
+    const n = String(name || '').trim();
+    if (!n) return true;
+    return /^微信用户/.test(n) || /^邻居/.test(n) || /^匿名用户/.test(n) || n === '用户';
+  }
+
+  /**
+   * 计算可写入的昵称：新值为空或占位时忽略；已有真实昵称时不覆盖。
+   * 保证「首次授权填一次，之后登录自动沿用」。
+   */
+  private pickNickName(incoming?: string | null, current?: string | null): string | undefined {
+    const next = String(incoming || '').trim();
+    if (!next || this.isPlaceholderNick(next)) return undefined;
+    if (current && !this.isPlaceholderNick(current)) return undefined;
+    return next.slice(0, 20);
+  }
+
+  /** 计算可写入的头像：仅接受 http(s) 地址，已有头像时不覆盖 */
+  private pickAvatarUrl(incoming?: string | null, current?: string | null): string | undefined {
+    const next = String(incoming || '').trim();
+    if (!/^https?:\/\//i.test(next)) return undefined;
+    if (current) return undefined;
+    return next.slice(0, 500);
+  }
+
   /** 获取或创建用户 */
   async getOrCreate(userId: string, nickName?: string, avatarUrl?: string): Promise<User> {
     const supabase = getSupabaseClient();
@@ -178,8 +204,9 @@ export class UserService {
       if (!existing.password) {
         updateData.password = password;
       }
-      if (nickName && !existing.nick_name) {
-        updateData.nick_name = nickName;
+      const nick = this.pickNickName(nickName, existing.nick_name);
+      if (nick) {
+        updateData.nick_name = nick;
       }
       const { data: updated, error } = await supabase
         .from('users')
@@ -225,8 +252,9 @@ export class UserService {
       const updateData: Record<string, unknown> = {
         last_login_at: new Date().toISOString()
       };
-      if (nickName && !existing.nick_name) {
-        updateData.nick_name = nickName;
+      const nick = this.pickNickName(nickName, existing.nick_name);
+      if (nick) {
+        updateData.nick_name = nick;
       }
       const { data: updated, error } = await supabase
         .from('users')
@@ -422,8 +450,10 @@ export class UserService {
       last_login_at: new Date().toISOString()
     };
     // 昵称/头像仅在已有账号缺失时补充，不覆盖用户已设置的资料
-    if (nickName && !target.nick_name) updateData.nick_name = nickName;
-    if (avatarUrl && !target.avatar_url) updateData.avatar_url = avatarUrl;
+    const nick = this.pickNickName(nickName, target.nick_name);
+    if (nick) updateData.nick_name = nick;
+    const avatar = this.pickAvatarUrl(avatarUrl, target.avatar_url);
+    if (avatar) updateData.avatar_url = avatar;
 
     const { data: bound, error } = await supabase
       .from('users')
@@ -448,8 +478,11 @@ export class UserService {
 
     if (existing) {
       const updateData: Record<string, unknown> = { last_login_at: now };
-      if (nickName) updateData.nick_name = nickName;
-      if (avatarUrl) updateData.avatar_url = avatarUrl;
+      // 已经是真实资料的账号，登录不再回写昵称头像，避免占位数据（微信用户/游客头像）覆盖
+      const nick = this.pickNickName(nickName, existing.nick_name);
+      if (nick) updateData.nick_name = nick;
+      const avatar = this.pickAvatarUrl(avatarUrl, existing.avatar_url);
+      if (avatar) updateData.avatar_url = avatar;
       if (phone) updateData.phone = phone;
       let { data: updated, error } = await supabase
         .from('users')
@@ -549,8 +582,15 @@ export class UserService {
     const updateData: Record<string, unknown> = {
       updated_at: new Date().toISOString()
     };
-    if (body.nick_name !== undefined) updateData.nick_name = body.nick_name;
-    if (body.avatar_url !== undefined) updateData.avatar_url = body.avatar_url;
+    // 昵称/头像净化：占位昵称不写入；头像仅接受 http(s) 地址，避免脏数据进库
+    if (body.nick_name !== undefined) {
+      const nick = String(body.nick_name || '').trim().slice(0, 20);
+      if (nick && !this.isPlaceholderNick(nick)) updateData.nick_name = nick;
+    }
+    if (body.avatar_url !== undefined) {
+      const avatar = String(body.avatar_url || '').trim();
+      updateData.avatar_url = /^https?:\/\//i.test(avatar) ? avatar.slice(0, 500) : null;
+    }
     if (body.phone !== undefined) updateData.phone = body.phone;
     if (body.gender !== undefined) updateData.gender = body.gender;
     if (body.birthday !== undefined) updateData.birthday = body.birthday;
