@@ -41,7 +41,6 @@ const LoginPage: React.FC = () => {
   // 商家入驻引导弹窗（拉取客服配置展示二维码）
   const [enrollOpen, setEnrollOpen] = useState(false);
   const [enrollQr, setEnrollQr] = useState('');
-  const [enrollTip, setEnrollTip] = useState('');
   const [enrollLoading, setEnrollLoading] = useState(false);
 
   // 密码登录
@@ -276,7 +275,6 @@ const LoginPage: React.FC = () => {
         welcome_text?: string;
       };
       if (cfg.qrcode_url) setEnrollQr(cfg.qrcode_url);
-      if (cfg.welcome_text) setEnrollTip(cfg.welcome_text);
     } catch (e) {
       console.error('[Login] load customer-service config error:', e);
     } finally {
@@ -457,7 +455,18 @@ const LoginPage: React.FC = () => {
 
           <View className="mt-5 mb-2 flex flex-col items-center">
             {enrollQr ? (
-              <Image src={enrollQr} className="w-40 h-40 rounded-2xl" mode="aspectFill" />
+              <View className="rounded-2xl overflow-hidden bg-white p-2 border border-gray-100">
+                <Image
+                  src={enrollQr}
+                  className="w-40 h-40"
+                  mode="aspectFit"
+                  showMenuByLongpress
+                  onClick={() => {
+                    // 兜底：点开大图后长按同样可识别二维码
+                    Taro.previewImage({ urls: [enrollQr], current: enrollQr });
+                  }}
+                />
+              </View>
             ) : (
               <View className="w-40 h-40 rounded-2xl bg-[#FFF0F2] flex items-center justify-center">
                 <Text className="block text-xs text-gray-400 text-center px-4">
@@ -467,7 +476,7 @@ const LoginPage: React.FC = () => {
             )}
             {!!enrollQr && (
               <Text className="block text-xs text-gray-400 text-center mt-2">
-                {enrollTip || '长按识别二维码添加客服'}
+                长按识别二维码添加企业客服微信
               </Text>
             )}
           </View>
