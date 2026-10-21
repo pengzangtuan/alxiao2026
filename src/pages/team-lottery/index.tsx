@@ -8,6 +8,13 @@ import { PopAlert } from '@/components/pop-alert'
 import { copyText } from '@/lib/clipboard'
 import { goLoginPage } from '@/utils/login-redirect'
 import { Crown, Gift, Users, Share2, Trophy, Sparkles, CircleAlert, MapPin, Navigation, Coins, TicketPercent } from 'lucide-react-taro'
+import {
+  TEAM_SHARE_COPIES,
+  TEAM_SHARE_COVERS,
+  getShareCopy,
+  getShareCover,
+  nextShareIndex,
+} from '@/lib/team-share'
 import './index.css'
 
 interface PrizeItem {
@@ -268,17 +275,13 @@ export default function TeamLotteryPage() {
     const path = `/pages/team-lottery/index?${qs.join('&')}`
     console.log('[TeamLottery] onShareAppMessage build path =', path, JSON.stringify(share), 'invite=', invite)
     const pool = sharePoolRef.current
-    const rotate = shareRotateRef.current
-    shareRotateRef.current = rotate + 1
-
-    let title = teamStatus?.share_title || '快来组队抽盲盒，满员即开奖！'
-    if (pool.variants.length > 0) {
-      title = pool.variants[rotate % pool.variants.length].title || title
-    }
-    let imageUrl = teamStatus?.share_image_url || undefined
-    if (pool.covers.length > 0) {
-      imageUrl = pool.covers[rotate % pool.covers.length] || imageUrl
-    }
+    const variants = pool.variants.length > 0 ? pool.variants : TEAM_SHARE_COPIES
+    const covers = pool.covers.length > 0 ? pool.covers : TEAM_SHARE_COVERS
+    const index = nextShareIndex(variants.length)
+    const copy = getShareCopy(index, variants)
+    const imageUrl = getShareCover(index, covers) || teamStatus?.share_image_url || undefined
+    const title = copy.title || teamStatus?.share_title || '快来组队抽盲盒，满员即开奖！'
+    console.log('[TeamLottery] onShareAppMessage', { path, title, imageUrl })
     return { title, path, imageUrl }
   })
 
@@ -343,9 +346,14 @@ export default function TeamLotteryPage() {
       const statusData = statusRes.data?.data || null
       setTeamStatus(statusData)
       if (statusData) {
+        const variants = Array.isArray(statusData.share_variants) ? statusData.share_variants : []
+        const covers = Array.isArray(statusData.share_covers)
+          ? statusData.share_covers.filter(Boolean)
+          : []
         sharePoolRef.current = {
-          variants: Array.isArray(statusData.share_variants) ? statusData.share_variants : [],
-          covers: Array.isArray(statusData.share_covers) ? statusData.share_covers : [],
+          variants: variants.length > 0 ? variants : TEAM_SHARE_COPIES,
+          covers:
+            covers.length > 0 ? covers : statusData.share_image_url ? [statusData.share_image_url] : TEAM_SHARE_COVERS,
         }
         // 每次进入页面随机起一个轮换位置，避免所有用户看到同一句
         shareRotateRef.current = Math.floor(Math.random() * 1000)

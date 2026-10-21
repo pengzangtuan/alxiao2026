@@ -1,9 +1,18 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { View, Text } from '@tarojs/components'
 import Taro, { useShareAppMessage, useLoad } from '@tarojs/taro'
 import { Button } from '@/components/ui/button'
 import { Share2, Users, Copy, Check } from 'lucide-react-taro'
 import { copyText } from '@/lib/clipboard'
+import { Network } from '@/network'
+import {
+  TEAM_SHARE_COPIES,
+  TEAM_SHARE_COVERS,
+  getShareCopy,
+  getShareCover,
+  nextShareIndex,
+  type TeamShareVariant,
+} from '@/lib/team-share'
 import './index.css'
 
 /**
@@ -17,6 +26,11 @@ export default function TeamInviteShare() {
   const [merchantId, setMerchantId] = useState('')
   const [packageId, setPackageId] = useState('')
   const [copied, setCopied] = useState(false)
+  // 分享文案 / 封面池：优先后端下发，失败用本地兜底，保证卡片不是页面截图
+  const sharePoolRef = useRef<{ variants: TeamShareVariant[]; covers: string[] }>({
+    variants: [],
+    covers: [],
+  })
 
   useLoad((options) => {
     let enterQuery: Record<string, any> = {}
@@ -30,6 +44,22 @@ export default function TeamInviteShare() {
     setInviteCode(String(params.invite_code || params.inviteCode || '').toUpperCase())
     setMerchantId(String(params.merchant_id || params.merchantId || ''))
     setPackageId(String(params.package_id || params.packageId || ''))
+    const mid = String(params.merchant_id || params.merchantId || '')
+    if (mid) {
+      Network.request({ url: `/api/team-lottery/merchants/${mid}/status`, method: 'GET' })
+        .then((res) => {
+          const data = res?.data?.data
+          if (!data) return
+          const variants = Array.isArray(data.share_variants) ? data.share_variants : []
+          const covers = Array.isArray(data.share_covers) ? data.share_covers.filter(Boolean) : []
+          sharePoolRef.current = {
+            variants,
+            covers: covers.length > 0 ? covers : data.share_image_url ? [data.share_image_url] : [],
+          }
+          console.log('[TeamInviteShare] share pool', sharePoolRef.current)
+        })
+        .catch((error) => console.warn('[TeamInviteShare] load share pool failed', error))
+    }
   })
 
   useShareAppMessage(() => {
@@ -37,10 +67,15 @@ export default function TeamInviteShare() {
     if (packageId) qs.push(`package_id=${packageId}`)
     if (inviteCode) qs.push(`invite_code=${inviteCode}`)
     const path = `/pages/team-lottery/index?${qs.join('&')}`
-    console.log('[TeamInviteShare] onShareAppMessage build path =', path)
+    const pool = sharePoolRef.current
+    const index = nextShareIndex(pool.variants.length || TEAM_SHARE_COPIES.length)
+    const copy = getShareCopy(index, pool.variants)
+    const imageUrl = getShareCover(index, pool.covers.length > 0 ? pool.covers : TEAM_SHARE_COVERS)
+    console.log('[TeamInviteShare] onShareAppMessage', { path, title: copy.title, imageUrl })
     return {
-      title: '差 1 人就能开盒，快来搭把手！',
+      title: copy.title,
       path,
+      imageUrl,
     }
   })
 
