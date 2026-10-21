@@ -76,6 +76,25 @@ export class StorePartnerStatsService {
     return Math.round(Number(amount) * 100);
   }
 
+  /**
+   * 展示用账号名称：昵称 → 脱敏手机号 → 「用户 xxx」兜底，避免直接暴露 user_id / admin_ 内部标识
+   */
+  private buildDisplayName(nickName?: string | null, phone?: string | null, userId?: string | null): string {
+    const nick = (nickName || '').trim();
+    if (nick) return nick;
+    const mask = (raw: string): string => {
+      if (raw.length === 11) return `${raw.slice(0, 3)}****${raw.slice(-4)}`;
+      if (raw.length >= 7) return `${raw.slice(0, 3)}****${raw.slice(-3)}`;
+      return raw ? `${raw.slice(0, 2)}****` : '';
+    };
+    const phoneDigits = (phone || '').replace(/\D/g, '');
+    if (phoneDigits.length >= 7) return mask(phoneDigits);
+    const idPhone = (userId || '').match(/(1\d{10})/);
+    if (idPhone) return mask(idPhone[1]);
+    const tail = (userId || '').split('_').filter(Boolean).pop() || '';
+    return tail ? `用户 ${tail.slice(-6)}` : '未命名账号';
+  }
+
   private toYuan(cents: number): number {
     return Math.round(cents) / 100;
   }
@@ -248,14 +267,23 @@ export class StorePartnerStatsService {
     }
 
     const userIds = Array.from(new Set([...members.map((m) => m.user_id), ...Array.from(aggMap.keys())])).filter(Boolean);
-    const profileMap = new Map<string, { nick_name: string; avatar_url: string }>();
+    const profileMap = new Map<string, { nick_name: string; avatar_url: string; phone: string }>();
     if (userIds.length > 0) {
       const chunkSize = 100;
       for (let i = 0; i < userIds.length; i += chunkSize) {
         const chunk = userIds.slice(i, i + chunkSize);
-        const { data } = await supabase.from('users').select('id, nick_name, avatar_url').in('id', chunk);
-        for (const row of (data || []) as Array<{ id: string; nick_name: string | null; avatar_url: string | null }>) {
-          profileMap.set(row.id, { nick_name: row.nick_name || '', avatar_url: row.avatar_url || '' });
+        const { data } = await supabase.from('users').select('id, nick_name, avatar_url, phone').in('id', chunk);
+        for (const row of (data || []) as Array<{
+          id: string;
+          nick_name: string | null;
+          avatar_url: string | null;
+          phone: string | null;
+        }>) {
+          profileMap.set(row.id, {
+            nick_name: row.nick_name || '',
+            avatar_url: row.avatar_url || '',
+            phone: row.phone || '',
+          });
         }
       }
     }
@@ -276,7 +304,7 @@ export class StorePartnerStatsService {
         const l2Count = agg.l2Orders.size;
         return {
           user_id: userId,
-          nick_name: profile?.nick_name || userId,
+          nick_name: this.buildDisplayName(profile?.nick_name, profile?.phone, userId),
           avatar_url: profile?.avatar_url || '',
           joined_at: joinedMap.get(userId) || null,
           is_active: statusMap.get(userId) ?? true,
@@ -292,7 +320,7 @@ export class StorePartnerStatsService {
             const childProfile = profileMap.get(childId);
             return {
               user_id: childId,
-              nick_name: childProfile?.nick_name || childId,
+              nick_name: this.buildDisplayName(childProfile?.nick_name, childProfile?.phone, childId),
               joined_at: joinedMap.get(childId) || null,
               order_count: childAgg.l1Orders.size,
               order_amount: this.toYuan(childAgg.l1Cents),

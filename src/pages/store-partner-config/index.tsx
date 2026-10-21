@@ -243,9 +243,9 @@ export default function StorePartnerConfigPage() {
 
       <View className="mt-4 flex flex-row">
         <View className="mr-2 flex-1 rounded-2xl bg-[#fff7f1] p-3">
-          <Text className="block text-xs text-[#77747d]">带货合伙人</Text>
+          <Text className="block text-xs text-[#77747d]">推广合伙人</Text>
           <Text className="mt-1 block text-xl font-bold text-[#202027]">{totals?.partner_count ?? 0}</Text>
-          <Text className="mt-1 block text-xs text-[#c08a5a]">二级 {totals?.level2_count ?? 0} 人</Text>
+          <Text className="mt-1 block text-xs text-[#c08a5a]">团队 {totals?.level2_count ?? 0} 人</Text>
         </View>
         <View className="ml-2 flex-1 rounded-2xl bg-[#fff7f1] p-3">
           <Text className="block text-xs text-[#77747d]">推广订单</Text>
@@ -273,11 +273,11 @@ export default function StorePartnerConfigPage() {
     </CardContent></Card>
 
     <Card className="mb-4 rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5">
-      <Text className="block text-2xl font-bold text-[#202027]">合伙人带货明细</Text>
-      <Text className="mt-1 block text-xs text-[#77747d]">按带货销售额排序，含二级人头与二级业绩</Text>
+      <Text className="block text-2xl font-bold text-[#202027]">合伙人推广明细</Text>
+      <Text className="mt-1 block text-xs text-[#77747d]">按推广成交金额排序，可展开查看团队成员与业绩</Text>
       {partners.length === 0 ? (
         <Text className="mt-4 block text-xs text-[#77747d]">
-          {overviewLoading ? '加载中…' : '还没有合伙人绑定，把上面的合伙人码放到台卡或海报里，顾客扫码即可绑定。'}
+          {overviewLoading ? '加载中…' : '还没有伙伴加入，把上面的门店码放到台卡或海报里，顾客扫码即可成为推广伙伴。'}
         </Text>
       ) : partners.map((partner) => (
         <View key={partner.user_id} className="mt-3 rounded-2xl bg-[#fff7f1] p-4">
@@ -287,7 +287,7 @@ export default function StorePartnerConfigPage() {
               className="text-xs text-[#c08a5a]"
               onClick={() => setExpandedPartner(expandedPartner === partner.user_id ? '' : partner.user_id)}
             >
-              二级 {partner.level2_count} 人{partner.level2_count > 0 ? (expandedPartner === partner.user_id ? ' 收起' : ' 展开') : ''}
+              团队 {partner.level2_count} 人{partner.level2_count > 0 ? (expandedPartner === partner.user_id ? ' 收起' : ' 展开') : ''}
             </Text>
           </View>
           <Text className="mt-1 block text-xs text-[#77747d]">
@@ -295,11 +295,11 @@ export default function StorePartnerConfigPage() {
           </Text>
           <View className="mt-3 flex flex-row">
             <View className="flex-1">
-              <Text className="block text-xs text-[#77747d]">带货订单</Text>
+              <Text className="block text-xs text-[#77747d]">推广订单</Text>
               <Text className="mt-1 block font-bold text-[#202027]">{partner.order_count} 单</Text>
             </View>
             <View className="flex-1">
-              <Text className="block text-xs text-[#77747d]">销售额</Text>
+              <Text className="block text-xs text-[#77747d]">成交金额</Text>
               <Text className="mt-1 block font-bold text-[#202027]">¥{fmtMoney(partner.order_amount)}</Text>
             </View>
             <View className="flex-1">
@@ -309,19 +309,19 @@ export default function StorePartnerConfigPage() {
           </View>
           <View className="mt-3 flex flex-row rounded-2xl bg-white p-3">
             <View className="flex-1">
-              <Text className="block text-xs text-[#77747d]">二级带货</Text>
+              <Text className="block text-xs text-[#77747d]">团队业绩</Text>
               <Text className="mt-1 block text-sm font-bold text-[#202027]">
                 {partner.level2_order_count} 单 · ¥{fmtMoney(partner.level2_order_amount)}
               </Text>
             </View>
             <View className="flex-1">
-              <Text className="block text-xs text-[#77747d]">二级佣金</Text>
+              <Text className="block text-xs text-[#77747d]">团队佣金</Text>
               <Text className="mt-1 block text-sm font-bold text-[#202027]">¥{fmtMoney(partner.level2_commission_amount)}</Text>
             </View>
           </View>
           {expandedPartner === partner.user_id && (partner.children?.length || 0) > 0 ? (
             <View className="mt-3 rounded-2xl bg-white p-3">
-              <Text className="block text-xs text-[#77747d]">二级人头明细</Text>
+              <Text className="block text-xs text-[#77747d]">团队成员明细</Text>
               {(partner.children || []).map((child) => (
                 <View key={child.user_id} className="mt-2 flex flex-row items-center justify-between">
                   <View style={{ flex: 1 }}>
@@ -333,7 +333,7 @@ export default function StorePartnerConfigPage() {
                       {child.order_count} 单 · ¥{fmtMoney(child.order_amount)}
                     </Text>
                     <Text className="mt-1 block text-xs text-[#c08a5a] text-right">
-                      贡献佣金 ¥{fmtMoney(child.commission_amount)}
+                      佣金 ¥{fmtMoney(child.commission_amount)}
                     </Text>
                   </View>
                 </View>
