@@ -13,14 +13,15 @@ import {
   Copy,
   Sparkles,
   MessageSquareText,
-  SquarePen
+  SquarePen,
+  RefreshCw,
+  ListChecks
 } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Progress } from '@/components/ui/progress'
 import {
   Dialog,
   DialogContent,
@@ -34,10 +35,24 @@ type TemplateItem = {
   label: string
   templateId: string
   configured: boolean
-  source: 'db' | 'env'
+  templateTitle?: string
+  keywords?: string[]
+  keywordCount?: number
+  synced?: boolean
+  description?: string
 }
 
 type ParsedItem = TemplateItem & { displayName: string }
+
+type WechatTemplateOption = {
+  priTmplId: string
+  title: string
+  label: string
+  keywords: string[]
+}
+
+/** 当前登录用户的 user_id（后台接口按管理员身份校验） */
+const getAdminUserId = () => String(Taro.getStorageSync('user_id') || '')
 
 type IconComponent = React.ComponentType<{ size?: string | number; color?: string | number; strokeWidth?: string | number }>
 
@@ -63,8 +78,11 @@ export default function NotifyTemplateConfigPage() {
   const [items, setItems] = useState<ParsedItem[]>([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [syncing, setSyncing] = useState(false)
   const [editTarget, setEditTarget] = useState<ParsedItem | null>(null)
   const [editTemplateId, setEditTemplateId] = useState('')
+  const [templateLib, setTemplateLib] = useState<WechatTemplateOption[]>([])
+  const [libLoading, setLibLoading] = useState(false)
 
   const loadConfigs = async () => {
     setLoading(true)
@@ -72,7 +90,7 @@ export default function NotifyTemplateConfigPage() {
       const res = await Network.request<{ code: number; data: { list: TemplateItem[] } }>({
         url: '/api/notifications/admin/template-configs',
         method: 'GET',
-        data: { admin_user_id: 'admin_13819627027' }
+        data: { admin_user_id: getAdminUserId() }
       })
       const list = res.data?.data?.list || []
       setItems(list.map((it) => ({ ...it, displayName: parseDisplayName(it.label) })))
@@ -84,6 +102,51 @@ export default function NotifyTemplateConfigPage() {
     }
   }
 
+  /** 从微信同步模板标题与关键字（修复字段不匹配导致的 47003） */
+  const handleSync = async () => {
+    if (syncing) return
+    setSyncing(true)
+    try {
+      const res = await Network.request<any>({
+        url: '/api/notifications/admin/templates/sync',
+        method: 'POST',
+        data: { admin_user_id: getAdminUserId() }
+      })
+      const body = res.data
+      if (body?.code !== 200) throw new Error(body?.message || '同步失败')
+      console.log('[NotifyTemplateConfig] 同步结果:', body?.data)
+      const synced = body?.data?.synced ?? 0
+      Taro.showToast({ title: `已同步 ${synced} 个模板`, icon: 'none' })
+      loadConfigs()
+    } catch (err: any) {
+      console.error('[NotifyTemplateConfig] 同步微信模板失败:', err)
+      Taro.showToast({
+        title: err?.data?.message || err?.message || '同步失败，请检查小程序配置',
+        icon: 'none'
+      })
+    } finally {
+      setSyncing(false)
+    }
+  }
+
+  /** 打开模板库，供选择正确的模板 ID */
+  const loadTemplateLib = async () => {
+    if (libLoading) return
+    setLibLoading(true)
+    try {
+      const res = await Network.request<{ code: number; data: { list: WechatTemplateOption[] } }>({
+        url: '/api/notifications/admin/wechat-templates',
+        method: 'GET'
+      })
+      setTemplateLib(res.data?.data?.list || [])
+    } catch (err) {
+      console.error('[NotifyTemplateConfig] 加载微信模板库失败:', err)
+      Taro.showToast({ title: '模板库加载失败', icon: 'none' })
+    } finally {
+      setLibLoading(false)
+    }
+  }
+
   useEffect(() => {
     loadConfigs()
   }, [])
@@ -91,6 +154,7 @@ export default function NotifyTemplateConfigPage() {
   const openEdit = (item: ParsedItem) => {
     setEditTarget(item)
     setEditTemplateId(item.templateId)
+    if (!templateLib.length) loadTemplateLib()
   }
 
   const handleCopy = (text: string, tip: string) => {
@@ -104,24 +168,29 @@ export default function NotifyTemplateConfigPage() {
     if (!editTarget || saving) return
     setSaving(true)
     try {
-      const res = await Network.request<{ code: number; msg?: string }>({
+      const res = await Network.request<any>({
         url: '/api/notifications/admin/template-configs',
         method: 'POST',
         data: {
-          admin_user_id: 'admin_13819627027',
+          admin_user_id: getAdminUserId(),
           type: editTarget.type,
-          templateId: editTemplateId.trim()
+          template_id: editTemplateId.trim()
         }
       })
-      if (res.data?.code !== 200) {
-        throw new Error(res.data?.msg || '保存失败')
+      const body = res.data
+      if (body?.code !== 200) {
+        throw new Error(body?.message || '保存失败')
       }
-      Taro.showToast({ title: '已保存', icon: 'success' })
+      console.log('[NotifyTemplateConfig] 保存结果:', body?.data)
+      Taro.showToast({ title: body?.data?.message || '已保存', icon: 'none' })
       setEditTarget(null)
       loadConfigs()
     } catch (err: any) {
       console.error('[NotifyTemplateConfig] 保存模板配置失败:', err)
-      Taro.showToast({ title: err?.message || '保存失败', icon: 'none' })
+      Taro.showToast({
+        title: err?.data?.message || err?.message || '保存失败',
+        icon: 'none'
+      })
     } finally {
       setSaving(false)
     }
@@ -171,18 +240,31 @@ export default function NotifyTemplateConfigPage() {
                 </Badge>
               </View>
               {item.configured ? (
-                <View
-                  className="mt-1 flex flex-row items-center gap-1"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    handleCopy(item.templateId, '模板 ID 已复制')
-                  }}
-                >
-                  <Text className="min-w-0 flex-1 truncate text-xs text-gray-400">{item.templateId}</Text>
-                  <Copy size={12} color="#9ca3af" />
+                <View className="mt-1">
+                  <View
+                    className="flex flex-row items-center gap-1"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      handleCopy(item.templateId, '模板 ID 已复制')
+                    }}
+                  >
+                    <Text className="min-w-0 flex-1 truncate text-xs text-gray-400">{item.templateId}</Text>
+                    <Copy size={12} color="#9ca3af" />
+                  </View>
+                  <Text
+                    className={`mt-1 block text-xs ${
+                      item.synced ? 'text-gray-400' : 'text-orange-500'
+                    }`}
+                  >
+                    {item.synced
+                      ? `${item.templateTitle || '模板已同步'} · ${item.keywordCount || 0} 个模板字段`
+                      : '模板字段未同步，点开重新保存一次即可修复推送'}
+                  </Text>
                 </View>
               ) : (
-                <Text className="mt-1 block text-xs text-gray-400">仅发送站内通知，点击配置微信推送</Text>
+                <Text className="mt-1 block text-xs text-gray-400">
+                  {item.description || '仅发送站内通知，点击配置微信推送'}
+                </Text>
               )}
             </View>
 
@@ -202,13 +284,15 @@ export default function NotifyTemplateConfigPage() {
         <View className="flex flex-row items-center justify-between">
           <View className="flex flex-row items-center gap-2">
             <Sparkles size={14} color="#ffffff" />
-            <Text className="text-xs tracking-wide text-white text-opacity-90">微信订阅消息</Text>
+            <Text className="text-xs tracking-wide text-white">微信订阅消息</Text>
           </View>
           <View
-            className="rounded-full bg-white bg-opacity-20 px-3 py-1"
-            onClick={() => handleCopy('https://mp.weixin.qq.com', '平台链接已复制')}
+            className="flex flex-row items-center gap-1 rounded-full px-3 py-1"
+            style={{ backgroundColor: 'rgba(255,255,255,0.24)' }}
+            onClick={handleSync}
           >
-            <Text className="text-xs text-white">申请模板</Text>
+            <RefreshCw size={12} color="#ffffff" />
+            <Text className="text-xs text-white">{syncing ? '同步中…' : '同步模板'}</Text>
           </View>
         </View>
 
@@ -216,17 +300,18 @@ export default function NotifyTemplateConfigPage() {
           <Text className="text-3xl font-bold leading-9 text-white">
             {loading ? '--' : configuredCount}
           </Text>
-          <Text className="pb-1 text-sm text-white text-opacity-70">/ {loading ? '--' : totalCount} 已启用</Text>
+          <Text className="pb-1 text-sm" style={{ color: 'rgba(255,255,255,0.72)' }}>
+            / {loading ? '--' : totalCount} 已启用
+          </Text>
         </View>
 
-        <Progress
-          value={percent}
-          className="mt-3 h-2 bg-white bg-opacity-25"
-          indicatorClassName="bg-white"
-        />
+        <View className="mt-3 h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: 'rgba(255,255,255,0.28)' }}>
+          <View className="h-2 rounded-full bg-white" style={{ width: `${percent}%` }} />
+        </View>
 
-        <Text className="mt-3 block text-xs leading-relaxed text-white text-opacity-80">
-          在微信公众平台「功能 → 订阅消息」申请模板后，将模板 ID 填入对应通知类型即可启用微信服务通知推送
+        <Text className="mt-3 block text-xs leading-relaxed" style={{ color: 'rgba(255,255,255,0.85)' }}>
+          在微信公众平台「功能 → 订阅消息」申请模板后，复制模板 ID 填入对应通知类型。保存时会自动读取模板字段，
+          字段不匹配会导致推送失败（47003），点右上角「同步模板」可一键修复。
         </Text>
       </View>
 
@@ -269,7 +354,7 @@ export default function NotifyTemplateConfigPage() {
           </DialogHeader>
           <View className="mt-2">
             <Text className="mb-2 block text-xs leading-relaxed text-gray-500">
-              粘贴微信公众平台订阅消息模板 ID，清空后保存可停用微信推送
+              粘贴微信公众平台订阅消息模板 ID，保存时会自动读取模板字段；清空后保存可停用微信推送
             </Text>
             <Input
               className="h-11 rounded-xl border-gray-200"
@@ -277,6 +362,54 @@ export default function NotifyTemplateConfigPage() {
               value={editTemplateId}
               onInput={(e) => setEditTemplateId(e.detail.value)}
             />
+
+            {!!editTarget?.keywords?.length && (
+              <View className="mt-3 rounded-xl bg-gray-50 p-3">
+                <View className="flex flex-row items-center gap-1">
+                  <ListChecks size={12} color="#6b7280" />
+                  <Text className="text-xs font-semibold text-gray-700">
+                    {editTarget.synced ? '当前模板字段' : '模板字段待同步'}
+                  </Text>
+                </View>
+                <Text className="mt-1 block text-xs leading-relaxed text-gray-500">
+                  {editTarget.keywords.join('、')}
+                </Text>
+              </View>
+            )}
+
+            {/* 从微信模板库选择 */}
+            <View className="mt-3">
+              <Text className="mb-2 block text-xs font-semibold text-gray-700">
+                本小程序已申请的模板
+              </Text>
+              {libLoading ? (
+                <Skeleton className="h-16 w-full rounded-xl" />
+              ) : templateLib.length === 0 ? (
+                <Text className="block text-xs text-gray-400">
+                  未读取到模板库，请先在微信公众平台申请订阅消息模板
+                </Text>
+              ) : (
+                <View className="flex flex-col gap-2">
+                  {templateLib.slice(0, 20).map((tpl) => {
+                    const active = tpl.priTmplId === editTemplateId.trim()
+                    return (
+                      <View
+                        key={tpl.priTmplId}
+                        className={`rounded-xl border p-2 ${
+                          active ? 'border-red-400 bg-red-50' : 'border-gray-200 bg-white'
+                        }`}
+                        onClick={() => setEditTemplateId(tpl.priTmplId)}
+                      >
+                        <Text className={`block text-xs font-semibold ${active ? 'text-red-500' : 'text-gray-800'}`}>
+                          {tpl.title}
+                        </Text>
+                        <Text className="mt-1 block text-xs leading-4 text-gray-400">{tpl.label}</Text>
+                      </View>
+                    )
+                  })}
+                </View>
+              )}
+            </View>
           </View>
           <DialogFooter className="mt-4 flex-row gap-3">
             <Button variant="outline" className="flex-1 rounded-xl" onClick={() => setEditTarget(null)}>

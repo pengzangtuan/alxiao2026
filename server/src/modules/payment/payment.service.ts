@@ -620,13 +620,15 @@ export class PaymentService {
     // 通知5：订单付款成功通知
     const { data: paidOrder } = await this.client
       .from('orders')
-      .select('order_no, packages:package_id(name)')
+      .select('order_no, quantity, packages:package_id(name, merchant_id)')
       .eq('id', payment.order_id)
       .maybeSingle();
     await this.notificationService.notify(payment.user_id, 'order_paid', {
       package_name: (paidOrder?.packages as any)?.name || '团购套餐',
       amount: payment.pay_amount,
       order_no: paidOrder?.order_no || '',
+      count: (paidOrder as any)?.quantity ?? 1,
+      merchant_id: (paidOrder?.packages as any)?.merchant_id,
     });
 
     // 三级分销结算（fire-and-forget：失败不影响支付主流程）
@@ -898,6 +900,8 @@ export class PaymentService {
     await this.notificationService.notify(body.user_id, 'customer_refund_success', {
       package_name: refundPkgName,
       refund_amount: refundAmount,
+      order_no: refundOrder?.order_no || '',
+      merchant_id: (refundOrder?.packages as any)?.merchant_id,
     });
 
     // 通知9：商户退款成功通知

@@ -526,6 +526,9 @@ export class OrderService {
     // 通知3：下单成功待抽奖通知
     await this.notificationService.notify(body.user_id, 'order_created', {
       package_name: pkg.name,
+      amount: (data as Order)?.pay_amount ?? pkg.price,
+      order_no: (data as Order)?.order_no || '',
+      merchant_id: pkg.merchant_id,
     });
 
     return data as Order;
@@ -842,10 +845,25 @@ export class OrderService {
     }
 
     // 通知7：订单核销成功通知
+    let verifyMerchantId: number | null = null;
+    try {
+      if (order.package_id) {
+        const { data: verifyPkg } = await this.client
+          .from('packages')
+          .select('merchant_id')
+          .eq('id', order.package_id)
+          .maybeSingle();
+        verifyMerchantId = (verifyPkg as any)?.merchant_id ?? null;
+      }
+    } catch (e) {
+      console.warn('[verify] 查询核销门店失败（忽略）:', (e as Error)?.message);
+    }
     await this.notificationService.notify(order.user_id, 'order_verified', {
       package_name: packageName,
       verify_time: new Date().toISOString(),
       count: verifyCount,
+      order_no: order.order_no || '',
+      merchant_id: verifyMerchantId,
     });
 
     // 结算：按套餐结算配置生成结算记录并更新商家余额（容错，不影响核销主流程）

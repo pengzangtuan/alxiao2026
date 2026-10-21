@@ -3,13 +3,14 @@ import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { getWechatCredentials } from '../user/wechat-config';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { NotificationType, NOTIFICATION_TEMPLATES } from './notification.templates';
+import { TemplateKeywordRule, buildWechatData, parseTemplateContent } from './template-fields';
 
 export interface WechatSubscribeParams {
   /** 接收用户的微信 openid（users.open_id） */
   openId: string;
   /** 通知类型（用于映射订阅消息模板） */
   type: NotificationType;
-  /** 模板数据（业务字段，内部映射为微信模板关键字格式） */
+  /** 模板数据（业务字段，内部按模板关键字规则映射） */
   data: Record<string, any>;
   /** 点击模板消息后跳转的小程序页面路径 */
   page?: string;
@@ -34,247 +35,405 @@ export const TEMPLATE_TYPE_LABELS: Record<NotificationType, string> = {
   customer_refund_success: '退款成功通知（用户）',
 };
 
-/** 微信模板关键字安全值：thing 类型限 20 字符，且不允许特殊符号 */
-const thingVal = (v: any, maxLen = 20) => {
-  const s = String(v ?? '').replace(/[|\\]/g, '').trim();
-  return { value: s.slice(0, maxLen) || '查看详情' };
-};
-const amountVal = (v: any) => ({ value: Number(v ?? 0).toFixed(2) });
-const timeVal = (v?: any) => {
-  const d = v ? new Date(v) : new Date();
-  const p = (n: number) => String(n).padStart(2, '0');
-  return { value: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}` };
-};
-
-/**
- * 业务数据 → 微信订阅消息模板关键字映射
- *
- * 按微信公众平台公共模板库的常用关键字命名构造：
- *   thing1/thing2 文本、amount2 金额、character_string1 单号、time3 时间
- * 若实际申请的模板关键字不同导致 47003 报错，请在公众平台对照模板调整此处映射。
- */
-export function buildWechatTemplateData(type: NotificationType, data: Record<string, any>): Record<string, any> {
-  const title = NOTIFICATION_TEMPLATES[type]?.title || '业务通知';
-  switch (type) {
-    case 'order_paid':
-      return {
-        character_string1: { value: String(data.order_no || '').slice(0, 32) || '-' },
-        amount2: amountVal(data.amount),
-        time3: timeVal(),
-        thing4: thingVal(data.package_name || title),
-      };
-    case 'order_verified':
-      return {
-        character_string1: { value: String(data.order_no || '').slice(0, 32) || '-' },
-        thing2: thingVal(data.package_name || '套餐'),
-        time3: timeVal(),
-      };
-    case 'customer_refund_success':
-    case 'merchant_refund_success':
-      return {
-        character_string1: { value: String(data.order_no || '').slice(0, 32) || '-' },
-        amount2: amountVal(data.amount),
-        time3: timeVal(),
-      };
-    case 'withdraw_arrived':
-    case 'withdraw_submitted':
-    case 'withdraw_rejected':
-      return {
-        amount1: amountVal(data.amount),
-        thing2: thingVal(data.reason || title),
-        time3: timeVal(),
-      };
-    case 'prize_won':
-      return {
-        thing1: thingVal(data.prize_name || '奖品'),
-        time2: timeVal(),
-      };
-    default:
-      return {
-        thing1: thingVal(data.prize_name || data.package_name || title),
-        time2: timeVal(),
-      };
-  }
+/** 单条模板配置（含已同步的关键字规则） */
+export interface TemplateConfig {
+  templateId: string;
+  /** 微信侧模板标题 */
+  title: string;
+  /** 微信侧模板内容（含 {{keyword.DATA}} 占位） */
+  content: string;
+  rules: TemplateKeywordRule[];
 }
 
-/**
- * 微信订阅消息发送服务
- *
- * 模板 ID 配置优先级：notification_template_configs 表（管理后台可配） > templates.ts 硬编码
- * 启用条件（未满足时自动降级为仅记录日志，不影响站内通知）：
- * 1. server/.env 配置 WECHAT_APPID / WECHAT_SECRET（用于获取 access_token）
- * 2. 对应通知类型的模板 ID 已配置（管理后台「消息模板配置」页或 templates.ts）
- * 3. 用户已授权订阅对应模板（前端 Taro.requestSubscribeMessage 引导）
- *
- * 发送接口：POST https://api.weixin.qq.com/cgi-bin/message/subscribe/send
- */
+/** 微信模板列表项 */
+export interface WechatTemplateMeta {
+  priTmplId: string;
+  title: string;
+  content: string;
+  type?: number;
+  keywords: string[];
+  label: string;
+}
+
+interface AccessTokenCache {
+  token: string;
+  expiresAt: number;
+}
+
 @Injectable()
 export class WechatNotifyService {
   private readonly logger = new Logger(WechatNotifyService.name);
   private readonly supabase: SupabaseClient = getSupabaseClient();
+  private tokenCache: AccessTokenCache | null = null;
+  private configCache: { map: Record<string, TemplateConfig>; at: number } | null = null;
+  private remoteCache: { list: WechatTemplateMeta[]; at: number } | null = null;
 
-  /** access_token 内存缓存（有效期 7200s，提前 5 分钟刷新） */
-  private tokenCache: { token: string; expiresAt: number } | null = null;
-  /** DB 模板配置缓存（60s） */
-  private templateCache: { map: Record<string, string>; expiresAt: number } | null = null;
+  // ============ access_token ============
 
-  /** 获取微信接口调用凭证 access_token；未配置 AppSecret 时返回 null */
-  private async getAccessToken(): Promise<string | null> {
-    const { appid, secret } = await getWechatCredentials();
-    if (!appid || !secret) return null;
-
-    if (this.tokenCache && Date.now() < this.tokenCache.expiresAt) {
+  /** 获取 access_token（缓存，force 强制刷新） */
+  async getAccessToken(force = false): Promise<string | null> {
+    if (!force && this.tokenCache && this.tokenCache.expiresAt > Date.now()) {
       return this.tokenCache.token;
     }
+    let cred: { appid?: string; secret?: string } | null = null;
     try {
-      const url =
-        `https://api.weixin.qq.com/cgi-bin/token?grant_type=client_credential` +
-        `&appid=${appid}&secret=${secret}`;
+      cred = await getWechatCredentials();
+    } catch (e) {
+      this.logger.error(`读取微信配置失败: ${(e as Error).message}`);
+      return null;
+    }
+    if (!cred?.appid || !cred?.secret) {
+      this.logger.warn('微信 appId/appSecret 未配置，无法推送订阅消息');
+      return null;
+    }
+    const url =
+      'https://api.weixin.qq.com/cgi-bin/token?grant_type=client_credential' +
+      `&appid=${encodeURIComponent(cred.appid)}&secret=${encodeURIComponent(cred.secret)}`;
+    try {
       const res = await fetch(url);
-      const data: any = await res.json();
-      if (!data?.access_token) {
-        this.logger.warn(`获取微信 access_token 失败: ${JSON.stringify(data)}`);
+      const json: any = await res.json();
+      if (!json?.access_token) {
+        this.logger.error(`获取 access_token 失败: ${JSON.stringify(json)}`);
         return null;
       }
-      this.tokenCache = {
-        token: data.access_token,
-        expiresAt: Date.now() + ((data.expires_in || 7200) - 300) * 1000,
-      };
-      this.logger.log('微信 access_token 已刷新');
-      return data.access_token;
-    } catch (err: any) {
-      this.logger.error(`获取微信 access_token 异常: ${err?.message}`);
+      const ttl = Math.max(60, Number(json.expires_in ?? 7200) - 300);
+      this.tokenCache = { token: json.access_token, expiresAt: Date.now() + ttl * 1000 };
+      return this.tokenCache.token;
+    } catch (e) {
+      this.logger.error(`获取 access_token 异常: ${(e as Error).message}`);
       return null;
     }
   }
 
-  /** 读取全部已配置模板 ID（DB > 硬编码），带 60s 缓存 */
-  async getTemplateIdMap(): Promise<Record<string, string>> {
-    if (this.templateCache && Date.now() < this.templateCache.expiresAt) {
-      return this.templateCache.map;
+  // ============ 微信模板库 ============
+
+  /** 拉取本小程序账号下的订阅消息模板列表（含真实关键字） */
+  async fetchWechatTemplates(force = false): Promise<WechatTemplateMeta[]> {
+    if (!force && this.remoteCache && Date.now() - this.remoteCache.at < 60_000) {
+      return this.remoteCache.list;
     }
-    const map: Record<string, string> = {};
-    // 硬编码默认值
-    (Object.keys(NOTIFICATION_TEMPLATES) as NotificationType[]).forEach((t) => {
-      const id = NOTIFICATION_TEMPLATES[t]?.wechatTemplateId;
-      if (id) map[t] = id;
-    });
-    // DB 覆盖
+    const token = await this.getAccessToken();
+    if (!token) return [];
     try {
-      const { data, error } = await this.supabase
-        .from('notification_template_configs')
-        .select('type, template_id');
-      if (!error && data) {
-        data.forEach((row: any) => {
-          if (row.template_id) map[row.type] = row.template_id;
-        });
+      const res = await fetch(`https://api.weixin.qq.com/wxaapi/newtmpl/gettemplate?access_token=${token}`);
+      const json: any = await res.json();
+      if (json?.errcode) {
+        this.logger.error(`拉取微信模板列表失败: ${JSON.stringify(json)}`);
+        return [];
       }
-    } catch (e: any) {
-      this.logger.warn(`读取模板配置失败，使用硬编码默认: ${e?.message}`);
+      const list: WechatTemplateMeta[] = (json?.data ?? []).map((t: any) => {
+        const rules = parseTemplateContent(t.content || '');
+        return {
+          priTmplId: t.priTmplId,
+          title: t.title || '',
+          content: t.content || '',
+          type: t.type,
+          keywords: rules.map((r) => r.keyword),
+          label: rules.map((r) => `${r.label}(${r.keyword})`).join(' / '),
+        };
+      });
+      this.remoteCache = { list, at: Date.now() };
+      return list;
+    } catch (e) {
+      this.logger.error(`拉取微信模板列表异常: ${(e as Error).message}`);
+      return [];
     }
-    this.templateCache = { map, expiresAt: Date.now() + 60 * 1000 };
+  }
+
+  // ============ 模板配置（DB） ============
+
+  private parseRemark(remark?: string | null): { title?: string; content?: string } {
+    if (!remark) return {};
+    try {
+      const parsed = JSON.parse(remark);
+      if (parsed && typeof parsed === 'object') return parsed;
+      return { title: String(remark) };
+    } catch {
+      return { title: String(remark) };
+    }
+  }
+
+  private async persistMeta(type: string, cfg: TemplateConfig): Promise<void> {
+    await this.supabase
+      .from('notification_template_configs')
+      .update({
+        remark: JSON.stringify({ title: cfg.title, content: cfg.content }),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('type', type);
+    this.configCache = null;
+  }
+
+  /** 读取模板配置（含关键字规则，未同步的会尝试用远程模板补齐） */
+  async getTemplateConfigs(force = false): Promise<Record<string, TemplateConfig>> {
+    if (!force && this.configCache && Date.now() - this.configCache.at < 60_000) {
+      return this.configCache.map;
+    }
+    const { data, error } = await this.supabase
+      .from('notification_template_configs')
+      .select('type, template_id, remark');
+    if (error) {
+      this.logger.error(`读取模板配置失败: ${error.message}`);
+      return {};
+    }
+    const map: Record<string, TemplateConfig> = {};
+    (data || []).forEach((row: any) => {
+      const templateId = String(row.template_id || '').trim();
+      if (!templateId) return;
+      const meta = this.parseRemark(row.remark);
+      map[row.type] = {
+        templateId,
+        title: meta.title || '',
+        content: meta.content || '',
+        rules: parseTemplateContent(meta.content || ''),
+      };
+    });
+    this.configCache = { map, at: Date.now() };
     return map;
   }
 
-  /** 前端订阅授权用：返回所有已配置模板（type + templateId + 说明） */
-  async getEnabledTemplates() {
-    const map = await this.getTemplateIdMap();
-    return (Object.keys(map) as NotificationType[])
-      .filter((t) => map[t])
-      .map((t) => ({
-        type: t,
-        templateId: map[t],
-        label: TEMPLATE_TYPE_LABELS[t] || t,
-        title: NOTIFICATION_TEMPLATES[t]?.title || t,
-      }));
+  /** 已启用的模板配置（缺关键字规则的会尝试用远程模板自动补齐） */
+  async getEnabledTemplates(): Promise<Record<string, TemplateConfig>> {
+    const map = await this.getTemplateConfigs();
+    const missing = Object.keys(map).filter((type) => !map[type].rules.length);
+    if (!missing.length) return map;
+    const remote = await this.fetchWechatTemplates();
+    if (!remote.length) return map;
+    for (const type of missing) {
+      const cfg = map[type];
+      const hit = remote.find((t) => t.priTmplId === cfg.templateId);
+      if (!hit) continue;
+      cfg.title = hit.title;
+      cfg.content = hit.content;
+      cfg.rules = parseTemplateContent(hit.content);
+      await this.persistMeta(type, cfg);
+      this.logger.log(`[${type}] 已自动补齐模板关键字: ${hit.keywords.join(',')}`);
+    }
+    return map;
   }
 
-  /** 管理后台：全部类型的配置状态（含未配置） */
+  /** 管理后台：全部通知类型的模板配置状态 */
   async getTemplateConfigList() {
-    const map = await this.getTemplateIdMap();
-    return (Object.keys(NOTIFICATION_TEMPLATES) as NotificationType[]).map((t) => ({
-      type: t,
-      label: TEMPLATE_TYPE_LABELS[t] || t,
-      title: NOTIFICATION_TEMPLATES[t]?.title || t,
-      templateId: map[t] || '',
-      configured: !!map[t],
-    }));
+    const [map, remote] = await Promise.all([this.getTemplateConfigs(), this.fetchWechatTemplates()]);
+    return (Object.keys(NOTIFICATION_TEMPLATES) as NotificationType[]).map((type) => {
+      const cfg = map[type];
+      const remoteMeta = cfg ? remote.find((t) => t.priTmplId === cfg.templateId) : undefined;
+      const rules = cfg?.rules?.length ? cfg.rules : parseTemplateContent(remoteMeta?.content || '');
+      return {
+        type,
+        label: TEMPLATE_TYPE_LABELS[type],
+        title: NOTIFICATION_TEMPLATES[type].title,
+        description: cfg?.templateId
+          ? rules.length
+            ? `模板字段 ${rules.length} 个，登录后自动推送`
+            : '模板字段未同步，请重新保存模板 ID'
+          : '仅发送站内通知，点击配置微信推送',
+        templateId: cfg?.templateId || '',
+        configured: !!cfg?.templateId,
+        templateTitle: remoteMeta?.title || cfg?.title || '',
+        keywords: rules.map((r) => `${r.label}(${r.keyword})`),
+        keywordCount: rules.length,
+        synced: rules.length > 0,
+      };
+    });
   }
 
-  /** 管理后台：保存模板 ID 配置 */
-  async saveTemplateConfig(type: string, templateId: string, adminUserId: string) {
-    if (!adminUserId) throw new ForbiddenException('缺少管理员身份');
-    const { data: adminUser } = await this.supabase
+  /** 校验操作人是否为平台管理员 */
+  private async assertAdmin(adminUserId: string): Promise<void> {
+    if (!adminUserId) throw new ForbiddenException('缺少操作人信息，请重新登录后再试');
+    const { data } = await this.supabase
       .from('users')
       .select('role')
       .eq('user_id', adminUserId)
       .maybeSingle();
-    if (!adminUser || String((adminUser as any)?.role || '').toLowerCase() !== 'admin') {
-      throw new ForbiddenException('仅平台管理员可配置消息模板');
+    if (!data || data.role !== 'admin') {
+      throw new ForbiddenException('仅平台管理员可配置通知模板');
     }
-    if (!(type in NOTIFICATION_TEMPLATES)) {
-      throw new BadRequestException(`未知通知类型: ${type}`);
-    }
-    const { error } = await this.supabase
-      .from('notification_template_configs')
-      .upsert(
-        { type, template_id: templateId.trim(), updated_at: new Date().toISOString() },
+  }
+
+  /** 管理后台：保存某个通知类型的微信模板 ID（自动校验并同步关键字） */
+  async saveTemplateConfig(type: NotificationType, templateId: string, adminUserId: string) {
+    await this.assertAdmin(adminUserId);
+    if (!TEMPLATE_TYPE_LABELS[type]) throw new BadRequestException(`未知的通知类型: ${type}`);
+    const id = String(templateId || '').trim();
+
+    // 空模板 ID = 停用微信推送
+    if (!id) {
+      await this.supabase.from('notification_template_configs').upsert(
+        {
+          type,
+          template_id: '',
+          remark: JSON.stringify({ title: '', content: '' }),
+          updated_at: new Date().toISOString(),
+        },
         { onConflict: 'type' },
       );
-    if (error) throw new BadRequestException(`保存失败: ${error.message}`);
-    // 清缓存立即生效
-    this.templateCache = null;
-    return { type, templateId: templateId.trim() };
+      this.configCache = null;
+      return {
+        type,
+        templateId: '',
+        configured: false,
+        synced: false,
+        templateTitle: '',
+        keywords: [] as string[],
+        message: '已停用该通知的微信推送',
+      };
+    }
+
+    const remote = await this.fetchWechatTemplates(true);
+    const hit = remote.find((t) => t.priTmplId === id);
+    if (remote.length && !hit) {
+      throw new BadRequestException('该模板 ID 不属于当前小程序，请从「微信公众平台-订阅消息」复制正确的模板 ID');
+    }
+    const content = hit?.content || '';
+    const rules = parseTemplateContent(content);
+
+    await this.supabase.from('notification_template_configs').upsert(
+      {
+        type,
+        template_id: id,
+        remark: JSON.stringify({ title: hit?.title || '', content }),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'type' },
+    );
+    this.configCache = null;
+
+    return {
+      type,
+      templateId: id,
+      configured: true,
+      synced: rules.length > 0,
+      templateTitle: hit?.title || '',
+      keywords: rules.map((r) => `${r.label}(${r.keyword})`),
+      message: rules.length
+        ? `已启用「${hit?.title || '模板'}」，同步到 ${rules.length} 个模板字段`
+        : '已保存模板 ID，但未能读取模板字段（请确认模板已生效后点「同步模板」）',
+    };
+  }
+
+  /** 管理后台：从微信同步模板标题与关键字（修复历史配置的字段缺失） */
+  async syncTemplates(adminUserId: string) {
+    await this.assertAdmin(adminUserId);
+    const remote = await this.fetchWechatTemplates(true);
+    if (!remote.length) {
+      throw new BadRequestException('未能获取微信模板列表，请检查小程序 appId/appSecret 配置是否正确');
+    }
+    const map = await this.getTemplateConfigs(true);
+    let synced = 0;
+    const unmatched: string[] = [];
+    const updated: { type: string; templateTitle: string; keywords: string[] }[] = [];
+    for (const type of Object.keys(map)) {
+      const cfg = map[type];
+      const hit = remote.find((t) => t.priTmplId === cfg.templateId);
+      if (!hit) {
+        unmatched.push(type);
+        continue;
+      }
+      const content = hit.content || '';
+      await this.persistMeta(type, {
+        ...cfg,
+        title: hit.title,
+        content,
+        rules: parseTemplateContent(content),
+      });
+      synced += 1;
+      updated.push({ type, templateTitle: hit.title, keywords: hit.keywords });
+    }
+    this.configCache = null;
+    return {
+      total: remote.length,
+      configured: Object.keys(map).length,
+      synced,
+      unmatched,
+      updated,
+      templates: remote,
+      message: `同步完成：${synced} 个已配置模板更新成功${
+        unmatched.length ? `，${unmatched.length} 个模板 ID 未在微信模板库中找到` : ''
+      }`,
+    };
+  }
+
+  // ============ 发送 ============
+
+  /** 小程序版本状态（用户点消息后打开的版本） */
+  private getMiniProgramState(): 'developer' | 'trial' | 'formal' {
+    const configured = String(process.env.MINIPROGRAM_STATE || '').trim();
+    if (configured === 'developer' || configured === 'trial' || configured === 'formal') return configured;
+    return 'formal';
   }
 
   /**
-   * 发送微信订阅消息
-   * @returns 是否真正通过微信通道发出（未配置/失败均返回 false，不影响站内通知落库）
+   * 发送订阅消息
+   *
+   * 注意：微信一次性订阅消息需要用户在小程序内点击授权过对应模板，否则返回 43101/43004。
    */
   async sendSubscribeMessage(params: WechatSubscribeParams): Promise<boolean> {
-    const map = await this.getTemplateIdMap();
-    const templateId = map[params.type];
-
-    if (!templateId) {
-      this.logger.log(`[骨架] 微信订阅消息未启用（模板ID为空），type=${params.type}, openId=${params.openId || '无'}`);
+    const { openId, type, data, page } = params;
+    if (!openId) {
+      this.logger.warn(`[${type}] 跳过微信推送：用户没有 openid`);
       return false;
     }
-    if (!params.openId) {
-      this.logger.warn(`用户缺少 open_id，无法推送微信消息，type=${params.type}`);
+    const configs = await this.getEnabledTemplates();
+    const cfg = configs[type];
+    if (!cfg?.templateId) {
+      this.logger.log(`[${type}] 未配置微信模板 ID，仅发送站内通知`);
       return false;
     }
-
-    const token = await this.getAccessToken();
-    if (!token) {
-      this.logger.warn(`未配置 WECHAT_SECRET，跳过微信推送，type=${params.type}`);
+    if (!cfg.rules.length) {
+      this.logger.warn(`[${type}] 模板关键字未同步（模板 ${cfg.templateId}），跳过微信推送，请在后台重新保存该模板 ID`);
       return false;
     }
 
+    const templateData = buildWechatData(type, data, cfg.rules);
+    const payload = {
+      touser: openId,
+      template_id: cfg.templateId,
+      page: page || 'pages/notification-center/index',
+      data: templateData,
+      miniprogram_state: this.getMiniProgramState(),
+      lang: 'zh_CN',
+    };
+    return this.requestSend(payload, type);
+  }
+
+  private async requestSend(payload: any, type: string, retried = false): Promise<boolean> {
+    const token = await this.getAccessToken(retried);
+    if (!token) return false;
     try {
       const res = await fetch(
         `https://api.weixin.qq.com/cgi-bin/message/subscribe/send?access_token=${token}`,
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            touser: params.openId,
-            template_id: templateId,
-            page: params.page || 'pages/notification-center/index',
-            data: buildWechatTemplateData(params.type, params.data),
-            miniprogram_state: 'formal',
-          }),
+          body: JSON.stringify(payload),
         },
       );
-      const result: any = await res.json();
-      if (result?.errcode === 0) {
-        this.logger.log(`微信订阅消息发送成功: type=${params.type}, openId=${params.openId}`);
+      const json: any = await res.json();
+      if (Number(json?.errcode) === 0) {
+        this.logger.log(`[${type}] 微信订阅消息发送成功 openid=${payload.touser}`);
         return true;
       }
-      // 常见失败：43004 用户未订阅/授权已用完、40037 模板ID无效、47003 模板参数不匹配
-      this.logger.warn(`微信订阅消息发送失败: type=${params.type}, result=${JSON.stringify(result)}`);
+      // access_token 失效 → 强制刷新后重试一次
+      if (!retried && [40001, 40014, 42001].includes(Number(json?.errcode))) {
+        this.logger.warn(`[${type}] access_token 失效(${json?.errcode})，刷新后重试`);
+        this.tokenCache = null;
+        return this.requestSend(payload, type, true);
+      }
+      this.logger.error(
+        `[${type}] 微信订阅消息发送失败 errcode=${json?.errcode} errmsg=${json?.errmsg} data=${JSON.stringify(
+          payload.data,
+        )}`,
+      );
+      if (Number(json?.errcode) === 47003) {
+        this.logger.error(`[${type}] 47003 模板参数不匹配，请在后台「消息模板配置」重新保存模板 ID 以同步关键字`);
+      }
+      if ([43101, 43004].includes(Number(json?.errcode))) {
+        this.logger.warn(`[${type}] 用户未订阅或订阅次数已用完，需用户在小程序内重新授权订阅`);
+      }
       return false;
-    } catch (err: any) {
-      this.logger.error(`微信订阅消息发送异常: ${err?.message}`);
+    } catch (e) {
+      this.logger.error(`[${type}] 微信订阅消息请求异常: ${(e as Error).message}`);
       return false;
     }
   }

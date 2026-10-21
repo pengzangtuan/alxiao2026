@@ -6,6 +6,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { RevokeDialog } from '@/components/revoke-dialog';
+import { preloadSubscribeTemplates, requestSubscribeByScene } from '@/utils/subscribe-message';
 import { ScanLine, ClipboardList, FileText, RotateCcw, MessageSquare, Store, Search, ChevronRight, ListOrdered } from 'lucide-react-taro';
 
 export default function VerificationPage() {
@@ -70,6 +71,7 @@ export default function VerificationPage() {
   const [currentUserId, setCurrentUserId] = useState('');
 
   useEffect(() => {
+    preloadSubscribeTemplates();
     const userId = Taro.getStorageSync('user_id') || Taro.getStorageSync('userInfo')?.user_id || '';
     if (userId) {
       setCurrentUserId(userId);
@@ -230,6 +232,8 @@ export default function VerificationPage() {
   };
 
   const handleConfirmVerify = () => {
+    // 必须在点击的同步调用链内请求订阅授权（核实后由微信下发订阅消息）
+    requestSubscribeByScene('merchant');
     if (!verifyTarget) return;
     doVerify(verifyTarget.verification_code, verifyCount);
   };

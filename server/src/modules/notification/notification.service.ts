@@ -17,7 +17,7 @@ export class NotificationService {
   constructor(private readonly wechatNotify: WechatNotifyService) {}
 
   /**
-   * 发送通知（站内信落库 + 微信订阅消息骨架预留）
+   * 发送通知（站内信落库 + 微信订阅消息）
    */
   async notify(userId: string, type: NotificationType, data: Record<string, any> = {}): Promise<void> {
     try {
@@ -28,29 +28,53 @@ export class NotificationService {
       }
       const content = tpl.render(data);
 
-      // 1. 站内通知落库
-      const { error } = await this.supabase.from('notifications').insert({
-        user_id: userId,
-        type,
-        title: tpl.title,
-        content,
-        data,
-      });
+      // 1. 站内通知落库（同时取回 id，用于精确回写微信推送状态）
+      const { data: inserted, error } = await this.supabase
+        .from('notifications')
+        .insert({
+          user_id: userId,
+          type,
+          title: tpl.title,
+          content,
+          data,
+        })
+        .select('id')
+        .single();
       if (error) {
         this.logger.error(`通知落库失败: ${error.message}`);
       }
 
-      // 2. 微信订阅消息（骨架：AppID/模板ID配置后启用）
-      const openId = await this.getUserOpenId(userId);
-      const wechatSent = await this.wechatNotify.sendSubscribeMessage({ openId, type, data });
+      // 2. 微信订阅消息（需要用户 openid + 已配置模板 + 用户已授权订阅）
+      const profile = await this.getUserProfile(userId);
+      const openId = profile?.open_id || '';
+      const sendData: Record<string, any> = {
+        ...data,
+        nick_name: data.nick_name || profile?.nick_name || '',
+        phone: data.phone || profile?.phone || '',
+      };
+      // 模板里常有「商家名称」字段，调用方未传时按 merchant_id 补查
+      if (!sendData.merchant_name) {
+        const merchantId = data.merchant_id || profile?.merchant_id;
+        if (merchantId) sendData.merchant_name = await this.getMerchantName(merchantId);
+      }
+      const wechatSent = await this.wechatNotify.sendSubscribeMessage({
+        openId,
+        type,
+        data: sendData,
+        page: typeof data.page === 'string' ? data.page : undefined,
+      });
       if (wechatSent) {
-        await this.supabase
-          .from('notifications')
-          .update({ wechat_sent: true })
-          .eq('user_id', userId)
-          .eq('type', type)
-          .order('created_at', { ascending: false })
-          .limit(1);
+        if (inserted?.id) {
+          await this.supabase.from('notifications').update({ wechat_sent: true }).eq('id', inserted.id);
+        } else {
+          // 兜底：按用户+类型+时间精确定位刚插入的记录
+          await this.supabase
+            .from('notifications')
+            .update({ wechat_sent: true })
+            .eq('user_id', userId)
+            .eq('type', type)
+            .eq('content', content);
+        }
       }
     } catch (e: any) {
       // 通知失败不阻断主业务流程
@@ -70,13 +94,25 @@ export class NotificationService {
     await Promise.all(adminIds.map((uid) => this.notify(uid, type, data)));
   }
 
-  private async getUserOpenId(userId: string): Promise<string> {
+  private async getUserProfile(
+    userId: string,
+  ): Promise<{ open_id?: string; nick_name?: string; phone?: string; merchant_id?: number | null } | null> {
     const { data } = await this.supabase
       .from('users')
-      .select('open_id')
+      .select('open_id, nick_name, phone, merchant_id')
       .eq('user_id', userId)
-      .single();
-    return data?.open_id || '';
+      .maybeSingle();
+    return data || null;
+  }
+
+  /** 商家名称（订阅消息模板里常用于「商家名称」字段） */
+  private async getMerchantName(merchantId: string | number): Promise<string> {
+    const { data } = await this.supabase
+      .from('merchants')
+      .select('name')
+      .eq('id', merchantId)
+      .maybeSingle();
+    return (data as any)?.name || '';
   }
 
   private async getMerchantAdminIds(merchantId: string | number): Promise<string[]> {
@@ -142,14 +178,40 @@ export class NotificationService {
    * 通过 notification_remind_logs 防重复发送。
    */
   @Cron(CronExpression.EVERY_DAY_AT_9AM)
-  async scanExpiringReminders(): Promise<{ orders: number; prizes: number }> {
+  async scanExpiringReminders(): Promise<{ orders: number; prizes: number; coupons: number }> {
     this.logger.log('开始扫描到期提醒...');
-    const [orders, prizes] = await Promise.all([
+    const [orders, prizes, coupons] = await Promise.all([
       this.scanOrderExpiring(),
       this.scanPrizeExpiring(),
+      this.scanCouponExpiring(),
     ]);
-    this.logger.log(`到期提醒扫描完成: 订单${orders}条, 奖品${prizes}条`);
-    return { orders, prizes };
+    this.logger.log(`到期提醒扫描完成: 订单${orders}条, 奖品${prizes}条, 优惠券${coupons}条`);
+    return { orders, prizes, coupons };
+  }
+
+  /** 平台优惠券到期提醒（discount_coupons，未使用且临近过期） */
+  private async scanCouponExpiring(): Promise<number> {
+    const { data: coupons, error } = await this.supabase
+      .from('discount_coupons')
+      .select('id, user_id, title, expire_at, merchant_id')
+      .eq('status', 'unused')
+      .not('expire_at', 'is', null);
+    if (error) {
+      this.logger.error(`扫描到期优惠券失败: ${error.message}`);
+      return 0;
+    }
+    let sent = 0;
+    for (const coupon of coupons || []) {
+      const point = this.matchRemindPoint(coupon.expire_at);
+      if (!point) continue;
+      const ok = await this.sendRemindOnce('coupon_expiring', coupon.id, point, coupon.user_id, {
+        coupon_name: coupon.title || '优惠券',
+        expire_time: this.formatDateTime(coupon.expire_at),
+        merchant_id: coupon.merchant_id,
+      });
+      if (ok) sent++;
+    }
+    return sent;
   }
 
   /** 订单到期未核销提醒（类型6） */

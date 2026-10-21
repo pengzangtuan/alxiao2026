@@ -1,6 +1,7 @@
 import { Controller, Get, Post, Param, Query, Body } from '@nestjs/common';
 import { NotificationService } from './notification.service';
-import { WechatNotifyService } from './wechat-notify.service';
+import { TEMPLATE_TYPE_LABELS, WechatNotifyService } from './wechat-notify.service';
+import { NOTIFICATION_TEMPLATES, NotificationType } from './notification.templates';
 
 @Controller('notifications')
 export class NotificationController {
@@ -9,10 +10,18 @@ export class NotificationController {
     private readonly wechatNotifyService: WechatNotifyService,
   ) {}
 
-  /** 前端订阅授权：返回所有已配置的微信订阅消息模板（空数组表示未启用） */
+  /** 前端订阅授权：返回所有已配置的微信订阅消息模板（数组，空数组表示未启用） */
   @Get('subscribe-templates')
   async getSubscribeTemplates() {
-    const data = await this.wechatNotifyService.getEnabledTemplates();
+    const map = await this.wechatNotifyService.getEnabledTemplates();
+    const data = Object.entries(map)
+      .filter(([, cfg]) => cfg.templateId && cfg.rules.length > 0)
+      .map(([type, cfg]) => ({
+        type,
+        templateId: cfg.templateId,
+        label: TEMPLATE_TYPE_LABELS[type as NotificationType] || type,
+        title: NOTIFICATION_TEMPLATES[type as NotificationType]?.title || cfg.title || '',
+      }));
     return { code: 200, message: 'success', data };
   }
 
@@ -26,13 +35,31 @@ export class NotificationController {
 
   /** 管理后台：保存某个通知类型的微信模板 ID */
   @Post('admin/template-configs')
-  async saveTemplateConfig(@Body() body: { type: string; template_id: string; admin_user_id: string }) {
+  async saveTemplateConfig(
+    @Body() body: { type: string; template_id?: string; templateId?: string; admin_user_id: string },
+  ) {
+    // 兼容前端历史上误传的 templateId 字段，避免保存时把模板 ID 清空
+    const templateId = body.template_id ?? body.templateId ?? '';
     const data = await this.wechatNotifyService.saveTemplateConfig(
-      body.type,
-      body.template_id || '',
+      body.type as NotificationType,
+      templateId,
       body.admin_user_id || '',
     );
-    return { code: 200, message: '保存成功', data };
+    return { code: 200, message: data.message || '保存成功', data };
+  }
+
+  /** 管理后台：微信模板库列表（供选择模板 ID） */
+  @Get('admin/wechat-templates')
+  async getWechatTemplates() {
+    const list = await this.wechatNotifyService.fetchWechatTemplates(true);
+    return { code: 200, message: 'success', data: { list } };
+  }
+
+  /** 管理后台：从微信同步模板标题与关键字（修复历史配置的字段缺失） */
+  @Post('admin/templates/sync')
+  async syncTemplates(@Body() body: { admin_user_id: string }) {
+    const data = await this.wechatNotifyService.syncTemplates(body.admin_user_id || '');
+    return { code: 200, message: data.message, data };
   }
 
   /** 我的通知列表 */

@@ -18,14 +18,18 @@ import { Network } from '@/network'
  * 2. 按钮点击 handler 开头同步调用 requestSubscribeByScene('order')（不要 await 它之前的其他异步）
  */
 
-/** 各业务场景关心的通知类型 */
+/** 各业务场景关心的通知类型（单次最多 3 个，按场景重要性排序） */
 export const SUBSCRIBE_SCENES = {
-  /** 支付成功后：付款结果、核销结果、退款结果 */
-  order: ['order_paid', 'order_verified', 'customer_refund_success'],
-  /** 抽奖前：中奖通知、奖品核销 */
-  lottery: ['prize_won', 'prize_redeemed', 'coupon_expiring'],
-  /** 商家提现：申请提交、到账、被拒绝 */
+  /** 用户支付时：付款成功、核销成功、订单到期提醒 */
+  order: ['order_paid', 'order_verified', 'order_expiring'],
+  /** 用户抽奖时：中奖、奖品核销、奖品到期提醒 */
+  lottery: ['prize_won', 'prize_redeemed', 'prize_expiring'],
+  /** 商家提现时：申请提交、到账、被拒 */
   withdraw: ['withdraw_submitted', 'withdraw_arrived', 'withdraw_rejected'],
+  /** 商家核销/退款操作时：退款成功、核销撤销、提现到账 */
+  merchant: ['merchant_refund_success', 'order_verify_revoked', 'withdraw_arrived'],
+  /** 用户查看优惠券时：优惠券到期、下单提醒、分享成功 */
+  coupon: ['coupon_expiring', 'order_created', 'share_success'],
 } as const
 
 interface EnabledTemplate {
