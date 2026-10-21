@@ -139,26 +139,42 @@ export default function StorePartnerPage() {
   useLoad((options: Record<string, string>) => {
     console.log('[StorePartner] page options', options)
     const scene = options?.scene ? decodeURIComponent(options.scene) : ''
-    const directCode = options?.partner_code || options?.invite_code || options?.code || scene
-    if (options?.merchant_id) setSelectedMerchantId(Number(options.merchant_id) || null)
-    if (!directCode) return
+    // 太阳码 scene 有两种形态：a) 10 位短码；b) partner_code=xxx&merchant_id=1（直达参数）
+    const sceneParams: Record<string, string> = {}
+    if (scene && scene.includes('=')) {
+      scene.split('&').forEach((pair) => {
+        const [key, value] = pair.split('=')
+        if (key && value) sceneParams[key] = value
+      })
+    }
+    const directCode =
+      options?.partner_code || sceneParams.partner_code ||
+      options?.invite_code || sceneParams.invite_code ||
+      options?.code || ''
+    const merchantIdFromScene = Number(options?.merchant_id || sceneParams.merchant_id || 0)
+    if (merchantIdFromScene > 0) setSelectedMerchantId(merchantIdFromScene)
+    if (!directCode && !(scene && !scene.includes('='))) return
     setActiveTab('stores')
     setShowBindPanel(true)
     const storedUserId = Taro.getStorageSync('user_id') || Taro.getStorageSync('userId') || ''
-    if (!storedUserId) return
-    setUserId(String(storedUserId))
-    // 短码（太阳码 scene）需先解析成真实参数
-    if (scene && !options?.partner_code && !options?.invite_code && !options?.code) {
-      Network.request({ url: `/api/share/resolve/${encodeURIComponent(scene)}`, method: 'GET' })
-        .then((res) => {
-          const params = res?.data?.data?.params || {}
-          const code = params.partner_code || params.invite_code || ''
-          if (code) previewBindCode(String(code))
-        })
-        .catch((error) => console.error('[StorePartner] resolve scene error', error))
+    if (!storedUserId) {
+      if (directCode) previewBindCode(String(directCode))
       return
     }
-    previewBindCode(String(directCode))
+    setUserId(String(storedUserId))
+    if (directCode) {
+      previewBindCode(String(directCode))
+      return
+    }
+    // 短码（旧太阳码 scene）需先解析成真实参数
+    Network.request({ url: `/api/share/resolve/${encodeURIComponent(scene)}`, method: 'GET' })
+      .then((res) => {
+        const params = res?.data?.data?.params || {}
+        const code = params.partner_code || params.invite_code || ''
+        if (params.merchant_id) setSelectedMerchantId(Number(params.merchant_id) || null)
+        if (code) previewBindCode(String(code))
+      })
+      .catch((error) => console.error('[StorePartner] resolve scene error', error))
   })
 
   useEffect(() => {

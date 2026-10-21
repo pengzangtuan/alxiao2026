@@ -193,7 +193,7 @@ export default function StorePartnerConfigPage() {
     if (copied) {
       Taro.showToast({ title: '门店合伙人码已复制', icon: 'success', duration: 1500 })
     } else {
-      PopAlert.show({ title: '复制失败，请手动长按复制', content: `门店合伙人码：${code}`, type: 'info' })
+      PopAlert.show({ title: '复制失败', content: `请长按上方合伙人码「${code}」选中复制，或点击码再试一次。`, type: 'info' })
     }
   }
 
@@ -348,8 +348,14 @@ export default function StorePartnerConfigPage() {
       <Text className="mt-2 block text-sm text-[#77747d]">把这个码放在台卡或海报上，顾客扫码即可与本店建立带货关系。</Text>
       <View className="mt-4 rounded-2xl bg-[#fff7f1] p-4">
         <Text className="block text-sm text-[#77747d]">当前门店合伙人码</Text>
-        <Text className="mt-2 block text-3xl font-bold text-[#202027]">{partnerCode || (qrLoading ? '生成中…' : '—')}</Text>
-        <Text className="mt-2 block text-xs text-[#77747d]">顾客在「带货合伙人 → 绑定门店」里扫码或输入此码即可绑定</Text>
+        <Text
+          className="mt-2 block text-3xl font-bold text-[#202027]"
+          userSelect
+          onClick={() => { void copyCode() }}
+        >
+          {partnerCode || (qrLoading ? '生成中…' : '—')}
+        </Text>
+        <Text className="mt-2 block text-xs text-[#77747d]">顾客在「带货合伙人 → 绑定门店」里扫码或输入此码即可绑定，点击码可直接复制</Text>
       </View>
       {qrCodeUrl ? <View className="mt-4 flex flex-col items-center"><Image src={qrCodeUrl} className="h-48 w-48 rounded-2xl bg-white" mode="aspectFit" /><Text className="mt-2 block text-xs text-[#77747d]">微信扫码直达绑定页</Text></View> : null}
       <View className="mt-4 flex flex-col gap-3">

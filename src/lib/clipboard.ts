@@ -14,12 +14,28 @@ export async function copyText(text: string): Promise<boolean> {
   console.log('[clipboard] copy start, length =', value.length)
 
   // 1. Taro 剪贴板（小程序原生 API，H5 内部走 navigator.clipboard）
+  // 小程序端部分基础库/真机环境下 Promise 化会误判失败，这里用回调严格判定 errMsg
   try {
-    await Taro.setClipboardData({ data: value })
-    console.log('[clipboard] Taro.setClipboardData success')
-    return true
+    const ok = await Promise.race<boolean>([
+      new Promise<boolean>((resolve) => {
+        Taro.setClipboardData({
+          data: value,
+          success: () => resolve(true),
+          fail: (err) => {
+            console.warn('[clipboard] Taro.setClipboardData fail callback', err)
+            resolve(false)
+          },
+        })
+      }),
+      // 某些端（H5）回调不触发，避免卡住整条复制链路
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 1200)),
+    ])
+    if (ok) {
+      console.log('[clipboard] Taro.setClipboardData success')
+      return true
+    }
   } catch (error) {
-    console.warn('[clipboard] Taro.setClipboardData failed', error)
+    console.warn('[clipboard] Taro.setClipboardData throw', error)
   }
 
   // 2. 浏览器异步剪贴板（微信 WebView / 部分 H5 可用）

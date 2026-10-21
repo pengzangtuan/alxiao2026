@@ -290,7 +290,20 @@ export class ShareService {
       this.logger.error(`写入太阳码短码映射失败: ${error.message}`);
       throw new BadRequestException('生成太阳码失败，请稍后重试');
     }
-    // 统一落地首页，由首页中转（首页必然已发布，避免目标页未发布导致生成失败）
+    // 1) 优先直达目标页：scene 直接带上业务参数（如 partner_code=PPM9ZG4B2I），
+    //    小程序正式版扫码后可直达页面，不依赖首页中转；页面未发布时会失败，走下面的回退
+    const directScene = this.buildDirectScene(params);
+    if (directScene) {
+      try {
+        const { url } = await this.getMiniProgramQrCode(targetPage, directScene);
+        this.logger.log(`太阳码直达: page=${targetPage} scene=${directScene}`);
+        return { url, code };
+      } catch (err: any) {
+        this.logger.warn(`太阳码直达目标页失败，回退首页中转: ${err?.message}`);
+      }
+    }
+
+    // 2) 回退：统一落地首页，由首页用短码中转（首页必然已发布）
     try {
       const { url } = await this.getMiniProgramQrCode('pages/index/index', code);
       return { url, code };
@@ -321,6 +334,23 @@ export class ShareService {
       this.logger.log(`普通二维码已生成: code=${code} url=${url}`);
       return { url, code };
     }
+  }
+
+  /**
+   * 把业务参数压成太阳码 scene（≤32 字符），用于太阳码直达目标页。
+   * 例：partner_code=PPM9ZG4B2I&merchant_id=1
+   */
+  private buildDirectScene(params: Record<string, any>): string {
+    const keys = ['partner_code', 'invite_code', 'merchant_id', 'package_id'];
+    const parts: string[] = [];
+    for (const key of keys) {
+      const value = params?.[key];
+      if (value === undefined || value === null || value === '') continue;
+      const segment = `${key}=${value}`;
+      if ([...parts, segment].join('&').length > 32) break;
+      parts.push(segment);
+    }
+    return parts.join('&');
   }
 
   /** 根据短码取回真实目标页与参数 */
