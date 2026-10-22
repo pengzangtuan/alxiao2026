@@ -1595,7 +1595,7 @@ export default function OrderDetail() {
             {/* 文案 */}
             <Text className="block text-xl font-bold text-gray-900 mt-5">支付成功啦</Text>
             {teamLotteryEnabled ? (
-              <Text className="block text-sm text-gray-500 mt-2 text-center">选择抽奖方式，好运等你来</Text>
+              <Text className="block text-sm text-gray-500 mt-2 text-center">两种玩法任你挑，怎么抽都不亏</Text>
             ) : (
               <Text className="block text-sm text-gray-500 mt-2 text-center">好运已到账，快去抽奖赢霸王餐吧</Text>
             )}
@@ -1604,22 +1604,45 @@ export default function OrderDetail() {
             {teamLotteryEnabled ? (
               <>
                 <Button
-                  className="w-full h-12 rounded-full mt-6 border-0 shadow-lg"
+                  className="w-full h-auto rounded-2xl mt-5 border-0 p-0 shadow-lg whitespace-normal"
                   style={{ background: 'linear-gradient(135deg, #7C3AED 0%, #A855F7 100%)' }}
                   onClick={openTeamLottery}
                 >
-                  <View className="flex flex-row items-center gap-2">
-                    <Users size={18} color="#FFFFFF" />
-                    <Text className="block text-base font-semibold text-white">组队抽奖</Text>
+                  <View className="w-full flex flex-row items-center px-4 py-3">
+                    <View className="mr-3 flex h-10 w-10 items-center justify-center rounded-full" style={{ backgroundColor: 'rgba(255,255,255,0.2)' }}>
+                      <Users size={20} color="#FFFFFF" />
+                    </View>
+                    <View className="flex-1 min-w-0">
+                      <View className="flex flex-row items-center">
+                        <Text className="block text-base font-semibold text-white">组队抽奖</Text>
+                        <View className="ml-2 rounded-full px-2 py-1" style={{ backgroundColor: 'rgba(255,255,255,0.25)' }}>
+                          <Text className="block text-xs text-white">人多奖更大</Text>
+                        </View>
+                      </View>
+                      <Text className="block text-xs leading-5 mt-1" style={{ color: 'rgba(255,255,255,0.86)' }}>喊上好友一起拆盒，队友越多奖池越大，全员都有份</Text>
+                    </View>
+                    <ChevronRight size={18} color="rgba(255,255,255,0.9)" />
                   </View>
                 </Button>
                 <Button
-                  className="w-full h-11 rounded-full mt-3 bg-gradient-to-r from-[#FF4757] to-[#FF6B81] border-0 shadow-lg"
+                  className="w-full h-auto rounded-2xl mt-3 border-0 p-0 shadow-lg whitespace-normal"
+                  style={{ background: 'linear-gradient(135deg, #FF4757 0%, #FF6B81 100%)' }}
                   onClick={openNormalLottery}
                 >
-                  <View className="flex flex-row items-center gap-2">
-                    <Gift size={18} color="#FFFFFF" />
-                    <Text className="block text-base font-semibold text-white">普通抽奖</Text>
+                  <View className="w-full flex flex-row items-center px-4 py-3">
+                    <View className="mr-3 flex h-10 w-10 items-center justify-center rounded-full" style={{ backgroundColor: 'rgba(255,255,255,0.2)' }}>
+                      <Gift size={20} color="#FFFFFF" />
+                    </View>
+                    <View className="flex-1 min-w-0">
+                      <View className="flex flex-row items-center">
+                        <Text className="block text-base font-semibold text-white">普通抽奖</Text>
+                        <View className="ml-2 rounded-full px-2 py-1" style={{ backgroundColor: 'rgba(255,255,255,0.25)' }}>
+                          <Text className="block text-xs text-white">秒开奖</Text>
+                        </View>
+                      </View>
+                      <Text className="block text-xs leading-5 mt-1" style={{ color: 'rgba(255,255,255,0.86)' }}>不用等人，付完立刻开盒，结果马上揭晓</Text>
+                    </View>
+                    <ChevronRight size={18} color="rgba(255,255,255,0.9)" />
                   </View>
                 </Button>
               </>

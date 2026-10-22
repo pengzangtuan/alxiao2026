@@ -733,18 +733,32 @@ export default function LotteryRecordsPage() {
           )}
           <View className="w-full flex flex-col gap-3 mt-4">
             <Button
-              className="w-full pop-btn h-12 border-0"
+              className="w-full pop-btn h-auto py-3 rounded-2xl border-0 whitespace-normal"
               onClick={goTeamLottery}
             >
-              <Users size={16} color="#ffffff" />
-              <Text className="ml-2 font-black text-white">组队抽（喊上好友一起）</Text>
+              <View className="w-full flex flex-row items-center px-1">
+                <View className="mr-3 flex h-9 w-9 items-center justify-center rounded-full" style={{ backgroundColor: 'rgba(255,255,255,0.2)' }}>
+                  <Users size={18} color="#ffffff" />
+                </View>
+                <View className="flex-1 min-w-0">
+                  <Text className="block text-sm font-black text-white">组队抽 · 人多奖更大</Text>
+                  <Text className="block text-xs mt-1 leading-5" style={{ color: 'rgba(255,255,255,0.86)' }}>喊上好友一起拆盒，队友越多奖池越大，人人有份</Text>
+                </View>
+              </View>
             </Button>
             <Button
-              className="w-full bg-[#2b1417] text-white rounded-full h-12"
+              className="w-full bg-[#2b1417] text-white rounded-2xl h-auto py-3 whitespace-normal"
               onClick={goNormalLottery}
             >
-              <Gift size={16} color="#ffffff" />
-              <Text className="ml-2 font-black text-white">自己抽（一个人开盒）</Text>
+              <View className="w-full flex flex-row items-center px-1">
+                <View className="mr-3 flex h-9 w-9 items-center justify-center rounded-full" style={{ backgroundColor: 'rgba(255,255,255,0.15)' }}>
+                  <Gift size={18} color="#ffffff" />
+                </View>
+                <View className="flex-1 min-w-0">
+                  <Text className="block text-sm font-black text-white">自己抽 · 秒开奖</Text>
+                  <Text className="block text-xs mt-1 leading-5" style={{ color: 'rgba(255,255,255,0.72)' }}>不用等人，付完立刻开盒，结果马上揭晓</Text>
+                </View>
+              </View>
             </Button>
           </View>
         </DialogContent>
