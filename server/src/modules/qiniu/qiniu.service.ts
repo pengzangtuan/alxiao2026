@@ -34,6 +34,16 @@ export class QiniuService {
     return { accessKey, secretKey, bucket, domain, region, missing };
   }
 
+  /** 七牛配置是否完整（不完整时上传接口会自动回退平台对象存储） */
+  isConfigured(): boolean {
+    return this.loadConfig().missing.length === 0;
+  }
+
+  /** 缺失的配置项名称（用于日志定位） */
+  getMissingKeys(): string[] {
+    return this.loadConfig().missing;
+  }
+
   /** 配置是否完整（用于 status 自检接口） */
   getConfigStatus() {
     const { accessKey, secretKey, bucket, domain, region, missing } = this.loadConfig();

@@ -62,7 +62,16 @@ export async function uploadImageToQiniu(
     console.log('[Qiniu] 上传响应 statusCode:', res.statusCode, 'body:', res.data)
 
     if (res.statusCode !== 200) {
-        throw new Error(`上传失败（HTTP ${res.statusCode}）`)
+        // 把后端返回的真实原因带出来（如「七牛云未配置完整，缺少 xxx」），便于真机排查
+        let detail = ''
+        try {
+            const parsed = typeof res.data === 'string' ? JSON.parse(res.data) : res.data
+            detail = String(parsed?.message || parsed?.msg || '')
+        } catch {
+            detail = ''
+        }
+        if (/<!doctype html|<html/i.test(String(res.data))) detail = '服务网关拒绝了该请求'
+        throw new Error(`上传失败（HTTP ${res.statusCode}）${detail ? `：${detail}` : ''}`)
     }
 
     let body: any = res.data

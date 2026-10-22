@@ -104,12 +104,33 @@ export function getUploadFailTip(error: any): string {
 
 
 /**
+ * 小程序端上传前压缩：相机原图常 3~8MB，正式版网络/网关对体积更敏感，
+ * 压缩到几百 KB 能显著提升成功率；压缩失败时回退原图，不影响正常流程。
+ */
+async function compressMiniAppImage(localPath: string): Promise<string> {
+  if (!isMiniAppEnv()) return localPath
+  try {
+    const res: any = await Taro.compressImage({ src: localPath, quality: 80 })
+    const next = res?.tempFilePath
+    if (next) {
+      console.log('[Upload] 图片已压缩:', localPath, '->', next)
+      return next
+    }
+    return localPath
+  } catch (e) {
+    console.warn('[Upload] 压缩失败，使用原图:', e)
+    return localPath
+  }
+}
+
+/**
  * 小程序端统一上传（已接入七牛云）
  * 底层调用 uploadImageToQiniu，文件直接上传到七牛对象存储。
  */
 export async function uploadMiniAppImage(localPath: string): Promise<{ url: string | null; errorMsg?: string }> {
   try {
-    const result = await uploadImageToQiniu(localPath)
+    const uploadPath = await compressMiniAppImage(localPath)
+    const result = await uploadImageToQiniu(uploadPath)
     return { url: result.url }
   } catch (e: any) {
     const msg = e?.message || e?.errMsg || String(e) || '上传失败'
@@ -156,7 +177,7 @@ export async function uploadLocalImage(localPath: string, h5File?: File): Promis
   try {
     let fileOrPath: string | File
     if (isMiniAppEnv()) {
-      fileOrPath = localPath
+      fileOrPath = await compressMiniAppImage(localPath)
     } else {
       const file = h5File || (localPath.startsWith('data:') ? dataUrlToFile(localPath) : undefined)
       if (!file) {

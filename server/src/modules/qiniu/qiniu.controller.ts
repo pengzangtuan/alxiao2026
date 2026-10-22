@@ -10,10 +10,14 @@ import {
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { QiniuService } from './qiniu.service';
+import { UploadService } from '../upload/upload.service';
 
 @Controller('qiniu')
 export class QiniuController {
-  constructor(private readonly qiniuService: QiniuService) {}
+  constructor(
+    private readonly qiniuService: QiniuService,
+    private readonly uploadService: UploadService,
+  ) {}
 
   /** 配置自检：填完 .env 后先调这个接口确认凭证齐了 */
   @Get('status')
@@ -23,7 +27,11 @@ export class QiniuController {
     return {
       code: 200,
       msg: info.configured ? '七牛配置完整' : '七牛配置不完整',
-      data: info,
+      data: {
+        ...info,
+        // 七牛不可用时上传接口会自动回退平台对象存储，功能不会中断
+        fallbackStorage: info.configured ? null : 'tos',
+      },
     };
   }
 
@@ -52,7 +60,10 @@ export class QiniuController {
   /**
    * 图片上传（服务端中转模式，推荐）
    * 前端用 Network.uploadFile({ url: '/api/qiniu/upload', name: 'file' })
-   * 返回 { code, msg, data: { key, url } }
+   * 返回 { code, msg, data: { key, url, storage } }
+   *
+   * 容错策略：七牛未配置（如生产环境未注入 QINIU_* 环境变量）或七牛上传失败时，
+   * 自动回退到平台对象存储，保证正式版也能正常传图。
    */
   @Post('upload')
   @HttpCode(200)
@@ -64,12 +75,33 @@ export class QiniuController {
     console.log(
       `[Qiniu] 收到上传: originalname=${file.originalname} mimetype=${file.mimetype} size=${file.size}`,
     );
+
+    // 兼容 memoryStorage(buffer) 与 diskStorage(path) 两种形态
     const buffer = await this.qiniuService.readUploadFile(file);
-    const { key, url } = await this.qiniuService.uploadBuffer(
+
+    if (this.qiniuService.isConfigured()) {
+      try {
+        const { key, url } = await this.qiniuService.uploadBuffer(
+          buffer,
+          file.originalname,
+          file.mimetype,
+        );
+        return { code: 200, msg: 'success', data: { key, url, storage: 'qiniu' } };
+      } catch (e) {
+        console.error(
+          `[Qiniu] 七牛上传失败，回退平台对象存储: ${(e as Error)?.message || e}`,
+        );
+      }
+    } else {
+      console.warn(
+        `[Qiniu] 七牛配置缺失(${this.qiniuService.getMissingKeys().join(',')})，改用平台对象存储`,
+      );
+    }
+
+    const { key, url } = await this.uploadService.uploadFile({
+      ...file,
       buffer,
-      file.originalname,
-      file.mimetype,
-    );
-    return { code: 200, msg: 'success', data: { key, url } };
+    } as Express.Multer.File);
+    return { code: 200, msg: 'success', data: { key, url, storage: 'tos' } };
   }
 }
