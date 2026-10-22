@@ -1,4 +1,4 @@
-import { Injectable, Logger, BadRequestException } from '@nestjs/common';
+import { Injectable, Logger, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 
 /**
@@ -103,10 +103,33 @@ export class StorePartnerService {
     };
   }
 
+  /**
+   * 校验操作人是否有权修改该门店的带货配置
+   * - 平台管理员（role=admin）：可修改任意门店
+   * - 商家（role=merchant）：只能修改自己绑定的门店
+   */
+  async assertCanEditStore(merchantId: number, operatorUserId?: string) {
+    const operator = String(operatorUserId || '').trim();
+    if (!operator) throw new ForbiddenException('请先登录后再保存门店配置');
+    const supabase = getSupabaseClient();
+    const { data: user, error } = await supabase
+      .from('users')
+      .select('user_id, role, merchant_id')
+      .eq('user_id', operator)
+      .maybeSingle();
+    if (error) throw error;
+    if (!user) throw new ForbiddenException('登录信息已失效，请重新登录后再试');
+    const role = String(user.role || '');
+    if (role === 'admin') return;
+    if (role === 'merchant' && Number(user.merchant_id) === merchantId) return;
+    this.logger.warn(`[StorePartner] 越权修改门店配置被拒绝: operator=${operator} role=${role} merchant=${user.merchant_id} target=${merchantId}`);
+    throw new ForbiddenException('只能配置自己门店的带货规则');
+  }
+
   /** 商家保存门店带货配置 */
-  async updateStoreConfig(merchantId: number | string, body: Record<string, unknown>) {
-    const normalized = Number(merchantId);
+  async updateStoreConfig(merchantId: number | string, body: Record<string, unknown>) {    const normalized = Number(merchantId);
     if (!Number.isInteger(normalized) || normalized <= 0) throw new BadRequestException('门店 ID 无效');
+    await this.assertCanEditStore(normalized, String(body.operator_user_id || body.user_id || ''));
     const current = await this.getStoreConfig(normalized);
     const l1 = Number(body.level1_rate ?? current.level1_rate);
     const l2 = Number(body.level2_rate ?? current.level2_rate);

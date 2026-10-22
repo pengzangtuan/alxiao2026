@@ -88,27 +88,44 @@ export default function StorePartnerConfigPage() {
 
   const router = useRouter()
 
-  // 解析门店：URL 参数 → 本地存储 → 当前账号名下门店（同时取回店名用于海报）
+  // 解析门店：账号绑定门店（users.merchant_id）优先，平台管理员可用 URL 参数指定
+  // 注意：绝不能退化成「门店列表第一家」，否则会串店——把配置写到别的门店上
   const resolveMerchant = useCallback(async (): Promise<{ id: string; name: string }> => {
     const fromParams = router?.params?.merchant_id || router?.params?.merchantId || ''
-    const fromStorage = Taro.getStorageSync('merchant_id') || Taro.getStorageSync('merchantId') || ''
-    const knownId = String(fromParams || fromStorage || '')
+    const userId = String(Taro.getStorageSync('user_id') || '')
+    let accountMerchantId = String(Taro.getStorageSync('merchant_id') || Taro.getStorageSync('merchantId') || '')
+    let accountRole = ''
+    if (userId) {
+      try {
+        const res = await Network.request({ url: `/api/users/${userId}`, method: 'GET' })
+        const user = res?.data?.data || {}
+        const boundMerchant = user?.merchant_id
+        if (boundMerchant !== undefined && boundMerchant !== null && String(boundMerchant) !== '') {
+          accountMerchantId = String(boundMerchant)
+        }
+        accountRole = String(user?.role || '')
+        console.log('[StorePartnerConfig] account resolved', {
+          userId,
+          role: accountRole,
+          merchantId: accountMerchantId,
+        })
+      } catch (error) {
+        console.error('[StorePartnerConfig] resolve account error', error)
+      }
+    }
+    // 商家只能配置自己门店；平台管理员允许通过 URL 参数编辑指定门店
+    const targetId = accountRole === 'admin' ? (fromParams || accountMerchantId) : accountMerchantId
+    if (!targetId) return { id: '', name: '' }
     try {
       const res = await Network.request({ url: '/api/merchants', method: 'GET' })
       const payload = res?.data?.data
       const list = Array.isArray(payload) ? payload : payload ? [payload] : []
-      if (knownId) {
-        const matched = list.find((item: any) => String(item?.id) === knownId)
-        return { id: knownId, name: matched?.name || '' }
-      }
-      const first = list[0]
-      if (first?.id !== undefined && first?.id !== null) {
-        return { id: String(first.id), name: first?.name || '' }
-      }
+      const matched = list.find((item: any) => String(item?.id) === String(targetId))
+      return { id: String(targetId), name: matched?.name || '' }
     } catch (error) {
-      console.error('[StorePartnerConfig] resolve merchant error', error)
+      console.error('[StorePartnerConfig] resolve merchant name error', error)
     }
-    return { id: knownId, name: '' }
+    return { id: String(targetId), name: '' }
   }, [router])
 
   /** 拉取门店合伙人码与太阳码，返回最新合伙人码（供调用方直接使用，避免 state 竞态） */
@@ -160,7 +177,11 @@ export default function StorePartnerConfigPage() {
     setMerchantId(id)
     if (name) setMerchantName(name)
     if (!id) {
-      Taro.showToast({ title: '未获取到门店信息', icon: 'none' })
+      PopAlert.show({
+        title: '当前账号未绑定门店',
+        content: '带货合伙人配置需要使用商家账号（绑定门店后）打开，请联系平台开通商家权限。',
+        type: 'info',
+      })
       return
     }
     try {
@@ -214,8 +235,13 @@ export default function StorePartnerConfigPage() {
     if (!merchantId) return
     setLoading(true)
     try {
-      const res = await Network.request({ url: `/api/distribution/store/config?merchant_id=${merchantId}`, method: 'PUT', data: { merchant_id: merchantId, level1_rate: Number(level1Rate), level2_rate: Number(level2Rate), min_withdraw_amount: Number(minAmount), settlement_days: Number(settlementDays), enabled } })
+      const res = await Network.request({ url: `/api/distribution/store/config?merchant_id=${merchantId}`, method: 'PUT', data: { merchant_id: merchantId, operator_user_id: String(Taro.getStorageSync('user_id') || ''), level1_rate: Number(level1Rate), level2_rate: Number(level2Rate), min_withdraw_amount: Number(minAmount), settlement_days: Number(settlementDays), enabled } })
       console.log('[StorePartnerConfig] save response', res)
+      if (res?.statusCode !== 200) {
+        const message = (res?.data as any)?.message || (res?.data as any)?.msg || '保存失败，请稍后重试'
+        PopAlert.show({ title: '保存失败', content: String(message), type: 'error' })
+        return
+      }
       PopAlert.show({ title: '配置已保存', content: '门店带货合伙人规则已更新，扫码绑定立即生效。', type: 'success' })
       await loadQrCode(merchantId)
     } catch (error) { console.error('[StorePartnerConfig] save error', error); PopAlert.show({ title: '保存失败', content: '请检查填写内容后重试。', type: 'error' }) } finally { setLoading(false) }
