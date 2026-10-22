@@ -139,7 +139,7 @@ type CouponOption = {
 /** 给请求加超时：网络挂住时必须让 Promise 落地，否则 UI 会永远停在「加载中」 */
 const withTimeout = <T,>(task: Promise<T>, ms: number, label: string): Promise<T> =>
   new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`${label}超时 ${ms}ms`)), ms)
+    const timer = setTimeout(() => reject(new Error(`${label}超时，请检查网络后重试`)), ms)
     task.then(
       (value) => {
         clearTimeout(timer)
@@ -678,19 +678,40 @@ export default function OrderDetail() {
     }
   }
 
+  /** 预下单错误归一化：把微信侧的 openid/商户号类报错翻译成用户能自救的提示 */
+  const buildPrepayError = (raw?: string): string => {
+    const msg = String(raw || '').trim()
+    if (!msg) return '获取支付信息失败，请稍后重试'
+    if (/openid|appid|不匹配|签名|mchid|商户号|sub_mch/i.test(msg)) {
+      return `${msg}\n\n该账号的微信支付信息异常，请退出登录后重新用「微信一键登录」再试`
+    }
+    return msg
+  }
+
   /** 预下单：后端金额引擎计算实付（含抽奖券 + 果园券抵扣），前端只负责展示 */
   const loadPrepay = async (silent = false, orchardCouponCode?: string | null): Promise<PrepayInfo | null> => {
     try {
       const userId = Taro.getStorageSync('user_id')
-      if (!userId) return null
+      if (!userId) {
+        // 登录态丢失时必须给反馈，否则支付按钮看起来像「点了没反应」
+        prepayErrorRef.current = '登录状态已失效，请重新登录后再支付'
+        if (!silent) {
+          Taro.showToast({ title: '登录已失效，请重新登录', icon: 'none' })
+        }
+        return null
+      }
       const couponCode = orchardCouponCode === undefined ? orchardCouponRef.current : orchardCouponCode
       const discountCode = discountCouponRef.current
       console.log('[OrderDetail] 请求预下单, order_id:', id, '果园券:', couponCode, '优惠券:', discountCode)
-      const res = await Network.request({
-        url: '/api/payment/prepay',
-        method: 'POST',
-        data: { order_id: id, user_id: userId, orchard_coupon_code: couponCode || undefined, discount_coupon_code: discountCode || undefined },
-      })
+      const res = await withTimeout(
+        Network.request({
+          url: '/api/payment/prepay',
+          method: 'POST',
+          data: { order_id: id, user_id: userId, orchard_coupon_code: couponCode || undefined, discount_coupon_code: discountCode || undefined },
+        }),
+        12000,
+        '获取支付信息'
+      )
       console.log('[OrderDetail] 预下单响应:', res.data)
       const data = res.data?.data || res.data
       if (data?.prepay_id) {
@@ -717,7 +738,7 @@ export default function OrderDetail() {
       }
       // prepay 失败（如支付通道未配置/券未达门槛）：透传后端真实错误，避免静默无反应；自动预取时静默
       const errMsg = (res.data as { message?: string })?.message
-      prepayErrorRef.current = errMsg ? String(errMsg) : '获取支付信息失败'
+      prepayErrorRef.current = buildPrepayError(errMsg)
       // 预下单失败时兜底：单独拉一次券列表，至少让用户看到手里的券
       if (!couponFromPrepayRef.current) void loadDiscountCoupons()
       if (!silent) {
@@ -730,8 +751,8 @@ export default function OrderDetail() {
       }
     } catch (err: any) {
       console.error('[OrderDetail] 预下单失败:', err)
-      const errMsg = err?.data?.message
-      prepayErrorRef.current = errMsg ? String(errMsg) : '获取支付信息失败'
+      const errMsg = err?.data?.message || err?.message
+      prepayErrorRef.current = buildPrepayError(errMsg)
       if (errMsg && String(errMsg).includes('未绑定微信')) {
         const bound = await promptBindWechat()
         if (bound) return loadPrepay()
@@ -789,10 +810,19 @@ export default function OrderDetail() {
     try {
       let prepay = prepayInfo
       if (!prepay?.prepay_id) {
-        prepay = await loadPrepay()
+        prepay = await loadPrepay(true)
       }
       if (!prepay?.prepay_id) {
         setPaying(false)
+        // 预下单没拿到 prepay_id 时绝不能静默返回，否则用户只看到「点了没反应」
+        PopAlert.show({
+          title: '无法发起支付',
+          content: prepayErrorRef.current || '未能获取支付信息，请检查网络后重试',
+          confirmText: '知道啦',
+          type: 'error',
+        })
+        // 顺手刷新订单：若已超时关闭，界面会立刻变成「已关闭」状态
+        void loadOrder()
         return
       }
 
@@ -848,7 +878,7 @@ export default function OrderDetail() {
       }
     } catch (err: any) {
       console.error('[OrderDetail] 支付失败:', err)
-      const errMsg = err?.data?.message
+      const errMsg = err?.data?.message || err?.message
       if (errMsg && String(errMsg).includes('未绑定微信')) {
         const bound = await promptBindWechat()
         if (bound) return handlePay()
@@ -1112,16 +1142,30 @@ export default function OrderDetail() {
 
             {/* 立即支付按钮 */}
             <View className="px-4 pb-4">
-              <Button
-                className="w-full h-12 rounded-xl text-base font-semibold"
-                style={{ background: 'linear-gradient(135deg, #FF6B7A 0%, #FF4757 100%)', color: '#fff' }}
-                disabled={paying || countdownText === '已超时'}
-                onClick={handlePay}
-              >
-                <Text>{paying ? '支付中...' : `立即支付 ¥${payAmount.toFixed(2)}`}</Text>
-              </Button>
-              {countdownText === '已超时' && (
-                <Text className="block text-center text-xs text-gray-400 mt-2">订单已超时关闭，请重新下单</Text>
+              {countdownText === '已超时' ? (
+                <View>
+                  <Button
+                    className="w-full h-12 rounded-xl text-base font-semibold"
+                    style={{ background: 'linear-gradient(135deg, #FF6B7A 0%, #FF4757 100%)', color: '#fff' }}
+                    onClick={handleGoPackage}
+                  >
+                    <Text>订单已关闭，重新下单</Text>
+                  </Button>
+                  <Text className="block text-center text-xs text-gray-400 mt-2">
+                    订单超过 15 分钟未支付已自动关闭，库存与优惠券已释放
+                  </Text>
+                </View>
+              ) : (
+                <View>
+                  <Button
+                    className="w-full h-12 rounded-xl text-base font-semibold"
+                    style={{ background: 'linear-gradient(135deg, #FF6B7A 0%, #FF4757 100%)', color: '#fff' }}
+                    disabled={paying}
+                    onClick={handlePay}
+                  >
+                    <Text>{paying ? '支付中...' : `立即支付 ¥${payAmount.toFixed(2)}`}</Text>
+                  </Button>
+                </View>
               )}
             </View>
           </View>

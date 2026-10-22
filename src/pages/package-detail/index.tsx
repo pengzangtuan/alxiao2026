@@ -7,6 +7,7 @@ import { TuantuanLoader, TuantuanEmpty } from '@/components/tuantuan-loader'
 import { formatPrice, calcDistanceMeters, formatDistanceText } from '@/lib/utils'
 import { goLoginPage } from '@/utils/login-redirect'
 import { buildPackageShare, buildBrandShare, trackShare } from '@/lib/share'
+import { withTimeout } from '@/lib/with-timeout'
 import {
   Phone,
   Clock,
@@ -275,11 +276,15 @@ export default function PackageDetail() {
         setCheckResult({ can_buy: false, reason: '请先登录后再下单购买' })
         return
       }
-      const res = await Network.request({
-        url: '/api/orders/check-purchase',
-        method: 'POST',
-        data: { user_id: userId, package_id: pkg.id, quantity: qty },
-      })
+      const res = await withTimeout(
+        Network.request({
+          url: '/api/orders/check-purchase',
+          method: 'POST',
+          data: { user_id: userId, package_id: pkg.id, quantity: qty },
+        }),
+        10000,
+        '购买条件校验超时'
+      )
       console.log('[PackageDetail] 购买校验响应:', res.data)
       const data = res.data?.data || res.data
       setCheckResult(data)
@@ -325,20 +330,24 @@ export default function PackageDetail() {
       const nickName = Taro.getStorageSync('nick_name') || ''
 
       console.log('[PackageDetail] 创建订单, package:', pkg.name, 'price:', pkg.price, 'quantity:', quantity)
-      const res = await Network.request({
-        url: '/api/orders',
-        method: 'POST',
-        data: {
-          user_id: userId,
-          nick_name: nickName,
-          package_id: pkg.id,
-          package_name: pkg.name,
-          price: String(pkg.price),
-          original_price: pkg.original_price ? String(pkg.original_price) : undefined,
-          shop_name: merchant?.name || undefined,
-          quantity,
-        },
-      })
+      const res = await withTimeout(
+        Network.request({
+          url: '/api/orders',
+          method: 'POST',
+          data: {
+            user_id: userId,
+            nick_name: nickName,
+            package_id: pkg.id,
+            package_name: pkg.name,
+            price: String(pkg.price),
+            original_price: pkg.original_price ? String(pkg.original_price) : undefined,
+            shop_name: merchant?.name || undefined,
+            quantity,
+          },
+        }),
+        12000,
+        '下单请求超时，请检查网络后重试'
+      )
       console.log('[PackageDetail] 创建订单响应:', res.data)
       const orderData = res.data?.data || res.data
       if (orderData?.id) {
@@ -355,10 +364,15 @@ export default function PackageDetail() {
       }
     } catch (err) {
       console.error('[PackageDetail] 购买失败:', err)
+      const errMsg =
+        (err as { data?: { message?: string } })?.data?.message ||
+        (err as Error)?.message ||
+        ''
       PopAlert.show({
-        title: '还没收到付款哦',
-        content: '支付成功后就能参与膨胀活动啦',
+        title: '下单没成功',
+        content: errMsg || '网络或服务暂时不太稳定，稍后再试一次吧',
         confirmText: '知道啦',
+        type: 'error',
       })
     } finally {
       setBuying(false)
