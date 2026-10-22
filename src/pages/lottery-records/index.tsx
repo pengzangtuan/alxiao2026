@@ -741,8 +741,12 @@ export default function LotteryRecordsPage() {
                   <Users size={18} color="#ffffff" />
                 </View>
                 <View className="flex-1 min-w-0">
-                  <Text className="block text-sm font-black text-white">组队抽 · 人多奖更大</Text>
-                  <Text className="block text-xs mt-1 leading-5" style={{ color: 'rgba(255,255,255,0.86)' }}>喊上好友一起拆盒，队友越多奖池越大，人人有份</Text>
+                  <Text className="block text-sm font-black text-white">组队抽 · 团长必得</Text>
+                  <Text className="block text-xs mt-1 leading-5" style={{ color: 'rgba(255,255,255,0.86)' }}>
+                    {teamPerk.leaderPrizeName
+                      ? `当团长必得「${teamPerk.leaderPrizeName}」，队友进队人人有奖`
+                      : '当团长必得专属团长奖，队友进队人人有奖'}
+                  </Text>
                 </View>
               </View>
             </Button>
