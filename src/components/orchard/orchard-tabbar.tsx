@@ -4,13 +4,13 @@ import Taro from '@tarojs/taro'
 export type OrchardTabKey = 'orchard' | 'tasks' | 'coupons' | 'me'
 
 const TABS: Array<{ key: OrchardTabKey; label: string; emoji: string; path: string; isTab?: boolean }> = [
-  { key: 'orchard', label: '果园', emoji: '🌳', path: '/pages/tuantuan/index', isTab: true },
+  { key: 'orchard', label: '果园', emoji: '🌳', path: '/pages/orchard/index' },
   { key: 'tasks', label: '任务', emoji: '📋', path: '/pages/orchard-tasks/index' },
   { key: 'coupons', label: '领券', emoji: '🎟️', path: '/pages/orchard-coupons/index' },
   { key: 'me', label: '我的', emoji: '👤', path: '/pages/orchard-me/index' },
 ]
 
-/** 果园模块内部底部导航（果园首页即团团 Tab 页，用 switchTab 切换；其余页面用 redirectTo 避免页面栈堆积） */
+/** 果园模块内部底部导航（果园首页为游戏大厅的二级页，统一用 redirectTo 切换，避免页面栈堆积） */
 export default function OrchardTabBar({ active }: { active: OrchardTabKey }) {
   const handleSwitch = (path: string, key: OrchardTabKey, isTab?: boolean) => {
     if (key === active) return

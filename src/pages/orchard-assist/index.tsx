@@ -16,7 +16,7 @@ export default function OrchardAssistPage() {
 
   const invalid = !shareId
 
-  const goOrchard = () => Taro.switchTab({ url: '/pages/tuantuan/index' })
+  const goOrchard = () => Taro.redirectTo({ url: '/pages/orchard/index' })
 
   const handleHelp = async () => {
     if (state === 'submitting' || state === 'success') return

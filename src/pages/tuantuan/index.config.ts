@@ -1,13 +1,13 @@
 export default typeof definePageConfig === 'function'
   ? definePageConfig({
-      navigationBarTitleText: '我的果园',
+      navigationBarTitleText: '游戏大厅',
       navigationBarBackgroundColor: '#FF4757',
       navigationBarTextStyle: 'white',
       enableShareAppMessage: true,
       enableShareTimeline: true
     })
   : {
-      navigationBarTitleText: '我的果园',
+      navigationBarTitleText: '游戏大厅',
       navigationBarBackgroundColor: '#FF4757',
       navigationBarTextStyle: 'white',
       enableShareAppMessage: true,

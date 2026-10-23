@@ -13,7 +13,7 @@ import { goLoginPage, saveLoginRedirect } from '@/utils/login-redirect';
 import {
   ClipboardList, ChevronRight, Pencil,
   Settings, Info, LogOut,
-  ShoppingBag, CircleCheck, Ticket, Sparkles, User, Phone, Trophy, Store, UtensilsCrossed, Wallet, Bell, HandCoins, Sprout,
+  ShoppingBag, CircleCheck, Ticket, Sparkles, User, Phone, Trophy, Store, UtensilsCrossed, Wallet, Bell, HandCoins, Sprout, Gamepad2,
   Check
 } from 'lucide-react-taro';
 
@@ -236,9 +236,9 @@ const UserCenterPage = () => {
       }
     },
     {
-      icon: <Sprout size={20} color="#6B7280" />,
-      label: '我的果园',
-      desc: '种树打卡领水滴，收获兑满减券',
+      icon: <Gamepad2 size={20} color="#6B7280" />,
+      label: '游戏大厅',
+      desc: '玩小游戏赢霸王餐，果园也在这里',
       onClick: () => Taro.switchTab({ url: '/pages/tuantuan/index' })
     },
     {

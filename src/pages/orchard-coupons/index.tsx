@@ -96,7 +96,7 @@ export default function OrchardCouponsPage() {
     }, 600)
   }
 
-  const goOrchard = () => Taro.switchTab({ url: '/pages/tuantuan/index' })
+  const goOrchard = () => Taro.redirectTo({ url: '/pages/orchard/index' })
 
   return (
     <View className="min-h-screen pb-32" style={{ backgroundColor: '#F9FAFB' }}>

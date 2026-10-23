@@ -52,6 +52,7 @@ export default defineAppConfig({
     { root: 'pages/store-partner-audit', pages: ['index'] },
     { root: 'pages/store-partner-finance', pages: ['index'] },
     // ===== 分包：果园模块 =====
+    { root: 'pages/orchard', pages: ['index'] },
     { root: 'pages/orchard-tasks', pages: ['index'] },
     { root: 'pages/orchard-coupons', pages: ['index'] },
     { root: 'pages/orchard-me', pages: ['index'] },
