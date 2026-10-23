@@ -385,13 +385,9 @@ const UserCenterPage = () => {
             {profile?.phone && (
               <Text className="text-white text-sm block mt-1" style={{ opacity: 0.7 }}>{profile.phone}</Text>
             )}
-            <View
-              className="flex items-center mt-1"
-              onClick={() => Taro.navigateTo({ url: '/pages/orchard-points/index' })}
-            >
+            <View className="flex items-center mt-1">
               <Sparkles size={14} color="#FDE68A" />
               <Text className="text-amber-200 text-xs ml-1">积分：{profile?.points || 0}</Text>
-              <Text className="text-xs ml-2" style={{ color: 'rgba(253,230,138,0.75)' }}>核销 1 元得 10 积分 ›</Text>
             </View>
           </View>
         </View>
