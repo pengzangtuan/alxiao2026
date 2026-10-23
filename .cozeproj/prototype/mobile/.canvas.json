@@ -3,33 +3,49 @@
     {
       "type": "html",
       "options": {
-        "path": ".cozeproj/prototype/mobile/team-lottery.html"
+        "path": ".cozeproj/prototype/mobile/merchant-game-list.html"
       },
-      "title": "组队页",
+      "title": "消消乐活动",
       "size": "mobile"
     },
     {
       "type": "html",
       "options": {
-        "path": ".cozeproj/prototype/mobile/lottery.html"
+        "path": ".cozeproj/prototype/mobile/merchant-game-create.html"
       },
-      "title": "盲盒抽奖页",
+      "title": "新建活动",
       "size": "mobile"
     },
     {
       "type": "html",
       "options": {
-        "path": ".cozeproj/prototype/mobile/lottery-records.html"
+        "path": ".cozeproj/prototype/mobile/merchant-game-stats.html"
       },
-      "title": "抽奖记录",
+      "title": "活动数据",
       "size": "mobile"
     },
     {
       "type": "html",
       "options": {
-        "path": ".cozeproj/prototype/mobile/team-invite-share.html"
+        "path": ".cozeproj/prototype/mobile/game-lobby.html"
       },
-      "title": "邀请转发页",
+      "title": "玩法介绍",
+      "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/game-board.html"
+      },
+      "title": "开始消除",
+      "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/game-result.html"
+      },
+      "title": "通关领奖",
       "size": "mobile"
     }
   ]

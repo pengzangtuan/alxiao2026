@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色（延续小程序红粉主色调） === */
+      --color-primary:              #FF3D5C;
+      --color-primary-container:    #FFE3E7;
+      --color-on-primary:           #ffffff;
+      /* === 背景 / 表面（M3 色调系统 + Apple HIG 呼吸感） === */
+      --color-background:                 #FAF6F5;
+      --color-surface-container-lowest:   #FFFFFF;
+      --color-surface:                    #FFFFFF;
+      --color-surface-container:          #F4EEED;
+      --color-surface-container-high:     #ECE4E2;
+      --color-surface-container-highest:  #E3D9D7;
+      /* === 文字 === */
+      --color-on-surface:           #23181A;
+      --color-on-surface-variant:   #7A6A6C;
+      /* === 功能色 === */
+      --color-success:  #22C55E;
+      --color-error:    #EF4444;
+      --color-warning:  #F59E0B;
+      /* === 玩法糖果色（棋盘方块 / 奖励标签专用） === */
+      --color-candy-yellow: #FFC93C;
+      --color-candy-mint:   #35D0A5;
+      --color-candy-grape:  #A855F7;
+      --color-candy-peach:  #FF8A5B;
+      --color-candy-sky:    #4CA8FF;
+      /* === 边框 === */
+      --color-outline:          #CBB9BB;
+      --color-outline-variant:  #EADCDD;
+      /* === 圆角 === */
+      --radius-sm:   0.5rem;
+      --radius-md:   0.75rem;
+      --radius-lg:   1rem;
+      --radius-xl:   1.25rem;
+      --radius-2xl:  1.75rem;
+      --radius-full: 9999px;
+      /* === 阴影 === */
+      --shadow-card:   0 4px 12px rgba(35,24,26,0.06);
+      --shadow-float:  0 10px 25px rgba(255,61,92,0.18);
+      --shadow-dialog: 0 25px 50px rgba(35,24,26,0.22);
+      /* === 字体 === */
+      --font-sans: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+    }
+  </style>
+
+  <style>
+    body {
+      min-height: max(812px, 100dvh);
+      font-family: system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* 游戏棋盘消除动效（通用） */
+    @keyframes pop-in {
+      0%   { transform: scale(0.6); opacity: 0; }
+      70%  { transform: scale(1.06); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes float-y {
+      0%, 100% { transform: translateY(0); }
+      50%      { transform: translateY(-6px); }
+    }
+    @keyframes shine {
+      0%   { transform: translateX(-120%); }
+      100% { transform: translateX(220%); }
+    }
+    .anim-pop   { animation: pop-in .38s cubic-bezier(.34,1.56,.64,1) both; }
+    .anim-float { animation: float-y 2.6s ease-in-out infinite; }
+    .anim-shine::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.55) 50%, transparent 80%);
+      animation: shine 2.8s ease-in-out infinite;
+    }
+  </style>
+
+  <!-- 图片兜底 -->
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239ca3af" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans">
+
+  <!-- @nav:start 导航组件，不需要的页面则不要复制此段（从 @nav:start 到 @nav:end） -->
+  <header class="bg-background sticky top-0 z-40 h-14 flex items-center justify-between px-3">
+    <button id="btn-back" aria-label="返回活动列表" class="w-10 h-10 flex items-center justify-center text-on-surface-variant rounded-full
+                   hover:bg-surface-container active:bg-surface-container-high transition-colors">
+      <i data-lucide="chevron-left" class="w-5 h-5"></i>
+    </button>
+    <h1 class="text-base font-semibold text-on-surface">活动数据</h1>
+    <button id="btn-download" aria-label="导出数据" class="w-10 h-10 flex items-center justify-center text-on-surface-variant rounded-full
+                   hover:bg-surface-container active:bg-surface-container-high transition-colors">
+      <i data-lucide="download" class="w-5 h-5"></i>
+    </button>
+  </header>
+  <!-- @nav:end 导航组件，不需要的页面则不要复制此段（从 @nav:start 到 @nav:end） -->
+
+  <main class="overflow-y-auto pb-[calc(8rem+env(safe-area-inset-bottom))]">
+    <!-- @main-content:start -->
+
+    <div class="space-y-6">
+
+      <!-- ===== 1. 活动选择器 ===== -->
+      <section id="selector-wrap" class="relative px-4 pt-1">
+        <button id="btn-activity-selector" type="button" aria-haspopup="listbox" aria-expanded="false"
+                class="w-full bg-surface-container rounded-2xl px-4 py-3 flex items-center gap-3 text-left
+                       active:bg-surface-container-high transition-colors">
+          <div class="w-9 h-9 rounded-full bg-primary/12 flex items-center justify-center shrink-0">
+            <i data-lucide="candy" class="w-4 h-4 text-primary"></i>
+          </div>
+          <div class="flex-1 min-w-0">
+            <p id="selector-name" class="text-sm font-semibold text-on-surface truncate">消消乐 · 送招牌柠檬水</p>
+            <p id="selector-meta" class="text-xs text-on-surface-variant mt-0.5">10.01 - 10.31 · 进行中</p>
+          </div>
+          <span id="selector-chevron" class="shrink-0 w-8 h-8 flex items-center justify-center transition-transform duration-200">
+            <i data-lucide="chevron-down" class="w-4 h-4 text-on-surface-variant"></i>
+          </span>
+        </button>
+
+        <!-- 活动下拉浮层 -->
+        <div id="activity-dropdown"
+             class="hidden absolute left-4 right-4 top-full mt-2 z-30 bg-surface rounded-2xl shadow-dialog p-1.5">
+          <!-- 选项 1（当前） -->
+          <button type="button" class="activity-option w-full min-h-[56px] flex items-center gap-3 px-3 rounded-xl text-left
+                         bg-primary-container/50 active:bg-primary-container transition-colors"
+                  data-name="消消乐 · 送招牌柠檬水" data-meta="10.01 - 10.31 · 进行中">
+            <div class="w-8 h-8 rounded-full bg-primary/12 flex items-center justify-center shrink-0">
+              <i data-lucide="candy" class="w-4 h-4 text-primary"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-semibold text-on-surface truncate">消消乐 · 送招牌柠檬水</p>
+              <p class="text-[11px] text-on-surface-variant mt-0.5">10.01 - 10.31 · 进行中</p>
+            </div>
+            <i data-lucide="check" class="w-4 h-4 text-primary shrink-0"></i>
+          </button>
+          <!-- 选项 2 -->
+          <button type="button" class="activity-option w-full min-h-[56px] flex items-center gap-3 px-3 rounded-xl text-left
+                         active:bg-surface-container transition-colors"
+                  data-name="消消乐 · 赢霸王餐" data-meta="11.05 - 11.20 · 未开始">
+            <div class="w-8 h-8 rounded-full bg-candy-grape/12 flex items-center justify-center shrink-0">
+              <i data-lucide="ticket" class="w-4 h-4 text-candy-grape"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-semibold text-on-surface truncate">消消乐 · 赢霸王餐</p>
+              <p class="text-[11px] text-on-surface-variant mt-0.5">11.05 - 11.20 · 未开始</p>
+            </div>
+          </button>
+        </div>
+      </section>
+
+      <!-- ===== 2. 四个核心指标 ===== -->
+      <section class="px-4">
+        <div class="grid grid-cols-2 gap-3">
+
+          <!-- 指标-曝光 -->
+          <div class="bg-surface rounded-2xl p-4 shadow-card anim-pop">
+            <div class="flex items-center justify-between">
+              <div class="w-8 h-8 rounded-full bg-primary/12 flex items-center justify-center">
+                <i data-lucide="eye" class="w-4 h-4 text-primary"></i>
+              </div>
+              <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-success/10 text-[11px] font-bold text-success">
+                <i data-lucide="trending-up" class="w-3 h-3"></i>12%
+              </span>
+            </div>
+            <p class="text-2xl font-black text-on-surface leading-none mt-3 tabular-nums">3,420</p>
+            <p class="text-xs text-on-surface-variant mt-1">曝光</p>
+          </div>
+
+          <!-- 指标-参与挑战 -->
+          <div class="bg-surface rounded-2xl p-4 shadow-card anim-pop" style="animation-delay:.06s">
+            <div class="flex items-center justify-between">
+              <div class="w-8 h-8 rounded-full bg-candy-sky/15 flex items-center justify-center">
+                <i data-lucide="gamepad-2" class="w-4 h-4 text-candy-sky"></i>
+              </div>
+              <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-success/10 text-[11px] font-bold text-success">
+                <i data-lucide="trending-up" class="w-3 h-3"></i>8%
+              </span>
+            </div>
+            <p class="text-2xl font-black text-on-surface leading-none mt-3 tabular-nums">1,286</p>
+            <p class="text-xs text-on-surface-variant mt-1">参与挑战</p>
+          </div>
+
+          <!-- 指标-通关 -->
+          <div class="bg-surface rounded-2xl p-4 shadow-card anim-pop" style="animation-delay:.12s">
+            <div class="flex items-center justify-between">
+              <div class="w-8 h-8 rounded-full bg-candy-mint/15 flex items-center justify-center">
+                <i data-lucide="trophy" class="w-4 h-4 text-candy-mint"></i>
+              </div>
+              <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-success/10 text-[11px] font-bold text-success">
+                <i data-lucide="trending-up" class="w-3 h-3"></i>5%
+              </span>
+            </div>
+            <p class="text-2xl font-black text-on-surface leading-none mt-3 tabular-nums">742</p>
+            <p class="text-xs text-on-surface-variant mt-1">通关</p>
+          </div>
+
+          <!-- 指标-领奖 -->
+          <div class="bg-surface rounded-2xl p-4 shadow-card anim-pop" style="animation-delay:.18s">
+            <div class="flex items-center justify-between">
+              <div class="w-8 h-8 rounded-full bg-candy-yellow/20 flex items-center justify-center">
+                <i data-lucide="gift" class="w-4 h-4 text-candy-peach"></i>
+              </div>
+              <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-surface-container text-[11px] font-bold text-on-surface-variant">
+                <i data-lucide="minus" class="w-3 h-3"></i>持平
+              </span>
+            </div>
+            <p class="text-2xl font-black text-on-surface leading-none mt-3 tabular-nums">742</p>
+            <p class="text-xs text-on-surface-variant mt-1">领奖</p>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ===== 3. 转化漏斗 ===== -->
+      <section class="px-4">
+        <div class="bg-surface rounded-2xl shadow-card p-4">
+          <div class="flex items-baseline justify-between">
+            <h2 class="text-base font-semibold text-on-surface">参与漏斗</h2>
+            <span class="text-[11px] text-on-surface-variant">通关率 <span class="font-bold text-primary">58%</span></span>
+          </div>
+
+          <div class="mt-4 space-y-3">
+
+            <!-- 漏斗-进入活动 -->
+            <div>
+              <p class="text-xs font-medium text-on-surface-variant mb-1.5">进入活动</p>
+              <div class="flex items-center gap-2">
+                <div class="flex-1 min-w-0">
+                  <div class="funnel-bar h-9 rounded-full bg-primary flex items-center pl-3 overflow-hidden
+                              transition-[width] duration-700 ease-out" data-w="100" style="width:0">
+                    <span class="text-[11px] font-bold text-on-primary whitespace-nowrap">100%</span>
+                  </div>
+                </div>
+                <span class="w-14 shrink-0 text-right text-xs font-bold text-on-surface tabular-nums">3,420</span>
+              </div>
+            </div>
+
+            <!-- 漏斗-开始挑战 -->
+            <div>
+              <p class="text-xs font-medium text-on-surface-variant mb-1.5">开始挑战</p>
+              <div class="flex items-center gap-2">
+                <div class="flex-1 min-w-0">
+                  <div class="funnel-bar h-9 rounded-full bg-primary/80 flex items-center pl-3 overflow-hidden
+                              transition-[width] duration-700 ease-out" data-w="38" style="width:0">
+                    <span class="text-[11px] font-bold text-on-primary whitespace-nowrap">38%</span>
+                  </div>
+                </div>
+                <span class="w-14 shrink-0 text-right text-xs font-bold text-on-surface tabular-nums">1,286</span>
+              </div>
+            </div>
+
+            <!-- 漏斗-达成目标 -->
+            <div>
+              <p class="text-xs font-medium text-on-surface-variant mb-1.5">达成目标</p>
+              <div class="flex items-center gap-2">
+                <div class="flex-1 min-w-0">
+                  <div class="funnel-bar h-9 rounded-full bg-primary/60 flex items-center pl-3 overflow-hidden
+                              transition-[width] duration-700 ease-out" data-w="58" style="width:0">
+                    <span class="text-[11px] font-bold text-on-primary whitespace-nowrap">58%</span>
+                  </div>
+                </div>
+                <span class="w-14 shrink-0 text-right text-xs font-bold text-on-surface tabular-nums">742</span>
+              </div>
+            </div>
+
+            <!-- 漏斗-领取奖品 -->
+            <div>
+              <p class="text-xs font-medium text-on-surface-variant mb-1.5">领取奖品</p>
+              <div class="flex items-center gap-2">
+                <div class="flex-1 min-w-0">
+                  <div class="funnel-bar h-9 rounded-full bg-primary/40 flex items-center pl-3 overflow-hidden
+                              transition-[width] duration-700 ease-out" data-w="100" style="width:0">
+                    <span class="text-[11px] font-bold text-on-primary whitespace-nowrap">100%</span>
+                  </div>
+                </div>
+                <span class="w-14 shrink-0 text-right text-xs font-bold text-on-surface tabular-nums">742</span>
+              </div>
+            </div>
+
+          </div>
+
+          <p class="text-[11px] text-on-surface-variant mt-3">达成目标的顾客全部完成了领奖，无需催领。</p>
+        </div>
+      </section>
+
+      <!-- ===== 4. 近 7 日趋势 ===== -->
+      <section class="px-4">
+        <div class="bg-surface rounded-2xl shadow-card p-4">
+          <div class="flex items-baseline justify-between">
+            <h2 class="text-base font-semibold text-on-surface">近 7 日参与趋势</h2>
+            <span class="text-[11px] text-on-surface-variant">10.17 - 10.23</span>
+          </div>
+
+          <!-- 柱状图 -->
+          <div class="relative mt-4">
+            <!-- 参考线 -->
+            <div class="absolute inset-x-0 top-1/2 h-px bg-outline-variant/30"></div>
+
+            <div class="relative flex items-end justify-between gap-1.5 h-32">
+              <!-- 周三 10.17 -->
+              <div class="flex-1 flex flex-col items-center justify-end h-full">
+                <span class="text-[10px] font-semibold text-on-surface-variant mb-1 tabular-nums">152</span>
+                <div class="trend-bar w-full rounded-t-lg bg-primary transition-[height] duration-700 ease-out"
+                     data-h="54" style="height:0"></div>
+              </div>
+              <!-- 周四 10.18 -->
+              <div class="flex-1 flex flex-col items-center justify-end h-full">
+                <span class="text-[10px] font-semibold text-on-surface-variant mb-1 tabular-nums">168</span>
+                <div class="trend-bar w-full rounded-t-lg bg-primary transition-[height] duration-700 ease-out"
+                     data-h="60" style="height:0"></div>
+              </div>
+              <!-- 周五 10.19 -->
+              <div class="flex-1 flex flex-col items-center justify-end h-full">
+                <span class="text-[10px] font-semibold text-on-surface-variant mb-1 tabular-nums">175</span>
+                <div class="trend-bar w-full rounded-t-lg bg-primary transition-[height] duration-700 ease-out"
+                     data-h="63" style="height:0"></div>
+              </div>
+              <!-- 周六 10.20（周末） -->
+              <div class="flex-1 flex flex-col items-center justify-end h-full">
+                <span class="text-[10px] font-semibold text-on-surface-variant mb-1 tabular-nums">232</span>
+                <div class="trend-bar w-full rounded-t-lg bg-candy-peach transition-[height] duration-700 ease-out"
+                     data-h="83" style="height:0"></div>
+              </div>
+              <!-- 周日 10.21（周末） -->
+              <div class="flex-1 flex flex-col items-center justify-end h-full">
+                <span class="text-[10px] font-semibold text-on-surface-variant mb-1 tabular-nums">246</span>
+                <div class="trend-bar w-full rounded-t-lg bg-candy-peach transition-[height] duration-700 ease-out"
+                     data-h="88" style="height:0"></div>
+              </div>
+              <!-- 周一 10.22 -->
+              <div class="flex-1 flex flex-col items-center justify-end h-full">
+                <span class="text-[10px] font-semibold text-on-surface-variant mb-1 tabular-nums">163</span>
+                <div class="trend-bar w-full rounded-t-lg bg-primary transition-[height] duration-700 ease-out"
+                     data-h="58" style="height:0"></div>
+              </div>
+              <!-- 周二 10.23 -->
+              <div class="flex-1 flex flex-col items-center justify-end h-full">
+                <span class="text-[10px] font-semibold text-on-surface-variant mb-1 tabular-nums">150</span>
+                <div class="trend-bar w-full rounded-t-lg bg-primary transition-[height] duration-700 ease-out"
+                     data-h="54" style="height:0"></div>
+              </div>
+            </div>
+
+            <!-- 星期标签 -->
+            <div class="flex items-center justify-between gap-1.5 mt-2">
+              <span class="flex-1 text-center text-[10px] text-on-surface-variant">周三</span>
+              <span class="flex-1 text-center text-[10px] text-on-surface-variant">周四</span>
+              <span class="flex-1 text-center text-[10px] text-on-surface-variant">周五</span>
+              <span class="flex-1 text-center text-[10px] font-semibold text-candy-peach">周六</span>
+              <span class="flex-1 text-center text-[10px] font-semibold text-candy-peach">周日</span>
+              <span class="flex-1 text-center text-[10px] text-on-surface-variant">周一</span>
+              <span class="flex-1 text-center text-[10px] text-on-surface-variant">周二</span>
+            </div>
+          </div>
+
+          <!-- 图例 -->
+          <div class="flex items-center gap-3 mt-3 pt-3 border-t border-outline-variant/25">
+            <span class="inline-flex items-center gap-1 text-[11px] text-on-surface-variant">
+              <span class="w-2 h-2 rounded-full bg-primary"></span>
+              参与 <span class="font-bold text-on-surface tabular-nums">1,286</span>
+            </span>
+            <span class="inline-flex items-center gap-1 text-[11px] text-on-surface-variant">
+              <span class="w-2 h-2 rounded-full bg-candy-peach"></span>
+              其中新客 <span class="font-bold text-on-surface tabular-nums">412</span>
+            </span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 5. 奖品发放 ===== -->
+      <section class="px-4">
+        <div class="bg-surface rounded-2xl shadow-card p-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-semibold text-on-surface">奖品发放</h2>
+            <button id="link-redeem" type="button"
+                    class="h-12 -mr-2 px-2 inline-flex items-center gap-0.5 text-xs font-semibold text-primary
+                           active:opacity-60 transition-opacity">
+              去核销<i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+          <!-- 奖品行 -->
+          <div class="flex items-center gap-3 mt-1">
+            <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-primary to-candy-peach flex items-center justify-center shrink-0">
+              <i data-lucide="cup-soda" class="w-5 h-5 text-on-primary"></i>
+            </div>
+            <div class="flex-1 min-w-0">
+              <p class="text-sm font-semibold text-on-surface truncate">招牌柠檬水 1 杯</p>
+              <p class="text-[11px] text-on-surface-variant mt-0.5 tabular-nums">已发 742 / 库存 1000</p>
+            </div>
+            <span class="text-xs font-bold text-primary shrink-0 tabular-nums">74%</span>
+          </div>
+
+          <!-- 进度条 -->
+          <div class="h-2 rounded-full bg-surface-container-high mt-3 overflow-hidden">
+            <div class="prize-bar h-full rounded-full bg-primary transition-[width] duration-700 ease-out" style="width:0"></div>
+          </div>
+
+          <!-- 三行小统计 -->
+          <div class="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-outline-variant/25">
+            <div class="text-center">
+              <p class="text-sm font-bold text-on-surface leading-none tabular-nums">38 份</p>
+              <p class="text-[11px] text-on-surface-variant mt-1">今日发放</p>
+            </div>
+            <div class="text-center border-l border-outline-variant/25">
+              <p class="text-sm font-bold text-on-surface leading-none tabular-nums">0 份</p>
+              <p class="text-[11px] text-on-surface-variant mt-1">待领取</p>
+            </div>
+            <div class="text-center border-l border-outline-variant/25">
+              <p class="text-sm font-bold text-on-surface leading-none tabular-nums">0 笔</p>
+              <p class="text-[11px] text-on-surface-variant mt-1">顾客投诉</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 6. 参与顾客列表 ===== -->
+      <section class="px-4">
+        <div class="bg-surface rounded-2xl shadow-card overflow-hidden">
+          <div class="flex items-center justify-between px-4 pt-4 pb-2">
+            <h2 class="text-base font-semibold text-on-surface">参与顾客</h2>
+            <span class="inline-flex items-center gap-0.5 text-xs text-on-surface-variant">
+              全部<i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+            </span>
+          </div>
+
+          <div class="divide-y divide-outline-variant/25">
+
+            <!-- 顾客-1 小初 -->
+            <div class="flex items-center gap-3 px-4 min-h-[56px] py-2.5">
+              <div class="w-9 h-9 rounded-full bg-primary/12 flex items-center justify-center shrink-0">
+                <span class="text-xs font-bold text-primary">初</span>
+              </div>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-medium text-on-surface truncate">小初</p>
+                <p class="text-[11px] text-on-surface-variant mt-0.5">今天 14:32</p>
+              </div>
+              <span class="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full bg-success/12 text-[11px] font-semibold text-success">
+                通关得奖
+              </span>
+            </div>
+
+            <!-- 顾客-2 阿柚 -->
+            <div class="flex items-center gap-3 px-4 min-h-[56px] py-2.5">
+              <div class="w-9 h-9 rounded-full bg-candy-mint/15 flex items-center justify-center shrink-0">
+                <span class="text-xs font-bold text-candy-mint">柚</span>
+              </div>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-medium text-on-surface truncate">阿柚</p>
+                <p class="text-[11px] text-on-surface-variant mt-0.5">今天 13:05</p>
+              </div>
+              <span class="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full bg-surface-container text-[11px] font-semibold text-on-surface-variant">
+                未通关
+              </span>
+            </div>
+
+            <!-- 顾客-3 林小满 -->
+            <div class="flex items-center gap-3 px-4 min-h-[56px] py-2.5">
+              <div class="w-9 h-9 rounded-full bg-candy-grape/12 flex items-center justify-center shrink-0">
+                <span class="text-xs font-bold text-candy-grape">满</span>
+              </div>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-medium text-on-surface truncate">林小满</p>
+                <p class="text-[11px] text-on-surface-variant mt-0.5">今天 11:48</p>
+              </div>
+              <span class="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full bg-warning/12 text-[11px] font-semibold text-warning">
+                通关待领
+              </span>
+            </div>
+
+            <!-- 顾客-4 周一 -->
+            <div class="flex items-center gap-3 px-4 min-h-[56px] py-2.5">
+              <div class="w-9 h-9 rounded-full bg-candy-sky/15 flex items-center justify-center shrink-0">
+                <span class="text-xs font-bold text-candy-sky">周</span>
+              </div>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-medium text-on-surface truncate">周一</p>
+                <p class="text-[11px] text-on-surface-variant mt-0.5">昨天 20:16</p>
+              </div>
+              <span class="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full bg-success/12 text-[11px] font-semibold text-success">
+                通关得奖
+              </span>
+            </div>
+
+            <!-- 顾客-5 甜品控 Lily -->
+            <div class="flex items-center gap-3 px-4 min-h-[56px] py-2.5">
+              <div class="w-9 h-9 rounded-full bg-candy-yellow/25 flex items-center justify-center shrink-0">
+                <span class="text-xs font-bold text-candy-peach">L</span>
+              </div>
+              <div class="flex-1 min-w-0">
+                <p class="text-sm font-medium text-on-surface truncate">甜品控 Lily</p>
+                <p class="text-[11px] text-on-surface-variant mt-0.5">昨天 18:02</p>
+              </div>
+              <span class="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full bg-surface-container text-[11px] font-semibold text-on-surface-variant">
+                未通关
+              </span>
+            </div>
+
+          </div>
+
+          <p class="text-[11px] text-on-surface-variant text-center py-3 border-t border-outline-variant/25">
+            近 7 天共 1,286 位顾客参与，此处展示最近 5 位
+          </p>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- @main-content:end -->
+  </main>
+
+  <!-- ===== 底部固定操作条 ===== -->
+  <div class="fixed bottom-0 left-0 right-0 z-40 bg-surface/95 backdrop-blur-md border-t border-outline-variant/25 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+    <button id="btn-export" type="button"
+            class="w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-full bg-surface text-on-surface text-base font-semibold
+                   border border-outline-variant/50 active:bg-surface-container active:scale-[0.98] transition-all">
+      <i data-lucide="download" class="w-5 h-5 text-primary"></i>导出数据表格
+    </button>
+    <p class="text-[11px] text-on-surface-variant text-center mt-1.5">导出为 Excel，含参与明细</p>
+  </div>
+
+  <!-- ===== 轻提示 ===== -->
+  <div id="toast"
+       class="fixed left-1/2 -translate-x-1/2 bottom-32 z-50 px-4 py-2.5 rounded-full bg-on-surface text-surface text-[13px] font-medium shadow-dialog hidden">
+    提示
+  </div>
+
+  <script>
+    function navPush(route) {
+      console.log(`[原型演示] PUSH 到: ${route}`);
+      window.location.href = route;
+    }
+
+    function navReplace(route) {
+      console.log(`[原型演示] REPLACE 为: ${route}`);
+      window.location.replace(route);
+    }
+
+    function navReset(route) {
+      console.log(`[原型演示] RESET 到: ${route}`);
+      window.location.href = route;
+    }
+
+    function navBack() {
+      console.log(`[原型演示] BACK 返回上一页`);
+      if (window.history.length > 1) window.history.back();
+    }
+
+    let toastTimer = null;
+
+    function showToast(text) {
+      const $toast = $('#toast');
+      $toast.text(text).removeClass('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () {
+        $toast.addClass('hidden');
+      }, 1800);
+    }
+
+    function closeActivityDropdown() {
+      $('#activity-dropdown').addClass('hidden');
+      $('#selector-chevron').removeClass('rotate-180');
+      $('#btn-activity-selector').attr('aria-expanded', 'false');
+    }
+
+    $(function () {
+
+      // 返回活动列表
+      $('#btn-back').on('click', function () {
+        navPush('merchant-game-list.html');
+      });
+
+      // 活动选择器 - 展开 / 收起下拉浮层
+      $('#btn-activity-selector').on('click', function (e) {
+        e.stopPropagation();
+        const isOpen = !$('#activity-dropdown').hasClass('hidden');
+        if (isOpen) {
+          closeActivityDropdown();
+        } else {
+          $('#activity-dropdown').removeClass('hidden');
+          $('#selector-chevron').addClass('rotate-180');
+          $(this).attr('aria-expanded', 'true');
+        }
+      });
+
+      // 下拉项 - 切换当前活动（更新选择器文案后收起）
+      $('#activity-dropdown').on('click', '.activity-option', function (e) {
+        e.stopPropagation();
+        const name = $(this).data('name');
+        const meta = $(this).data('meta');
+        $('#selector-name').text(name);
+        $('#selector-meta').text(meta);
+        closeActivityDropdown();
+        showToast('已切换到「' + name + '」');
+      });
+
+      // 点击页面空白处关闭下拉浮层
+      $(document).on('click', function (e) {
+        if ($(e.target).closest('#selector-wrap').length === 0) {
+          closeActivityDropdown();
+        }
+      });
+
+      // 底部导出按钮 + 顶栏下载图标
+      $('#btn-export, #btn-download').on('click', function () {
+        showToast('已生成导出文件');
+      });
+
+      // 去核销 - 跳转到核销页（当前原型用提示代替）
+      $('#link-redeem').on('click', function () {
+        showToast('请到「奖品核销」页扫码核销');
+      });
+
+      // 入场动画：漏斗条宽度 / 柱状高度 / 奖品进度条
+      setTimeout(function () {
+        $('.funnel-bar').each(function () {
+          $(this).css('width', $(this).data('w') + '%');
+        });
+        $('.trend-bar').each(function () {
+          $(this).css('height', $(this).data('h') + '%');
+        });
+        $('.prize-bar').css('width', '74%');
+      }, 150);
+    });
+  </script>
+
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>

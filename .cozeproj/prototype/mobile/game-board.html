@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色（延续小程序红粉主色调） === */
+      --color-primary:              #FF3D5C;
+      --color-primary-container:    #FFE3E7;
+      --color-on-primary:           #ffffff;
+      /* === 背景 / 表面（M3 色调系统 + Apple HIG 呼吸感） === */
+      --color-background:                 #FAF6F5;
+      --color-surface-container-lowest:   #FFFFFF;
+      --color-surface:                    #FFFFFF;
+      --color-surface-container:          #F4EEED;
+      --color-surface-container-high:     #ECE4E2;
+      --color-surface-container-highest:  #E3D9D7;
+      /* === 文字 === */
+      --color-on-surface:           #23181A;
+      --color-on-surface-variant:   #7A6A6C;
+      /* === 功能色 === */
+      --color-success:  #22C55E;
+      --color-error:    #EF4444;
+      --color-warning:  #F59E0B;
+      /* === 玩法糖果色（棋盘方块 / 奖励标签专用） === */
+      --color-candy-yellow: #FFC93C;
+      --color-candy-mint:   #35D0A5;
+      --color-candy-grape:  #A855F7;
+      --color-candy-peach:  #FF8A5B;
+      --color-candy-sky:    #4CA8FF;
+      /* === 边框 === */
+      --color-outline:          #CBB9BB;
+      --color-outline-variant:  #EADCDD;
+      /* === 圆角 === */
+      --radius-sm:   0.5rem;
+      --radius-md:   0.75rem;
+      --radius-lg:   1rem;
+      --radius-xl:   1.25rem;
+      --radius-2xl:  1.75rem;
+      --radius-full: 9999px;
+      /* === 阴影 === */
+      --shadow-card:   0 4px 12px rgba(35,24,26,0.06);
+      --shadow-float:  0 10px 25px rgba(255,61,92,0.18);
+      --shadow-dialog: 0 25px 50px rgba(35,24,26,0.22);
+      /* === 字体 === */
+      --font-sans: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+    }
+  </style>
+
+  <style>
+    body {
+      min-height: max(812px, 100dvh);
+      font-family: system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    /* 游戏棋盘消除动效（通用） */
+    @keyframes pop-in {
+      0%   { transform: scale(0.6); opacity: 0; }
+      70%  { transform: scale(1.06); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes float-y {
+      0%, 100% { transform: translateY(0); }
+      50%      { transform: translateY(-6px); }
+    }
+    @keyframes shine {
+      0%   { transform: translateX(-120%); }
+      100% { transform: translateX(220%); }
+    }
+    .anim-pop   { animation: pop-in .38s cubic-bezier(.34,1.56,.64,1) both; }
+    .anim-float { animation: float-y 2.6s ease-in-out infinite; }
+    .anim-shine::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.55) 50%, transparent 80%);
+      animation: shine 2.8s ease-in-out infinite;
+    }
+  </style>
+
+  <!-- 图片兜底 -->
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239ca3af" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans">
+
+  <main class="relative flex flex-col min-h-[100dvh] overflow-x-hidden
+               bg-gradient-to-b from-background to-[#FFF1F0]">
+    <!-- @main-content:start -->
+
+    <style>
+      @keyframes breathe {
+        0%, 100% { transform: scale(1.02); }
+        50%      { transform: scale(1.09); }
+      }
+      @keyframes plus-up {
+        0%   { opacity: 0; transform: translateY(10px) scale(.8); }
+        20%  { opacity: 1; transform: translateY(0) scale(1); }
+        70%  { opacity: 1; transform: translateY(-16px) scale(1.06); }
+        100% { opacity: 0; transform: translateY(-30px) scale(.94); }
+      }
+      .anim-breathe { animation: breathe 1.6s ease-in-out infinite; }
+      .anim-plus3   { animation: plus-up 1.6s ease-out infinite; }
+    </style>
+
+    <!-- ===== 自定义顶栏（沉浸式，非共享 header） ===== -->
+    <header class="relative shrink-0 h-14 px-4 flex items-center justify-between">
+      <div class="flex items-center gap-2 z-10">
+        <button id="btn-back" type="button" aria-label="返回"
+                class="w-10 h-10 rounded-full bg-white/70 backdrop-blur flex items-center justify-center
+                       text-on-surface-variant shadow-card active:scale-90 transition-transform">
+          <i data-lucide="chevron-left" class="w-5 h-5"></i>
+        </button>
+        <button id="btn-pause" type="button" aria-label="暂停"
+                class="w-10 h-10 rounded-full bg-white/70 backdrop-blur flex items-center justify-center
+                       text-on-surface-variant shadow-card active:scale-90 transition-transform">
+          <i data-lucide="pause" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="absolute left-1/2 -translate-x-1/2 max-w-[52vw] text-center pointer-events-none">
+        <p class="text-sm font-black text-on-surface leading-none">第 1 关</p>
+        <p class="text-[10px] text-on-surface-variant mt-1 truncate">蜜雪冰城（万象城店）</p>
+      </div>
+
+      <button id="btn-sound" type="button" aria-label="音效开关"
+              class="z-10 w-10 h-10 rounded-full bg-white/70 backdrop-blur flex items-center justify-center
+                     text-on-surface-variant shadow-card active:scale-90 transition-transform">
+        <span id="icon-sound-on" class="flex">
+          <i data-lucide="volume-2" class="w-5 h-5"></i>
+        </span>
+        <span id="icon-sound-off" class="hidden">
+          <i data-lucide="volume-x" class="w-5 h-5"></i>
+        </span>
+      </button>
+    </header>
+
+    <!-- ===== 状态区：目标 / 步数 ===== -->
+    <section class="px-4 shrink-0">
+      <p class="text-[11px] text-on-surface-variant text-center mb-1.5">
+        步数用完前集齐 18 个团子就算通关
+      </p>
+
+      <div class="bg-surface rounded-2xl shadow-card p-3 flex items-center gap-3">
+        <!-- 左列：目标 -->
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-1.5">
+            <i data-lucide="target" class="w-3.5 h-3.5 text-primary"></i>
+            <span class="text-[11px] font-semibold text-on-surface-variant">目标</span>
+          </div>
+
+          <!-- 三个小目标块 -->
+          <div class="flex items-center gap-2 mt-1.5">
+            <!-- 目标-团子 -->
+            <div class="flex items-center gap-1">
+              <span class="w-5 h-5 rounded-full bg-candy-yellow flex items-center justify-center">
+                <i data-lucide="candy" class="w-3 h-3 text-white"></i>
+              </span>
+              <span class="text-[11px] font-bold text-on-surface">12<span class="text-on-surface-variant font-normal">/18</span></span>
+            </div>
+            <!-- 目标-柠檬 -->
+            <div class="flex items-center gap-1">
+              <span class="w-5 h-5 rounded-full bg-candy-sky flex items-center justify-center">
+                <i data-lucide="citrus" class="w-3 h-3 text-white"></i>
+              </span>
+              <span class="text-[11px] font-bold text-on-surface">2<span class="text-on-surface-variant font-normal">/3</span></span>
+            </div>
+            <!-- 目标-葡萄 -->
+            <div class="flex items-center gap-1">
+              <span class="w-5 h-5 rounded-full bg-candy-grape flex items-center justify-center">
+                <i data-lucide="grape" class="w-3 h-3 text-white"></i>
+              </span>
+              <span class="text-[11px] font-bold text-on-surface">1<span class="text-on-surface-variant font-normal">/2</span></span>
+            </div>
+          </div>
+
+          <!-- 进度条 -->
+          <div class="flex items-center gap-1.5 mt-2">
+            <div class="flex-1 h-1.5 rounded-full bg-surface-container overflow-hidden">
+              <div id="progress-bar" class="h-full rounded-full bg-gradient-to-r from-primary to-candy-peach"
+                   style="width:66%"></div>
+            </div>
+            <span id="progress-hint" class="text-[10px] text-on-surface-variant shrink-0">还差 6 个</span>
+          </div>
+        </div>
+
+        <!-- 分隔 -->
+        <div class="w-px h-10 bg-outline-variant/30 shrink-0"></div>
+
+        <!-- 右列：步数 -->
+        <div class="shrink-0 flex flex-col items-center pl-0.5">
+          <div class="flex items-center gap-1.5">
+            <span id="steps-value" class="text-3xl font-black text-primary leading-none">20</span>
+            <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-surface-container
+                         text-[10px] font-semibold text-on-surface-variant">
+              <i data-lucide="clock" class="w-2.5 h-2.5"></i>02:14
+            </span>
+          </div>
+          <span class="text-[10px] text-on-surface-variant mt-1">剩余步数</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 棋盘区 ===== -->
+    <section class="relative flex-1 min-h-0 px-4 flex items-center justify-center">
+
+      <!-- 演示入口：模拟通关 -->
+      <button id="btn-demo-win" type="button"
+              class="absolute right-5 top-0 z-20 inline-flex items-center gap-1 px-2.5 py-1 rounded-full
+                     bg-surface/80 backdrop-blur text-[10px] font-semibold text-on-surface-variant
+                     shadow-card active:scale-95 transition-transform">
+        <i data-lucide="flag" class="w-3 h-3 text-primary"></i>模拟通关
+      </button>
+
+      <!-- 棋盘外层质感渐变 -->
+      <div class="w-full p-1.5 rounded-[2rem] shadow-card
+                  bg-gradient-to-br from-primary/15 via-candy-peach/10 to-candy-yellow/20">
+        <div class="bg-surface rounded-[1.6rem] p-2.5 shadow-card">
+          <div id="board" class="grid grid-cols-6 gap-1.5">
+
+            <!-- 第 1 行 -->
+            <!-- 棋格 1-1：黄糖 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-yellow flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="candy" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 1-2：薄荷夹心 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-mint flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="cookie" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 1-3：蓝柠檬 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-sky flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="citrus" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 1-4：蜜桃樱桃 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-peach flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="cherry" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 1-5：紫葡萄 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-grape flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="grape" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 1-6：蜜桃樱桃 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-peach flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="cherry" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+
+            <!-- 第 2 行 -->
+            <!-- 棋格 2-1：蜜桃樱桃 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-peach flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="cherry" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 2-2：紫葡萄 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-grape flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="grape" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 2-3：黄糖 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-yellow flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="candy" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 2-4：薄荷夹心 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-mint flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="cookie" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 2-5：蓝柠檬 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-sky flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="citrus" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 2-6：黄糖 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-yellow flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="candy" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+
+            <!-- 第 3 行 -->
+            <!-- 棋格 3-1：蓝柠檬 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-sky flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="citrus" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 3-2：黄糖 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-yellow flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="candy" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 3-3：蜜桃樱桃 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-peach flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="cherry" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 3-4：紫葡萄 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-grape flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="grape" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 3-5：黄糖 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-yellow flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="candy" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 3-6：薄荷夹心 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-mint flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="cookie" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+
+            <!-- 第 4 行（中间三颗葡萄即将消除） -->
+            <!-- 棋格 4-1：薄荷夹心 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-mint flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="cookie" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 4-2：葡萄（高亮三连 1） -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-grape flex items-center justify-center
+                          overflow-hidden ring-2 ring-white shadow-[0_0_14px_rgba(255,255,255,0.95)]
+                          transition-transform duration-150 anim-breathe">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/50 via-white/0 to-transparent"></div>
+                <i data-lucide="grape" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 4-3：葡萄（高亮三连 2 + 飘字 +3） -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="pointer-events-none absolute left-0 right-0 -top-4 z-10 flex justify-center">
+                <div class="anim-plus3 inline-flex items-center gap-0.5">
+                  <i data-lucide="sparkles" class="w-3 h-3 text-white drop-shadow-[0_1px_3px_rgba(255,61,92,0.85)]"></i>
+                  <span class="text-sm font-black text-white drop-shadow-[0_2px_3px_rgba(255,61,92,0.9)]">+3</span>
+                </div>
+              </div>
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-grape flex items-center justify-center
+                          overflow-hidden ring-2 ring-white shadow-[0_0_14px_rgba(255,255,255,0.95)]
+                          transition-transform duration-150 anim-breathe" style="animation-delay:.12s">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/50 via-white/0 to-transparent"></div>
+                <i data-lucide="grape" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 4-4：葡萄（高亮三连 3） -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-grape flex items-center justify-center
+                          overflow-hidden ring-2 ring-white shadow-[0_0_14px_rgba(255,255,255,0.95)]
+                          transition-transform duration-150 anim-breathe" style="animation-delay:.24s">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/50 via-white/0 to-transparent"></div>
+                <i data-lucide="grape" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 4-5：蜜桃樱桃 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-peach flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="cherry" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 4-6：蓝柠檬 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-sky flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="citrus" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+
+            <!-- 第 5 行（中间出现空槽，制造下落感） -->
+            <!-- 棋格 5-1：黄糖 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-yellow flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="candy" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 5-2：蓝柠檬 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-sky flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="citrus" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 5-3：空槽（已消除，等待上方棋子落下） -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container-high/70
+                        shadow-[inset_0_2px_5px_rgba(35,24,26,0.08)]"></div>
+            <!-- 棋格 5-4：蜜桃樱桃 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-peach flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="cherry" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 5-5：薄荷夹心 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-mint flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="cookie" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 5-6：蓝柠檬 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-sky flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="citrus" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+
+            <!-- 第 6 行（含刚落下的新棋子） -->
+            <!-- 棋格 6-1：蜜桃樱桃 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-peach flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="cherry" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 6-2：黄糖（刚落下） -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-yellow flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150 anim-pop">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="candy" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 6-3：空槽（下落通道） -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container-high/70
+                        shadow-[inset_0_2px_5px_rgba(35,24,26,0.08)]"></div>
+            <!-- 棋格 6-4：薄荷夹心 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-mint flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="cookie" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 6-5：紫葡萄（刚落下） -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-grape flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150 anim-pop"
+                   style="animation-delay:.12s">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="grape" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+            <!-- 棋格 6-6：黄糖 -->
+            <div class="board-cell relative aspect-square rounded-xl bg-surface-container/60 p-1">
+              <div class="piece relative w-full h-full rounded-2xl bg-candy-yellow flex items-center justify-center
+                          overflow-hidden shadow-sm transition-transform duration-150">
+                <div class="absolute inset-0 bg-gradient-to-br from-white/45 via-white/0 to-transparent"></div>
+                <i data-lucide="candy" class="relative w-5 h-5 text-white"></i>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 分数与连击 ===== -->
+    <section class="px-4 shrink-0 mt-2">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-1.5">
+          <span class="text-[11px] text-on-surface-variant">得分</span>
+          <span id="score-value" class="text-lg font-black text-on-surface leading-none">8,240</span>
+          <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-candy-peach/15
+                       text-[10px] font-bold text-candy-peach">
+            <i data-lucide="zap" class="w-2.5 h-2.5"></i>连击 ×3
+          </span>
+        </div>
+        <span class="inline-flex items-center gap-1 text-[10px] text-on-surface-variant">
+          <i data-lucide="trophy" class="w-3 h-3 text-candy-yellow"></i>最高 9,120
+        </span>
+      </div>
+    </section>
+
+    <!-- ===== 道具栏 ===== -->
+    <section class="px-4 shrink-0 mt-3">
+      <div class="grid grid-cols-3 gap-2">
+        <!-- 道具-洗牌 -->
+        <button id="prop-shuffle" type="button" aria-label="洗牌"
+                class="relative h-14 bg-surface rounded-xl shadow-card flex flex-col items-center justify-center gap-0.5
+                       active:scale-95 transition-transform">
+          <span id="prop-shuffle-count"
+                class="absolute -right-1 -top-1 min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-on-primary
+                       text-[10px] font-bold flex items-center justify-center shadow-card">2</span>
+          <i data-lucide="shuffle" class="w-4 h-4 text-candy-grape"></i>
+          <span class="text-xs font-medium text-on-surface">洗牌</span>
+        </button>
+
+        <!-- 道具-炸弹 -->
+        <button id="prop-bomb" type="button" aria-label="炸弹"
+                class="relative h-14 bg-surface rounded-xl shadow-card flex flex-col items-center justify-center gap-0.5
+                       active:scale-95 transition-transform">
+          <span id="prop-bomb-count"
+                class="absolute -right-1 -top-1 min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-on-primary
+                       text-[10px] font-bold flex items-center justify-center shadow-card">1</span>
+          <i data-lucide="bomb" class="w-4 h-4 text-candy-peach"></i>
+          <span class="text-xs font-medium text-on-surface">炸弹</span>
+        </button>
+
+        <!-- 道具-提示 -->
+        <button id="prop-hint" type="button" aria-label="提示"
+                class="relative h-14 bg-surface rounded-xl shadow-card flex flex-col items-center justify-center gap-0.5
+                       active:scale-95 transition-transform">
+          <span id="prop-hint-count"
+                class="absolute -right-1 -top-1 min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-on-primary
+                       text-[10px] font-bold flex items-center justify-center shadow-card">3</span>
+          <i data-lucide="lightbulb" class="w-4 h-4 text-candy-sky"></i>
+          <span class="text-xs font-medium text-on-surface">提示</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ===== 底部固定操作 ===== -->
+    <div class="shrink-0 mt-auto px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+      <button id="btn-quit" type="button"
+              class="w-full h-11 rounded-xl bg-surface-container text-on-surface-variant text-sm font-semibold
+                     inline-flex items-center justify-center gap-1.5
+                     hover:bg-surface-container-high active:scale-[0.98] transition-all">
+        <i data-lucide="log-out" class="w-4 h-4"></i>退出本局
+      </button>
+    </div>
+
+    <!-- ===== 暂停弹窗 ===== -->
+    <div id="modal-pause" class="fixed inset-0 z-50 bg-black/50 hidden items-center justify-center px-8">
+      <div class="w-full max-w-xs bg-surface rounded-3xl shadow-dialog p-6 text-center">
+        <div class="w-12 h-12 rounded-full bg-primary/10 mx-auto flex items-center justify-center">
+          <i data-lucide="pause" class="w-6 h-6 text-primary"></i>
+        </div>
+        <h2 class="text-base font-bold text-on-surface mt-3">已暂停</h2>
+        <p class="text-xs text-on-surface-variant mt-1.5 leading-relaxed">
+          第 1 关 · 已走 4 步 · 当前得分 8,240
+        </p>
+
+        <div class="mt-5 space-y-2">
+          <button id="btn-pause-resume" type="button"
+                  class="w-full py-3 rounded-xl bg-primary text-on-primary text-sm font-semibold
+                         inline-flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all">
+            <i data-lucide="play" class="w-4 h-4"></i>继续游戏
+          </button>
+          <button id="btn-pause-restart" type="button"
+                  class="w-full py-3 rounded-xl bg-surface-container text-on-surface text-sm font-semibold
+                         inline-flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all">
+            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>重新开始
+          </button>
+          <button id="btn-pause-quit" type="button"
+                  class="w-full py-2.5 text-xs font-semibold text-on-surface-variant
+                         inline-flex items-center justify-center gap-1 active:opacity-70 transition-opacity">
+            <i data-lucide="log-out" class="w-3.5 h-3.5"></i>退出本局
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 退出确认弹窗 ===== -->
+    <div id="modal-exit" class="fixed inset-0 z-50 bg-black/50 hidden items-center justify-center px-8">
+      <div class="w-full max-w-xs bg-surface rounded-3xl shadow-dialog p-6 text-center">
+        <div class="w-12 h-12 rounded-full bg-candy-peach/15 mx-auto flex items-center justify-center">
+          <i data-lucide="triangle-alert" class="w-6 h-6 text-candy-peach"></i>
+        </div>
+        <h2 class="text-base font-bold text-on-surface mt-3">确认退出本局？</h2>
+        <p class="text-xs text-on-surface-variant mt-1.5 leading-relaxed">
+          本局进度将不会保存，今日 1 次挑战机会不返还。
+        </p>
+
+        <div class="mt-5 flex gap-2">
+          <button id="btn-cancel-exit" type="button"
+                  class="flex-1 py-3 rounded-xl bg-surface-container text-on-surface text-sm font-semibold
+                         active:scale-[0.98] transition-all">继续游戏</button>
+          <button id="btn-confirm-exit" type="button"
+                  class="flex-1 py-3 rounded-xl bg-primary text-on-primary text-sm font-semibold
+                         active:scale-[0.98] transition-all">确认退出</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 轻提示 ===== -->
+    <div id="toast"
+         class="fixed left-1/2 -translate-x-1/2 bottom-28 z-[60] px-4 py-2.5 rounded-full bg-on-surface
+                text-surface text-[13px] font-medium shadow-dialog hidden">
+      提示
+    </div>
+
+    <!-- @main-content:end -->
+  </main>
+
+  <script>
+    function navPush(route) {
+      console.log(`[原型演示] PUSH 到: ${route}`);
+      window.location.href = route;
+    }
+
+    function navReplace(route) {
+      console.log(`[原型演示] REPLACE 为: ${route}`);
+      window.location.replace(route);
+    }
+
+    function navReset(route) {
+      console.log(`[原型演示] RESET 到: ${route}`);
+      window.location.href = route;
+    }
+
+    function navBack() {
+      console.log(`[原型演示] BACK 返回上一页`);
+      if (window.history.length > 1) window.history.back();
+    }
+
+    let toastTimer = null;
+    function showToast(text) {
+      const $toast = $('#toast');
+      $toast.text(text).removeClass('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () {
+        $toast.addClass('hidden');
+      }, 1800);
+    }
+
+    function openModal(selector) {
+      $(selector).removeClass('hidden').addClass('flex');
+    }
+
+    function closeModal(selector) {
+      $(selector).addClass('hidden').removeClass('flex');
+    }
+
+    $(function () {
+
+      // 返回 → 游戏大厅
+      $('#btn-back').on('click', function () {
+        navPush('game-lobby.html');
+      });
+
+      // 暂停 → 打开暂停弹窗
+      $('#btn-pause').on('click', function () {
+        openModal('#modal-pause');
+      });
+
+      // 暂停弹窗：继续游戏
+      $('#btn-pause-resume').on('click', function () {
+        closeModal('#modal-pause');
+        showToast('已继续本局');
+      });
+
+      // 暂停弹窗：重新开始（简单重置展示数据）
+      $('#btn-pause-restart').on('click', function () {
+        closeModal('#modal-pause');
+        $('#steps-value').text('20');
+        $('#score-value').text('0');
+        $('#progress-bar').css('width', '0%');
+        $('#progress-hint').text('还差 18 个');
+        showToast('本局已重置，步数回到 20 步');
+      });
+
+      // 暂停弹窗：退出本局 → 展开退出确认
+      $('#btn-pause-quit').on('click', function () {
+        closeModal('#modal-pause');
+        openModal('#modal-exit');
+      });
+
+      // 音效开关（切换图标）
+      let muted = false;
+      $('#btn-sound').on('click', function () {
+        muted = !muted;
+        $('#icon-sound-on').toggleClass('hidden', muted).toggleClass('flex', !muted);
+        $('#icon-sound-off').toggleClass('hidden', !muted);
+        showToast(muted ? '音效已关闭' : '音效已开启');
+      });
+
+      // 演示入口：模拟通关 → 结算页
+      $('#btn-demo-win').on('click', function () {
+        navPush('game-result.html');
+      });
+
+      // 棋子点击缩放反馈
+      $('#board').on('click', '.board-cell', function () {
+        const $piece = $(this).find('.piece');
+        if ($piece.length === 0) return;
+        $piece.addClass('scale-90');
+        setTimeout(function () {
+          $piece.removeClass('scale-90');
+        }, 150);
+      });
+
+      // 道具：洗牌
+      // 完整行为：①棋盘所有棋子随机重排 ②检测无解时自动再洗一次
+      // ③数量 -1（为 0 时置灰不可点）④播放洗牌位移动画
+      $('#prop-shuffle').on('click', function () {
+        const $count = $('#prop-shuffle-count');
+        const left = parseInt($count.text(), 10);
+        if (left <= 0) {
+          showToast('洗牌道具已用完');
+          return;
+        }
+        $count.text(left - 1);
+        showToast('洗牌成功，棋盘已重新排列');
+      });
+
+      // 道具：炸弹
+      // 完整行为：①进入炸弹模式，棋盘可点 ②点击棋子消除 3×3 范围
+      // ③数量 -1 ④范围内棋子播放爆裂动画后补位下落
+      $('#prop-bomb').on('click', function () {
+        const $count = $('#prop-bomb-count');
+        const left = parseInt($count.text(), 10);
+        if (left <= 0) {
+          showToast('炸弹道具已用完');
+          return;
+        }
+        $count.text(left - 1);
+        showToast('炸弹已就绪，点棋盘任意位置使用');
+      });
+
+      // 道具：提示
+      // 完整行为：①在棋盘上寻找可消除的三连 ②高亮提示 2 秒后恢复
+      // ③数量 -1
+      $('#prop-hint').on('click', function () {
+        const $count = $('#prop-hint-count');
+        const left = parseInt($count.text(), 10);
+        if (left <= 0) {
+          showToast('提示道具已用完');
+          return;
+        }
+        $count.text(left - 1);
+        showToast('提示：中间那排葡萄可以连成三消');
+      });
+
+      // 底部退出本局 → 确认弹窗
+      $('#btn-quit').on('click', function () {
+        openModal('#modal-exit');
+      });
+
+      // 退出确认：继续游戏
+      $('#btn-cancel-exit').on('click', function () {
+        closeModal('#modal-exit');
+      });
+
+      // 退出确认：确认退出 → 回游戏大厅
+      $('#btn-confirm-exit').on('click', function () {
+        closeModal('#modal-exit');
+        navReset('game-lobby.html');
+      });
+
+      // 弹窗遮罩点击关闭
+      $('#modal-pause').on('click', function (e) {
+        if (e.target === this) closeModal('#modal-pause');
+      });
+      $('#modal-exit').on('click', function (e) {
+        if (e.target === this) closeModal('#modal-exit');
+      });
+    });
+  </script>
+
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>
