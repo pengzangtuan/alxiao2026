@@ -3,7 +3,7 @@ import { useState, useEffect } from 'react';
 import Taro, { useDidShow } from '@tarojs/taro';
 import { Network } from '@/network';
 import { navigateToTabBar } from '@/utils/navigate';
-import { Store, ScanLine, Banknote, BellRing, ShieldCheck, Package, Gift, Settings, TrendingUp, ShoppingBag, CircleCheck, Lock, Users, Coins, UtensilsCrossed, Trophy, User, CalendarDays, ClipboardList, Wallet, PiggyBank, Receipt, HandCoins, Headphones, Sprout, Truck, Warehouse, Copy, Megaphone, Gamepad2, LayoutGrid } from 'lucide-react-taro';
+import { Store, ScanLine, Banknote, BellRing, ShieldCheck, Package, Gift, Settings, TrendingUp, ShoppingBag, CircleCheck, Lock, Users, Coins, UtensilsCrossed, Trophy, User, CalendarDays, ClipboardList, Wallet, PiggyBank, Receipt, HandCoins, Headphones, Sprout, Truck, Warehouse, Copy, Megaphone } from 'lucide-react-taro';
 
 const AdminPage = () => {
   const [merchantStats, setMerchantStats] = useState({
@@ -271,9 +271,6 @@ const AdminPage = () => {
             // 驿站参数设置：驿站名称/编码/菜鸟stationId/地址/营业时间/团购列表（本地存储 mock）
             { icon: 'warehouse', label: '驿站设置', color: '#ea580c', bg: '#ffedd5', page: '/packages/station/pages/admin/index', adminOnly: true },
             { icon: 'megaphone', label: '营销模块', color: '#FF4757', bg: '#fef2f2', page: '', action: 'marketing', adminOnly: false, merchantOnly: true },
-            { icon: 'gamepad', label: '消消乐活动', color: '#FF4757', bg: '#fef2f2', page: '/pages/match-game-tenant/index', adminOnly: false, merchantOnly: true },
-            { icon: 'gamepad', label: '消消乐管理', color: '#FF4757', bg: '#fef2f2', page: '/pages/match-game-admin/index', adminOnly: true },
-            { icon: 'layout', label: '平台活动运营', color: '#8b5cf6', bg: '#f5f3ff', page: '/pages/platform-activity-admin/index', adminOnly: true },
             { icon: 'piggy', label: '商家余额', color: '#f97316', bg: '#fff7ed', page: '/pages/merchant-balance/index', adminOnly: false, merchantOnly: true },
             { icon: 'receipt', label: '结算明细', color: '#14b8a6', bg: '#f0fdfa', page: '/pages/settlement-records/index', adminOnly: false, merchantOnly: true },
           ].filter(item => (!item.adminOnly || roleCode === 2) && (!('merchantOnly' in item) || !item.merchantOnly || roleCode === 1)).map((item) => (
@@ -312,8 +309,6 @@ const AdminPage = () => {
                 {item.icon === 'piggy' && <PiggyBank size={28} color={item.color} />}
                 {item.icon === 'receipt' && <Receipt size={28} color={item.color} />}
                 {item.icon === 'megaphone' && <Megaphone size={28} color={item.color} />}
-                {item.icon === 'gamepad' && <Gamepad2 size={28} color={item.color} />}
-                {item.icon === 'layout' && <LayoutGrid size={28} color={item.color} />}
               </View>
               <Text className="block text-xs text-gray-600 text-center">{item.label}</Text>
             </View>

@@ -21,7 +21,6 @@ import { CustomerServiceModule } from './modules/customer-service/customer-servi
 import { OrchardModule } from './modules/orchard/orchard.module';
 import { MerchantMarketingModule } from './modules/merchant-marketing/merchant-marketing.module';
 import { TeamLotteryModule } from './modules/team-lottery/team-lottery.module';
-import { MatchGameModule } from './modules/match-game/match-game.module';
 import { CouponsModule } from './modules/coupons/coupons.module';
 
 @Module({
@@ -47,7 +46,6 @@ import { CouponsModule } from './modules/coupons/coupons.module';
     OrchardModule,
     MerchantMarketingModule,
     TeamLotteryModule,
-    MatchGameModule,
     CouponsModule,
     QiniuModule,
   ],
