@@ -4,14 +4,11 @@ import Taro, { useDidShow, useShareAppMessage } from '@tarojs/taro'
 import {
   Sprout,
   Gift,
-  Users,
   Puzzle,
   Sparkles,
   ChevronRight,
   Trophy,
   Coins,
-  Ticket,
-  ListChecks,
   Info,
   PartyPopper
 } from 'lucide-react-taro'
@@ -62,52 +59,6 @@ const GAMES: GameItem[] = [
         '漏浇可补浇，补浇卡用完也可用积分补浇',
         '消费核销每 1 元返 10 积分，撤销核销自动扣回',
         '果树共 6 个生长阶段，越靠后需要的成长值越多'
-      ]
-    }
-  },
-  {
-    id: 'lottery',
-    name: '下单抽奖',
-    tagline: '下单即得抽奖机会，抽中直接当餐免单',
-    reward: '霸王餐 · 折扣券',
-    status: 'open',
-    gradient: 'linear-gradient(135deg,#FF6B81,#FF4757)',
-    iconColor: '#FF4757',
-    url: '/pages/lottery-records/index',
-    rules: {
-      steps: [
-        '购买套餐并支付成功，即获得该订单的抽奖机会',
-        '在订单详情或「抽奖记录」里发起抽奖',
-        '抽中霸王餐即当餐免单，中奖结果实时可查'
-      ],
-      rewards: ['霸王餐（当餐免单）', '折扣券 / 加赠菜品', '未中奖也有参与记录可查'],
-      notes: [
-        '每个订单的抽奖次数以下单页展示为准',
-        '中奖后请到店出示核销码，由商家核销使用',
-        '抽奖记录可在「我的 - 抽奖记录」随时查看'
-      ]
-    }
-  },
-  {
-    id: 'team',
-    name: '组队抽奖',
-    tagline: '当团长必得奖，队友进队人人有奖',
-    reward: '团长奖 · 加码奖',
-    status: 'open',
-    gradient: 'linear-gradient(135deg,#A78BFA,#8B5CF6)',
-    iconColor: '#8B5CF6',
-    url: '/pages/lottery-records/index',
-    rules: {
-      steps: [
-        '下单后在支付成功弹窗选择「组队抽」，成为团长',
-        '把队伍分享给好友，好友进队一起拆盒',
-        '满员后自动开奖，团长与队员分别从各自奖池抽取'
-      ],
-      rewards: ['团长必得「团长奖」', '有概率升档「团长加码奖」', '队员从队员奖池抽取，人人有份'],
-      notes: [
-        '团长奖库存独立，数量有限先到先得',
-        '队伍人数与开奖时间以活动页展示为准',
-        '组队订单需整队处理，不支持单人单独退款'
       ]
     }
   },
@@ -202,33 +153,6 @@ export default function GameHallPage() {
       Taro.showToast({ title: '页面打开失败，请重试', icon: 'none' })
     })
   }
-
-  const quickEntries = [
-    {
-      key: 'tasks',
-      title: '做任务攒水',
-      desc: '团购 · 分享 · 邀请',
-      gradient: 'linear-gradient(135deg,#F97316,#FB923C)',
-      icon: <ListChecks size={18} color="#FFFFFF" />,
-      url: '/pages/orchard-tasks/index'
-    },
-    {
-      key: 'coupons',
-      title: '领券中心',
-      desc: '果树兑换满减券',
-      gradient: 'linear-gradient(135deg,#FF4757,#FB7185)',
-      icon: <Ticket size={18} color="#FFFFFF" />,
-      url: '/pages/orchard-coupons/index'
-    },
-    {
-      key: 'rewards',
-      title: '我的奖励',
-      desc: '中奖记录与奖品',
-      gradient: 'linear-gradient(135deg,#8B5CF6,#A78BFA)',
-      icon: <Trophy size={18} color="#FFFFFF" />,
-      url: '/pages/lottery-records/index'
-    }
-  ]
 
   return (
     <View className="min-h-screen bg-gray-50 pb-32">
@@ -365,8 +289,6 @@ export default function GameHallPage() {
                 style={{ width: 56, height: 56, background: game.gradient }}
               >
                 {game.id === 'orchard' ? <Sprout size={28} color="#fff" /> : null}
-                {game.id === 'lottery' ? <Gift size={28} color="#fff" /> : null}
-                {game.id === 'team' ? <Users size={28} color="#fff" /> : null}
                 {game.id === 'match3' ? <Puzzle size={28} color="#fff" /> : null}
               </View>
               <View className="flex-1 ml-3">
@@ -424,30 +346,6 @@ export default function GameHallPage() {
         ))}
       </View>
 
-      {/* ============ 快捷入口 ============ */}
-      <View className="px-4 mt-3 flex flex-row" style={{ gap: 10 }}>
-        {quickEntries.map((entry) => (
-          <View
-            key={entry.key}
-            className="flex-1 rounded-3xl p-3"
-            style={{ background: entry.gradient }}
-            onClick={() => {
-              if (!userId) {
-                Taro.showToast({ title: '请先登录', icon: 'none' })
-                return
-              }
-              Taro.navigateTo({ url: entry.url })
-            }}
-          >
-            <View className="rounded-xl flex items-center justify-center" style={{ width: 30, height: 30, backgroundColor: 'rgba(255,255,255,0.22)' }}>
-              {entry.icon}
-            </View>
-            <Text className="block text-sm font-black mt-2" style={{ color: '#fff' }}>{entry.title}</Text>
-            <Text className="block text-xs mt-1" style={{ color: 'rgba(255,255,255,0.88)' }}>{entry.desc}</Text>
-          </View>
-        ))}
-      </View>
-
       {/* ============ 更多玩法预告 ============ */}
       <View className="px-4 mt-5">
         <View className="bg-white rounded-3xl p-4" style={{ boxShadow: '0 10px 26px -18px rgba(0,0,0,0.25)' }}>
@@ -481,8 +379,6 @@ export default function GameHallPage() {
                   style={{ width: 36, height: 36, background: rulesGame.gradient }}
                 >
                   {rulesGame.id === 'orchard' ? <Sprout size={20} color="#fff" /> : null}
-                  {rulesGame.id === 'lottery' ? <Gift size={20} color="#fff" /> : null}
-                  {rulesGame.id === 'team' ? <Users size={20} color="#fff" /> : null}
                   {rulesGame.id === 'match3' ? <Puzzle size={20} color="#fff" /> : null}
                 </View>
                 <View className="flex-1 ml-2">
