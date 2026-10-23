@@ -1,17 +1,7 @@
 import { useCallback, useState } from 'react'
 import { View, Text, ScrollView } from '@tarojs/components'
 import Taro, { useDidShow, useShareAppMessage } from '@tarojs/taro'
-import {
-  Sprout,
-  Gift,
-  Puzzle,
-  Sparkles,
-  ChevronRight,
-  Trophy,
-  Coins,
-  Info,
-  PartyPopper
-} from 'lucide-react-taro'
+import { Sprout, Puzzle, Sparkles, ChevronRight, Trophy, Coins, Info, Gift, Ticket, CircleDot } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import AppTabBar from '@/components/app-tab-bar'
@@ -33,20 +23,23 @@ interface GameItem {
   reward: string
   status: GameStatus
   gradient: string
-  iconColor: string
+  softColor: string
+  mainColor: string
   url?: string
   rules: GameRules
 }
 
+/** 大厅里的游戏配置：新增营销玩法时只改这里即可（hero 取第一项，其余进列表） */
 const GAMES: GameItem[] = [
   {
     id: 'orchard',
     name: '我的果园',
-    tagline: '每天浇水种果树，成熟收获兑满减券',
+    tagline: '浇水养树，成熟兑换满减券',
     reward: '满减券 · 水滴',
     status: 'open',
-    gradient: 'linear-gradient(135deg,#34D399,#10B981)',
-    iconColor: '#10B981',
+    gradient: 'linear-gradient(135deg,#FF9A8B 0%,#FF4757 100%)',
+    softColor: '#FFEEF0',
+    mainColor: '#FF4757',
     url: '/pages/orchard/index',
     rules: {
       steps: [
@@ -68,8 +61,9 @@ const GAMES: GameItem[] = [
     tagline: '限步消除团子，通关领指定奖品或抽奖机会',
     reward: '指定奖品 · 抽奖机会',
     status: 'soon',
-    gradient: 'linear-gradient(135deg,#FBBF24,#F97316)',
-    iconColor: '#F59E0B',
+    gradient: 'linear-gradient(135deg,#FFD36E 0%,#FF9F1C 100%)',
+    softColor: '#FFF6E4',
+    mainColor: '#F08A00',
     rules: {
       steps: [
         '从游戏大厅进入活动页，点击「开始挑战」消耗一次机会',
@@ -86,12 +80,26 @@ const GAMES: GameItem[] = [
   }
 ]
 
+const getStatusBarHeight = () => {
+  try {
+    const info = Taro.getWindowInfo?.()
+    return Number(info?.statusBarHeight || 0)
+  } catch (error) {
+    console.error('[GameHall] get window info failed:', error)
+    return 0
+  }
+}
+
 export default function GameHallPage() {
   const [freeMealCount, setFreeMealCount] = useState(0)
   const [winCount, setWinCount] = useState(0)
   const [points, setPoints] = useState(0)
   const [rulesGame, setRulesGame] = useState<GameItem | null>(null)
   const [userId, setUserId] = useState('')
+
+  const statusBarHeight = getStatusBarHeight()
+  const heroGame = GAMES[0]
+  const restGames = GAMES.slice(1)
 
   const loadData = useCallback(async (uid: string) => {
     if (!uid) return
@@ -123,7 +131,7 @@ export default function GameHallPage() {
       loadData(uid)
       return
     }
-    // 未登录：走静默登录，保证大厅数据可展示（游客也能先逛）
+    // 未登录：静默登录，游客也能先逛大厅
     ensureLogin()
       .then((newUid) => {
         setUserId(newUid)
@@ -133,13 +141,13 @@ export default function GameHallPage() {
   })
 
   useShareAppMessage(() => ({
-    title: '游戏大厅上线啦！玩小游戏赢霸王餐',
+    title: '团团游戏大厅上线啦，玩小游戏赢霸王餐',
     path: '/pages/tuantuan/index'
   }))
 
-  const openGame = (game: GameItem) => {
+  const openGame = (game: GameItem, fromRules = false) => {
     if (game.status === 'soon') {
-      setRulesGame(game)
+      if (!fromRules) setRulesGame(game)
       Taro.showToast({ title: '正在开发中，先看看玩法', icon: 'none' })
       return
     }
@@ -155,288 +163,394 @@ export default function GameHallPage() {
   }
 
   return (
-    <View className="min-h-screen bg-gray-50 pb-32">
-      {/* ============ 顶部：游戏大厅头部 ============ */}
+    <View className="min-h-screen pb-32" style={{ backgroundColor: '#FFF6F7' }}>
+      {/* ================= 沉浸式头部 ================= */}
       <View
-        className="relative overflow-hidden px-4 pt-6 pb-8"
-        style={{ background: 'linear-gradient(160deg,#FF4757 0%,#FF6B81 52%,#FF9F43 100%)' }}
+        className="relative overflow-hidden px-5"
+        style={{
+          paddingTop: statusBarHeight + 14,
+          paddingBottom: 56,
+          background: 'linear-gradient(158deg,#FF7A8A 0%,#FF4757 58%,#FF6B5B 100%)',
+          borderBottomLeftRadius: 34,
+          borderBottomRightRadius: 34
+        }}
       >
         <View
           className="absolute rounded-full"
-          style={{ width: '45%', height: 0, paddingBottom: '45%', top: '-18%', right: '-12%', backgroundColor: 'rgba(255,255,255,0.14)' }}
+          style={{ width: 190, height: 190, top: -70, right: -60, backgroundColor: 'rgba(255,255,255,0.14)' }}
         />
         <View
           className="absolute rounded-full"
-          style={{ width: '28%', height: 0, paddingBottom: '28%', bottom: '-12%', left: '-8%', backgroundColor: 'rgba(255,255,255,0.1)' }}
+          style={{ width: 84, height: 84, top: 96, right: 26, backgroundColor: 'rgba(255,255,255,0.12)' }}
+        />
+        <View
+          className="absolute rounded-full"
+          style={{ width: 140, height: 140, bottom: -70, left: -46, backgroundColor: 'rgba(255,255,255,0.1)' }}
         />
 
-        <View className="relative flex items-center justify-between">
-          <View className="flex-1">
-            <View className="flex items-center">
-              <Text className="block text-xs font-bold tracking-widest" style={{ color: 'rgba(255,255,255,0.85)' }}>
-                GAME HALL
-              </Text>
-              <View className="rounded-full px-2 py-1 ml-2" style={{ backgroundColor: 'rgba(255,255,255,0.22)' }}>
-                <Text className="block text-xs font-bold" style={{ color: '#fff' }}>赢霸王餐</Text>
-              </View>
-            </View>
-            <Text className="block text-2xl font-black mt-1" style={{ color: '#fff', textShadow: '0 2px 8px rgba(194,24,51,0.35)' }}>
-              游戏大厅
-            </Text>
-            <Text className="block text-xs mt-1" style={{ color: 'rgba(255,255,255,0.9)' }}>
-              玩小游戏赚奖励，每天都有新玩法
-            </Text>
-          </View>
-          <View
-            className="rounded-full flex items-center justify-center"
-            style={{ width: 44, height: 44, backgroundColor: 'rgba(255,255,255,0.22)' }}
-            onClick={() => Taro.navigateTo({ url: '/pages/lottery-records/index' })}
-          >
-            <Trophy size={22} color="#FFFFFF" />
-          </View>
-        </View>
-
-        {/* 战绩三宫格 */}
-        <View
-          className="relative rounded-2xl mt-5 px-2 py-3 flex flex-row"
-          style={{ backgroundColor: 'rgba(255,255,255,0.18)' }}
-        >
-          {[
-            { icon: <PartyPopper size={16} color="#fff" />, value: freeMealCount, label: '累计中霸王餐' },
-            { icon: <Gift size={16} color="#fff" />, value: winCount, label: '累计中奖' },
-            { icon: <Coins size={16} color="#fff" />, value: points, label: '我的积分' }
-          ].map((item) => (
-            <View key={item.label} className="flex-1 flex flex-col items-center">
-              <View className="flex flex-row items-center">
-                {item.icon}
-                <Text className="block text-lg font-black ml-1" style={{ color: '#fff' }}>
-                  {item.value}
-                </Text>
-              </View>
-              <Text className="block text-xs mt-1" style={{ color: 'rgba(255,255,255,0.85)' }}>
-                {item.label}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      {/* ============ 今日主推：果园 ============ */}
-      <View className="px-4 -mt-5">
-        <View
-          className="rounded-3xl p-4"
-          style={{
-            background: 'linear-gradient(135deg,#34D399,#10B981)',
-            boxShadow: '0 12px 28px -16px rgba(16,185,129,0.85)'
-          }}
-          onClick={() => openGame(GAMES[0])}
-        >
+        <View className="relative">
           <View className="flex flex-row items-center">
             <View
-              className="rounded-2xl flex items-center justify-center"
-              style={{ width: 48, height: 48, backgroundColor: 'rgba(255,255,255,0.22)' }}
+              className="flex flex-row items-center rounded-full px-3 py-1"
+              style={{ backgroundColor: 'rgba(255,255,255,0.24)' }}
             >
-              <Sprout size={26} color="#FFFFFF" />
-            </View>
-            <View className="flex-1 ml-3">
-              <View className="flex flex-row items-center">
-                <Text className="block text-base font-black" style={{ color: '#fff' }}>今日必玩 · 我的果园</Text>
-                <View className="rounded-full px-2 py-1 ml-2" style={{ backgroundColor: 'rgba(255,255,255,0.26)' }}>
-                  <Text className="block text-xs font-bold" style={{ color: '#fff' }}>签到浇水</Text>
-                </View>
-              </View>
-              <Text className="block text-xs mt-1" style={{ color: 'rgba(255,255,255,0.92)' }}>
-                浇水养树 → 成熟收获 → 兑换满减券
+              <Sparkles size={12} color="#fff" />
+              <Text className="block text-xs font-bold ml-1" style={{ color: '#fff' }}>
+                团团游戏中心
               </Text>
             </View>
-            <ChevronRight size={20} color="#FFFFFF" />
           </View>
-          <View className="flex flex-row items-center mt-3 rounded-full px-3 py-2" style={{ backgroundColor: 'rgba(255,255,255,0.18)' }}>
-            <Sparkles size={14} color="#FFFBEB" />
-            <Text className="block text-xs ml-2 flex-1" style={{ color: 'rgba(255,255,255,0.92)' }}>
-              今日浇水还有额外水滴，别错过
-            </Text>
-            <Text className="block text-xs font-bold" style={{ color: '#fff' }}>去浇水</Text>
-          </View>
-        </View>
-      </View>
 
-      {/* ============ 全部小游戏 ============ */}
-      <View className="px-4 mt-6">
-        <View className="flex flex-row items-center justify-between mb-3">
-          <View className="flex flex-row items-center">
-            <View
-              className="rounded-2xl bg-white flex items-center justify-center"
-              style={{ width: 32, height: 32, boxShadow: '0 4px 12px -6px rgba(0,0,0,0.12)' }}
-            >
-              <Puzzle size={18} color="#FF4757" />
-            </View>
-            <Text className="block text-lg font-black ml-2" style={{ color: '#1c1917' }}>全部小游戏</Text>
-          </View>
-          <Text className="block text-xs font-bold" style={{ color: '#78716c' }}>共 {GAMES.length} 款</Text>
-        </View>
-
-        {GAMES.map((game) => (
-          <View
-            key={game.id}
-            className="bg-white rounded-3xl p-4 mb-3"
-            style={{ boxShadow: '0 10px 26px -18px rgba(0,0,0,0.3)' }}
-            onClick={() => openGame(game)}
-          >
-            <View className="flex flex-row items-start">
-              <View
-                className="rounded-2xl flex items-center justify-center"
-                style={{ width: 56, height: 56, background: game.gradient }}
+          <View className="flex flex-row items-end justify-between mt-3">
+            <View className="flex-1">
+              <Text
+                className="block text-3xl font-black"
+                style={{ color: '#fff', letterSpacing: 1, textShadow: '0 3px 10px rgba(180,26,48,0.28)' }}
               >
-                {game.id === 'orchard' ? <Sprout size={28} color="#fff" /> : null}
-                {game.id === 'match3' ? <Puzzle size={28} color="#fff" /> : null}
-              </View>
-              <View className="flex-1 ml-3">
+                玩游戏 赢霸王餐
+              </Text>
+              <Text className="block text-sm mt-2" style={{ color: 'rgba(255,255,255,0.9)' }}>
+                每局都有奖，越玩越上瘾
+              </Text>
+            </View>
+            <View
+              className="rounded-full flex items-center justify-center mb-1"
+              style={{ width: 44, height: 44, backgroundColor: 'rgba(255,255,255,0.24)' }}
+              onClick={() => Taro.navigateTo({ url: '/pages/lottery-records/index' })}
+            >
+              <Trophy size={21} color="#fff" />
+            </View>
+          </View>
+
+          {/* 战绩条 */}
+          <View
+            className="flex flex-row items-center rounded-3xl mt-5"
+            style={{ backgroundColor: 'rgba(255,255,255,0.2)', paddingTop: 14, paddingBottom: 14 }}
+          >
+            {[
+              { icon: <Gift size={15} color="#fff" />, value: freeMealCount, label: '中霸王餐' },
+              { icon: <Ticket size={15} color="#fff" />, value: winCount, label: '累计中奖' },
+              { icon: <Coins size={15} color="#fff" />, value: points, label: '我的积分' }
+            ].map((item, index) => (
+              <View
+                key={item.label}
+                className="flex flex-1 flex-col items-center"
+                style={{ borderRight: index < 2 ? '1px solid rgba(255,255,255,0.22)' : 'none' }}
+              >
                 <View className="flex flex-row items-center">
-                  <Text className="block text-base font-black" style={{ color: '#1c1917' }}>{game.name}</Text>
-                  <View
-                    className="rounded-full px-2 py-1 ml-2"
-                    style={{ backgroundColor: game.status === 'open' ? 'rgba(16,185,129,0.12)' : 'rgba(120,113,108,0.12)' }}
-                  >
-                    <Text className="block text-xs font-bold" style={{ color: game.status === 'open' ? '#059669' : '#78716c' }}>
-                      {game.status === 'open' ? '进行中' : '即将上线'}
-                    </Text>
-                  </View>
+                  {item.icon}
+                  <Text className="block text-xl font-black ml-1" style={{ color: '#fff' }}>
+                    {item.value}
+                  </Text>
                 </View>
-                <Text className="block text-xs mt-1 leading-5" style={{ color: '#78716c' }}>
-                  {game.tagline}
+                <Text className="block text-xs mt-1" style={{ color: 'rgba(255,255,255,0.86)' }}>
+                  {item.label}
                 </Text>
-                <View className="flex flex-row items-center mt-2">
-                  <View
-                    className="rounded-full px-2 py-1 flex flex-row items-center"
-                    style={{ backgroundColor: 'rgba(255,71,87,0.08)' }}
-                  >
-                    <Coins size={12} color={game.iconColor} />
-                    <Text className="block text-xs font-bold ml-1" style={{ color: game.iconColor }}>{game.reward}</Text>
-                  </View>
-                </View>
-              </View>
-              <View
-                className="flex flex-col items-end"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setRulesGame(game)
-                }}
-              >
-                <View className="flex flex-row items-center rounded-full px-2 py-1" style={{ backgroundColor: 'rgba(0,0,0,0.04)' }}>
-                  <Info size={12} color="#78716c" />
-                  <Text className="block text-xs ml-1" style={{ color: '#78716c' }}>规则</Text>
-                </View>
-              </View>
-            </View>
-
-            <View
-              className="mt-3 rounded-full flex flex-row items-center justify-center"
-              style={{
-                height: 38,
-                background: game.status === 'open' ? game.gradient : 'rgba(0,0,0,0.06)'
-              }}
-            >
-              <Text className="block text-sm font-bold" style={{ color: game.status === 'open' ? '#fff' : '#9CA3AF' }}>
-                {game.status === 'open' ? '立即去玩' : '查看玩法'}
-              </Text>
-              <ChevronRight size={16} color={game.status === 'open' ? '#fff' : '#9CA3AF'} />
-            </View>
-          </View>
-        ))}
-      </View>
-
-      {/* ============ 更多玩法预告 ============ */}
-      <View className="px-4 mt-5">
-        <View className="bg-white rounded-3xl p-4" style={{ boxShadow: '0 10px 26px -18px rgba(0,0,0,0.25)' }}>
-          <View className="flex flex-row items-center">
-            <View className="rounded-xl flex items-center justify-center" style={{ width: 30, height: 30, backgroundColor: 'rgba(255,71,87,0.08)' }}>
-              <Sparkles size={16} color="#FF4757" />
-            </View>
-            <Text className="block text-sm font-black ml-2" style={{ color: '#1c1917' }}>更多玩法正在路上</Text>
-          </View>
-          <Text className="block text-xs mt-2 leading-5" style={{ color: '#78716c' }}>
-            转盘、拼团、集卡等营销玩法会陆续加入游戏大厅，玩得越多攒得越多，霸王餐中奖机会也越大。
-          </Text>
-          <View className="flex flex-row mt-3" style={{ gap: 8 }}>
-            {['幸运转盘', '集卡抽奖', '签到打卡'].map((name) => (
-              <View key={name} className="rounded-full px-3 py-1" style={{ backgroundColor: '#F5F5F4' }}>
-                <Text className="block text-xs" style={{ color: '#A8A29E' }}>{name} · 敬请期待</Text>
               </View>
             ))}
           </View>
         </View>
       </View>
 
-      {/* ============ 玩法规则弹层 ============ */}
-      <Dialog open={!!rulesGame} onOpenChange={(open) => { if (!open) setRulesGame(null) }}>
-        <DialogContent className="rounded-3xl border-0 bg-white p-5" style={{ width: '88%' }}>
-          {rulesGame ? (
-            <View className="w-full">
+      {/* ================= 今日主推（唯一进行中的游戏） ================= */}
+      <View className="px-4" style={{ marginTop: -36 }}>
+        <View
+          className="bg-white rounded-3xl p-4 gh-pop"
+          style={{ boxShadow: '0 18px 34px -22px rgba(255,71,87,0.55)' }}
+        >
+          <View className="flex flex-row items-start">
+            <View
+              className="rounded-2xl flex items-center justify-center gh-float"
+              style={{ width: 62, height: 62, background: heroGame.gradient }}
+            >
+              <Sprout size={30} color="#fff" />
+            </View>
+            <View className="flex-1 ml-3">
               <View className="flex flex-row items-center">
+                <Text className="block text-lg font-black" style={{ color: '#2B1B1E' }}>
+                  {heroGame.name}
+                </Text>
                 <View
-                  className="rounded-xl flex items-center justify-center"
-                  style={{ width: 36, height: 36, background: rulesGame.gradient }}
+                  className="rounded-full px-2 ml-2"
+                  style={{ backgroundColor: heroGame.softColor, paddingTop: 2, paddingBottom: 2 }}
                 >
-                  {rulesGame.id === 'orchard' ? <Sprout size={20} color="#fff" /> : null}
-                  {rulesGame.id === 'match3' ? <Puzzle size={20} color="#fff" /> : null}
-                </View>
-                <View className="flex-1 ml-2">
-                  <Text className="block text-base font-black" style={{ color: '#1c1917' }}>
-                    {rulesGame.name} · 玩法规则
+                  <Text className="block text-xs font-bold" style={{ color: heroGame.mainColor }}>
+                    进行中
                   </Text>
-                  <Text className="block text-xs mt-1" style={{ color: '#A8A29E' }}>{rulesGame.tagline}</Text>
+                </View>
+              </View>
+              <Text className="block text-xs mt-1" style={{ color: '#8C7B7E' }}>
+                {heroGame.tagline}
+              </Text>
+              <View
+                className="flex flex-row items-center rounded-full px-2 mt-2 self-start"
+                style={{ backgroundColor: heroGame.softColor, paddingTop: 3, paddingBottom: 3 }}
+              >
+                <Gift size={11} color={heroGame.mainColor} />
+                <Text className="block text-xs ml-1 font-bold" style={{ color: heroGame.mainColor }}>
+                  {heroGame.reward}
+                </Text>
+              </View>
+            </View>
+            <View
+              className="rounded-full px-2 py-1"
+              style={{ backgroundColor: '#F6F2F3' }}
+              onClick={() => setRulesGame(heroGame)}
+            >
+              <View className="flex flex-row items-center">
+                <Info size={11} color="#8C7B7E" />
+                <Text className="block text-xs ml-1" style={{ color: '#8C7B7E' }}>
+                  规则
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          <View className="flex flex-row items-center justify-between mt-3">
+            <View
+              className="rounded-full px-2"
+              style={{ backgroundColor: '#FFF3D6', paddingTop: 3, paddingBottom: 3 }}
+            >
+              <Text className="block text-xs font-bold" style={{ color: '#B77400' }}>
+                每天可领免费水滴
+              </Text>
+            </View>
+            <View
+              className="relative overflow-hidden rounded-full flex flex-row items-center justify-center"
+              style={{ width: 132, height: 40, background: heroGame.gradient }}
+              onClick={() => openGame(heroGame, true)}
+            >
+              <View
+                className="absolute gh-shine"
+                style={{ width: 28, height: 60, backgroundColor: 'rgba(255,255,255,0.35)' }}
+              />
+              <Text className="block text-sm font-black" style={{ color: '#fff' }}>
+                去浇水
+              </Text>
+              <ChevronRight size={15} color="#fff" />
+            </View>
+          </View>
+        </View>
+      </View>
+
+      {/* ================= 更多小游戏 ================= */}
+      <View className="px-4 mt-6">
+        <View className="flex flex-row items-center justify-between">
+          <View className="flex flex-row items-center">
+            <View
+              className="rounded-xl flex items-center justify-center"
+              style={{ width: 26, height: 26, backgroundColor: '#FFE9EC' }}
+            >
+              <Puzzle size={14} color="#FF4757" />
+            </View>
+            <Text className="block text-base font-black ml-2" style={{ color: '#2B1B1E' }}>
+              更多小游戏
+            </Text>
+          </View>
+          <Text className="block text-xs" style={{ color: '#A39699' }}>
+            共 {GAMES.length} 款
+          </Text>
+        </View>
+
+        {restGames.map((game) => (
+          <View
+            key={game.id}
+            className="bg-white rounded-3xl p-4 mt-3"
+            style={{ boxShadow: '0 12px 26px -20px rgba(43,27,30,0.5)' }}
+            onClick={() => openGame(game)}
+          >
+            <View className="flex flex-row items-start">
+              <View
+                className="rounded-2xl flex items-center justify-center"
+                style={{ width: 54, height: 54, background: game.gradient }}
+              >
+                <Puzzle size={26} color="#fff" />
+              </View>
+              <View className="flex-1 ml-3">
+                <View className="flex flex-row items-center">
+                  <Text className="block text-base font-black" style={{ color: '#2B1B1E' }}>
+                    {game.name}
+                  </Text>
+                  <View
+                    className="rounded-full px-2 ml-2"
+                    style={{ backgroundColor: game.softColor, paddingTop: 2, paddingBottom: 2 }}
+                  >
+                    <Text className="block text-xs font-bold" style={{ color: game.mainColor }}>
+                      即将上线
+                    </Text>
+                  </View>
+                </View>
+                <Text className="block text-xs mt-1 leading-5" style={{ color: '#8C7B7E' }}>
+                  {game.tagline}
+                </Text>
+                <View
+                  className="flex flex-row items-center rounded-full px-2 mt-2 self-start"
+                  style={{ backgroundColor: game.softColor, paddingTop: 3, paddingBottom: 3 }}
+                >
+                  <Gift size={11} color={game.mainColor} />
+                  <Text className="block text-xs ml-1 font-bold" style={{ color: game.mainColor }}>
+                    {game.reward}
+                  </Text>
+                </View>
+              </View>
+              <View
+                className="rounded-full px-2 py-1"
+                style={{ backgroundColor: '#F6F2F3' }}
+                onClick={(event) => {
+                  event.stopPropagation()
+                  setRulesGame(game)
+                }}
+              >
+                <View className="flex flex-row items-center">
+                  <Info size={11} color="#8C7B7E" />
+                  <Text className="block text-xs ml-1" style={{ color: '#8C7B7E' }}>
+                    规则
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            <View
+              className="rounded-full flex flex-row items-center justify-center mt-3"
+              style={{ height: 38, backgroundColor: '#F6F2F3' }}
+            >
+              <Text className="block text-sm font-bold" style={{ color: '#A39699' }}>
+                查看玩法
+              </Text>
+              <ChevronRight size={15} color="#A39699" />
+            </View>
+          </View>
+        ))}
+
+        {/* 后续玩法占位 */}
+        <View className="flex flex-row mt-3">
+          {[
+            { name: '幸运转盘', icon: <CircleDot size={18} color="#FF4757" /> },
+            { name: '集卡抽奖', icon: <Ticket size={18} color="#FF4757" /> }
+          ].map((item, index) => (
+            <View
+              key={item.name}
+              className="flex-1 rounded-3xl flex flex-row items-center justify-center"
+              style={{ backgroundColor: '#FFEFF1', height: 62, marginRight: index === 0 ? 12 : 0 }}
+            >
+              {item.icon}
+              <Text className="block text-sm font-bold ml-2" style={{ color: '#FF8A96' }}>
+                {item.name}
+              </Text>
+            </View>
+          ))}
+        </View>
+      </View>
+
+      {/* ================= 玩法预告 ================= */}
+      <View className="px-4 mt-4">
+        <View
+          className="rounded-3xl p-4"
+          style={{ backgroundColor: '#FFFFFF', boxShadow: '0 12px 26px -22px rgba(43,27,30,0.4)' }}
+        >
+          <View className="flex flex-row items-center">
+            <View
+              className="rounded-xl flex items-center justify-center"
+              style={{ width: 28, height: 28, backgroundColor: '#FFE9EC' }}
+            >
+              <Sparkles size={15} color="#FF4757" />
+            </View>
+            <Text className="block text-sm font-black ml-2" style={{ color: '#2B1B1E' }}>
+              更多玩法正在路上
+            </Text>
+          </View>
+          <Text className="block text-xs mt-2 leading-5" style={{ color: '#A39699' }}>
+            转盘、拼团、集卡等营销玩法会陆续加入游戏大厅，玩得越多攒得越多，霸王餐中奖机会也越大。
+          </Text>
+        </View>
+      </View>
+
+      {/* ================= 玩法规则弹层 ================= */}
+      <Dialog open={!!rulesGame} onOpenChange={(open: boolean) => !open && setRulesGame(null)}>
+        <DialogContent className="p-0 overflow-hidden" style={{ width: '88%', borderRadius: 26 }}>
+          {rulesGame ? (
+            <View>
+              <View
+                className="px-4 pt-4 pb-3"
+                style={{ background: rulesGame.gradient }}
+              >
+                <View className="flex flex-row items-center">
+                  <View
+                    className="rounded-xl flex items-center justify-center"
+                    style={{ width: 36, height: 36, backgroundColor: 'rgba(255,255,255,0.25)' }}
+                  >
+                    {rulesGame.id === 'match3' ? <Puzzle size={19} color="#fff" /> : <Sprout size={19} color="#fff" />}
+                  </View>
+                  <View className="flex-1 ml-2">
+                    <Text className="block text-base font-black" style={{ color: '#fff' }}>
+                      {rulesGame.name} · 玩法规则
+                    </Text>
+                    <Text className="block text-xs mt-1" style={{ color: 'rgba(255,255,255,0.9)' }}>
+                      {rulesGame.status === 'open' ? '进行中，随时可以玩' : '即将上线，先睹为快'}
+                    </Text>
+                  </View>
                 </View>
               </View>
 
-              <ScrollView scrollY className="mt-3" style={{ maxHeight: '52vh' }}>
-                <View className="mb-3">
-                  <Text className="block text-xs font-black mb-2" style={{ color: '#FF4757' }}>怎么玩</Text>
+              <ScrollView scrollY className="px-4" style={{ maxHeight: '50vh' }}>
+                <View className="pt-3 pb-2">
+                  <Text className="block text-sm font-black" style={{ color: '#2B1B1E' }}>
+                    怎么玩
+                  </Text>
                   {rulesGame.rules.steps.map((step, index) => (
-                    <View key={step} className="flex flex-row items-start mb-2">
+                    <View key={step} className="flex flex-row items-start mt-2">
                       <View
                         className="rounded-full flex items-center justify-center"
-                        style={{ width: 18, height: 18, backgroundColor: 'rgba(255,71,87,0.1)', marginTop: 2 }}
+                        style={{ width: 18, height: 18, backgroundColor: '#FFE9EC', marginTop: 2 }}
                       >
-                        <Text className="block text-xs font-black" style={{ color: '#FF4757' }}>{index + 1}</Text>
+                        <Text className="block text-xs font-black" style={{ color: '#FF4757' }}>
+                          {index + 1}
+                        </Text>
                       </View>
-                      <Text className="block text-xs leading-5 ml-2 flex-1" style={{ color: '#57534e' }}>{step}</Text>
+                      <Text className="block flex-1 text-xs ml-2 leading-5" style={{ color: '#6C5B5E' }}>
+                        {step}
+                      </Text>
                     </View>
                   ))}
                 </View>
 
-                <View className="mb-3">
-                  <Text className="block text-xs font-black mb-2" style={{ color: '#F59E0B' }}>能拿什么</Text>
+                <View className="pt-2 pb-2">
+                  <Text className="block text-sm font-black" style={{ color: '#2B1B1E' }}>
+                    能拿什么
+                  </Text>
                   {rulesGame.rules.rewards.map((reward) => (
-                    <View key={reward} className="flex flex-row items-center mb-2">
-                      <Sparkles size={12} color="#F59E0B" />
-                      <Text className="block text-xs leading-5 ml-2 flex-1" style={{ color: '#57534e' }}>{reward}</Text>
+                    <View key={reward} className="flex flex-row items-center mt-2">
+                      <Gift size={12} color="#FF4757" />
+                      <Text className="block flex-1 text-xs ml-2 leading-5" style={{ color: '#6C5B5E' }}>
+                        {reward}
+                      </Text>
                     </View>
                   ))}
                 </View>
 
-                <View>
-                  <Text className="block text-xs font-black mb-2" style={{ color: '#78716c' }}>规则说明</Text>
+                <View className="pt-2 pb-3">
+                  <Text className="block text-sm font-black" style={{ color: '#2B1B1E' }}>
+                    规则说明
+                  </Text>
                   {rulesGame.rules.notes.map((note) => (
-                    <Text key={note} className="block text-xs leading-5 mb-1" style={{ color: '#A8A29E' }}>
-                      · {note}
-                    </Text>
+                    <View key={note} className="flex flex-row items-start mt-2">
+                      <View className="rounded-full mt-2" style={{ width: 4, height: 4, backgroundColor: '#FFB3BC' }} />
+                      <Text className="block flex-1 text-xs ml-2 leading-5" style={{ color: '#8C7B7E' }}>
+                        {note}
+                      </Text>
+                    </View>
                   ))}
                 </View>
               </ScrollView>
 
-              <View className="mt-4">
+              <View className="px-4 pb-4 pt-1">
                 <Button
                   className="w-full rounded-full"
-                  style={{ background: rulesGame.gradient, color: '#fff' }}
-                  onClick={() => {
-                    const game = rulesGame
-                    setRulesGame(null)
-                    if (game && game.status === 'open') openGame(game)
-                  }}
+                  style={{ height: 44, background: rulesGame.gradient }}
+                  onClick={() => setRulesGame(null)}
                 >
-                  <Text className="text-sm font-bold text-white">
-                    {rulesGame.status === 'open' ? '我知道了，去玩' : '我知道了'}
+                  <Text className="block text-sm font-black" style={{ color: '#fff' }}>
+                    知道啦
                   </Text>
                 </Button>
               </View>
