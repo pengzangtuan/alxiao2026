@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Body,
   Controller,
   Get,
   HttpCode,
@@ -11,6 +12,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { QiniuService } from './qiniu.service';
 import { UploadService } from '../upload/upload.service';
+import type { SaveQiniuConfigInput } from './qiniu-config';
 
 @Controller('qiniu')
 export class QiniuController {
@@ -19,11 +21,11 @@ export class QiniuController {
     private readonly uploadService: UploadService,
   ) {}
 
-  /** 配置自检：填完 .env 后先调这个接口确认凭证齐了 */
+  /** 配置自检：确认七牛凭证是否齐全（环境变量或后台保存的数据库配置） */
   @Get('status')
   @HttpCode(200)
-  status() {
-    const info = this.qiniuService.getConfigStatus();
+  async status() {
+    const info = await this.qiniuService.getConfigStatus();
     return {
       code: 200,
       msg: info.configured ? '七牛配置完整' : '七牛配置不完整',
@@ -35,6 +37,26 @@ export class QiniuController {
     };
   }
 
+  /** 管理后台：查看存储配置（密钥打码） */
+  @Get('config')
+  @HttpCode(200)
+  async getConfig(@Query('admin_user_id') adminUserId?: string) {
+    const data = await this.qiniuService.getConfigForAdmin(adminUserId || '');
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 管理后台：保存存储配置（入库后立即生效，生产无需重新部署注入环境变量） */
+  @Post('config')
+  @HttpCode(200)
+  async saveConfig(@Body() body: SaveQiniuConfigInput) {
+    const data = await this.qiniuService.saveConfig(body || {});
+    return {
+      code: 200,
+      msg: data.configured ? '存储配置已保存，图片将上传到七牛云' : `已保存，但仍缺少: ${data.missing.join('、')}`,
+      data,
+    };
+  }
+
   /**
    * 获取上传凭证（客户端直传模式）
    * 小程序端可用 wx.uploadFile 直传七牛上传域名，body 字段：key / token / file
@@ -42,17 +64,17 @@ export class QiniuController {
    */
   @Get('uptoken')
   @HttpCode(200)
-  uptoken(@Query('filename') filename?: string) {
+  async uptoken(@Query('filename') filename?: string) {
     const key = filename ? this.qiniuService.buildKey(filename) : undefined;
-    const uptoken = this.qiniuService.generateUploadToken(key);
+    const uptoken = await this.qiniuService.generateUploadToken(key);
     return {
       code: 200,
       msg: 'success',
       data: {
         uptoken,
         key: key || null,
-        uploadHost: this.qiniuService.getUploadHost(),
-        url: key ? this.qiniuService.buildUrl(key) : null,
+        uploadHost: await this.qiniuService.getUploadHost(),
+        url: key ? await this.qiniuService.buildUrl(key) : null,
       },
     };
   }
@@ -62,7 +84,7 @@ export class QiniuController {
    * 前端用 Network.uploadFile({ url: '/api/qiniu/upload', name: 'file' })
    * 返回 { code, msg, data: { key, url, storage } }
    *
-   * 容错策略：七牛未配置（如生产环境未注入 QINIU_* 环境变量）或七牛上传失败时，
+   * 容错策略：七牛未配置（环境变量与后台配置都缺）或七牛上传失败时，
    * 自动回退到平台对象存储，保证正式版也能正常传图。
    */
   @Post('upload')
@@ -79,7 +101,7 @@ export class QiniuController {
     // 兼容 memoryStorage(buffer) 与 diskStorage(path) 两种形态
     const buffer = await this.qiniuService.readUploadFile(file);
 
-    if (this.qiniuService.isConfigured()) {
+    if (await this.qiniuService.isConfigured()) {
       try {
         const { key, url } = await this.qiniuService.uploadBuffer(
           buffer,
@@ -93,9 +115,8 @@ export class QiniuController {
         );
       }
     } else {
-      console.warn(
-        `[Qiniu] 七牛配置缺失(${this.qiniuService.getMissingKeys().join(',')})，改用平台对象存储`,
-      );
+      const missing = await this.qiniuService.getMissingKeys();
+      console.warn(`[Qiniu] 七牛配置缺失(${missing.join(',')})，改用平台对象存储`);
     }
 
     const { key, url } = await this.uploadService.uploadFile({

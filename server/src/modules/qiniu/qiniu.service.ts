@@ -1,7 +1,15 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as qiniu from 'qiniu';
+import { getSupabaseClient } from '@/storage/database/supabase-client';
+import {
+  QiniuConfig,
+  SaveQiniuConfigInput,
+  getQiniuConfig,
+  getQiniuConfigForAdmin,
+  saveQiniuConfig,
+} from './qiniu-config';
 
 /** 七牛各存储区域对应的 HTTPS 上传域名（客户端直传用） */
 const REGION_UPLOAD_HOSTS: Record<string, string> = {
@@ -18,37 +26,29 @@ const IMAGE_EXT_RE = /\.(png|jpe?g|webp|gif|bmp|svg)$/i;
 
 @Injectable()
 export class QiniuService {
-  /** 读取七牛配置，缺失时抛出带明确指引的错误 */
-  private loadConfig() {
-    const accessKey = (process.env.QINIU_ACCESS_KEY || '').trim();
-    const secretKey = (process.env.QINIU_SECRET_KEY || '').trim();
-    const bucket = (process.env.QINIU_BUCKET || '').trim();
-    const domain = (process.env.QINIU_DOMAIN || '').trim().replace(/\/+$/, '');
-    const region = (process.env.QINIU_REGION || 'z0').trim();
-    const missing = [
-      !accessKey && 'QINIU_ACCESS_KEY',
-      !secretKey && 'QINIU_SECRET_KEY',
-      !bucket && 'QINIU_BUCKET',
-      !domain && 'QINIU_DOMAIN',
-    ].filter(Boolean) as string[];
-    return { accessKey, secretKey, bucket, domain, region, missing };
+  private client = getSupabaseClient();
+
+  /** 读取七牛配置（环境变量优先，数据库 qiniu_config 兜底） */
+  private async loadConfig(): Promise<QiniuConfig> {
+    return getQiniuConfig();
   }
 
   /** 七牛配置是否完整（不完整时上传接口会自动回退平台对象存储） */
-  isConfigured(): boolean {
-    return this.loadConfig().missing.length === 0;
+  async isConfigured(): Promise<boolean> {
+    return (await this.loadConfig()).missing.length === 0;
   }
 
   /** 缺失的配置项名称（用于日志定位） */
-  getMissingKeys(): string[] {
-    return this.loadConfig().missing;
+  async getMissingKeys(): Promise<string[]> {
+    return (await this.loadConfig()).missing;
   }
 
   /** 配置是否完整（用于 status 自检接口） */
-  getConfigStatus() {
-    const { accessKey, secretKey, bucket, domain, region, missing } = this.loadConfig();
+  async getConfigStatus() {
+    const { accessKey, secretKey, bucket, domain, region, missing, source } = await this.loadConfig();
     return {
       configured: missing.length === 0,
+      source,
       missing,
       bucket,
       region,
@@ -69,19 +69,19 @@ export class QiniuService {
   }
 
   /** 拼接访问 URL（公开空间：域名 + key） */
-  buildUrl(key: string): string {
-    const { domain } = this.loadConfig();
+  async buildUrl(key: string): Promise<string> {
+    const { domain } = await this.loadConfig();
     if (!domain) {
       throw new BadRequestException(
-        '七牛访问域名(QINIU_DOMAIN)未配置，请在 server/.env 中填写绑定的自定义 CDN 域名（https 开头）',
+        '七牛访问域名(QINIU_DOMAIN)未配置，请在后台「存储配置」或 server/.env 中填写绑定的自定义 CDN 域名（https 开头）',
       );
     }
     return `${domain}/${key}`;
   }
 
   /** 客户端直传用的上传域名 */
-  getUploadHost(): string {
-    const { region } = this.loadConfig();
+  async getUploadHost(): Promise<string> {
+    const { region } = await this.loadConfig();
     return REGION_UPLOAD_HOSTS[region] || REGION_UPLOAD_HOSTS.z0;
   }
 
@@ -89,11 +89,11 @@ export class QiniuService {
    * 生成上传凭证（uptoken）
    * @param key 指定 key 时为「覆盖式」凭证（scope=bucket:key），否则为整个空间的普通凭证
    */
-  generateUploadToken(key?: string): string {
-    const { accessKey, secretKey, bucket, missing } = this.loadConfig();
+  async generateUploadToken(key?: string): Promise<string> {
+    const { accessKey, secretKey, bucket, missing } = await this.loadConfig();
     if (missing.length) {
       throw new BadRequestException(
-        `七牛云未配置完整，缺少: ${missing.join('、')}。请在 server/.env 中填写后重启服务`,
+        `七牛云未配置完整，缺少: ${missing.join('、')}。请在后台上传配置或 server/.env 中填写后重启服务`,
       );
     }
     const mac = new qiniu.auth.digest.Mac(accessKey, secretKey);
@@ -116,10 +116,10 @@ export class QiniuService {
     filename: string,
     mimetype: string,
   ): Promise<{ key: string; url: string }> {
-    const { accessKey, secretKey, bucket, region, missing } = this.loadConfig();
+    const { accessKey, secretKey, bucket, region, missing } = await this.loadConfig();
     if (missing.length) {
       throw new BadRequestException(
-        `七牛云未配置完整，缺少: ${missing.join('、')}。请在 server/.env 中填写后重启服务`,
+        `七牛云未配置完整，缺少: ${missing.join('、')}。请在后台上传配置或 server/.env 中填写后重启服务`,
       );
     }
     if (!buffer || buffer.length === 0) {
@@ -164,7 +164,7 @@ export class QiniuService {
       throw new BadRequestException(`七牛上传失败: ${detail}`);
     }
     const finalKey = (data && data.key) || key;
-    const url = this.buildUrl(finalKey);
+    const url = await this.buildUrl(finalKey);
     console.log('[Qiniu] 上传成功:', finalKey, '->', url);
     return { key: finalKey, url };
   }
@@ -182,5 +182,42 @@ export class QiniuService {
       return await fs.promises.readFile(file.path);
     }
     throw new BadRequestException('无法获取文件内容（file.path / file.buffer 均为空）');
+  }
+
+  /** 仅平台管理员可读写存储配置 */
+  private async assertAdmin(adminUserId: string): Promise<void> {
+    if (!adminUserId) throw new ForbiddenException('缺少管理员身份');
+    const { data } = await this.client
+      .from('users')
+      .select('role')
+      .eq('user_id', adminUserId)
+      .maybeSingle();
+    if (!data || String((data as any)?.role || '').toLowerCase() !== 'admin') {
+      throw new ForbiddenException('仅平台管理员可执行此操作');
+    }
+  }
+
+  /** 管理后台：查看七牛配置（密钥打码） */
+  async getConfigForAdmin(adminUserId: string) {
+    await this.assertAdmin(adminUserId);
+    return getQiniuConfigForAdmin();
+  }
+
+  /** 管理后台：保存七牛配置（写入数据库，作为环境变量的兜底；密钥留空保留原值） */
+  async saveConfig(input: SaveQiniuConfigInput) {
+    await this.assertAdmin(input?.admin_user_id || '');
+    const accessKey = (input?.access_key || '').trim();
+    if (accessKey && accessKey.length < 10) {
+      throw new BadRequestException('AccessKey 格式不正确，请到七牛控制台「密钥管理」复制');
+    }
+    const secretKey = (input?.secret_key || '').trim();
+    if (secretKey && secretKey.length < 10) {
+      throw new BadRequestException('SecretKey 格式不正确，请到七牛控制台「密钥管理」复制');
+    }
+    await saveQiniuConfig(input);
+    const config = await getQiniuConfigForAdmin();
+    // 保存后给一份可执行的提示，便于管理员判断是否配齐
+    console.log(`[Qiniu] 管理员更新存储配置: configured=${config.configured} bucket=${config.bucket}`);
+    return config;
   }
 }
