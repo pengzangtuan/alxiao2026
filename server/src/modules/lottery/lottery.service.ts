@@ -1777,6 +1777,108 @@ export class LotteryService {
     }));
   }
 
+  /**
+   * 战绩排行榜：按近 N 天中奖次数聚合
+   * 仅统计 is_winner 的抽奖记录，返回 TOP 榜单与当前用户排名
+   */
+  async getLeaderboard(userId?: string, limit = 20, days = 90): Promise<{
+    period_days: number;
+    list: Array<{
+      rank: number;
+      user_id: string;
+      nick_name: string;
+      avatar_url: string | null;
+      win_count: number;
+    }>;
+    me: {
+      rank: number | null;
+      win_count: number;
+      nick_name: string;
+      avatar_url: string | null;
+      on_list: boolean;
+    } | null;
+    total_players: number;
+  }> {
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+    const { data: records, error } = await this.client
+      .from('lottery_records')
+      .select('user_id, created_at')
+      .eq('is_winner', true)
+      .gte('created_at', since)
+      .order('created_at', { ascending: false })
+      .limit(3000);
+    if (error) throw new Error(`查询排行榜失败: ${error.message}`);
+
+    const counter = new Map<string, number>();
+    (records || []).forEach((r: { user_id?: string }) => {
+      if (!r.user_id) return;
+      counter.set(r.user_id, (counter.get(r.user_id) || 0) + 1);
+    });
+
+    const sorted = Array.from(counter.entries())
+      .map(([uid, winCount]) => ({ user_id: uid, win_count: winCount }))
+      .sort((a, b) => b.win_count - a.win_count);
+
+    const top = sorted.slice(0, Math.max(1, Math.min(limit, 50)));
+    const topIds = top.map((t) => t.user_id);
+    const userMap = new Map<string, { nick_name: string; avatar_url: string | null }>();
+    if (topIds.length > 0) {
+      const { data: users } = await this.client
+        .from('users')
+        .select('user_id, nick_name, avatar_url')
+        .in('user_id', topIds);
+      (users || []).forEach((u: { user_id: string; nick_name?: string | null; avatar_url?: string | null }) =>
+        userMap.set(u.user_id, {
+          nick_name: u.nick_name || '神秘团友',
+          avatar_url: u.avatar_url || null,
+        })
+      );
+    }
+
+    const list = top.map((item, index) => ({
+      rank: index + 1,
+      user_id: item.user_id,
+      nick_name: userMap.get(item.user_id)?.nick_name || '神秘团友',
+      avatar_url: userMap.get(item.user_id)?.avatar_url || null,
+      win_count: item.win_count,
+    }));
+
+    let me: {
+      rank: number | null;
+      win_count: number;
+      nick_name: string;
+      avatar_url: string | null;
+      on_list: boolean;
+    } | null = null;
+
+    if (userId) {
+      const winCount = counter.get(userId) || 0;
+      const { data: userInfo } = await this.client
+        .from('users')
+        .select('nick_name, avatar_url')
+        .eq('user_id', userId)
+        .maybeSingle();
+      const nickName = (userInfo as { nick_name?: string | null } | null)?.nick_name || '我';
+      const avatarUrl = (userInfo as { avatar_url?: string | null } | null)?.avatar_url || null;
+      const ahead = sorted.filter((item) => item.win_count > winCount).length;
+      const onList = list.some((item) => item.user_id === userId);
+      me = {
+        rank: winCount > 0 ? ahead + 1 : null,
+        win_count: winCount,
+        nick_name: nickName,
+        avatar_url: avatarUrl,
+        on_list: onList,
+      };
+    }
+
+    return {
+      period_days: days,
+      list,
+      me,
+      total_players: sorted.length,
+    };
+  }
+
   /** 获取操作日志（管理后台） */
   async getLogs(limit: number = 100): Promise<any[]> {
     const { data, error } = await this.client

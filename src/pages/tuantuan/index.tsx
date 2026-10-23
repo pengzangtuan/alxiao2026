@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
-import { View, Text, ScrollView } from '@tarojs/components'
+import { View, Text, ScrollView, Image } from '@tarojs/components'
 import Taro, { useDidShow, useShareAppMessage } from '@tarojs/taro'
-import { Sprout, Puzzle, Sparkles, ChevronRight, Trophy, Coins, Info, Gift, Ticket, CircleDot } from 'lucide-react-taro'
+import { Sprout, Puzzle, Sparkles, ChevronRight, Trophy, Flame, Crown, Medal, Info, Gift, Ticket, CircleDot } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import AppTabBar from '@/components/app-tab-bar'
@@ -27,6 +27,28 @@ interface GameItem {
   mainColor: string
   url?: string
   rules: GameRules
+}
+
+/** 战绩排行榜数据结构 */
+interface LeaderboardEntry {
+  rank: number
+  user_id: string
+  nick_name: string
+  avatar_url: string | null
+  win_count: number
+}
+
+interface LeaderboardData {
+  period_days: number
+  list: LeaderboardEntry[]
+  me: {
+    rank: number | null
+    win_count: number
+    nick_name: string
+    avatar_url: string | null
+    on_list: boolean
+  } | null
+  total_players: number
 }
 
 /** 大厅里的游戏配置：新增营销玩法时只改这里即可（hero 取第一项，其余进列表） */
@@ -91,10 +113,9 @@ const getStatusBarHeight = () => {
 }
 
 export default function GameHallPage() {
-  const [freeMealCount, setFreeMealCount] = useState(0)
-  const [winCount, setWinCount] = useState(0)
-  const [points, setPoints] = useState(0)
   const [rulesGame, setRulesGame] = useState<GameItem | null>(null)
+  const [board, setBoard] = useState<LeaderboardData | null>(null)
+  const [boardOpen, setBoardOpen] = useState(false)
   const [userId, setUserId] = useState('')
 
   const statusBarHeight = getStatusBarHeight()
@@ -104,21 +125,10 @@ export default function GameHallPage() {
   const loadData = useCallback(async (uid: string) => {
     if (!uid) return
     try {
-      const [recordRes, userRes] = await Promise.all([
-        Network.request({ url: `/api/lottery/user/${uid}` }),
-        Network.request({ url: `/api/users/${uid}` })
-      ])
-      console.log('[GameHall] lottery records:', recordRes.data)
-      console.log('[GameHall] user:', userRes.data)
-
-      const records = (recordRes.data as any)?.data
-      if (Array.isArray(records)) {
-        const winners = records.filter((r: any) => r.is_winner)
-        setWinCount(winners.length)
-        setFreeMealCount(winners.filter((r: any) => r.prize_type === 'free_meal').length)
-      }
-      const user = (userRes.data as any)?.data
-      if (user) setPoints(Number(user.points || 0))
+      const boardRes = await Network.request({ url: `/api/lottery/leaderboard?user_id=${uid}&limit=20` })
+      console.log('[GameHall] leaderboard:', boardRes.data)
+      const boardData = (boardRes.data as any)?.data as LeaderboardData | undefined
+      if (boardData) setBoard(boardData)
     } catch (error) {
       console.error('[GameHall] load data failed:', error)
     }
@@ -222,32 +232,122 @@ export default function GameHallPage() {
             </View>
           </View>
 
-          {/* 战绩条 */}
+          {/* 战绩排行榜 */}
           <View
-            className="flex flex-row items-center rounded-3xl mt-5"
-            style={{ backgroundColor: 'rgba(255,255,255,0.2)', paddingTop: 14, paddingBottom: 14 }}
+            className="rounded-3xl mt-5 gh-pop"
+            style={{ backgroundColor: 'rgba(255,255,255,0.18)', padding: 14 }}
           >
-            {[
-              { icon: <Gift size={15} color="#fff" />, value: freeMealCount, label: '中霸王餐' },
-              { icon: <Ticket size={15} color="#fff" />, value: winCount, label: '累计中奖' },
-              { icon: <Coins size={15} color="#fff" />, value: points, label: '我的积分' }
-            ].map((item, index) => (
-              <View
-                key={item.label}
-                className="flex flex-1 flex-col items-center"
-                style={{ borderRight: index < 2 ? '1px solid rgba(255,255,255,0.22)' : 'none' }}
-              >
-                <View className="flex flex-row items-center">
-                  {item.icon}
-                  <Text className="block text-xl font-black ml-1" style={{ color: '#fff' }}>
-                    {item.value}
-                  </Text>
-                </View>
-                <Text className="block text-xs mt-1" style={{ color: 'rgba(255,255,255,0.86)' }}>
-                  {item.label}
+            <View className="flex flex-row items-center justify-between">
+              <View className="flex flex-row items-center">
+                <Flame size={14} color="#FFE08A" />
+                <Text className="block text-xs font-black ml-1" style={{ color: '#fff' }}>
+                  战绩排行榜
+                </Text>
+                <Text className="block text-xs ml-2" style={{ color: 'rgba(255,255,255,0.72)' }}>
+                  近 {board?.period_days || 90} 天中奖
                 </Text>
               </View>
-            ))}
+              <View className="flex flex-row items-center" onClick={() => setBoardOpen(true)}>
+                <Text className="block text-xs" style={{ color: 'rgba(255,255,255,0.92)' }}>
+                  查看全部
+                </Text>
+                <ChevronRight size={12} color="rgba(255,255,255,0.92)" />
+              </View>
+            </View>
+
+            {(board?.list?.length || 0) === 0 ? (
+              <View className="flex flex-col items-center" style={{ paddingTop: 14, paddingBottom: 6 }}>
+                <Medal size={22} color="rgba(255,255,255,0.85)" />
+                <Text className="block text-xs mt-2" style={{ color: 'rgba(255,255,255,0.9)' }}>
+                  还没有人上榜，第一名的位置给你留着
+                </Text>
+              </View>
+            ) : (
+              <View className="flex flex-row items-end justify-around" style={{ marginTop: 12 }}>
+                {(board?.list || []).slice(0, 3).map((item) => {
+                  const isFirst = item.rank === 1
+                  const size = isFirst ? 56 : 46
+                  return (
+                    <View key={item.user_id} className="flex flex-col items-center" style={{ width: '31%' }}>
+                      <View className="relative">
+                        {isFirst ? (
+                          <View
+                            className="absolute rounded-full flex items-center justify-center"
+                            style={{ width: 20, height: 20, top: -12, left: '50%', marginLeft: -10, backgroundColor: '#FFE08A' }}
+                          >
+                            <Crown size={12} color="#B4651A" />
+                          </View>
+                        ) : null}
+                        {item.avatar_url ? (
+                          <Image
+                            src={item.avatar_url}
+                            mode="aspectFill"
+                            className="rounded-full"
+                            style={{ width: size, height: size, border: `2px solid rgba(255,255,255,${isFirst ? 0.95 : 0.6})` }}
+                          />
+                        ) : (
+                          <View
+                            className="rounded-full flex items-center justify-center"
+                            style={{
+                              width: size,
+                              height: size,
+                              backgroundColor: 'rgba(255,255,255,0.28)',
+                              border: `2px solid rgba(255,255,255,${isFirst ? 0.95 : 0.6})`
+                            }}
+                          >
+                            <Text className="block text-sm font-black" style={{ color: '#fff' }}>
+                              {(item.nick_name || '团友').slice(0, 1)}
+                            </Text>
+                          </View>
+                        )}
+                        <View
+                          className="absolute rounded-full flex items-center justify-center"
+                          style={{
+                            width: 16,
+                            height: 16,
+                            bottom: -2,
+                            right: -2,
+                            backgroundColor: isFirst ? '#FFE08A' : 'rgba(255,255,255,0.85)'
+                          }}
+                        >
+                          <Text className="block font-black" style={{ fontSize: 9, color: isFirst ? '#B4651A' : '#FF4757' }}>
+                            {item.rank}
+                          </Text>
+                        </View>
+                      </View>
+                      <Text
+                        className="block text-xs mt-2 font-bold"
+                        style={{ color: '#fff', maxWidth: 76 }}
+                      >
+                        {item.nick_name}
+                      </Text>
+                      <Text className="block text-xs" style={{ color: '#FFE08A' }}>
+                        中奖 {item.win_count} 次
+                      </Text>
+                    </View>
+                  )
+                })}
+              </View>
+            )}
+
+            <View
+              className="flex flex-row items-center justify-between rounded-full"
+              style={{ backgroundColor: 'rgba(255,255,255,0.2)', paddingLeft: 12, paddingRight: 12, paddingTop: 8, paddingBottom: 8, marginTop: 12 }}
+            >
+              <View className="flex flex-row items-center">
+                <Text className="block text-xs" style={{ color: 'rgba(255,255,255,0.78)' }}>
+                  我的战绩
+                </Text>
+                <Text className="block text-xs font-black ml-2" style={{ color: '#fff' }}>
+                  {board?.me?.win_count
+                    ? `第 ${board?.me?.rank || '-'} 名 · 中奖 ${board.me.win_count} 次`
+                    : '还没上榜，玩一局试试'}
+                </Text>
+              </View>
+              <Text className="block text-xs" style={{ color: 'rgba(255,255,255,0.72)' }}>
+                共 {board?.total_players || 0} 人
+              </Text>
+            </View>
           </View>
         </View>
       </View>
@@ -556,6 +656,118 @@ export default function GameHallPage() {
               </View>
             </View>
           ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* ================= 完整战绩排行榜 ================= */}
+      <Dialog open={boardOpen} onOpenChange={setBoardOpen}>
+        <DialogContent className="p-0 overflow-hidden" style={{ width: '88%', maxWidth: 380, borderRadius: 26 }}>
+          <View style={{ background: 'linear-gradient(135deg,#FF7A8A 0%,#FF4757 100%)', paddingLeft: 18, paddingRight: 18, paddingTop: 18, paddingBottom: 16 }}>
+            <View className="flex flex-row items-center">
+              <Trophy size={18} color="#fff" />
+              <Text className="block text-base font-black ml-2" style={{ color: '#fff' }}>
+                战绩排行榜
+              </Text>
+            </View>
+            <Text className="block text-xs mt-1" style={{ color: 'rgba(255,255,255,0.86)' }}>
+              按近 {board?.period_days || 90} 天中奖次数排名 · 共 {board?.total_players || 0} 位团友
+            </Text>
+          </View>
+
+          <ScrollView scrollY style={{ maxHeight: '46vh' }}>
+            <View className="px-4 pt-3">
+              {(board?.list || []).length === 0 ? (
+                <View className="flex flex-col items-center" style={{ paddingTop: 26, paddingBottom: 26 }}>
+                  <Medal size={26} color="#FFB3BC" />
+                  <Text className="block text-sm mt-2" style={{ color: '#8C7B7E' }}>
+                    榜单还空着，快去当第一名
+                  </Text>
+                </View>
+              ) : (
+                (board?.list || []).map((item) => {
+                  const isMe = item.user_id === userId
+                  const medalColor = item.rank === 1 ? '#FFB01F' : item.rank === 2 ? '#B9C2CC' : item.rank === 3 ? '#E0965F' : '#EFE7E9'
+                  const rankTextColor = item.rank <= 3 ? '#fff' : '#8C7B7E'
+                  return (
+                    <View
+                      key={item.user_id}
+                      className="flex flex-row items-center rounded-2xl"
+                      style={{
+                        paddingTop: 8,
+                        paddingBottom: 8,
+                        paddingLeft: 8,
+                        paddingRight: 8,
+                        marginBottom: 6,
+                        backgroundColor: isMe ? '#FFF0F2' : 'transparent'
+                      }}
+                    >
+                      <View
+                        className="rounded-full flex items-center justify-center"
+                        style={{ width: 22, height: 22, backgroundColor: medalColor }}
+                      >
+                        <Text className="block text-xs font-black" style={{ color: rankTextColor }}>
+                          {item.rank}
+                        </Text>
+                      </View>
+
+                      {item.avatar_url ? (
+                        <Image
+                          src={item.avatar_url}
+                          mode="aspectFill"
+                          className="rounded-full ml-3"
+                          style={{ width: 34, height: 34 }}
+                        />
+                      ) : (
+                        <View
+                          className="rounded-full flex items-center justify-center ml-3"
+                          style={{ width: 34, height: 34, backgroundColor: '#FFE3E6' }}
+                        >
+                          <Text className="block text-xs font-black" style={{ color: '#FF4757' }}>
+                            {(item.nick_name || '团友').slice(0, 1)}
+                          </Text>
+                        </View>
+                      )}
+
+                      <View className="flex-1 ml-3">
+                        <Text className="block text-sm font-bold" style={{ color: '#2B1B1E' }}>
+                          {item.nick_name}
+                          {isMe ? '（我）' : ''}
+                        </Text>
+                      </View>
+
+                      <Text className="block text-xs font-black" style={{ color: '#FF4757' }}>
+                        中奖 {item.win_count} 次
+                      </Text>
+                    </View>
+                  )
+                })
+              )}
+            </View>
+          </ScrollView>
+
+          <View className="px-4 pt-1 pb-4" style={{ borderTop: '1px solid #F6EFF0' }}>
+            <View className="flex flex-row items-center justify-between rounded-2xl mt-3" style={{ backgroundColor: '#FFF4F5', paddingLeft: 12, paddingRight: 12, paddingTop: 10, paddingBottom: 10 }}>
+              <Text className="block text-xs" style={{ color: '#8C7B7E' }}>
+                我的战绩
+              </Text>
+              <Text className="block text-xs font-black" style={{ color: '#FF4757' }}>
+                {board?.me?.win_count ? `第 ${board?.me?.rank || '-'} 名 · 中奖 ${board.me.win_count} 次` : '暂未上榜'}
+              </Text>
+            </View>
+
+            <Button
+              className="w-full rounded-full mt-3"
+              style={{ height: 44, background: 'linear-gradient(135deg,#FF7A8A 0%,#FF4757 100%)' }}
+              onClick={() => {
+                setBoardOpen(false)
+                Taro.navigateTo({ url: '/pages/lottery-records/index' })
+              }}
+            >
+              <Text className="block text-sm font-black" style={{ color: '#fff' }}>
+                去看看我的抽奖记录
+              </Text>
+            </Button>
+          </View>
         </DialogContent>
       </Dialog>
 
