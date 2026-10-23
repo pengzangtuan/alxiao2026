@@ -4,7 +4,7 @@ import { View, Text } from '@tarojs/components'
 import { Switch } from '@/components/ui/switch'
 import { Input } from '@/components/ui/input'
 import { Network } from '@/network'
-import { Wifi, Search, ChevronDown, Users, Gift } from 'lucide-react-taro'
+import { Wifi, Search, ChevronDown, Users, Gift, Gamepad2 } from 'lucide-react-taro'
 import { cn } from '@/lib/utils'
 
 interface MarketingModule {
@@ -36,6 +36,13 @@ const MODULES: MarketingModule[] = [
     tag: '组队抽奖',
     description: '消费者下单后可发起组队，邀请好友加入，满员后所有成员（含团长）均可免费抽奖，团长必中团长奖品',
     icon: Gift,
+  },
+  {
+    key: 'match_game',
+    name: '消消乐营销活动',
+    tag: '消消乐',
+    description: '消费者在小程序玩翻牌配对游戏，限时通关即可领取门店奖品；需先在「平台活动运营」审核通过后在此配置奖品与规则',
+    icon: Gamepad2,
   },
   {
     key: 'distribution',

@@ -6,6 +6,7 @@ import AppTabBar from '@/components/app-tab-bar'
 import ShareSheet from '@/components/orchard/share-sheet'
 import WaterCalendar from '@/components/orchard/water-calendar'
 import { WaterResultModal, HarvestModal, MakeupModal } from '@/components/orchard/orchard-modals'
+import { getMerchants } from '@/lib/match-game'
 import {
   orchardApi,
   type OrchardProfile, type OrchardCalendarCell, type OrchardShareInfo,
@@ -54,6 +55,16 @@ export default function TuantuanPage() {
   const [harvestResult, setHarvestResult] = useState<{ treeIndex: number; availableTrees: number } | null>(null)
   const [makeupDate, setMakeupDate] = useState<string | null>(null)
   const [showShare, setShowShare] = useState(false)
+  const [gameMerchants, setGameMerchants] = useState<any[]>([])
+
+  useEffect(() => {
+    const login = (() => { try { return JSON.parse(Taro.getStorageSync('user') || '{}') } catch { return {} as any } })()
+    const uid = login?.user_id || Taro.getStorageSync('user_id') || ''
+    if (!uid) return
+    getMerchants(uid)
+      .then((res) => setGameMerchants(Array.isArray(res?.merchants) ? res.merchants.filter((m) => m.remaining > 0) : []))
+      .catch(() => setGameMerchants([]))
+  }, [])
   const [plusG, setPlusG] = useState<{ text: string; key: number } | null>(null)
   const [treeImgFailed, setTreeImgFailed] = useState(false)
   const [treeImgSrc, setTreeImgSrc] = useState('')
@@ -564,6 +575,32 @@ export default function TuantuanPage() {
           <Text className="text-white font-black">›</Text>
         </View>
       </View>
+
+      {/* ============ 消消乐（有可玩门店才展示） ============ */}
+      {gameMerchants.length > 0 && (
+        <View className="px-4 mt-5">
+          <SectionTitle emoji="🎮" title="门店消消乐" subtitle="通关必得奖品，每天都能玩" />
+          {gameMerchants.slice(0, 3).map((m) => (
+            <View
+              key={m.merchant_id}
+              className="bg-white rounded-3xl p-4 mt-2"
+              style={{ boxShadow: '0 8px 24px -12px rgba(0,0,0,0.12)', display: 'flex', flexDirection: 'row', alignItems: 'center' }}
+              onClick={() => Taro.navigateTo({ url: `/pages/match-game-picker/index?merchant_id=${m.merchant_id}` })}
+            >
+              <View className="rounded-2xl flex items-center justify-center" style={{ width: 52, height: 52, background: 'linear-gradient(135deg,#FF8A9B,#FF4757)' }}>
+                <Text className="text-white font-black">{String(m.name || '店').slice(0, 1)}</Text>
+              </View>
+              <View className="ml-3 flex-1">
+                <Text className="block text-sm font-black" style={{ color: '#1c1917' }}>{m.name}</Text>
+                <Text className="block text-xs mt-1" style={{ color: '#78716c' }}>
+                  {m.guaranteed_prize_name ? `通关必得「${m.guaranteed_prize_name}」` : '通关必得奖品'} · 今日还可玩 {m.remaining ?? 0} 次
+                </Text>
+              </View>
+              <Text className="text-sm font-black" style={{ color: '#FF4757' }}>去挑战 ›</Text>
+            </View>
+          ))}
+        </View>
+      )}
 
       {/* ============ 玩法规则 ============ */}
       <View className="px-4 mt-5">
