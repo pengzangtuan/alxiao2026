@@ -69,8 +69,12 @@ function localTimeStr(d: Date): string {
   return `${h}:${m}`;
 }
 
-// 消费返积分比例：1 元 = 1 积分（核销时按份数发放，撤销核销按份数扣回）
-const CONSUME_POINTS_RATE = 1;
+// 消费返积分比例：核销 1 元 = 10 积分（核销时按份数发放，撤销核销按同一口径扣回）
+// 支持通过环境变量 CONSUME_POINTS_PER_YUAN 调整（须为正数），便于运营侧随时调整力度
+const CONSUME_POINTS_RATE = (() => {
+  const envRate = Number(process.env.CONSUME_POINTS_PER_YUAN);
+  return Number.isFinite(envRate) && envRate > 0 ? envRate : 10;
+})();
 
 @Injectable()
 export class OrderService {
@@ -84,13 +88,29 @@ export class OrderService {
   ) {}
 
   /**
+   * 本次核销对应的金额（与结算口径一致：实付金额均摊到每份，再 × 核销份数）。
+   * 有 pay_amount 时按实付（消费者真正花掉的钱，优惠券让利部分不算消费额），
+   * 老订单/未支付数据缺失时回退到套餐单价。
+   */
+  private calcVerifyAmount(order: Order, verifyCount: number): number {
+    if (!Number.isFinite(verifyCount) || verifyCount <= 0) return 0;
+    const totalQty = Math.max(Number(order.quantity) || 1, 1);
+    const payAmount = Number(order.pay_amount);
+    const price = Number(order.price) || 0;
+    const unitAmount = Number.isFinite(payAmount) && payAmount > 0 ? payAmount / totalQty : price;
+    if (!Number.isFinite(unitAmount) || unitAmount <= 0) return 0;
+    return Math.round(unitAmount * verifyCount * 100) / 100;
+  }
+
+  /**
    * 消费返积分（容错，不影响核销主流程）：
-   * 核销成功后按「单价 × 核销份数」发放积分（1 元 = 1 积分），
+   * 核销成功后按「本次核销金额 × 10」发放积分（核销 1 元 = 10 积分），
    * 积分写入 users.points（与果园打通），流水写入 orchard_records 供「水滴/积分明细」展示。
    */
   private async awardConsumePoints(order: Order, verifyCount: number): Promise<void> {
     try {
-      const award = Math.round(parseFloat(String(order.price || '0')) * verifyCount * CONSUME_POINTS_RATE);
+      const verifyAmount = this.calcVerifyAmount(order, verifyCount);
+      const award = Math.round(verifyAmount * CONSUME_POINTS_RATE);
       if (!Number.isFinite(award) || award <= 0) return;
 
       const { data: user, error: userError } = await this.client
@@ -118,10 +138,10 @@ export class OrderService {
         user_id: order.user_id,
         amount: 0,
         reason: 'consume_rebate',
-        remark: `消费返积分 +${award}积分（${order.package_name || '套餐'}核销×${verifyCount}）`,
+        remark: `消费返积分 +${award}积分（${order.package_name || '套餐'} ¥${verifyAmount.toFixed(2)}×${verifyCount}份）`,
       });
 
-      console.log(`[OrderService] 消费返积分: 订单${order.id} 核销${verifyCount}份 发放${award}积分`);
+      console.log(`[OrderService] 消费返积分: 订单${order.id} 核销${verifyCount}份 金额¥${verifyAmount.toFixed(2)} 发放${award}积分`);
     } catch (e) {
       console.warn('[OrderService] 消费返积分发放失败（不影响核销）:', e);
     }
@@ -129,13 +149,17 @@ export class OrderService {
 
   /**
    * 撤销核销扣回积分（容错，不影响撤销主流程）：
-   * 按「单价 × 撤销份数」扣回，积分余额不足时扣到 0 为止。
+   * 按「本次撤销份数对应的实付金额 × 10」扣回；最多只扣回本单实际发过的积分
+   * （历史上按 1 元 = 1 积分发过的订单不会被按新倍率多扣），积分余额不足时扣到 0 为止。
    */
   private async rollbackConsumePoints(order: Order, revokeQty: number): Promise<void> {
     try {
-      const deduct = Math.round(parseFloat(String(order.price || '0')) * revokeQty * CONSUME_POINTS_RATE);
       const awarded = Number(order.points_awarded) || 0;
-      if (!Number.isFinite(deduct) || deduct <= 0 || awarded <= 0) return;
+      if (awarded <= 0) return;
+
+      const expectDeduct = Math.round(this.calcVerifyAmount(order, revokeQty) * CONSUME_POINTS_RATE);
+      if (!Number.isFinite(expectDeduct) || expectDeduct <= 0) return;
+      const deduct = Math.min(expectDeduct, awarded);
 
       const { data: user, error: userError } = await this.client
         .from('users')
@@ -160,7 +184,7 @@ export class OrderService {
         user_id: order.user_id,
         amount: 0,
         reason: 'consume_rebate_revoke',
-        remark: `撤销核销，扣回 ${deduct} 积分（${order.package_name || '套餐'}×${revokeQty}）`,
+        remark: `撤销核销，扣回 ${deduct} 积分（${order.package_name || '套餐'}×${revokeQty}份）`,
       });
 
       console.log(`[OrderService] 撤销核销扣回积分: 订单${order.id} 撤销${revokeQty}份 扣回${deduct}积分`);
@@ -869,7 +893,7 @@ export class OrderService {
     // 结算：按套餐结算配置生成结算记录并更新商家余额（容错，不影响核销主流程）
     await this.settlementService.settleOrder(data as Order, verifyCount);
 
-    // 消费返积分：核销份数 × 单价（1 元 = 1 积分），积分可在果园兑换水滴（容错）
+    // 消费返积分：本次核销金额 × 10（核销 1 元 = 10 积分），积分可在果园兑换水滴（容错）
     await this.awardConsumePoints(order as Order, verifyCount);
 
     // 积分已异步落库，返回对象同步最新值供前端展示
@@ -1174,7 +1198,7 @@ export class OrderService {
     // 同时写入撤销流水（撤销时间/操作人/份数/扣回金额），供结算明细页红字行与导出对账
     await this.settlementService.rollbackOrderSettlement(orderId, revokeQty, verifiedCount, merchantUserId);
 
-    // 消费返积分扣回：按撤销份数扣回对应积分（容错，不影响撤销主流程）
+    // 消费返积分扣回：按撤销份数对应的金额扣回（核销 1 元 = 10 积分，最多扣回本单已发积分）
     await this.rollbackConsumePoints(order as Order, revokeQty);
 
     // 通知用户核销已被撤销（容错，不影响主流程）
