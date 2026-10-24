@@ -8,6 +8,10 @@ export interface EnrollDto {
   phone?: string;
   note?: string;
   operatorId?: string;
+  /** 报名时一并提交玩法配置：必得奖池、盲盒奖池、单店每日可玩次数 */
+  guaranteed_prize_ids?: string[];
+  blindbox_prize_ids?: string[];
+  daily_play_limit?: number;
 }
 
 export interface MerchantGameConfigDto {
@@ -63,8 +67,17 @@ export class MatchGameMerchantService {
       .eq('is_active', true)
       .order('created_at', { ascending: false });
     const globalConfig = await this.game.getConfig();
+    const { data: merchantRow } = await this.supabase
+      .from('merchants')
+      .select('id, name, merchant_code, logo, address, phone')
+      .eq('id', merchantId)
+      .maybeSingle();
     return {
       merchantId,
+      merchantName: (merchantRow as any)?.name || `门店#${merchantId}`,
+      merchantCode: (merchantRow as any)?.merchant_code || '',
+      merchantLogo: (merchantRow as any)?.logo || null,
+      merchantPhone: (merchantRow as any)?.phone || null,
       gameConfig: globalConfig,
       enroll: row
         ? {
@@ -102,24 +115,45 @@ export class MatchGameMerchantService {
   }
 
   /** 商家：报名参加 */
+  /** 报名前置校验：必得奖池、盲盒奖池、单店每日可玩次数都配置好才允许提交 */
+  private assertReadyToEnroll(config: {
+    guaranteed: string[];
+    blindbox: string[];
+    dailyPlayLimit: number;
+  }) {
+    if (!config.guaranteed.length) throw new BadRequestException('请先配置必得奖品池（至少 1 个奖品）');
+    if (!config.blindbox.length) throw new BadRequestException('请先配置盲盒奖池（至少 1 个奖品）');
+    if (!(Number(config.dailyPlayLimit) >= 1)) throw new BadRequestException('请先设置单店每日可玩次数（不少于 1 次）');
+  }
+
   async enroll(dto: EnrollDto) {
     if (!dto.merchantId) throw new BadRequestException('缺少门店标识');
-    await this.assertMerchant(dto.operatorId, Number(dto.merchantId));
+    const merchantId = Number(dto.merchantId);
+    await this.assertMerchant(dto.operatorId, merchantId);
 
     const { data: existing } = await this.supabase
       .from('match_game_merchants')
-      .select('id, enroll_status')
-      .eq('merchant_id', Number(dto.merchantId))
+      .select('*')
+      .eq('merchant_id', merchantId)
       .maybeSingle();
 
+    const row = existing as any;
+    const guaranteed = dto.guaranteed_prize_ids ?? (row?.guaranteed_prize_ids || []);
+    const blindbox = dto.blindbox_prize_ids ?? (row?.blindbox_prize_ids || []);
+    const dailyPlayLimit = dto.daily_play_limit ?? (row?.daily_play_limit || 0);
+    this.assertReadyToEnroll({ guaranteed, blindbox, dailyPlayLimit });
+
     const payload = {
-      merchant_id: Number(dto.merchantId),
+      merchant_id: merchantId,
       enroll_status: 'pending',
       enroll_at: new Date().toISOString(),
-      enroll_contact: dto.contact || null,
-      enroll_phone: dto.phone || null,
-      enroll_note: dto.note || null,
+      enroll_contact: dto.contact || row?.enroll_contact || null,
+      enroll_phone: dto.phone || row?.enroll_phone || null,
+      enroll_note: dto.note || row?.enroll_note || null,
       reject_reason: null,
+      guaranteed_prize_ids: guaranteed,
+      blindbox_prize_ids: blindbox,
+      daily_play_limit: Number(dailyPlayLimit),
       updated_at: new Date().toISOString(),
     };
 
@@ -127,7 +161,9 @@ export class MatchGameMerchantService {
       .from('match_game_merchants')
       .upsert(payload, { onConflict: 'merchant_id' });
     if (error) throw new Error(`报名失败: ${error.message}`);
-    this.logger.log(`商家报名消消乐 merchant=${dto.merchantId} 原状态=${(existing as any)?.enroll_status || 'none'}`);
+    this.logger.log(
+      `商家报名消消乐 merchant=${merchantId} 原状态=${row?.enroll_status || 'none'} 必得=${guaranteed.length} 盲盒=${blindbox.length} 次数=${dailyPlayLimit}`,
+    );
     return { enrollStatus: 'pending' };
   }
 

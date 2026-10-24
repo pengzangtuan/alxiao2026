@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Network } from '@/network';
 import { PopAlert } from '@/components/pop-alert'
-import { Plus, Pencil, Trash2, X, Store, ChevronLeft, ChevronRight, Image as ImageIcon, Percent, Coins, ShieldCheck, Rocket } from 'lucide-react-taro';
+import { Plus, Pencil, Trash2, X, Store, ChevronLeft, ChevronRight, Image as ImageIcon, Percent, Coins, ShieldCheck, Rocket, Gamepad2 } from 'lucide-react-taro';
 import { DOUYIN_CATEGORIES } from '@/data/categories';
 import { ImageCropper } from '@/components/image-cropper';
 import { isMiniAppEnv, chooseImageH5, uploadLocalImage, ensurePrivacyAuthorized } from '@/lib/upload-image';
@@ -653,6 +653,19 @@ export default function MerchantAdmin() {
                         }
                       >
                         <ShieldCheck size={16} color="#FF4757" />
+                      </View>
+                      <View
+                        className="p-2 rounded-lg bg-red-50"
+                        onClick={() =>
+                          Taro.navigateTo({
+                            url: `/pages/merchant-game/index?merchant_id=${merchant.id}&from=merchant-admin`,
+                          }).catch((error) => {
+                            console.error('[MerchantAdmin] 打开消消乐活动配置失败', error)
+                            Taro.showToast({ title: '页面打开失败，请重试', icon: 'none' })
+                          })
+                        }
+                      >
+                        <Gamepad2 size={16} color="#FF4757" />
                       </View>
                       <View
                         className="p-2 rounded-lg bg-red-50"

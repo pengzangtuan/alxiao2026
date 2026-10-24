@@ -120,7 +120,16 @@ export class MatchGameController {
   @HttpCode(HttpStatus.OK)
   async enroll(
     @Body()
-    body: { merchantId?: number; contact?: string; phone?: string; note?: string; operatorId?: string },
+    body: {
+      merchantId?: number;
+      contact?: string;
+      phone?: string;
+      note?: string;
+      operatorId?: string;
+      guaranteed_prize_ids?: string[];
+      blindbox_prize_ids?: string[];
+      daily_play_limit?: number;
+    },
   ) {
     if (!body?.merchantId) throw new BadRequestException('缺少门店标识');
     const data = await this.merchant.enroll({
@@ -129,6 +138,9 @@ export class MatchGameController {
       phone: body.phone,
       note: body.note,
       operatorId: body.operatorId,
+      guaranteed_prize_ids: body.guaranteed_prize_ids,
+      blindbox_prize_ids: body.blindbox_prize_ids,
+      daily_play_limit: body.daily_play_limit,
     });
     return { code: 200, msg: 'success', data };
   }

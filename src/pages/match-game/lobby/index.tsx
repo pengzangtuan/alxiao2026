@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { View, Text, ScrollView, Image } from '@tarojs/components'
 import Taro, { useDidShow, useShareAppMessage } from '@tarojs/taro'
-import { ChevronLeft, Sparkles, Clock, Gift, ChevronRight, Trophy, Info, Flame, Store } from 'lucide-react-taro'
+import { ChevronLeft, Sparkles, Clock, Gift, ChevronRight, Trophy, Info, Flame } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Network } from '@/network'
@@ -324,15 +324,6 @@ export default function MatchGameLobbyPage() {
                 </Text>
               </View>
             ))}
-          </View>
-          <View
-            className="mt-4 flex flex-row items-center justify-center"
-            onClick={() => Taro.navigateTo({ url: '/pages/merchant-game/index' })}
-          >
-            <Store size={13} color="#B9AEAE" />
-            <Text className="block text-[#B9AEAE] ml-1" style={{ fontSize: 12 }}>
-              我是商家，去配置活动奖品
-            </Text>
           </View>
         </View>
       </ScrollView>

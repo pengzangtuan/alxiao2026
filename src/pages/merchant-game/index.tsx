@@ -19,13 +19,13 @@ interface PrizeOption {
 interface MerchantConfig {
   merchantId: number
   merchantName: string
+  merchantCode: string
   enrollStatus: 'none' | 'pending' | 'approved' | 'rejected'
   rejectReason: string
   enabled: boolean
   guaranteedPrizeIds: string[]
   blindboxPrizeIds: string[]
   dailyPlayLimit: number
-  dailyPrizeLimit: number
 }
 
 interface EnrollmentItem {
@@ -49,12 +49,15 @@ const STATUS_TEXT: Record<string, string> = {
 export default function MerchantGamePage() {
   const [tab, setTab] = useState<'config' | 'audit'>('config')
   const [userId, setUserId] = useState('')
-  const [merchantId, setMerchantId] = useState('1')
+  const [merchantId, setMerchantId] = useState('')
   const [config, setConfig] = useState<MerchantConfig | null>(null)
   const [prizes, setPrizes] = useState<PrizeOption[]>([])
   const [guaranteedIds, setGuaranteedIds] = useState<string[]>([])
   const [blindboxIds, setBlindboxIds] = useState<string[]>([])
   const [dailyPlayLimit, setDailyPlayLimit] = useState('2')
+  const [submitting, setSubmitting] = useState(false)
+  // 报名审核仅平台管理员可见：商家后台进入时只有「门店配置」
+  const [showAuditTab, setShowAuditTab] = useState(false)
   const [saving, setSaving] = useState(false)
   const [enrollments, setEnrollments] = useState<EnrollmentItem[]>([])
   const [globalLimit, setGlobalLimit] = useState('3')
@@ -65,10 +68,23 @@ export default function MerchantGamePage() {
       console.log('[MerchantGame] 配置响应:', res.data)
       const data = res.data?.data
       if (!data) return
-      setConfig(data)
-      setGuaranteedIds(data.guaranteedPrizeIds || [])
-      setBlindboxIds(data.blindboxPrizeIds || [])
-      setDailyPlayLimit(String(data.dailyPlayLimit ?? 2))
+      const pool = data.config || {}
+      const enroll = data.enroll || {}
+      const normalized: MerchantConfig = {
+        merchantId: Number(data.merchantId) || Number(id),
+        merchantName: data.merchantName || `门店#${data.merchantId}`,
+        merchantCode: data.merchantCode || '',
+        enrollStatus: enroll.enrollStatus || 'none',
+        rejectReason: enroll.rejectReason || '',
+        enabled: enroll.enabled !== false,
+        guaranteedPrizeIds: pool.guaranteedPrizeIds || [],
+        blindboxPrizeIds: pool.blindboxPrizeIds || [],
+        dailyPlayLimit: pool.dailyPlayLimit ?? 0,
+      }
+      setConfig(normalized)
+      setGuaranteedIds(normalized.guaranteedPrizeIds)
+      setBlindboxIds(normalized.blindboxPrizeIds)
+      setDailyPlayLimit(String(normalized.dailyPlayLimit || 2))
     } catch (error) {
       console.error('[MerchantGame] 配置加载失败:', error)
     }
@@ -91,6 +107,7 @@ export default function MerchantGamePage() {
       if (!operator) return
       const res = await Network.request({ url: `/api/match-game/admin/enrollments?status=pending&operator_id=${encodeURIComponent(operator)}` })
       console.log('[MerchantGame] 待审核列表:', res.data)
+      if (res.data?.code === 200) setShowAuditTab(true)
       setEnrollments(res.data?.data?.list || [])
     } catch (error) {
       console.error('[MerchantGame] 待审核列表加载失败:', error)
@@ -98,8 +115,15 @@ export default function MerchantGamePage() {
   }, [])
 
   useEffect(() => {
+    const fromRoute = Taro.getCurrentInstance().router?.params?.merchant_id || ''
     const stored = Taro.getStorageSync('matchGameMerchantId')
-    const id = stored ? String(stored) : '1'
+    const id = String(fromRoute || stored || '')
+    if (!id) {
+      Taro.showToast({ title: '请从商家管理后台进入', icon: 'none' })
+      return
+    }
+    // 门店 ID 与当前商家自动绑定，避免手输错绑
+    Taro.setStorageSync('matchGameMerchantId', id)
     setMerchantId(id)
     loadConfig(id)
     loadPrizes(id)
@@ -121,11 +145,21 @@ export default function MerchantGamePage() {
     }
   }
 
-  const saveConfig = async () => {
-    if (saving) return
-    if (!guaranteedIds.length) {
-      Taro.showToast({ title: '请至少选择一个必得奖品', icon: 'none' })
-      return
+  /** 报名/保存的前置校验：必得奖池、盲盒奖池、单店每日可玩次数都要配好 */
+  const missingTip = () => {
+    if (!guaranteedIds.length) return '请先勾选必得奖品池（至少 1 个）'
+    if (!blindboxIds.length) return '请先勾选盲盒奖池（至少 1 个）'
+    if (!(Number(dailyPlayLimit) >= 1)) return '请先设置单店每日可玩次数'
+    return ''
+  }
+  const readyToEnroll = !missingTip()
+
+  const saveConfig = async (silent = false) => {
+    if (saving) return false
+    const tip = missingTip()
+    if (tip) {
+      Taro.showToast({ title: tip, icon: 'none' })
+      return false
     }
     setSaving(true)
     try {
@@ -141,32 +175,55 @@ export default function MerchantGamePage() {
       })
       console.log('[MerchantGame] 保存响应:', res.data)
       if (res.data?.code === 200) {
-        Taro.showToast({ title: '已保存', icon: 'success' })
+        if (!silent) Taro.showToast({ title: '已保存', icon: 'success' })
         loadConfig(merchantId)
-      } else {
-        Taro.showToast({ title: res.data?.message || '保存失败', icon: 'none' })
+        return true
       }
+      if (!silent) Taro.showToast({ title: res.data?.message || '保存失败', icon: 'none' })
+      return false
     } catch (error) {
       console.error('[MerchantGame] 保存失败:', error)
-      Taro.showToast({ title: '保存失败', icon: 'none' })
+      if (!silent) Taro.showToast({ title: '保存失败', icon: 'none' })
+      return false
     } finally {
       setSaving(false)
     }
   }
 
   const enroll = async () => {
+    const tip = missingTip()
+    if (tip) {
+      Taro.showToast({ title: tip, icon: 'none' })
+      return
+    }
+    if (submitting) return
+    setSubmitting(true)
     try {
+      // 先把奖池与次数落库，再提交报名（后端会二次校验，缺项直接驳回）
+      await saveConfig(true)
       const res = await Network.request({
         url: '/api/match-game/merchant/enroll',
         method: 'POST',
-        data: { merchantId: Number(merchantId), contact: '门店负责人', note: '提交消消乐活动报名', operatorId: userId },
+        data: {
+          merchantId: Number(merchantId),
+          contact: '门店负责人',
+          note: '提交消消乐活动报名',
+          operatorId: userId,
+          guaranteed_prize_ids: guaranteedIds,
+          blindbox_prize_ids: blindboxIds,
+          daily_play_limit: Number(dailyPlayLimit),
+        },
       })
       console.log('[MerchantGame] 报名响应:', res.data)
       Taro.showToast({ title: res.data?.code === 200 ? '已提交，等待平台审核' : res.data?.message || '提交失败', icon: 'none' })
       loadConfig(merchantId)
       loadEnrollments(userId)
-    } catch (error) {
+    } catch (error: any) {
       console.error('[MerchantGame] 报名失败:', error)
+      const message = error?.data?.message || error?.errMsg || '报名失败，请重试'
+      Taro.showToast({ title: message, icon: 'none' })
+    } finally {
+      setSubmitting(false)
     }
   }
 
@@ -234,6 +291,7 @@ export default function MerchantGamePage() {
           </Text>
           <View style={{ width: 36 }} />
         </View>
+        {showAuditTab ? (
         <View className="flex flex-row mt-2" style={{ background: '#F7F2F2', borderRadius: 999, padding: 3 }}>
           {[
             { key: 'config' as const, label: '门店配置', icon: Store },
@@ -261,6 +319,7 @@ export default function MerchantGamePage() {
             )
           })}
         </View>
+        ) : null}
       </View>
 
       <ScrollView scrollY className="flex-1">
@@ -268,57 +327,43 @@ export default function MerchantGamePage() {
           {tab === 'config' ? (
             <>
               <View className="bg-white px-4 py-4 mb-3" style={{ borderRadius: 20 }}>
-                <Text className="block text-[#3D2B2B] font-semibold mb-2" style={{ fontSize: 14 }}>
-                  门店 ID
-                </Text>
-                <View className="flex flex-row items-center">
-                  <View className="flex-1">
-                    <Input
-                      className="bg-[#F7F4F4] border-0"
-                      value={merchantId}
-                      onInput={e => setMerchantId(String(e.detail.value))}
-                      placeholder="输入门店 ID 后点加载"
-                    />
+                <View className="flex flex-row items-center mb-2">
+                  <Store size={14} color="#FF4757" />
+                  <Text className="block text-[#3D2B2B] font-semibold ml-2" style={{ fontSize: 14 }}>
+                    当前门店
+                  </Text>
+                </View>
+                <View className="flex flex-row items-center justify-between">
+                  <View className="flex-1 pr-2">
+                    <Text className="block text-[#3D2B2B] font-semibold" style={{ fontSize: 15 }}>
+                      {config?.merchantName || '加载中…'}
+                    </Text>
+                    <Text className="block text-[#9A8F8F] mt-1" style={{ fontSize: 11 }}>
+                      门店 ID：{merchantId || '-'}
+                      {config?.merchantCode ? ` · 编码 ${config.merchantCode}` : ''}
+                    </Text>
                   </View>
-                  <Button
-                    className="ml-2 bg-[#FF4757] text-white"
-                    style={{ borderRadius: 999 }}
-                    onClick={() => {
-                      Taro.setStorageSync('matchGameMerchantId', merchantId)
-                      loadConfig(merchantId)
-                      loadPrizes(merchantId)
+                  <View
+                    style={{
+                      paddingLeft: 10,
+                      paddingRight: 10,
+                      paddingTop: 4,
+                      paddingBottom: 4,
+                      borderRadius: 999,
+                      background: config?.enrollStatus === 'approved' ? '#E9FBF0' : '#FFF6E4',
                     }}
                   >
-                    <Text className="block text-white" style={{ fontSize: 13 }}>
-                      加载
-                    </Text>
-                  </Button>
-                </View>
-                {config ? (
-                  <View className="flex flex-row items-center mt-3">
-                    <Text className="block text-[#6B5B5B]" style={{ fontSize: 13 }}>
-                      {config.merchantName || `门店 ${config.merchantId}`}
-                    </Text>
-                    <View
-                      className="ml-2"
-                      style={{
-                        paddingLeft: 10,
-                        paddingRight: 10,
-                        paddingTop: 3,
-                        paddingBottom: 3,
-                        borderRadius: 999,
-                        background: config.enrollStatus === 'approved' ? '#E9FBF0' : '#FFF6E4',
-                      }}
+                    <Text
+                      className="block"
+                      style={{ fontSize: 11, color: config?.enrollStatus === 'approved' ? '#22C55E' : '#F08A00' }}
                     >
-                      <Text
-                        className="block"
-                        style={{ fontSize: 11, color: config.enrollStatus === 'approved' ? '#22C55E' : '#F08A00' }}
-                      >
-                        {STATUS_TEXT[config.enrollStatus] || config.enrollStatus}
-                      </Text>
-                    </View>
+                      {STATUS_TEXT[config?.enrollStatus || 'none'] || config?.enrollStatus}
+                    </Text>
                   </View>
-                ) : null}
+                </View>
+                <Text className="block text-[#B9AEAE] mt-2" style={{ fontSize: 11 }}>
+                  门店 ID 已与当前登录商家自动绑定，无需手动填写
+                </Text>
                 {config?.enrollStatus === 'rejected' && config.rejectReason ? (
                   <Text className="block text-[#FF4757] mt-2" style={{ fontSize: 11 }}>
                     驳回原因：{config.rejectReason}
@@ -332,11 +377,30 @@ export default function MerchantGamePage() {
                       </Text>
                     </Button>
                   ) : (
-                    <Button className="flex-1 bg-[#FF4757] text-white" style={{ borderRadius: 999 }} onClick={enroll}>
-                      <Text className="block text-white" style={{ fontSize: 13 }}>
-                        {config?.enrollStatus === 'pending' ? '重新提交报名' : '提交活动报名'}
-                      </Text>
-                    </Button>
+                    <View className="flex-1">
+                      <Button
+                        className="w-full"
+                        style={{
+                          borderRadius: 999,
+                          background: readyToEnroll && !submitting ? '#FF4757' : '#E9E2E2',
+                        }}
+                        disabled={!readyToEnroll || submitting}
+                        onClick={enroll}
+                      >
+                        <Text className="block text-white" style={{ fontSize: 13 }}>
+                          {submitting
+                            ? '提交中…'
+                            : config?.enrollStatus === 'pending'
+                              ? '重新提交报名'
+                              : '提交活动报名'}
+                        </Text>
+                      </Button>
+                      {!readyToEnroll ? (
+                        <Text className="block text-[#F08A00] mt-2 text-center" style={{ fontSize: 11 }}>
+                          配好必得奖池、盲盒奖池和每日次数后才能提交报名
+                        </Text>
+                      ) : null}
+                    </View>
                   )}
                 </View>
               </View>
@@ -383,7 +447,7 @@ export default function MerchantGamePage() {
               <Button
                 className="w-full bg-[#FF4757] text-white"
                 style={{ borderRadius: 999 }}
-                onClick={saveConfig}
+                onClick={() => saveConfig()}
                 disabled={saving}
               >
                 <View className="flex flex-row items-center justify-center">
