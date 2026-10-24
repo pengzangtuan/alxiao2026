@@ -39,6 +39,14 @@ export class MatchGameController {
     return { code: 200, msg: 'success', data };
   }
 
+  @Get('progress')
+  @HttpCode(HttpStatus.OK)
+  async getProgress(@Query('user_id') userId?: string) {
+    if (!userId) throw new BadRequestException('缺少用户标识');
+    const data = await this.game.getProgress(userId);
+    return { code: 200, msg: 'success', data };
+  }
+
   @Get('records')
   @HttpCode(HttpStatus.OK)
   async getRecords(
@@ -60,9 +68,9 @@ export class MatchGameController {
 
   @Post('sessions')
   @HttpCode(HttpStatus.OK)
-  async createSession(@Body() body: { user_id?: string; merchant_id?: number }) {
+  async createSession(@Body() body: { user_id?: string; merchant_id?: number; level?: number }) {
     if (!body?.user_id || !body?.merchant_id) throw new BadRequestException('缺少必要参数');
-    const data = await this.game.createSession(body.user_id, Number(body.merchant_id));
+    const data = await this.game.createSession(body.user_id, Number(body.merchant_id), Number(body.level) || undefined);
     return { code: 200, msg: 'success', data };
   }
 

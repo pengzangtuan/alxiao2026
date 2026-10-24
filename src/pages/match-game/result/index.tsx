@@ -40,6 +40,10 @@ export default function MatchGameResultPage() {
   const score = Number(router.params.score || 0)
   const merchantId = Number(router.params.merchantId || 0)
   const merchantName = decodeURIComponent(router.params.merchantName || '门店')
+  const level = Number(router.params.level || 0)
+  const nextLevel = Number(router.params.nextLevel || 0)
+  const levelUp = router.params.levelUp === '1'
+  const isMaxLevel = router.params.maxLevel === '1'
 
   const [guaranteed, setGuaranteed] = useState<PrizeItem[]>([])
   const [blindbox, setBlindbox] = useState<PrizeItem[]>([])
@@ -93,9 +97,14 @@ export default function MatchGameResultPage() {
     }
   }
 
+  const targetLevel = levelUp && !isMaxLevel && nextLevel ? nextLevel : level
+  const playAgainText = levelUp && !isMaxLevel && nextLevel ? `挑战第 ${nextLevel} 关` : level ? `第 ${level} 关再战` : '再来一局'
+
   const playAgain = () => {
     Taro.redirectTo({
-      url: `/pages/match-game/play/index?merchantId=${merchantId}&merchantName=${encodeURIComponent(merchantName)}`,
+      url: `/pages/match-game/play/index?merchantId=${merchantId}&merchantName=${encodeURIComponent(merchantName)}${
+        targetLevel ? `&level=${targetLevel}` : ''
+      }`,
     })
   }
 
@@ -114,10 +123,16 @@ export default function MatchGameResultPage() {
               {won ? <PartyPopper size={38} color="#FFFFFF" /> : <RotateCcw size={34} color="#FFFFFF" />}
             </View>
             <Text className="block text-white font-bold mt-3" style={{ fontSize: 24 }}>
-              {won ? '通关啦！' : '差一点点'}
+              {won ? (level ? `第 ${level} 关通关！` : '通关啦！') : '差一点点'}
             </Text>
             <Text className="block text-white mt-1" style={{ fontSize: 13, opacity: 0.92 }}>
-              {won ? `本局得分 ${score}，快来选你的奖品` : `本局得分 ${score}，再试一次就能赢`}
+              {won
+                ? levelUp && !isMaxLevel
+                  ? `已解锁第 ${nextLevel} 关，难度升级奖励更香`
+                  : isMaxLevel
+                    ? '五关全通，你已是消消乐王者'
+                    : `本局得分 ${score}，快来选你的奖品`
+                : `第 ${level || 1} 关没通关，再试一次就能赢`}
             </Text>
           </View>
 
@@ -278,7 +293,7 @@ export default function MatchGameResultPage() {
 
               <Button className="w-full mt-5 bg-[#FF4757] text-white" style={{ borderRadius: 999 }} onClick={playAgain}>
                 <Text className="block text-white font-semibold" style={{ fontSize: 14 }}>
-                  再来一局
+                  {playAgainText}
                 </Text>
               </Button>
               <View
@@ -315,7 +330,7 @@ export default function MatchGameResultPage() {
               </View>
               <Button className="w-full mt-4 bg-[#FF4757] text-white" style={{ borderRadius: 999 }} onClick={playAgain}>
                 <Text className="block text-white font-semibold" style={{ fontSize: 14 }}>
-                  再来一局
+                  {playAgainText}
                 </Text>
               </Button>
             </View>

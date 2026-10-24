@@ -21,9 +21,30 @@ interface MerchantItem {
   topPrize: { name: string; imageUrl: string | null } | null
 }
 
+interface LevelItem {
+  level: number
+  name: string
+  rewardTag: string
+  moveLimit: number
+  colorCount: number
+  targetCount: number
+  cleared: boolean
+  unlocked: boolean
+}
+
+interface ProgressInfo {
+  maxLevel: number
+  maxUnlocked: number
+  currentLevel: number
+  maxLevelCount: number
+  totalClears: number
+  levels: LevelItem[]
+}
+
 interface LobbyData {
   config: { enabled: boolean; moveLimit: number; colorCount: number; dailyPlayLimit: number }
   balance: { usedToday: number; remainToday: number; dailyPlayLimit: number }
+  progress: ProgressInfo | null
   list: MerchantItem[]
 }
 
@@ -31,6 +52,7 @@ export default function MatchGameLobbyPage() {
   const [data, setData] = useState<LobbyData | null>(null)
   const [loading, setLoading] = useState(true)
   const [rulesOpen, setRulesOpen] = useState(false)
+  const [selectedLevel, setSelectedLevel] = useState(1)
 
   const load = useCallback(async () => {
     try {
@@ -39,7 +61,9 @@ export default function MatchGameLobbyPage() {
         url: `/api/match-game/merchants?user_id=${encodeURIComponent(uid)}`,
       })
       console.log('[MatchGame] 门店列表响应:', res.data)
-      setData(res.data?.data || null)
+      const next = res.data?.data || null
+      setData(next)
+      if (next?.progress?.maxUnlocked) setSelectedLevel(next.progress.maxUnlocked)
     } catch (error) {
       console.error('[MatchGame] 门店列表加载失败:', error)
     } finally {
@@ -66,7 +90,9 @@ export default function MatchGameLobbyPage() {
       return
     }
     Taro.navigateTo({
-      url: `/pages/match-game/play/index?merchantId=${merchant.merchantId}&merchantName=${encodeURIComponent(merchant.name)}`,
+      url: `/pages/match-game/play/index?merchantId=${merchant.merchantId}&merchantName=${encodeURIComponent(
+        merchant.name,
+      )}&level=${selectedLevel}`,
     })
   }
 
@@ -173,6 +199,83 @@ export default function MatchGameLobbyPage() {
               ))}
             </View>
           </View>
+
+          {/* 闯关进度：五级难度，一关比一关难 */}
+          {data?.progress ? (
+            <View
+              className="bg-white px-4 py-4 mt-3"
+              style={{ borderRadius: 20, boxShadow: '0 10px 24px rgba(255,71,87,0.10)' }}
+            >
+              <View className="flex flex-row items-center justify-between">
+                <View className="flex flex-row items-center">
+                  <Sparkles size={16} color="#FF4757" />
+                  <Text className="block text-[#3D2B2B] font-bold ml-2" style={{ fontSize: 15 }}>
+                    闯关进度
+                  </Text>
+                </View>
+                <Text className="block text-[#9A8F8F]" style={{ fontSize: 11 }}>
+                  已通关 {data.progress.maxLevel}/{data.progress.maxLevelCount}
+                </Text>
+              </View>
+              <View className="flex flex-row items-start justify-between mt-3">
+                {data.progress.levels.map(item => {
+                  const active = item.level === selectedLevel
+                  const bg = item.cleared
+                    ? 'linear-gradient(135deg,#FFD86E 0%,#FF9F1C 100%)'
+                    : item.unlocked
+                      ? 'linear-gradient(135deg,#FF7A6B 0%,#FF4757 100%)'
+                      : '#F2ECEC'
+                  return (
+                    <View
+                      key={item.level}
+                      className="flex flex-col items-center"
+                      style={{ flex: 1 }}
+                      onClick={() => {
+                        if (!item.unlocked) {
+                          Taro.showToast({ title: `通关第 ${item.level - 1} 关后解锁`, icon: 'none' })
+                          return
+                        }
+                        setSelectedLevel(item.level)
+                      }}
+                    >
+                      <View
+                        className="flex items-center justify-center"
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: 16,
+                          background: bg,
+                          border: active ? '2px solid #FF4757' : '2px solid transparent',
+                        }}
+                      >
+                        <Text
+                          className="block font-bold"
+                          style={{ fontSize: 13, color: item.unlocked ? '#FFFFFF' : '#B9AEAE' }}
+                        >
+                          {item.cleared ? '✓' : item.level}
+                        </Text>
+                      </View>
+                      <Text
+                        className="block mt-1"
+                        style={{ fontSize: 10, color: active ? '#FF4757' : item.unlocked ? '#6B5B5B' : '#B9AEAE' }}
+                      >
+                        {item.name}
+                      </Text>
+                    </View>
+                  )
+                })}
+              </View>
+              {(() => {
+                const cur = data.progress?.levels.find(item => item.level === selectedLevel)
+                if (!cur) return null
+                return (
+                  <Text className="block text-[#9A8F8F] mt-2" style={{ fontSize: 11 }}>
+                    第 {cur.level} 关 · {cur.rewardTag} · 限 {cur.moveLimit} 步 · 收集 {cur.targetCount} 种颜色
+                  </Text>
+                )
+              })()}
+            </View>
+          ) : null}
 
           {/* 门店列表 */}
           <View className="flex flex-row items-center justify-between mt-5 mb-3">

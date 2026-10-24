@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { View, Text, ScrollView } from '@tarojs/components'
 import Taro from '@tarojs/taro'
-import { Settings2, ShieldCheck, Check, X, RefreshCw, Info, Users } from 'lucide-react-taro'
+import { Settings2, ShieldCheck, Check, X, RefreshCw, Info, Users, TrendingUp } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
@@ -16,6 +16,15 @@ interface GameConfig {
   colorCount: number
   moveLimit: number
   dailyPlayLimit: number
+}
+
+interface LevelItem {
+  level: number
+  name: string
+  colorCount: number
+  moveLimit: number
+  targetCount: number
+  rewardTag: string
 }
 
 interface EnrollmentItem {
@@ -61,6 +70,7 @@ export default function PlatformMatchGamePage() {
   const [loading, setLoading] = useState(false)
   const [list, setList] = useState<EnrollmentItem[]>([])
   const [processing, setProcessing] = useState('')
+  const [levels, setLevels] = useState<LevelItem[]>([])
 
   const loadConfig = useCallback(async (operator: string) => {
     if (!operator) return
@@ -68,7 +78,10 @@ export default function PlatformMatchGamePage() {
       const res = await Network.request({ url: `/api/match-game/admin/config?operator_id=${encodeURIComponent(operator)}` })
       console.log('[PlatformMatchGame] 全局配置:', res.data)
       const data = res.data?.data
-      if (data) setConfig({ ...DEFAULT_CONFIG, ...data })
+      if (data) {
+        setConfig({ ...DEFAULT_CONFIG, ...data })
+        setLevels(Array.isArray(data.levels) ? data.levels : [])
+      }
     } catch (error) {
       console.error('[PlatformMatchGame] 加载全局配置失败:', error)
     }
@@ -213,6 +226,48 @@ export default function PlatformMatchGamePage() {
               </Text>
             </Button>
           </View>
+
+          {/* 难度梯度 */}
+          {levels.length ? (
+            <View className="bg-white px-4 py-4 mb-3" style={{ borderRadius: 20 }}>
+              <View className="flex flex-row items-center mb-1">
+                <TrendingUp size={15} color="#FF4757" />
+                <Text className="block text-[#2B2B2B] font-semibold ml-2" style={{ fontSize: 14 }}>
+                  五级难度梯度
+                </Text>
+              </View>
+              <Text className="block text-[#9A8F8F] mb-2" style={{ fontSize: 11 }}>
+                玩家通关后自动解锁下一关，越往后步数越紧、目标越高
+              </Text>
+              {levels.map(item => (
+                <View
+                  key={item.level}
+                  className="flex flex-row items-center py-2"
+                  style={{ borderTop: '1px solid #F7F0F0' }}
+                >
+                  <View
+                    className="flex items-center justify-center"
+                    style={{ width: 26, height: 26, borderRadius: 13, background: '#FFF1EC' }}
+                  >
+                    <Text className="block text-[#FF4757] font-bold" style={{ fontSize: 12 }}>
+                      {item.level}
+                    </Text>
+                  </View>
+                  <View className="ml-2" style={{ flex: 1 }}>
+                    <Text className="block text-[#2B2B2B] font-semibold" style={{ fontSize: 13 }}>
+                      {item.name}
+                    </Text>
+                    <Text className="block text-[#9A8F8F] mt-1" style={{ fontSize: 11 }}>
+                      {item.rewardTag}
+                    </Text>
+                  </View>
+                  <Text className="block text-[#6B5B5B]" style={{ fontSize: 11 }}>
+                    {item.colorCount} 色 · {item.moveLimit} 步 · {item.targetCount} 目标
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
 
           {/* 报名审核 */}
           <View className="bg-white px-4 py-4 mb-3" style={{ borderRadius: 20 }}>

@@ -13,6 +13,20 @@ import {
   replay,
 } from './engine/match-game-engine';
 
+/** 关卡难度：步数收紧、目标变多/变高、后期加色，一关比一关难 */
+export interface MatchGameLevel {
+  level: number;
+  name: string;
+  boardRows: number;
+  boardCols: number;
+  colorCount: number;
+  moveLimit: number;
+  targetCount: number;
+  needBase: number;
+  needRange: number;
+  rewardTag: string;
+}
+
 export interface MatchGameConfig {
   enabled: boolean;
   boardRows: number;
@@ -21,7 +35,77 @@ export interface MatchGameConfig {
   moveLimit: number;
   dailyPlayLimit: number;
   engineVer: string;
+  levels: MatchGameLevel[];
 }
+
+export const MAX_MATCH_GAME_LEVEL = 5;
+
+/**
+ * 五级难度：Lv1 好上手，越往后越吃规划，给玩家「再试一关」的动机
+ * 贪婪策略压测通关率：Lv1 ≈100% / Lv2 ≈97% / Lv3 ≈75% / Lv4 ≈53% / Lv5 ≈28%
+ */
+export const DEFAULT_MATCH_GAME_LEVELS: MatchGameLevel[] = [
+  {
+    level: 1,
+    name: '轻松入门',
+    boardRows: 7,
+    boardCols: 7,
+    colorCount: 4,
+    moveLimit: 30,
+    targetCount: 2,
+    needBase: 24,
+    needRange: 6,
+    rewardTag: '热身局，熟悉棋盘基本都能过关',
+  },
+  {
+    level: 2,
+    name: '小试身手',
+    boardRows: 7,
+    boardCols: 7,
+    colorCount: 4,
+    moveLimit: 28,
+    targetCount: 3,
+    needBase: 52,
+    needRange: 8,
+    rewardTag: '三个收集目标，开始要挑颜色',
+  },
+  {
+    level: 3,
+    name: '渐入佳境',
+    boardRows: 7,
+    boardCols: 7,
+    colorCount: 4,
+    moveLimit: 24,
+    targetCount: 3,
+    needBase: 66,
+    needRange: 8,
+    rewardTag: '目标拉高，连锁才够用',
+  },
+  {
+    level: 4,
+    name: '高手过招',
+    boardRows: 7,
+    boardCols: 7,
+    colorCount: 4,
+    moveLimit: 23,
+    targetCount: 3,
+    needBase: 72,
+    needRange: 8,
+    rewardTag: '步数收紧，每次交换都要算',
+  },
+  {
+    level: 5,
+    name: '挑战极限',
+    boardRows: 7,
+    boardCols: 7,
+    colorCount: 5,
+    moveLimit: 26,
+    targetCount: 2,
+    needBase: 36,
+    needRange: 12,
+    rewardTag: '五色上阵，通关就是高手',
+  },
+];
 
 export const DEFAULT_MATCH_GAME_CONFIG: MatchGameConfig = {
   enabled: true,
@@ -31,6 +115,7 @@ export const DEFAULT_MATCH_GAME_CONFIG: MatchGameConfig = {
   moveLimit: 22,
   dailyPlayLimit: 3,
   engineVer: ENGINE_VERSION,
+  levels: DEFAULT_MATCH_GAME_LEVELS,
 };
 
 /** 与规格书一致的默认色板（6 个原创动物方块，4 色为默认开启） */
@@ -59,7 +144,29 @@ export class MatchGameService {
   async getConfig(): Promise<MatchGameConfig> {
     const { data } = await this.supabase.from('match_game_config').select('config').eq('id', 1).maybeSingle();
     const raw = ((data as any)?.config || {}) as Partial<MatchGameConfig>;
-    return { ...DEFAULT_MATCH_GAME_CONFIG, ...raw };
+    const merged = { ...DEFAULT_MATCH_GAME_CONFIG, ...raw };
+    merged.levels = this.normalizeLevels(raw.levels);
+    return merged;
+  }
+
+  /** 关卡参数归一化：缺项用默认值补齐，始终保证 5 级且逐级递增 */
+  private normalizeLevels(input?: MatchGameLevel[]): MatchGameLevel[] {
+    const list = Array.isArray(input) ? input : [];
+    return DEFAULT_MATCH_GAME_LEVELS.map((base) => {
+      const hit = list.find((item) => Number(item?.level) === base.level) || ({} as Partial<MatchGameLevel>);
+      return {
+        level: base.level,
+        name: hit.name || base.name,
+        boardRows: Math.max(5, Math.min(10, Number(hit.boardRows) || base.boardRows)),
+        boardCols: Math.max(5, Math.min(10, Number(hit.boardCols) || base.boardCols)),
+        colorCount: Number(hit.colorCount || base.colorCount) === 5 ? 5 : 4,
+        moveLimit: Math.max(10, Math.min(60, Number(hit.moveLimit) || base.moveLimit)),
+        targetCount: Math.max(1, Math.min(4, Number(hit.targetCount) || base.targetCount)),
+        needBase: Math.max(5, Math.min(80, Number(hit.needBase) || base.needBase)),
+        needRange: Math.max(1, Math.min(30, Number(hit.needRange) || base.needRange)),
+        rewardTag: hit.rewardTag || base.rewardTag,
+      };
+    });
   }
 
   /** 平台端：更新全局参数 */
@@ -73,6 +180,7 @@ export class MatchGameService {
     next.moveLimit = Math.max(8, Math.min(60, Number(next.moveLimit) || 22));
     next.dailyPlayLimit = Math.max(0, Math.min(20, Number(next.dailyPlayLimit) ?? 3));
     next.enabled = !!next.enabled;
+    next.levels = this.normalizeLevels(next.levels);
     delete (next as any).engineVer;
     const { error } = await this.supabase
       .from('match_game_config')
@@ -166,6 +274,7 @@ export class MatchGameService {
     return {
       config,
       balance: { usedToday, remainToday: Math.max(0, config.dailyPlayLimit - usedToday), dailyPlayLimit: config.dailyPlayLimit },
+      progress: userId ? await this.getProgress(userId) : null,
       list,
       tiles: TILE_COLORS.slice(0, config.colorCount),
     };
@@ -211,7 +320,8 @@ export class MatchGameService {
   }
 
   /** 生成目标：从参与颜色里挑 2 种，各 22-30 个 */
-  private buildTargets(colorCount: number, seed: number) {
+  private buildTargets(level: MatchGameLevel, seed: number) {
+    const colorCount = level.colorCount;
     const rngColors: number[] = [];
     for (let i = 0; i < colorCount; i++) rngColors.push(i);
     for (let i = rngColors.length - 1; i > 0; i--) {
@@ -220,17 +330,62 @@ export class MatchGameService {
       rngColors[i] = rngColors[j];
       rngColors[j] = t;
     }
-    const picked = rngColors.slice(0, Math.min(2, rngColors.length));
+    const picked = rngColors.slice(0, Math.min(level.targetCount, rngColors.length));
     return picked.map((color, idx) => ({
       color,
-      // 难度：22 步内收集 2 种颜色各 60~73 个（压测贪婪策略通关率约 68%）
-      need: 60 + (Math.abs(seed >> (idx + 1)) % 14),
+      need: level.needBase + (Math.abs(seed >> (idx + 1)) % level.needRange),
       got: 0,
     }));
   }
 
+  /** C 端：玩家关卡进度（未通关过为 0，解锁到 maxLevel + 1，最多 5 级） */
+  async getProgress(userId: string) {
+    const config = await this.getConfig();
+    let row: any = null;
+    if (userId) {
+      const { data } = await this.supabase.from('match_game_progress').select('*').eq('user_id', userId).maybeSingle();
+      row = data;
+    }
+    const maxLevel = Math.min(MAX_MATCH_GAME_LEVEL, Number(row?.max_level) || 0);
+    const maxUnlocked = Math.min(MAX_MATCH_GAME_LEVEL, maxLevel + 1);
+    return {
+      maxLevel,
+      maxUnlocked,
+      totalClears: Number(row?.total_clears) || 0,
+      currentLevel: maxUnlocked,
+      maxLevelCount: MAX_MATCH_GAME_LEVEL,
+      levels: config.levels.map((l) => ({
+        level: l.level,
+        name: l.name,
+        rewardTag: l.rewardTag,
+        moveLimit: l.moveLimit,
+        colorCount: l.colorCount,
+        targetCount: l.targetCount,
+        cleared: l.level <= maxLevel,
+        unlocked: l.level <= maxUnlocked,
+      })),
+    };
+  }
+
+  /** 通关后推进关卡进度 */
+  private async advanceProgress(userId: string, level: number, cleared: number) {
+    const { data } = await this.supabase.from('match_game_progress').select('*').eq('user_id', userId).maybeSingle();
+    const row = data as any;
+    const nextMax = Math.max(Number(row?.max_level) || 0, Math.min(MAX_MATCH_GAME_LEVEL, Number(level) || 1));
+    await this.supabase.from('match_game_progress').upsert(
+      {
+        user_id: userId,
+        max_level: nextMax,
+        total_clears: (Number(row?.total_clears) || 0) + Math.max(0, Number(cleared) || 0),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'user_id' },
+    );
+    return nextMax;
+  }
+
   /** C 端：开局。不返回棋盘，棋盘由客户端用 seed 本地生成 */
-  async createSession(userId: string, merchantId: number) {
+  async createSession(userId: string, merchantId: number, level?: number) {
     if (!userId) throw new BadRequestException('缺少用户标识');
     const config = await this.getConfig();
     if (!config.enabled) throw new BadRequestException('消消乐活动暂未开启');
@@ -263,13 +418,19 @@ export class MatchGameService {
       .eq('user_id', userId)
       .eq('status', 'playing');
 
+    // 关卡：只能挑战已解锁的关卡（最高 maxLevel + 1，最多 5 级），传超了自动回落
+    const progress = await this.getProgress(userId);
+    const requested = Number(level) || progress.maxUnlocked;
+    const levelNo = Math.max(1, Math.min(requested, progress.maxUnlocked));
+    const levelInfo = config.levels.find((item) => item.level === levelNo) || config.levels[0];
+
     const seed = crypto.randomInt(1, 2147483647);
-    const targets = this.buildTargets(config.colorCount, seed);
+    const targets = this.buildTargets(levelInfo, seed);
     const engineCfg = {
-      rows: config.boardRows,
-      cols: config.boardCols,
-      colorCount: config.colorCount,
-      moveLimit: config.moveLimit,
+      rows: levelInfo.boardRows,
+      cols: levelInfo.boardCols,
+      colorCount: levelInfo.colorCount,
+      moveLimit: levelInfo.moveLimit,
       targetSpec: targets.map(t => ({ color: t.color, need: t.need })),
     };
 
@@ -281,8 +442,9 @@ export class MatchGameService {
         status: 'playing',
         seed,
         engine_ver: ENGINE_VERSION,
-        move_limit: config.moveLimit,
-        moves_left: config.moveLimit,
+        level: levelInfo.level,
+        move_limit: levelInfo.moveLimit,
+        moves_left: levelInfo.moveLimit,
         score: 0,
         targets,
         move_log: [],
@@ -296,14 +458,20 @@ export class MatchGameService {
     return {
       sessionId: (session as any).id,
       seed,
-      rows: config.boardRows,
-      cols: config.boardCols,
-      colorCount: config.colorCount,
-      moveLimit: config.moveLimit,
+      rows: levelInfo.boardRows,
+      cols: levelInfo.boardCols,
+      colorCount: levelInfo.colorCount,
+      moveLimit: levelInfo.moveLimit,
       targets,
-      tiles: TILE_COLORS.slice(0, config.colorCount),
+      tiles: TILE_COLORS.slice(0, levelInfo.colorCount),
       engineVer: ENGINE_VERSION,
       merchantId,
+      level: levelInfo.level,
+      levelName: levelInfo.name,
+      rewardTag: levelInfo.rewardTag,
+      maxUnlocked: progress.maxUnlocked,
+      nextLevel: Math.min(MAX_MATCH_GAME_LEVEL, levelInfo.level + 1),
+      isMaxLevel: levelInfo.level >= MAX_MATCH_GAME_LEVEL,
     };
   }
 
@@ -363,13 +531,25 @@ export class MatchGameService {
       })
       .eq('id', sessionId);
 
+    const cleared = state.targets.reduce((sum, t) => sum + t.got, 0);
+    const currentLevel = Number(row.level) || 1;
+    let maxLevel: number | null = null;
+    if (status === 'won') {
+      maxLevel = await this.advanceProgress(row.user_id, currentLevel, cleared);
+    }
+
     return {
       status,
       score: state.score,
       movesLeft: state.movesLeft,
       moveLimit: state.moveLimit,
       targets: state.targets,
-      cleared: state.targets.reduce((s, t) => s + t.got, 0),
+      cleared,
+      level: currentLevel,
+      maxLevel,
+      nextLevel: Math.min(MAX_MATCH_GAME_LEVEL, currentLevel + 1),
+      isMaxLevel: currentLevel >= MAX_MATCH_GAME_LEVEL,
+      levelUp: status === 'won' && currentLevel >= (Number(maxLevel) || 0) && currentLevel < MAX_MATCH_GAME_LEVEL,
       engineVer: ENGINE_VERSION,
     };
   }

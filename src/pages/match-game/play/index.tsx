@@ -20,6 +20,7 @@ export default function MatchGamePlayPage() {
   const router = useRouter()
   const merchantId = Number(router.params.merchantId || 0)
   const merchantName = decodeURIComponent(router.params.merchantName || '门店')
+  const requestLevel = Number(router.params.level || 0)
 
   const gameRef = useRef<MatchGame | null>(null)
   const movesRef = useRef<Move[]>([])
@@ -43,6 +44,8 @@ export default function MatchGamePlayPage() {
   const [ready, setReady] = useState(false)
   const [rulesOpen, setRulesOpen] = useState(false)
   const [finishing, setFinishing] = useState(false)
+  const [level, setLevel] = useState(requestLevel || 1)
+  const [levelName, setLevelName] = useState('')
 
   const { windowWidth } = Taro.getWindowInfo()
   const boardWidth = Math.min(windowWidth, 420) - 40
@@ -58,7 +61,7 @@ export default function MatchGamePlayPage() {
       const res = await Network.request({
         url: '/api/match-game/sessions',
         method: 'POST',
-        data: { user_id: userId, merchant_id: merchantId },
+        data: { user_id: userId, merchant_id: merchantId, level: requestLevel || undefined },
       })
       console.log('[MatchGame] 开局响应:', res.data)
       const data = res.data?.data
@@ -85,13 +88,15 @@ export default function MatchGamePlayPage() {
       setMovesLeft(game.state.movesLeft)
       setMoveLimit(game.state.moveLimit)
       setScore(0)
+      setLevel(Number(data.level) || requestLevel || 1)
+      setLevelName(String(data.levelName || ''))
       setReady(true)
     } catch (error) {
       console.error('[MatchGame] 开局失败:', error)
       Taro.showToast({ title: '开局失败，请稍后重试', icon: 'none' })
       setTimeout(() => Taro.navigateBack(), 1200)
     }
-  }, [merchantId])
+  }, [merchantId, requestLevel])
 
   useShareAppMessage(() => ({
     title: `我在${merchantName}玩消消乐，通关直接领奖`,
@@ -127,8 +132,14 @@ export default function MatchGamePlayPage() {
         console.log('[MatchGame] 结算响应:', res.data)
         const settled = res.data?.data
         const finalStatus = settled?.status || status
+        const lv = settled?.level ?? level
+        const nx = settled?.nextLevel ?? Math.min(5, lv + 1)
         Taro.redirectTo({
-          url: `/pages/match-game/result/index?sessionId=${sessionId}&status=${finalStatus}&score=${settled?.score ?? nextScore}&merchantId=${merchantId}&merchantName=${encodeURIComponent(merchantName)}`,
+          url: `/pages/match-game/result/index?sessionId=${sessionId}&status=${finalStatus}&score=${
+            settled?.score ?? nextScore
+          }&merchantId=${merchantId}&merchantName=${encodeURIComponent(merchantName)}&level=${lv}&nextLevel=${nx}&levelUp=${
+            settled?.levelUp ? 1 : 0
+          }&maxLevel=${settled?.isMaxLevel ? 1 : 0}`,
         })
       } catch (error) {
         console.error('[MatchGame] 结算失败:', error)
@@ -137,7 +148,7 @@ export default function MatchGamePlayPage() {
         })
       }
     },
-    [merchantId, merchantName, sessionId],
+    [level, merchantId, merchantName, sessionId],
   )
 
   const handleTap = (r: number, c: number) => {
@@ -225,9 +236,19 @@ export default function MatchGamePlayPage() {
           <View className="flex items-center justify-center" style={{ width: 36, height: 36 }} onClick={quit}>
             <ChevronLeft size={22} color="#3D2B2B" />
           </View>
-          <Text className="block text-[#3D2B2B] font-semibold flex-1 text-center" style={{ fontSize: 15 }}>
-            {merchantName}
-          </Text>
+          <View className="flex flex-col items-center" style={{ flex: 1 }}>
+            <Text className="block text-[#3D2B2B] font-semibold" style={{ fontSize: 15 }}>
+              {merchantName}
+            </Text>
+            <View
+              className="flex flex-row items-center"
+              style={{ background: 'rgba(255,71,87,0.12)', borderRadius: 10, padding: '1px 8px', marginTop: 2 }}
+            >
+              <Text className="block text-[#FF4757] font-semibold" style={{ fontSize: 10 }}>
+                第 {level} 关{levelName ? ` · ${levelName}` : ''}
+              </Text>
+            </View>
+          </View>
           <View className="flex items-center justify-center" style={{ width: 36, height: 36 }} onClick={() => setRulesOpen(true)}>
             <Info size={20} color="#3D2B2B" />
           </View>

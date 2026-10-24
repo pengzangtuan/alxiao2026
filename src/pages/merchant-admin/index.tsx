@@ -658,9 +658,9 @@ export default function MerchantAdmin() {
                         className="p-2 rounded-lg bg-red-50"
                         onClick={() =>
                           Taro.navigateTo({
-                            url: `/pages/merchant-game/index?merchant_id=${merchant.id}&from=merchant-admin`,
+                            url: `/pages/merchant-activity/index?merchant_id=${merchant.id}`,
                           }).catch((error) => {
-                            console.error('[MerchantAdmin] 打开消消乐活动配置失败', error)
+                            console.error('[MerchantAdmin] 打开平台活动报名失败', error)
                             Taro.showToast({ title: '页面打开失败，请重试', icon: 'none' })
                           })
                         }
@@ -679,6 +679,31 @@ export default function MerchantAdmin() {
                       >
                         <Trash2 size={16} color="#ef4444" />
                       </View>
+                    </View>
+                  </View>
+                  <View
+                    className="flex flex-row items-center justify-between mt-3 pt-3"
+                    style={{ borderTop: '1px solid #F7F0F0' }}
+                    onClick={() =>
+                      Taro.navigateTo({ url: `/pages/merchant-activity/index?merchant_id=${merchant.id}` }).catch(
+                        (error) => {
+                          console.error('[MerchantAdmin] 打开平台活动报名失败', error)
+                          Taro.showToast({ title: '页面打开失败，请重试', icon: 'none' })
+                        },
+                      )
+                    }
+                  >
+                    <View className="flex flex-row items-center">
+                      <Gamepad2 size={14} color="#FF4757" />
+                      <Text className="block text-[#FF4757] ml-1" style={{ fontSize: 12 }}>
+                        平台活动报名
+                      </Text>
+                    </View>
+                    <View className="flex flex-row items-center">
+                      <Text className="block text-[#9A8F8F] mr-1" style={{ fontSize: 11 }}>
+                        消消乐等活动
+                      </Text>
+                      <ChevronRight size={12} color="#C9BEBE" />
                     </View>
                   </View>
                 </CardContent>
