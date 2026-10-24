@@ -35,20 +35,21 @@ interface LeaderboardEntry {
   user_id: string
   nick_name: string
   avatar_url: string | null
-  win_count: number
+  clear_count: number
 }
 
 interface LeaderboardData {
-  period_days: number
+  scope: 'all'
   list: LeaderboardEntry[]
   me: {
     rank: number | null
-    win_count: number
+    clear_count: number
     nick_name: string
     avatar_url: string | null
     on_list: boolean
   } | null
   total_players: number
+  total_clears: number
 }
 
 /** 大厅里的游戏配置：新增营销玩法时只改这里即可（hero 取第一项，其余进列表） */
@@ -244,7 +245,7 @@ export default function GameHallPage() {
                   战绩排行榜
                 </Text>
                 <Text className="block text-xs ml-2" style={{ color: 'rgba(255,255,255,0.72)' }}>
-                  近 {board?.period_days || 90} 天中奖
+                  累计通关
                 </Text>
               </View>
               <View className="flex flex-row items-center" onClick={() => setBoardOpen(true)}>
@@ -322,7 +323,7 @@ export default function GameHallPage() {
                         {item.nick_name}
                       </Text>
                       <Text className="block text-xs" style={{ color: '#FFE08A' }}>
-                        中奖 {item.win_count} 次
+                        通关 {item.clear_count} 次
                       </Text>
                     </View>
                   )
@@ -339,8 +340,8 @@ export default function GameHallPage() {
                   我的战绩
                 </Text>
                 <Text className="block text-xs font-black ml-2" style={{ color: '#fff' }}>
-                  {board?.me?.win_count
-                    ? `第 ${board?.me?.rank || '-'} 名 · 中奖 ${board.me.win_count} 次`
+                  {board?.me?.clear_count
+                    ? `第 ${board?.me?.rank || '-'} 名 · 通关 ${board.me.clear_count} 次`
                     : '还没上榜，玩一局试试'}
                 </Text>
               </View>
@@ -670,7 +671,7 @@ export default function GameHallPage() {
               </Text>
             </View>
             <Text className="block text-xs mt-1" style={{ color: 'rgba(255,255,255,0.86)' }}>
-              按近 {board?.period_days || 90} 天中奖次数排名 · 共 {board?.total_players || 0} 位团友
+              按累计通关次数排名 · 共 {board?.total_players || 0} 位团友
             </Text>
           </View>
 
@@ -736,7 +737,7 @@ export default function GameHallPage() {
                       </View>
 
                       <Text className="block text-xs font-black" style={{ color: '#FF4757' }}>
-                        中奖 {item.win_count} 次
+                        通关 {item.clear_count} 次
                       </Text>
                     </View>
                   )
@@ -751,7 +752,7 @@ export default function GameHallPage() {
                 我的战绩
               </Text>
               <Text className="block text-xs font-black" style={{ color: '#FF4757' }}>
-                {board?.me?.win_count ? `第 ${board?.me?.rank || '-'} 名 · 中奖 ${board.me.win_count} 次` : '暂未上榜'}
+                {board?.me?.clear_count ? `第 ${board?.me?.rank || '-'} 名 · 通关 ${board.me.clear_count} 次` : '暂未上榜'}
               </Text>
             </View>
 

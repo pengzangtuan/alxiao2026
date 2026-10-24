@@ -62,18 +62,10 @@ export class LotteryController {
     return { code: 200, msg: 'success', data };
   }
 
-  /** 战绩排行榜（近 N 天中奖次数） */
+  /** 战绩排行榜（按游戏通关次数，不使用中奖次数） */
   @Get('leaderboard')
-  async getLeaderboard(
-    @Query('user_id') userId?: string,
-    @Query('limit') limit?: string,
-    @Query('days') days?: string
-  ) {
-    const data = await this.lotteryService.getLeaderboard(
-      userId,
-      limit ? Number(limit) : 20,
-      days ? Number(days) : 90
-    );
+  async getLeaderboard(@Query('user_id') userId?: string, @Query('limit') limit?: string) {
+    const data = await this.lotteryService.getLeaderboard(userId, limit ? Number(limit) : 20);
     return { code: 200, msg: 'success', data };
   }
 

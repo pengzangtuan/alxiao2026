@@ -1778,46 +1778,61 @@ export class LotteryService {
   }
 
   /**
-   * 战绩排行榜：按近 N 天中奖次数聚合
-   * 仅统计 is_winner 的抽奖记录，返回 TOP 榜单与当前用户排名
+   * 战绩排行榜：按「游戏通关次数」聚合（不统计中奖次数）
+   * 通关来源：
+   * 1) match_game_sessions.status = 'settled'（翻牌/消消乐类游戏通关并结算）
+   * 2) orchard_users.harvested（果园收获，一次收获视为通关一局）
    */
-  async getLeaderboard(userId?: string, limit = 20, days = 90): Promise<{
-    period_days: number;
+  async getLeaderboard(userId?: string, limit = 20): Promise<{
+    scope: 'all';
     list: Array<{
       rank: number;
       user_id: string;
       nick_name: string;
       avatar_url: string | null;
-      win_count: number;
+      clear_count: number;
     }>;
     me: {
       rank: number | null;
-      win_count: number;
+      clear_count: number;
       nick_name: string;
       avatar_url: string | null;
       on_list: boolean;
     } | null;
     total_players: number;
+    total_clears: number;
   }> {
-    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
-    const { data: records, error } = await this.client
-      .from('lottery_records')
-      .select('user_id, created_at')
-      .eq('is_winner', true)
-      .gte('created_at', since)
-      .order('created_at', { ascending: false })
-      .limit(3000);
-    if (error) throw new Error(`查询排行榜失败: ${error.message}`);
-
     const counter = new Map<string, number>();
-    (records || []).forEach((r: { user_id?: string }) => {
-      if (!r.user_id) return;
-      counter.set(r.user_id, (counter.get(r.user_id) || 0) + 1);
-    });
+    const addCount = (uid: string | null | undefined, value: number) => {
+      if (!uid || !value) return;
+      counter.set(uid, (counter.get(uid) || 0) + value);
+    };
+
+    // 1) 翻牌 / 消消乐类游戏：通关并结算的会话
+    const { data: sessions, error: sessionError } = await this.client
+      .from('match_game_sessions')
+      .select('user_id')
+      .eq('status', 'settled')
+      .order('created_at', { ascending: false })
+      .limit(5000);
+    if (sessionError) throw new Error(`查询通关记录失败: ${sessionError.message}`);
+    (sessions || []).forEach((row: { user_id?: string }) => addCount(row.user_id, 1));
+
+    // 2) 果园：收获次数
+    const { data: orchardRows, error: orchardError } = await this.client
+      .from('orchard_users')
+      .select('user_id, harvested')
+      .gt('harvested', 0)
+      .order('harvested', { ascending: false })
+      .limit(2000);
+    if (orchardError) throw new Error(`查询果园收获失败: ${orchardError.message}`);
+    (orchardRows || []).forEach((row: { user_id?: string; harvested?: number }) =>
+      addCount(row.user_id, Number(row.harvested || 0))
+    );
 
     const sorted = Array.from(counter.entries())
-      .map(([uid, winCount]) => ({ user_id: uid, win_count: winCount }))
-      .sort((a, b) => b.win_count - a.win_count);
+      .map(([uid, clearCount]) => ({ user_id: uid, clear_count: clearCount }))
+      .sort((a, b) => b.clear_count - a.clear_count);
 
     const top = sorted.slice(0, Math.max(1, Math.min(limit, 50)));
     const topIds = top.map((t) => t.user_id);
@@ -1840,19 +1855,19 @@ export class LotteryService {
       user_id: item.user_id,
       nick_name: userMap.get(item.user_id)?.nick_name || '神秘团友',
       avatar_url: userMap.get(item.user_id)?.avatar_url || null,
-      win_count: item.win_count,
+      clear_count: item.clear_count,
     }));
 
     let me: {
       rank: number | null;
-      win_count: number;
+      clear_count: number;
       nick_name: string;
       avatar_url: string | null;
       on_list: boolean;
     } | null = null;
 
     if (userId) {
-      const winCount = counter.get(userId) || 0;
+      const clearCount = counter.get(userId) || 0;
       const { data: userInfo } = await this.client
         .from('users')
         .select('nick_name, avatar_url')
@@ -1860,11 +1875,11 @@ export class LotteryService {
         .maybeSingle();
       const nickName = (userInfo as { nick_name?: string | null } | null)?.nick_name || '我';
       const avatarUrl = (userInfo as { avatar_url?: string | null } | null)?.avatar_url || null;
-      const ahead = sorted.filter((item) => item.win_count > winCount).length;
+      const ahead = sorted.filter((item) => item.clear_count > clearCount).length;
       const onList = list.some((item) => item.user_id === userId);
       me = {
-        rank: winCount > 0 ? ahead + 1 : null,
-        win_count: winCount,
+        rank: clearCount > 0 ? ahead + 1 : null,
+        clear_count: clearCount,
         nick_name: nickName,
         avatar_url: avatarUrl,
         on_list: onList,
@@ -1872,10 +1887,11 @@ export class LotteryService {
     }
 
     return {
-      period_days: days,
+      scope: 'all',
       list,
       me,
       total_players: sorted.length,
+      total_clears: sorted.reduce((sum, item) => sum + item.clear_count, 0),
     };
   }
 
