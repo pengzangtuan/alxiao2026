@@ -206,13 +206,6 @@ const UserCenterPage = () => {
       onClick: goToAdmin
     }] : []),
     {
-      icon: <Bell size={20} color="#6B7280" />,
-      label: '消息通知',
-      desc: '订单、中奖、退款等提醒',
-      badge: unreadCount,
-      onClick: () => Taro.navigateTo({ url: '/pages/notification-center/index' })
-    },
-    {
       icon: <Trophy size={20} color="#6B7280" />,
       label: '抽奖记录',
       desc: '历史中奖 & 未参与订单',
@@ -352,8 +345,36 @@ const UserCenterPage = () => {
     <>
     <ScrollView scrollY className="min-h-screen bg-gray-50">
       {/* 自定义导航栏（动态避让状态栏与胶囊按钮） */}
-      <View className="bg-[#FF4757] flex items-center px-4 pb-3" style={{ paddingTop: getNavSafeAreaTop() }}>
+      <View className="bg-[#FF4757] flex flex-row items-center px-4 pb-3" style={{ paddingTop: getNavSafeAreaTop() }}>
+        <View style={{ width: 36 }} />
         <Text className="block text-white text-lg font-semibold flex-1 text-center">个人中心</Text>
+        <View
+          className="flex items-center justify-center"
+          style={{ width: 36, height: 36, position: 'relative' }}
+          onClick={() => Taro.navigateTo({ url: '/pages/notification-center/index' })}
+        >
+          <Bell size={22} color="#FFFFFF" />
+          {unreadCount > 0 ? (
+            <View
+              className="flex items-center justify-center"
+              style={{
+                position: 'absolute',
+                top: 0,
+                right: -2,
+                minWidth: 16,
+                height: 16,
+                borderRadius: 8,
+                paddingLeft: 4,
+                paddingRight: 4,
+                backgroundColor: '#FFFFFF'
+              }}
+            >
+              <Text className="block font-bold" style={{ fontSize: 10, color: '#FF4757', lineHeight: 16 }}>
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </Text>
+            </View>
+          ) : null}
+        </View>
       </View>
 
       {/* 顶部用户区域 */}
