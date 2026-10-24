@@ -1,0 +1,220 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
+import { MatchGameService, MatchGameConfig } from './match-game.service';
+import {
+  MatchGameMerchantService,
+  MerchantGameConfigDto,
+} from './match-game-merchant.service';
+
+@Controller('match-game')
+export class MatchGameController {
+  constructor(
+    private readonly game: MatchGameService,
+    private readonly merchant: MatchGameMerchantService,
+  ) {}
+
+  /* ------------------------- C 端 ------------------------- */
+
+  @Get('merchants')
+  @HttpCode(HttpStatus.OK)
+  async listMerchants(@Query('user_id') userId?: string) {
+    const data = await this.game.listMerchants(userId);
+    return { code: 200, msg: 'success', data };
+  }
+
+  @Get('rules')
+  @HttpCode(HttpStatus.OK)
+  async getRules() {
+    const data = await this.game.getRules();
+    return { code: 200, msg: 'success', data };
+  }
+
+  @Get('records')
+  @HttpCode(HttpStatus.OK)
+  async getRecords(
+    @Query('user_id') userId?: string,
+    @Query('page') page?: string,
+    @Query('size') size?: string,
+  ) {
+    if (!userId) throw new BadRequestException('缺少用户标识');
+    const data = await this.game.getRecords(userId, Number(page) || 1, Number(size) || 20);
+    return { code: 200, msg: 'success', data };
+  }
+
+  @Get('merchants/:id')
+  @HttpCode(HttpStatus.OK)
+  async getMerchantDetail(@Param('id') id: string, @Query('user_id') userId?: string) {
+    const data = await this.game.getMerchantDetail(Number(id), userId);
+    return { code: 200, msg: 'success', data };
+  }
+
+  @Post('sessions')
+  @HttpCode(HttpStatus.OK)
+  async createSession(@Body() body: { user_id?: string; merchant_id?: number }) {
+    if (!body?.user_id || !body?.merchant_id) throw new BadRequestException('缺少必要参数');
+    const data = await this.game.createSession(body.user_id, Number(body.merchant_id));
+    return { code: 200, msg: 'success', data };
+  }
+
+  @Post('sessions/:id/settle')
+  @HttpCode(HttpStatus.OK)
+  async settleSession(
+    @Param('id') id: string,
+    @Body()
+    body: {
+      user_id?: string;
+      moves?: { r1: number; c1: number; r2: number; c2: number }[];
+      claimedScore?: number;
+      claimedStatus?: string;
+      durationMs?: number;
+    },
+  ) {
+    const data = await this.game.settleSession(id, {
+      user_id: body?.user_id || '',
+      moves: body?.moves || [],
+      claimedScore: body?.claimedScore,
+      claimedStatus: body?.claimedStatus,
+      durationMs: body?.durationMs,
+    });
+    return { code: 200, msg: 'success', data };
+  }
+
+  @Post('sessions/:id/draw')
+  @HttpCode(HttpStatus.OK)
+  async drawPrize(
+    @Param('id') id: string,
+    @Body() body: { user_id?: string; mode?: 'guaranteed' | 'blindbox' },
+  ) {
+    if (!body?.user_id) throw new BadRequestException('缺少用户标识');
+    const data = await this.game.drawPrize(id, { user_id: body.user_id, mode: body.mode || 'guaranteed' });
+    return { code: 200, msg: 'success', data };
+  }
+
+  @Post('sessions/:id/abandon')
+  @HttpCode(HttpStatus.OK)
+  async abandonSession(@Param('id') id: string, @Body() body: { user_id?: string }) {
+    const data = await this.game.abandonSession(id, body?.user_id);
+    return { code: 200, msg: 'success', data };
+  }
+
+  /* ------------------------- 商家端 ------------------------- */
+
+  @Get('merchant/config/:merchantId')
+  @HttpCode(HttpStatus.OK)
+  async getMerchantConfig(@Param('merchantId') merchantId: string) {
+    const data = await this.merchant.getConfig(Number(merchantId));
+    return { code: 200, msg: 'success', data };
+  }
+
+  @Post('merchant/enroll')
+  @HttpCode(HttpStatus.OK)
+  async enroll(
+    @Body()
+    body: { merchantId?: number; contact?: string; phone?: string; note?: string; operatorId?: string },
+  ) {
+    if (!body?.merchantId) throw new BadRequestException('缺少门店标识');
+    const data = await this.merchant.enroll({
+      merchantId: Number(body.merchantId),
+      contact: body.contact,
+      phone: body.phone,
+      note: body.note,
+      operatorId: body.operatorId,
+    });
+    return { code: 200, msg: 'success', data };
+  }
+
+  @Post('merchant/enroll/withdraw')
+  @HttpCode(HttpStatus.OK)
+  async withdraw(@Body() body: { merchantId?: number; operatorId?: string }) {
+    if (!body?.merchantId) throw new BadRequestException('缺少门店标识');
+    const data = await this.merchant.withdraw(Number(body.merchantId), body.operatorId);
+    return { code: 200, msg: 'success', data };
+  }
+
+  @Put('merchant/config/:merchantId')
+  @HttpCode(HttpStatus.OK)
+  async updateMerchantConfig(
+    @Param('merchantId') merchantId: string,
+    @Body() body: MerchantGameConfigDto & { operatorId?: string },
+  ) {
+    const { operatorId, ...dto } = body || ({} as any);
+    const data = await this.merchant.updateConfig(Number(merchantId), dto, operatorId);
+    return { code: 200, msg: 'success', data };
+  }
+
+  @Post('merchant/offline')
+  @HttpCode(HttpStatus.OK)
+  async offline(@Body() body: { merchantId?: number; operatorId?: string }) {
+    if (!body?.merchantId) throw new BadRequestException('缺少门店标识');
+    const data = await this.merchant.offline(Number(body.merchantId), body.operatorId);
+    return { code: 200, msg: 'success', data };
+  }
+
+  @Get('merchant/stats/:merchantId')
+  @HttpCode(HttpStatus.OK)
+  async merchantStats(@Param('merchantId') merchantId: string) {
+    const data = await this.merchant.getStats(Number(merchantId));
+    return { code: 200, msg: 'success', data };
+  }
+
+  /* ------------------------- 平台端 ------------------------- */
+
+  @Get('admin/config')
+  @HttpCode(HttpStatus.OK)
+  async adminGetConfig(@Query('operator_id') operatorId?: string) {
+    const data = await this.merchant.adminGetConfig(operatorId);
+    return { code: 200, msg: 'success', data };
+  }
+
+  @Put('admin/config')
+  @HttpCode(HttpStatus.OK)
+  async adminUpdateConfig(@Body() body: Partial<MatchGameConfig> & { operator_id?: string }) {
+    const { operator_id, ...patch } = body || ({} as any);
+    const data = await this.merchant.adminUpdateConfig(patch, operator_id);
+    return { code: 200, msg: 'success', data };
+  }
+
+  @Get('admin/enrollments')
+  @HttpCode(HttpStatus.OK)
+  async adminListEnrollments(
+    @Query('status') status?: string,
+    @Query('keyword') keyword?: string,
+    @Query('page') page?: string,
+    @Query('size') size?: string,
+    @Query('operator_id') operatorId?: string,
+  ) {
+    const data = await this.merchant.adminListEnrollments(
+      { status, keyword, page: Number(page) || 1, size: Number(size) || 20 },
+      operatorId,
+    );
+    return { code: 200, msg: 'success', data };
+  }
+
+  @Post('admin/enrollments/:id/audit')
+  @HttpCode(HttpStatus.OK)
+  async adminAudit(
+    @Param('id') id: string,
+    @Body() body: { action?: 'approve' | 'reject'; reason?: string; operator_id?: string },
+  ) {
+    if (body?.action !== 'approve' && body?.action !== 'reject') throw new BadRequestException('审核动作不合法');
+    const data = await this.merchant.adminAudit(id, body.action, body.reason, body.operator_id);
+    return { code: 200, msg: 'success', data };
+  }
+
+  @Get('admin/stats')
+  @HttpCode(HttpStatus.OK)
+  async adminStats(@Query('operator_id') operatorId?: string) {
+    const data = await this.merchant.adminStats(operatorId);
+    return { code: 200, msg: 'success', data };
+  }
+}

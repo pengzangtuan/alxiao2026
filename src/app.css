@@ -201,3 +201,107 @@ button[plain] {
 .gh-shine {
   animation: gh-shine 2.6s ease-in-out infinite;
 }
+
+/* ===== 消消乐棋盘动效 ===== */
+@keyframes mg-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.86);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes mg-pop {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+@keyframes mg-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+@keyframes mg-select {
+  0%,
+  100% {
+    transform: scale(1.06);
+  }
+  50% {
+    transform: scale(1.14);
+  }
+}
+@keyframes mg-float-up {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.8);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-42px) scale(1);
+  }
+}
+@keyframes mg-spin-glow {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+@keyframes mg-burst {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.2);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+.mg-drop {
+  animation: mg-drop 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.mg-pop {
+  animation: mg-pop 0.22s ease-out both;
+}
+.mg-shake {
+  animation: mg-shake 0.28s ease-in-out both;
+}
+.mg-select {
+  animation: mg-select 0.9s ease-in-out infinite;
+}
+.mg-float-up {
+  animation: mg-float-up 0.9s ease-out both;
+}
+.mg-burst {
+  animation: mg-burst 0.5s ease-out both;
+}
+.mg-spin {
+  animation: mg-spin-glow 8s linear infinite;
+}

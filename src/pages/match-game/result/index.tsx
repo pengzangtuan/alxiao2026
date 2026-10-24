@@ -1,0 +1,340 @@
+import { useCallback, useEffect, useState } from 'react'
+import { View, Text, Image, ScrollView } from '@tarojs/components'
+import Taro, { useRouter } from '@tarojs/taro'
+import { Gift, Sparkles, Ticket, Trophy, RotateCcw, ChevronRight, Store, PartyPopper } from 'lucide-react-taro'
+import { Button } from '@/components/ui/button'
+import { Network } from '@/network'
+import { ensureLogin } from '@/lib/silent-login'
+import { getNavSafeAreaTop } from '@/lib/utils'
+import { TILE_SKINS } from '@/lib/match-game/tiles'
+
+interface PrizeItem {
+  id: string
+  name: string
+  image_url: string | null
+  product_name: string | null
+  prize_type: string
+  stock: number
+}
+
+interface DrawResult {
+  is_winner: boolean
+  mode: 'guaranteed' | 'blindbox'
+  is_fallback: boolean
+  prize_name: string
+  prize_type: string | null
+  redemption_code: string
+  refund_amount: number
+  discount_rate: number
+  discount_cap: number
+  coupon_min_spend: number
+  image_url: string | null
+  coupon_id?: string | null
+  message?: string
+}
+
+export default function MatchGameResultPage() {
+  const router = useRouter()
+  const sessionId = router.params.sessionId || ''
+  const status = router.params.status || 'lost'
+  const score = Number(router.params.score || 0)
+  const merchantId = Number(router.params.merchantId || 0)
+  const merchantName = decodeURIComponent(router.params.merchantName || '门店')
+
+  const [guaranteed, setGuaranteed] = useState<PrizeItem[]>([])
+  const [blindbox, setBlindbox] = useState<PrizeItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [drawing, setDrawing] = useState<'guaranteed' | 'blindbox' | ''>('')
+  const [result, setResult] = useState<DrawResult | null>(null)
+
+  const loadPool = useCallback(async () => {
+    try {
+      const userId = (await ensureLogin()) || ''
+      const res = await Network.request({
+        url: `/api/match-game/merchants/${merchantId}?user_id=${encodeURIComponent(userId)}`,
+      })
+      console.log('[MatchGame] 奖池响应:', res.data)
+      const data = res.data?.data
+      setGuaranteed((data?.guaranteed || []).filter((p: PrizeItem) => Number(p.stock) > 0))
+      setBlindbox((data?.blindbox || []).filter((p: PrizeItem) => Number(p.stock) > 0))
+    } catch (error) {
+      console.error('[MatchGame] 奖池加载失败:', error)
+    } finally {
+      setLoading(false)
+    }
+  }, [merchantId])
+
+  useEffect(() => {
+    if (status === 'won') loadPool()
+    else setLoading(false)
+  }, [loadPool, status])
+
+  const doDraw = async (mode: 'guaranteed' | 'blindbox') => {
+    if (drawing) return
+    setDrawing(mode)
+    try {
+      const userId = (await ensureLogin()) || ''
+      const res = await Network.request({
+        url: `/api/match-game/sessions/${sessionId}/draw`,
+        method: 'POST',
+        data: { user_id: userId, mode },
+      })
+      console.log('[MatchGame] 领奖响应:', res.data)
+      if (res.data?.code !== 200) {
+        Taro.showToast({ title: res.data?.message || '领奖失败', icon: 'none' })
+        return
+      }
+      setResult(res.data.data)
+    } catch (error) {
+      console.error('[MatchGame] 领奖失败:', error)
+      Taro.showToast({ title: '领奖失败，请稍后重试', icon: 'none' })
+    } finally {
+      setDrawing('')
+    }
+  }
+
+  const playAgain = () => {
+    Taro.redirectTo({
+      url: `/pages/match-game/play/index?merchantId=${merchantId}&merchantName=${encodeURIComponent(merchantName)}`,
+    })
+  }
+
+  const topGuaranteed = guaranteed[0]
+  const won = status === 'won'
+
+  return (
+    <View className="min-h-screen" style={{ background: 'linear-gradient(180deg,#FF6E7F 0%,#FF4757 40%,#FFF7F5 40%)' }}>
+      <ScrollView scrollY className="flex-1">
+        <View className="px-4 pb-10" style={{ paddingTop: getNavSafeAreaTop() + 8 }}>
+          <View className="flex flex-col items-center">
+            <View
+              className="flex items-center justify-center"
+              style={{ width: 76, height: 76, borderRadius: 38, background: 'rgba(255,255,255,0.2)' }}
+            >
+              {won ? <PartyPopper size={38} color="#FFFFFF" /> : <RotateCcw size={34} color="#FFFFFF" />}
+            </View>
+            <Text className="block text-white font-bold mt-3" style={{ fontSize: 24 }}>
+              {won ? '通关啦！' : '差一点点'}
+            </Text>
+            <Text className="block text-white mt-1" style={{ fontSize: 13, opacity: 0.92 }}>
+              {won ? `本局得分 ${score}，快来选你的奖品` : `本局得分 ${score}，再试一次就能赢`}
+            </Text>
+          </View>
+
+          {/* 奖品二选一 */}
+          {won && !result ? (
+            <View className="mt-6">
+              {loading ? (
+                <View className="bg-white px-4 py-8 flex flex-col items-center" style={{ borderRadius: 22 }}>
+                  <Text className="block text-[#9A8F8F]" style={{ fontSize: 12 }}>
+                    正在打开奖品箱…
+                  </Text>
+                </View>
+              ) : null}
+
+              {!loading && topGuaranteed ? (
+                <View
+                  className="bg-white px-4 py-4 mb-3"
+                  style={{ borderRadius: 22, boxShadow: '0 12px 28px rgba(255,71,87,0.16)' }}
+                  onClick={() => doDraw('guaranteed')}
+                >
+                  <View className="flex flex-row items-center">
+                    <View
+                      className="flex items-center justify-center"
+                      style={{ width: 56, height: 56, borderRadius: 18, background: '#FFF1F2' }}
+                    >
+                      {topGuaranteed.image_url ? (
+                        <Image
+                          src={topGuaranteed.image_url}
+                          mode="aspectFill"
+                          style={{ width: 56, height: 56, borderRadius: 18 }}
+                        />
+                      ) : (
+                        <Gift size={26} color="#FF4757" />
+                      )}
+                    </View>
+                    <View className="flex-1 ml-3">
+                      <View className="flex flex-row items-center">
+                        <View style={{ paddingLeft: 8, paddingRight: 8, paddingTop: 2, paddingBottom: 2, borderRadius: 999, background: '#FF4757' }}>
+                          <Text className="block text-white" style={{ fontSize: 10 }}>
+                            必得
+                          </Text>
+                        </View>
+                        <Text className="block text-[#3D2B2B] font-semibold ml-2" style={{ fontSize: 15 }}>
+                          {topGuaranteed.product_name || topGuaranteed.name}
+                        </Text>
+                      </View>
+                      <Text className="block text-[#9A8F8F] mt-1" style={{ fontSize: 11 }}>
+                        稳稳到手，到店出示券码即可领取
+                      </Text>
+                    </View>
+                    <ChevronRight size={16} color="#FF4757" />
+                  </View>
+                </View>
+              ) : null}
+
+              {!loading && blindbox.length ? (
+                <View
+                  className="bg-white px-4 py-4"
+                  style={{ borderRadius: 22, boxShadow: '0 12px 28px rgba(240,138,0,0.16)' }}
+                  onClick={() => doDraw('blindbox')}
+                >
+                  <View className="flex flex-row items-center">
+                    <View
+                      className="flex items-center justify-center"
+                      style={{ width: 56, height: 56, borderRadius: 18, background: '#FFF6E4' }}
+                    >
+                      <Sparkles size={26} color="#F08A00" />
+                    </View>
+                    <View className="flex-1 ml-3">
+                      <View className="flex flex-row items-center">
+                        <View style={{ paddingLeft: 8, paddingRight: 8, paddingTop: 2, paddingBottom: 2, borderRadius: 999, background: '#F08A00' }}>
+                          <Text className="block text-white" style={{ fontSize: 10 }}>
+                            盲盒
+                          </Text>
+                        </View>
+                        <Text className="block text-[#3D2B2B] font-semibold ml-2" style={{ fontSize: 15 }}>
+                          抽一次，可能抽到更大的奖
+                        </Text>
+                      </View>
+                      <Text className="block text-[#9A8F8F] mt-1" style={{ fontSize: 11 }}>
+                        奖池 {blindbox.length} 种，抽空会自动保底
+                      </Text>
+                    </View>
+                    <ChevronRight size={16} color="#F08A00" />
+                  </View>
+                </View>
+              ) : null}
+
+              {!loading && !topGuaranteed && !blindbox.length ? (
+                <View className="bg-white px-4 py-8 flex flex-col items-center" style={{ borderRadius: 22 }}>
+                  <Text className="block text-[#3D2B2B] font-semibold" style={{ fontSize: 14 }}>
+                    奖品刚被抢空
+                  </Text>
+                  <Text className="block text-[#9A8F8F] mt-1" style={{ fontSize: 12 }}>
+                    本次游玩次数已自动退还，去其他门店试试吧
+                  </Text>
+                </View>
+              ) : null}
+
+              {drawing ? (
+                <Text className="block text-center text-[#9A8F8F] mt-3" style={{ fontSize: 12 }}>
+                  {drawing === 'blindbox' ? '正在开盲盒…' : '正在领取…'}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+
+          {/* 中奖结果 */}
+          {result ? (
+            <View
+              className="bg-white px-4 py-6 mt-6 flex flex-col items-center"
+              style={{ borderRadius: 24, boxShadow: '0 16px 36px rgba(255,71,87,0.20)' }}
+            >
+              {result.is_winner ? (
+                <>
+                  <Text className="block text-[#FF4757] font-bold" style={{ fontSize: 12 }}>
+                    {result.mode === 'blindbox' ? '盲盒开出' : '必得奖品'}
+                    {result.is_fallback ? ' · 已自动保底' : ''}
+                  </Text>
+                  <Text className="block text-[#3D2B2B] font-bold mt-2 text-center" style={{ fontSize: 20 }}>
+                    {result.prize_name}
+                  </Text>
+                  {result.prize_type === 'coupon' ? (
+                    <View className="mt-3 flex flex-row items-center">
+                      <Ticket size={16} color="#F08A00" />
+                      <Text className="block text-[#F08A00] ml-1" style={{ fontSize: 12 }}>
+                        {result.discount_rate ? `${result.discount_rate} 折券` : '优惠券'}
+                        {result.discount_cap ? `，最高减 ${result.discount_cap} 元` : ''}
+                        ，已放入券包
+                      </Text>
+                    </View>
+                  ) : (
+                    <View className="w-full mt-4 px-4 py-3" style={{ background: '#FFF7F5', borderRadius: 16 }}>
+                      <Text className="block text-[#9A8F8F] text-center" style={{ fontSize: 11 }}>
+                        到店核销码
+                      </Text>
+                      <Text className="block text-[#3D2B2B] font-bold text-center mt-1" style={{ fontSize: 18, letterSpacing: 2 }}>
+                        {result.redemption_code || '—'}
+                      </Text>
+                      <Text className="block text-[#9A8F8F] text-center mt-1" style={{ fontSize: 11 }}>
+                        请到「{merchantName}」出示给店员核销
+                      </Text>
+                    </View>
+                  )}
+                  <View className="flex flex-row items-center mt-4">
+                    {TILE_SKINS.slice(0, 4).map(skin => (
+                      <Image key={skin.key} src={skin.image} mode="aspectFit" style={{ width: 26, height: 26, marginLeft: 4 }} />
+                    ))}
+                  </View>
+                </>
+              ) : (
+                <>
+                  <Text className="block text-[#3D2B2B] font-semibold" style={{ fontSize: 15 }}>
+                    {result.message || '奖品暂不可用'}
+                  </Text>
+                </>
+              )}
+
+              <Button className="w-full mt-5 bg-[#FF4757] text-white" style={{ borderRadius: 999 }} onClick={playAgain}>
+                <Text className="block text-white font-semibold" style={{ fontSize: 14 }}>
+                  再来一局
+                </Text>
+              </Button>
+              <View
+                className="w-full mt-2 flex items-center justify-center"
+                style={{ paddingTop: 10, paddingBottom: 10, borderRadius: 999, border: '1px solid #F3E7E7' }}
+                onClick={() => Taro.redirectTo({ url: '/pages/match-game/records/index' })}
+              >
+                <Trophy size={14} color="#6B5B5B" />
+                <Text className="block text-[#6B5B5B] ml-1" style={{ fontSize: 13 }}>
+                  查看我的记录
+                </Text>
+              </View>
+            </View>
+          ) : null}
+
+          {/* 未通关 */}
+          {!won ? (
+            <View className="mt-6">
+              <View
+                className="bg-white px-4 py-5 flex flex-col items-center"
+                style={{ borderRadius: 22, boxShadow: '0 12px 28px rgba(255,71,87,0.14)' }}
+              >
+                <View className="flex flex-row items-center">
+                  {TILE_SKINS.slice(0, 4).map(skin => (
+                    <Image key={skin.key} src={skin.image} mode="aspectFit" style={{ width: 34, height: 34, marginLeft: 4 }} />
+                  ))}
+                </View>
+                <Text className="block text-[#3D2B2B] font-semibold mt-3" style={{ fontSize: 15 }}>
+                  目标没收集完，本局不计次数
+                </Text>
+                <Text className="block text-[#9A8F8F] mt-1 text-center" style={{ fontSize: 12 }}>
+                  优先消除目标团子，多制造连锁能更快达标
+                </Text>
+              </View>
+              <Button className="w-full mt-4 bg-[#FF4757] text-white" style={{ borderRadius: 999 }} onClick={playAgain}>
+                <Text className="block text-white font-semibold" style={{ fontSize: 14 }}>
+                  再来一局
+                </Text>
+              </Button>
+            </View>
+          ) : null}
+
+          <View
+            className="mt-4 flex flex-row items-center justify-center"
+            onClick={() => Taro.redirectTo({ url: '/pages/match-game/lobby/index' })}
+          >
+            <Store size={13} color={won && !result ? '#FFFFFF' : '#9A8F8F'} />
+            <Text
+              className="block ml-1"
+              style={{ fontSize: 12, color: won && !result ? '#FFFFFF' : '#9A8F8F' }}
+            >
+              换一家门店挑战
+            </Text>
+          </View>
+        </View>
+      </ScrollView>
+    </View>
+  )
+}

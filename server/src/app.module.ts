@@ -22,6 +22,7 @@ import { OrchardModule } from './modules/orchard/orchard.module';
 import { MerchantMarketingModule } from './modules/merchant-marketing/merchant-marketing.module';
 import { TeamLotteryModule } from './modules/team-lottery/team-lottery.module';
 import { CouponsModule } from './modules/coupons/coupons.module';
+import { MatchGameModule } from './modules/match-game/match-game.module';
 
 @Module({
   imports: [
@@ -47,6 +48,7 @@ import { CouponsModule } from './modules/coupons/coupons.module';
     MerchantMarketingModule,
     TeamLotteryModule,
     CouponsModule,
+    MatchGameModule,
     QiniuModule,
   ],
   controllers: [AppController],

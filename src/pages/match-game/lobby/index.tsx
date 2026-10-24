@@ -1,0 +1,370 @@
+import { useCallback, useState } from 'react'
+import { View, Text, ScrollView, Image } from '@tarojs/components'
+import Taro, { useDidShow, useShareAppMessage } from '@tarojs/taro'
+import { ChevronLeft, Sparkles, Clock, Gift, ChevronRight, Trophy, Info, Flame, Store } from 'lucide-react-taro'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
+import { Network } from '@/network'
+import { ensureLogin } from '@/lib/silent-login'
+import { getNavSafeAreaTop } from '@/lib/utils'
+import { TILE_SKINS } from '@/lib/match-game/tiles'
+
+interface MerchantItem {
+  merchantId: number
+  name: string
+  logo: string | null
+  address: string
+  category: string
+  remainToday: number
+  dailyPlayLimit: number
+  prizeCount: number
+  topPrize: { name: string; imageUrl: string | null } | null
+}
+
+interface LobbyData {
+  config: { enabled: boolean; moveLimit: number; colorCount: number; dailyPlayLimit: number }
+  balance: { usedToday: number; remainToday: number; dailyPlayLimit: number }
+  list: MerchantItem[]
+}
+
+export default function MatchGameLobbyPage() {
+  const [data, setData] = useState<LobbyData | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [rulesOpen, setRulesOpen] = useState(false)
+
+  const load = useCallback(async () => {
+    try {
+      const uid = (await ensureLogin()) || ''
+      const res = await Network.request({
+        url: `/api/match-game/merchants?user_id=${encodeURIComponent(uid)}`,
+      })
+      console.log('[MatchGame] 门店列表响应:', res.data)
+      setData(res.data?.data || null)
+    } catch (error) {
+      console.error('[MatchGame] 门店列表加载失败:', error)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useShareAppMessage(() => ({
+    title: '限步消消乐，通关就能领门店奖品',
+    path: '/pages/match-game/lobby/index',
+  }))
+
+  useDidShow(() => {
+    load()
+  })
+
+  const startGame = (merchant: MerchantItem) => {
+    if (!data?.config.enabled) {
+      Taro.showToast({ title: '活动暂未开启', icon: 'none' })
+      return
+    }
+    if (merchant.remainToday <= 0) {
+      Taro.showToast({ title: '今日次数已用完，明天再来', icon: 'none' })
+      return
+    }
+    Taro.navigateTo({
+      url: `/pages/match-game/play/index?merchantId=${merchant.merchantId}&merchantName=${encodeURIComponent(merchant.name)}`,
+    })
+  }
+
+  return (
+    <View className="min-h-screen bg-[#FFF7F5]">
+      {/* 头部 */}
+      <View
+        className="px-4 pb-16"
+        style={{
+          paddingTop: getNavSafeAreaTop(),
+          background: 'linear-gradient(160deg,#FF7A6B 0%,#FF4757 55%,#F0323F 100%)',
+          borderBottomLeftRadius: 26,
+          borderBottomRightRadius: 26,
+        }}
+      >
+        <View className="flex flex-row items-center" style={{ height: 36 }}>
+          <View
+            className="flex items-center justify-center"
+            style={{ width: 36, height: 36 }}
+            onClick={() => Taro.navigateBack()}
+          >
+            <ChevronLeft size={22} color="#FFFFFF" />
+          </View>
+          <Text className="block text-white font-semibold flex-1 text-center" style={{ fontSize: 16 }}>
+            团子消消乐
+          </Text>
+          <View
+            className="flex items-center justify-center"
+            style={{ width: 36, height: 36 }}
+            onClick={() => setRulesOpen(true)}
+          >
+            <Info size={20} color="#FFFFFF" />
+          </View>
+        </View>
+
+        <View className="mt-4">
+          <Text className="block text-white font-bold" style={{ fontSize: 26, lineHeight: '34px' }}>
+            消完团子 赢霸王餐
+          </Text>
+          <Text className="block text-white mt-1" style={{ fontSize: 13, opacity: 0.9 }}>
+            限 {data?.config.moveLimit || 22} 步 · 通关必得门店奖品
+          </Text>
+        </View>
+
+        <View className="flex flex-row mt-4">
+          <View
+            className="flex flex-col items-center justify-center mr-2"
+            style={{
+              flex: 1,
+              padding: '10px 0',
+              borderRadius: 16,
+              background: 'rgba(255,255,255,0.18)',
+              border: '1px solid rgba(255,255,255,0.28)',
+            }}
+          >
+            <Text className="block text-white font-bold" style={{ fontSize: 20 }}>
+              {data?.balance.remainToday ?? 0}
+            </Text>
+            <Text className="block text-white" style={{ fontSize: 11, opacity: 0.9 }}>
+              今日剩余次数
+            </Text>
+          </View>
+          <View
+            className="flex flex-col items-center justify-center ml-2"
+            style={{
+              flex: 1,
+              padding: '10px 0',
+              borderRadius: 16,
+              background: 'rgba(255,255,255,0.18)',
+              border: '1px solid rgba(255,255,255,0.28)',
+            }}
+          >
+            <Text className="block text-white font-bold" style={{ fontSize: 20 }}>
+              {data?.list.length ?? 0}
+            </Text>
+            <Text className="block text-white" style={{ fontSize: 11, opacity: 0.9 }}>
+              可玩门店
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      <ScrollView scrollY className="flex-1" style={{ marginTop: -44 }}>
+        <View className="px-4 pb-24">
+          {/* 消消乐方块预览 */}
+          <View
+            className="bg-white flex flex-row items-center justify-between px-4 py-3"
+            style={{ borderRadius: 20, boxShadow: '0 10px 24px rgba(255,71,87,0.14)' }}
+          >
+            <View className="flex flex-row items-center">
+              <Flame size={18} color="#FF4757" />
+              <Text className="block text-[#3D2B2B] font-semibold ml-2" style={{ fontSize: 14 }}>
+                交换相邻团子，三个连线即消除
+              </Text>
+            </View>
+            <View className="flex flex-row items-center">
+              {TILE_SKINS.slice(0, data?.config.colorCount || 4).map(skin => (
+                <Image
+                  key={skin.key}
+                  src={skin.image}
+                  mode="aspectFit"
+                  style={{ width: 26, height: 26, borderRadius: 8, marginLeft: 4 }}
+                />
+              ))}
+            </View>
+          </View>
+
+          {/* 门店列表 */}
+          <View className="flex flex-row items-center justify-between mt-5 mb-3">
+            <Text className="block text-[#3D2B2B] font-bold" style={{ fontSize: 17 }}>
+              选择门店开玩
+            </Text>
+            <View className="flex flex-row items-center" onClick={() => Taro.navigateTo({ url: '/pages/match-game/records/index' })}>
+              <Trophy size={14} color="#FF8A3D" />
+              <Text className="block text-[#FF8A3D] ml-1" style={{ fontSize: 12 }}>
+                我的记录
+              </Text>
+              <ChevronRight size={12} color="#FF8A3D" />
+            </View>
+          </View>
+
+          {loading ? (
+            <View className="bg-white px-4 py-10 flex flex-col items-center" style={{ borderRadius: 20 }}>
+              <Text className="block text-[#9A8F8F]" style={{ fontSize: 13 }}>
+                正在加载门店…
+              </Text>
+            </View>
+          ) : null}
+
+          {!loading && (data?.list.length || 0) === 0 ? (
+            <View className="bg-white px-6 py-10 flex flex-col items-center" style={{ borderRadius: 20 }}>
+              <View
+                className="flex items-center justify-center mb-3"
+                style={{ width: 64, height: 64, borderRadius: 32, background: '#FFF1F2' }}
+              >
+                <Gift size={28} color="#FF4757" />
+              </View>
+              <Text className="block text-[#3D2B2B] font-semibold" style={{ fontSize: 15 }}>
+                暂时还没有门店开启活动
+              </Text>
+              <Text className="block text-[#9A8F8F] mt-1 text-center" style={{ fontSize: 12 }}>
+                商家报名并通过审核后会出现在这里，先去逛逛其他玩法吧
+              </Text>
+            </View>
+          ) : null}
+
+          {(data?.list || []).map(merchant => (
+            <View
+              key={merchant.merchantId}
+              className="bg-white px-4 py-4 mb-3"
+              style={{ borderRadius: 20, boxShadow: '0 8px 20px rgba(61,43,43,0.06)' }}
+            >
+              <View className="flex flex-row items-center">
+                <Image
+                  src={merchant.logo || TILE_SKINS[0].image}
+                  mode="aspectFill"
+                  style={{ width: 52, height: 52, borderRadius: 16, background: '#FFF1F2' }}
+                />
+                <View className="flex-1 ml-3">
+                  <Text className="block text-[#3D2B2B] font-semibold" style={{ fontSize: 15 }}>
+                    {merchant.name}
+                  </Text>
+                  <View className="flex flex-row items-center mt-1">
+                    <Gift size={12} color="#FF8A3D" />
+                    <Text className="block text-[#FF8A3D] ml-1" style={{ fontSize: 12 }}>
+                      {merchant.topPrize?.name || '神秘奖品'}
+                    </Text>
+                    <Text className="block text-[#B9AEAE] ml-2" style={{ fontSize: 12 }}>
+                      共 {merchant.prizeCount} 种奖品
+                    </Text>
+                  </View>
+                </View>
+                <View
+                  style={{
+                    paddingLeft: 12,
+                    paddingRight: 12,
+                    paddingTop: 6,
+                    paddingBottom: 6,
+                    borderRadius: 999,
+                    background: merchant.remainToday > 0 ? '#FFF1F2' : '#F4F4F5',
+                  }}
+                >
+                  <Text
+                    className="block"
+                    style={{ fontSize: 11, color: merchant.remainToday > 0 ? '#FF4757' : '#A1A1AA' }}
+                  >
+                    {merchant.remainToday > 0 ? `今日还可玩 ${merchant.remainToday} 次` : '今日次数已用完'}
+                  </Text>
+                </View>
+              </View>
+
+              <View className="flex flex-row items-center mt-3">
+                <View className="flex flex-row items-center flex-1">
+                  <Clock size={12} color="#B9AEAE" />
+                  <Text className="block text-[#B9AEAE] ml-1" style={{ fontSize: 11 }}>
+                    {merchant.address || '到店出示券码领取'}
+                  </Text>
+                </View>
+                <View
+                  className="flex items-center justify-center"
+                  style={{
+                    paddingLeft: 18,
+                    paddingRight: 18,
+                    paddingTop: 8,
+                    paddingBottom: 8,
+                    borderRadius: 999,
+                    background:
+                      merchant.remainToday > 0
+                        ? 'linear-gradient(135deg,#FF9A6B 0%,#FF4757 100%)'
+                        : '#E9E4E4',
+                  }}
+                  onClick={() => startGame(merchant)}
+                >
+                  <Text className="block text-white font-semibold" style={{ fontSize: 13 }}>
+                    开始挑战
+                  </Text>
+                </View>
+              </View>
+            </View>
+          ))}
+
+          {/* 玩法说明 */}
+          <View className="bg-white px-4 py-4 mt-2" style={{ borderRadius: 20 }}>
+            <View className="flex flex-row items-center mb-3">
+              <Sparkles size={16} color="#FF4757" />
+              <Text className="block text-[#3D2B2B] font-semibold ml-2" style={{ fontSize: 14 }}>
+                三步就能赢
+              </Text>
+            </View>
+            {[
+              '选一家门店开始挑战，消耗 1 次今日机会',
+              '限步数内交换相邻团子，三连即消除、连锁有加成',
+              '达成收集目标即通关，必得奖品或抽盲盒'
+            ].map((text, index) => (
+              <View key={text} className="flex flex-row items-start mb-2">
+                <View
+                  className="flex items-center justify-center"
+                  style={{
+                    width: 18,
+                    height: 18,
+                    borderRadius: 9,
+                    background: index === 0 ? '#FF4757' : '#FFE7E9',
+                    marginTop: 1,
+                  }}
+                >
+                  <Text
+                    className="block font-bold"
+                    style={{ fontSize: 10, color: index === 0 ? '#FFFFFF' : '#FF4757' }}
+                  >
+                    {index + 1}
+                  </Text>
+                </View>
+                <Text className="block text-[#6B5B5B] ml-2 flex-1" style={{ fontSize: 12, lineHeight: '20px' }}>
+                  {text}
+                </Text>
+              </View>
+            ))}
+          </View>
+          <View
+            className="mt-4 flex flex-row items-center justify-center"
+            onClick={() => Taro.navigateTo({ url: '/pages/merchant-game/index' })}
+          >
+            <Store size={13} color="#B9AEAE" />
+            <Text className="block text-[#B9AEAE] ml-1" style={{ fontSize: 12 }}>
+              我是商家，去配置活动奖品
+            </Text>
+          </View>
+        </View>
+      </ScrollView>
+
+      <Dialog open={rulesOpen} onOpenChange={setRulesOpen}>
+        <DialogContent className="bg-white" style={{ borderRadius: 24, width: '86%' }}>
+          <Text className="block text-[#3D2B2B] font-bold text-center" style={{ fontSize: 17 }}>
+            消消乐活动规则
+          </Text>
+          <View className="mt-3">
+            {[
+              `每人每天最多挑战 ${data?.config.dailyPlayLimit || 3} 次，单店次数由商家配置`,
+              `每局限 ${data?.config.moveLimit || 22} 步，达成收集目标即通关`,
+              '通关后可在「必得奖品」和「盲盒抽奖」中二选一，每人每局只能选一次',
+              '必得奖品发完会自动降到盲盒池；奖品全部发完则退还本次次数',
+              '奖品需到店出示券码核销，优惠券自动进入券包'
+            ].map(text => (
+              <View key={text} className="flex flex-row items-start mb-2">
+                <View style={{ width: 5, height: 5, borderRadius: 3, background: '#FF4757', marginTop: 7 }} />
+                <Text className="block text-[#6B5B5B] ml-2 flex-1" style={{ fontSize: 12, lineHeight: '19px' }}>
+                  {text}
+                </Text>
+              </View>
+            ))}
+          </View>
+          <Button className="w-full mt-2 bg-[#FF4757] text-white" style={{ borderRadius: 999 }} onClick={() => setRulesOpen(false)}>
+            <Text className="block text-white" style={{ fontSize: 14 }}>
+              知道啦
+            </Text>
+          </Button>
+        </DialogContent>
+      </Dialog>
+    </View>
+  )
+}

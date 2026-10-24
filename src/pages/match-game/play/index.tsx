@@ -1,0 +1,453 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { View, Text, Image } from '@tarojs/components'
+import Taro, { useRouter, useShareAppMessage } from '@tarojs/taro'
+import { ChevronLeft, Info, Flame, Timer, Sparkles, Hand } from 'lucide-react-taro'
+import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
+import { Network } from '@/network'
+import { ensureLogin } from '@/lib/silent-login'
+import { getNavSafeAreaTop } from '@/lib/utils'
+import { MatchGame, Move } from '@/lib/match-game/engine'
+import { getTileSkin, TILE_SKINS } from '@/lib/match-game/tiles'
+
+interface TargetItem {
+  color: number
+  need: number
+  got: number
+}
+
+export default function MatchGamePlayPage() {
+  const router = useRouter()
+  const merchantId = Number(router.params.merchantId || 0)
+  const merchantName = decodeURIComponent(router.params.merchantName || '门店')
+
+  const gameRef = useRef<MatchGame | null>(null)
+  const movesRef = useRef<Move[]>([])
+  const startedAtRef = useRef(Date.now())
+  const busyRef = useRef(false)
+
+  const [sessionId, setSessionId] = useState('')
+  const [board, setBoard] = useState<number[][]>([])
+  const [rows, setRows] = useState(7)
+  const [cols, setCols] = useState(7)
+  const [score, setScore] = useState(0)
+  const [movesLeft, setMovesLeft] = useState(22)
+  const [moveLimit, setMoveLimit] = useState(22)
+  const [targets, setTargets] = useState<TargetItem[]>([])
+  const [selected, setSelected] = useState<{ r: number; c: number } | null>(null)
+  const [flash, setFlash] = useState<Record<number, number>>({})
+  const [burst, setBurst] = useState<{ idx: number; key: number } | null>(null)
+  const [comboText, setComboText] = useState<{ key: number; text: string } | null>(null)
+  const [shakeKey, setShakeKey] = useState(0)
+  const [elapsed, setElapsed] = useState(0)
+  const [ready, setReady] = useState(false)
+  const [rulesOpen, setRulesOpen] = useState(false)
+  const [finishing, setFinishing] = useState(false)
+
+  const { windowWidth } = Taro.getWindowInfo()
+  const boardWidth = Math.min(windowWidth, 420) - 40
+  const gap = 4
+  const cell = Math.floor((boardWidth - gap * (cols - 1) - 8) / cols)
+  const pad = Math.max(2, Math.floor((boardWidth - (cols * cell + (cols - 1) * gap)) / 2))
+  const boardHeight = rows * cell + (rows - 1) * gap + pad * 2
+
+  /** 开局 */
+  const startGame = useCallback(async () => {
+    try {
+      const userId = (await ensureLogin()) || ''
+      const res = await Network.request({
+        url: '/api/match-game/sessions',
+        method: 'POST',
+        data: { user_id: userId, merchant_id: merchantId },
+      })
+      console.log('[MatchGame] 开局响应:', res.data)
+      const data = res.data?.data
+      if (!data?.sessionId) {
+        Taro.showToast({ title: res.data?.message || '开局失败', icon: 'none' })
+        setTimeout(() => Taro.navigateBack(), 1200)
+        return
+      }
+      const game = new MatchGame(Number(data.seed), {
+        rows: Number(data.rows),
+        cols: Number(data.cols),
+        colorCount: Number(data.colorCount),
+        moveLimit: Number(data.moveLimit),
+        targetSpec: (data.targets || []).map((t: TargetItem) => ({ color: t.color, need: t.need })),
+      })
+      gameRef.current = game
+      movesRef.current = []
+      startedAtRef.current = Date.now()
+      setSessionId(data.sessionId)
+      setRows(game.state.rows)
+      setCols(game.state.cols)
+      setBoard(game.state.board.map(row => [...row]))
+      setTargets(game.state.targets.map(t => ({ ...t })))
+      setMovesLeft(game.state.movesLeft)
+      setMoveLimit(game.state.moveLimit)
+      setScore(0)
+      setReady(true)
+    } catch (error) {
+      console.error('[MatchGame] 开局失败:', error)
+      Taro.showToast({ title: '开局失败，请稍后重试', icon: 'none' })
+      setTimeout(() => Taro.navigateBack(), 1200)
+    }
+  }, [merchantId])
+
+  useShareAppMessage(() => ({
+    title: `我在${merchantName}玩消消乐，通关直接领奖`,
+    path: `/pages/match-game/lobby/index`,
+  }))
+
+  useEffect(() => {
+    startGame()
+  }, [startGame])
+
+  useEffect(() => {
+    if (!ready || finishing) return
+    const timer = setInterval(() => setElapsed(Math.floor((Date.now() - startedAtRef.current) / 1000)), 1000)
+    return () => clearInterval(timer)
+  }, [ready, finishing])
+
+  const goResult = useCallback(
+    async (status: string, nextScore: number) => {
+      try {
+        setFinishing(true)
+        const userId = (await ensureLogin()) || ''
+        const res = await Network.request({
+          url: `/api/match-game/sessions/${sessionId}/settle`,
+          method: 'POST',
+          data: {
+            user_id: userId,
+            moves: movesRef.current,
+            claimedScore: nextScore,
+            claimedStatus: status,
+            durationMs: Date.now() - startedAtRef.current,
+          },
+        })
+        console.log('[MatchGame] 结算响应:', res.data)
+        const settled = res.data?.data
+        const finalStatus = settled?.status || status
+        Taro.redirectTo({
+          url: `/pages/match-game/result/index?sessionId=${sessionId}&status=${finalStatus}&score=${settled?.score ?? nextScore}&merchantId=${merchantId}&merchantName=${encodeURIComponent(merchantName)}`,
+        })
+      } catch (error) {
+        console.error('[MatchGame] 结算失败:', error)
+        Taro.redirectTo({
+          url: `/pages/match-game/result/index?sessionId=${sessionId}&status=${status}&score=${nextScore}&merchantId=${merchantId}&merchantName=${encodeURIComponent(merchantName)}`,
+        })
+      }
+    },
+    [merchantId, merchantName, sessionId],
+  )
+
+  const handleTap = (r: number, c: number) => {
+    const game = gameRef.current
+    if (!game || busyRef.current || finishing) return
+    if (!selected) {
+      setSelected({ r, c })
+      return
+    }
+    if (selected.r === r && selected.c === c) {
+      setSelected(null)
+      return
+    }
+    const adjacent = Math.abs(selected.r - r) + Math.abs(selected.c - c) === 1
+    if (!adjacent) {
+      setSelected({ r, c })
+      return
+    }
+
+    busyRef.current = true
+    const before = board
+    const move: Move = { r1: selected.r, c1: selected.c, r2: r, c2: c }
+    const res = game.move(move)
+    if (!res.ok) {
+      setShakeKey(k => k + 1)
+      setSelected(null)
+      busyRef.current = false
+      return
+    }
+
+    movesRef.current.push(move)
+    const nextBoard = res.state.board.map(row => [...row])
+    const changed: number[] = []
+    for (let i = 0; i < rows; i++) {
+      for (let j = 0; j < cols; j++) {
+        if (before[i]?.[j] !== nextBoard[i][j]) changed.push(i * cols + j)
+      }
+    }
+    setBoard(nextBoard)
+    setFlash(prev => {
+      const next = { ...prev }
+      changed.forEach(idx => {
+        next[idx] = (prev[idx] || 0) + 1
+      })
+      return next
+    })
+    setBurst({ idx: r * cols + c, key: Date.now() })
+    if (res.combo > 1) setComboText({ key: Date.now(), text: `连锁 x${res.combo}` })
+    else setComboText({ key: Date.now(), text: `+${res.cleared * 10}` })
+
+    setScore(res.state.score)
+    setMovesLeft(res.state.movesLeft)
+    setTargets(res.state.targets.map(t => ({ ...t })))
+    setSelected(null)
+    busyRef.current = false
+
+    if (res.state.status !== 'playing') {
+      const status = res.state.status
+      setTimeout(() => {
+        goResult(status, res.state.score)
+      }, 420)
+    }
+  }
+
+  const quit = async () => {
+    if (sessionId) {
+      try {
+        const userId = (await ensureLogin()) || ''
+        await Network.request({
+          url: `/api/match-game/sessions/${sessionId}/abandon`,
+          method: 'POST',
+          data: { user_id: userId },
+        })
+      } catch (error) {
+        console.error('[MatchGame] 放弃对局失败:', error)
+      }
+    }
+    Taro.navigateBack()
+  }
+
+  return (
+    <View className="min-h-screen" style={{ background: 'linear-gradient(180deg,#FFEDE6 0%,#FFF8F5 34%,#FFFDFB 100%)' }}>
+      <View className="px-4" style={{ paddingTop: getNavSafeAreaTop() }}>
+        <View className="flex flex-row items-center" style={{ height: 36 }}>
+          <View className="flex items-center justify-center" style={{ width: 36, height: 36 }} onClick={quit}>
+            <ChevronLeft size={22} color="#3D2B2B" />
+          </View>
+          <Text className="block text-[#3D2B2B] font-semibold flex-1 text-center" style={{ fontSize: 15 }}>
+            {merchantName}
+          </Text>
+          <View className="flex items-center justify-center" style={{ width: 36, height: 36 }} onClick={() => setRulesOpen(true)}>
+            <Info size={20} color="#3D2B2B" />
+          </View>
+        </View>
+      </View>
+
+      {/* 状态条 */}
+      <View className="px-4 mt-2">
+        <View
+          className="flex flex-row items-center px-4 py-3"
+          style={{ background: '#FFFFFF', borderRadius: 20, boxShadow: '0 8px 22px rgba(255,71,87,0.10)' }}
+        >
+          <View className="flex flex-col items-center" style={{ width: 78 }}>
+            <Text className="block text-[#FF4757] font-bold" style={{ fontSize: 20, lineHeight: '24px' }}>
+              {movesLeft}
+            </Text>
+            <Text className="block text-[#B9AEAE]" style={{ fontSize: 11 }}>
+              剩余步数
+            </Text>
+          </View>
+          <View style={{ width: 1, height: 28, background: '#F3E7E7' }} />
+          <View className="flex flex-col items-center" style={{ flex: 1 }}>
+            <Text className="block text-[#3D2B2B] font-bold" style={{ fontSize: 18, lineHeight: '24px' }}>
+              {score}
+            </Text>
+            <Text className="block text-[#B9AEAE]" style={{ fontSize: 11 }}>
+              得分
+            </Text>
+          </View>
+          <View style={{ width: 1, height: 28, background: '#F3E7E7' }} />
+          <View className="flex flex-row items-center justify-center" style={{ width: 78 }}>
+            <Timer size={13} color="#B9AEAE" />
+            <Text className="block text-[#6B5B5B] ml-1" style={{ fontSize: 13 }}>
+              {String(Math.floor(elapsed / 60)).padStart(2, '0')}:{String(elapsed % 60).padStart(2, '0')}
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      {/* 收集目标 */}
+      <View className="px-4 mt-3">
+        <View className="bg-white px-4 py-3" style={{ borderRadius: 20 }}>
+          <View className="flex flex-row items-center mb-2">
+            <Flame size={14} color="#FF8A3D" />
+            <Text className="block text-[#6B5B5B] ml-1" style={{ fontSize: 12 }}>
+              收集目标
+            </Text>
+            <Text className="block text-[#B9AEAE] ml-2" style={{ fontSize: 11 }}>
+              限 {moveLimit} 步通关，必得门店奖品
+            </Text>
+          </View>
+          <View className="flex flex-row items-center">
+            {targets.map(target => {
+              const skin = getTileSkin(target.color)
+              const done = target.got >= target.need
+              const percent = Math.min(100, Math.round((target.got / Math.max(1, target.need)) * 100))
+              return (
+                <View key={target.color} className="flex flex-row items-center flex-1 mr-2">
+                  <Image src={skin.image} mode="aspectFit" style={{ width: 34, height: 34, borderRadius: 10 }} />
+                  <View className="flex-1 ml-2">
+                    <View className="flex flex-row items-center justify-between">
+                      <Text className="block text-[#3D2B2B] font-semibold" style={{ fontSize: 12 }}>
+                        {target.got}/{target.need}
+                      </Text>
+                      {done ? (
+                        <Text className="block text-[#22C55E]" style={{ fontSize: 11 }}>
+                          已达成
+                        </Text>
+                      ) : null}
+                    </View>
+                    <View style={{ height: 6, borderRadius: 3, background: '#F4EDED', marginTop: 4, overflow: 'hidden' }}>
+                      <View
+                        style={{
+                          height: 6,
+                          borderRadius: 3,
+                          width: `${percent}%`,
+                          background: done ? '#22C55E' : skin.glow,
+                        }}
+                      />
+                    </View>
+                  </View>
+                </View>
+              )
+            })}
+          </View>
+        </View>
+      </View>
+
+      {/* 棋盘 */}
+      <View className="px-4 mt-3">
+        <View
+          key={shakeKey}
+          className={shakeKey ? 'mg-shake' : ''}
+          style={{
+            position: 'relative',
+            width: boardWidth,
+            height: boardHeight,
+            padding: 0,
+            borderRadius: 24,
+            background: 'linear-gradient(160deg,#FFF3EC 0%,#FFE9E3 100%)',
+            border: '1px solid #FFDCD2',
+            boxShadow: 'inset 0 2px 8px rgba(255,120,90,0.10)',
+          }}
+        >
+          {board.map((row, r) =>
+            row.map((color, c) => {
+              const idx = r * cols + c
+              const skin = getTileSkin(color)
+              const isSelected = selected?.r === r && selected?.c === c
+              return (
+                <View
+                  key={`${idx}-${flash[idx] || 0}`}
+                  className={flash[idx] ? 'mg-drop' : ''}
+                  onClick={() => handleTap(r, c)}
+                  style={{
+                    position: 'absolute',
+                    left: pad + c * (cell + gap),
+                    top: pad + r * (cell + gap),
+                    width: cell,
+                    height: cell,
+                    borderRadius: Math.max(8, Math.floor(cell / 5)),
+                    background: '#FFFFFF',
+                    border: isSelected ? '2px solid #FF4757' : '1px solid rgba(255,255,255,0.9)',
+                    boxShadow: isSelected
+                      ? '0 0 0 3px rgba(255,71,87,0.16), 0 6px 14px rgba(255,71,87,0.24)'
+                      : '0 2px 6px rgba(61,43,43,0.08)',
+                  }}
+                >
+                  <Image
+                    src={skin.image}
+                    mode="aspectFit"
+                    className={isSelected ? 'mg-select' : ''}
+                    style={{ width: '100%', height: '100%', borderRadius: Math.max(8, Math.floor(cell / 5)) }}
+                  />
+                </View>
+              )
+            }),
+          )}
+
+          {burst ? (
+            <View
+              key={burst.key}
+              className="mg-burst"
+              style={{
+                position: 'absolute',
+                left: pad + (burst.idx % cols) * (cell + gap),
+                top: pad + Math.floor(burst.idx / cols) * (cell + gap),
+                width: cell,
+                height: cell,
+                borderRadius: cell,
+                border: '2px solid #FF8A3D',
+                pointerEvents: 'none',
+              }}
+            />
+          ) : null}
+
+          {comboText ? (
+            <View
+              key={comboText.key}
+              className="mg-float-up"
+              style={{ position: 'absolute', left: 0, right: 0, top: pad + Math.floor(rows / 2) * (cell + gap), alignItems: 'center' }}
+            >
+              <Text className="block text-center font-bold" style={{ fontSize: 22, color: '#FF4757' }}>
+                {comboText.text}
+              </Text>
+            </View>
+          ) : null}
+        </View>
+      </View>
+
+      {/* 底部提示 */}
+      <View className="px-5 mt-4 pb-10 flex flex-row items-center justify-center">
+        <Hand size={14} color="#B9AEAE" />
+        <Text className="block text-[#9A8F8F] ml-2" style={{ fontSize: 12 }}>
+          点一个团子，再点它上下左右的邻居即可交换
+        </Text>
+      </View>
+
+      {/* 待领取方块预览 */}
+      <View className="px-4 pb-8">
+        <View className="bg-white px-4 py-3 flex flex-row items-center" style={{ borderRadius: 18 }}>
+          <Sparkles size={14} color="#FF4757" />
+          <Text className="block text-[#6B5B5B] ml-2" style={{ fontSize: 12 }}>
+            通关后可在「必得奖品」和「盲盒抽奖」中二选一
+          </Text>
+          <View className="flex flex-row items-center ml-2">
+            {TILE_SKINS.slice(0, 3).map(skin => (
+              <Image key={skin.key} src={skin.image} mode="aspectFit" style={{ width: 20, height: 20, marginLeft: 2 }} />
+            ))}
+          </View>
+        </View>
+      </View>
+
+      <Dialog open={rulesOpen} onOpenChange={setRulesOpen}>
+        <DialogContent className="bg-white" style={{ borderRadius: 24, width: '86%' }}>
+          <Text className="block text-[#3D2B2B] font-bold text-center" style={{ fontSize: 17 }}>
+            怎么玩
+          </Text>
+          <View className="mt-3">
+            {[
+              '点击一个团子选中，再点相邻团子交换位置',
+              '交换后横向或纵向连成 3 个及以上同色即消除',
+              '消除后上方团子掉落补位，形成连锁分数翻倍',
+              `在 ${moveLimit} 步内收集满目标即通关，通关必得奖品`
+            ].map(text => (
+              <View key={text} className="flex flex-row items-start mb-2">
+                <View style={{ width: 5, height: 5, borderRadius: 3, background: '#FF4757', marginTop: 7 }} />
+                <Text className="block text-[#6B5B5B] ml-2 flex-1" style={{ fontSize: 12, lineHeight: '19px' }}>
+                  {text}
+                </Text>
+              </View>
+            ))}
+          </View>
+          <Button className="w-full mt-2 bg-[#FF4757] text-white" style={{ borderRadius: 999 }} onClick={() => setRulesOpen(false)}>
+            <Text className="block text-white" style={{ fontSize: 14 }}>
+              继续挑战
+            </Text>
+          </Button>
+        </DialogContent>
+      </Dialog>
+    </View>
+  )
+}
