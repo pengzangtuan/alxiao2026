@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { View, Text, ScrollView } from '@tarojs/components'
 import Taro from '@tarojs/taro'
-import { ChevronLeft, Check, RotateCcw, ShieldCheck, Save, Store, Gift } from 'lucide-react-taro'
+import { ChevronLeft, Save, Store, Gift } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Network } from '@/network'
@@ -28,16 +28,6 @@ interface MerchantConfig {
   dailyPlayLimit: number
 }
 
-interface EnrollmentItem {
-  id: string
-  merchantId: number
-  merchantName: string
-  enrollStatus: string
-  contact: string
-  phone: string
-  note: string
-  createdAt: string
-}
 
 const STATUS_TEXT: Record<string, string> = {
   none: '未报名',
@@ -47,7 +37,6 @@ const STATUS_TEXT: Record<string, string> = {
 }
 
 export default function MerchantGamePage() {
-  const [tab, setTab] = useState<'config' | 'audit'>('config')
   const [userId, setUserId] = useState('')
   const [merchantId, setMerchantId] = useState('')
   const [config, setConfig] = useState<MerchantConfig | null>(null)
@@ -56,11 +45,7 @@ export default function MerchantGamePage() {
   const [blindboxIds, setBlindboxIds] = useState<string[]>([])
   const [dailyPlayLimit, setDailyPlayLimit] = useState('2')
   const [submitting, setSubmitting] = useState(false)
-  // 报名审核仅平台管理员可见：商家后台进入时只有「门店配置」
-  const [showAuditTab, setShowAuditTab] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [enrollments, setEnrollments] = useState<EnrollmentItem[]>([])
-  const [globalLimit, setGlobalLimit] = useState('3')
 
   const loadConfig = useCallback(async (id: string) => {
     try {
@@ -101,19 +86,6 @@ export default function MerchantGamePage() {
     }
   }, [])
 
-  const loadEnrollments = useCallback(async (operatorId?: string) => {
-    try {
-      const operator = operatorId || Taro.getStorageSync('matchGameOperatorId') || ''
-      if (!operator) return
-      const res = await Network.request({ url: `/api/match-game/admin/enrollments?status=pending&operator_id=${encodeURIComponent(operator)}` })
-      console.log('[MerchantGame] 待审核列表:', res.data)
-      if (res.data?.code === 200) setShowAuditTab(true)
-      setEnrollments(res.data?.data?.list || [])
-    } catch (error) {
-      console.error('[MerchantGame] 待审核列表加载失败:', error)
-    }
-  }, [])
-
   useEffect(() => {
     const fromRoute = Taro.getCurrentInstance().router?.params?.merchant_id || ''
     const stored = Taro.getStorageSync('matchGameMerchantId')
@@ -132,10 +104,9 @@ export default function MerchantGamePage() {
         const operator = uid || ''
         setUserId(operator)
         Taro.setStorageSync('matchGameOperatorId', operator)
-        loadEnrollments(operator)
       })
       .catch(error => console.error('[MerchantGame] 获取当前账号失败:', error))
-  }, [loadConfig, loadPrizes, loadEnrollments])
+  }, [loadConfig, loadPrizes])
 
   const togglePool = (mode: 'guaranteed' | 'blindbox', id: string) => {
     if (mode === 'guaranteed') {
@@ -217,7 +188,6 @@ export default function MerchantGamePage() {
       console.log('[MerchantGame] 报名响应:', res.data)
       Taro.showToast({ title: res.data?.code === 200 ? '已提交，等待平台审核' : res.data?.message || '提交失败', icon: 'none' })
       loadConfig(merchantId)
-      loadEnrollments(userId)
     } catch (error: any) {
       console.error('[MerchantGame] 报名失败:', error)
       const message = error?.data?.message || error?.errMsg || '报名失败，请重试'
@@ -238,21 +208,6 @@ export default function MerchantGamePage() {
       loadConfig(merchantId)
     } catch (error) {
       console.error('[MerchantGame] 撤回失败:', error)
-    }
-  }
-
-  const audit = async (id: string, action: 'approve' | 'reject') => {
-    try {
-      const res = await Network.request({
-        url: `/api/match-game/admin/enrollments/${id}/audit`,
-        method: 'POST',
-        data: { action, reason: action === 'reject' ? '奖品或信息不完整' : '', operator_id: userId },
-      })
-      console.log('[MerchantGame] 审核响应:', res.data)
-      Taro.showToast({ title: action === 'approve' ? '已通过' : '已驳回', icon: 'none' })
-      loadEnrollments(userId)
-    } catch (error) {
-      console.error('[MerchantGame] 审核失败:', error)
     }
   }
 
@@ -291,41 +246,11 @@ export default function MerchantGamePage() {
           </Text>
           <View style={{ width: 36 }} />
         </View>
-        {showAuditTab ? (
-        <View className="flex flex-row mt-2" style={{ background: '#F7F2F2', borderRadius: 999, padding: 3 }}>
-          {[
-            { key: 'config' as const, label: '门店配置', icon: Store },
-            { key: 'audit' as const, label: '报名审核', icon: ShieldCheck }
-          ].map(item => {
-            const active = tab === item.key
-            return (
-              <View
-                key={item.key}
-                className="flex flex-row items-center justify-center"
-                style={{
-                  flex: 1,
-                  paddingTop: 8,
-                  paddingBottom: 8,
-                  borderRadius: 999,
-                  background: active ? '#FFFFFF' : 'transparent',
-                }}
-                onClick={() => setTab(item.key)}
-              >
-                <item.icon size={14} color={active ? '#FF4757' : '#9A8F8F'} />
-                <Text className="block ml-1" style={{ fontSize: 13, color: active ? '#FF4757' : '#9A8F8F' }}>
-                  {item.label}
-                </Text>
-              </View>
-            )
-          })}
-        </View>
-        ) : null}
       </View>
 
       <ScrollView scrollY className="flex-1">
         <View className="px-4 py-4 pb-10">
-          {tab === 'config' ? (
-            <>
+          <>
               <View className="bg-white px-4 py-4 mb-3" style={{ borderRadius: 20 }}>
                 <View className="flex flex-row items-center mb-2">
                   <Store size={14} color="#FF4757" />
@@ -457,96 +382,7 @@ export default function MerchantGamePage() {
                   </Text>
                 </View>
               </Button>
-            </>
-          ) : (
-            <>
-              <View className="bg-white px-4 py-4 mb-3" style={{ borderRadius: 20 }}>
-                <View className="flex flex-row items-center justify-between">
-                  <Text className="block text-[#3D2B2B] font-semibold" style={{ fontSize: 14 }}>
-                    待审核报名（{enrollments.length}）
-                  </Text>
-                  <View className="flex flex-row items-center" onClick={() => loadEnrollments(userId)}>
-                    <RotateCcw size={13} color="#9A8F8F" />
-                    <Text className="block text-[#9A8F8F] ml-1" style={{ fontSize: 11 }}>
-                      刷新
-                    </Text>
-                  </View>
-                </View>
-                {enrollments.length === 0 ? (
-                  <Text className="block text-[#9A8F8F] mt-3" style={{ fontSize: 12 }}>
-                    暂时没有待审核的门店
-                  </Text>
-                ) : null}
-                {enrollments.map(item => (
-                  <View key={item.id} className="mt-3 pb-3" style={{ borderBottom: '1px solid #F7F2F2' }}>
-                    <Text className="block text-[#3D2B2B] font-semibold" style={{ fontSize: 13 }}>
-                      {item.merchantName || `门店 ${item.merchantId}`}
-                    </Text>
-                    <Text className="block text-[#9A8F8F] mt-1" style={{ fontSize: 11 }}>
-                      {item.contact || '未填写联系人'} · {item.note || '无备注'}
-                    </Text>
-                    <View className="flex flex-row mt-2">
-                      <Button
-                        className="flex-1 bg-[#FF4757] text-white mr-2"
-                        style={{ borderRadius: 999 }}
-                        onClick={() => audit(item.id, 'approve')}
-                      >
-                        <View className="flex flex-row items-center justify-center">
-                          <Check size={14} color="#FFFFFF" />
-                          <Text className="block text-white ml-1" style={{ fontSize: 12 }}>
-                            通过
-                          </Text>
-                        </View>
-                      </Button>
-                      <Button
-                        className="flex-1 bg-white"
-                        style={{ borderRadius: 999, border: '1px solid #F3E7E7' }}
-                        onClick={() => audit(item.id, 'reject')}
-                      >
-                        <Text className="block text-[#6B5B5B]" style={{ fontSize: 12 }}>
-                          驳回
-                        </Text>
-                      </Button>
-                    </View>
-                  </View>
-                ))}
-              </View>
-
-              <View className="bg-white px-4 py-4" style={{ borderRadius: 20 }}>
-                <Text className="block text-[#3D2B2B] font-semibold mb-2" style={{ fontSize: 14 }}>
-                  平台每日总次数上限
-                </Text>
-                <Input
-                  className="bg-[#F7F4F4] border-0"
-                  type="number"
-                  value={globalLimit}
-                  onInput={e => setGlobalLimit(String(e.detail.value))}
-                  placeholder="例如 3"
-                />
-                <Button
-                  className="w-full mt-3 bg-[#FF4757] text-white"
-                  style={{ borderRadius: 999 }}
-                  onClick={async () => {
-                    try {
-                      const res = await Network.request({
-                        url: '/api/match-game/admin/config',
-                        method: 'PUT',
-                        data: { dailyPlayLimit: Number(globalLimit) || 3, operator_id: userId },
-                      })
-                      console.log('[MerchantGame] 全局配置响应:', res.data)
-                      Taro.showToast({ title: '已保存', icon: 'success' })
-                    } catch (error) {
-                      console.error('[MerchantGame] 全局配置保存失败:', error)
-                    }
-                  }}
-                >
-                  <Text className="block text-white" style={{ fontSize: 13 }}>
-                    保存全局参数
-                  </Text>
-                </Button>
-              </View>
-            </>
-          )}
+          </>
         </View>
       </ScrollView>
     </View>

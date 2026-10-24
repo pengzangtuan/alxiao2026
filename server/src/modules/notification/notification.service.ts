@@ -94,6 +94,21 @@ export class NotificationService {
     await Promise.all(adminIds.map((uid) => this.notify(uid, type, data)));
   }
 
+  /**
+   * 发送通知给平台管理者（system admin / super admin）
+   * 用于商家报名、提现申请等需要人工审核的场景
+   */
+  async notifyPlatformAdmins(type: NotificationType, data: Record<string, any> = {}): Promise<number> {
+    const { data: rows } = await this.supabase.from('users').select('user_id').in('role', ['admin', 'super_admin']);
+    const ids = ((rows as any[]) || []).map((row) => row.user_id).filter(Boolean);
+    if (!ids.length) {
+      this.logger.warn(`无平台管理员账号，跳过通知 ${type}`);
+      return 0;
+    }
+    await Promise.all(ids.map((uid) => this.notify(uid, type, data)));
+    return ids.length;
+  }
+
   private async getUserProfile(
     userId: string,
   ): Promise<{ open_id?: string; nick_name?: string; phone?: string; merchant_id?: number | null } | null> {

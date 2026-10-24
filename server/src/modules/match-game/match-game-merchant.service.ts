@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { MatchGameService, MatchGameConfig } from './match-game.service';
+import { NotificationService } from '../notification/notification.service';
 
 export interface EnrollDto {
   merchantId: number;
@@ -29,7 +30,10 @@ export class MatchGameMerchantService {
   private readonly logger = new Logger(MatchGameMerchantService.name);
   private supabase = getSupabaseClient();
 
-  constructor(private readonly game: MatchGameService) {}
+  constructor(
+    private readonly game: MatchGameService,
+    private readonly notification: NotificationService,
+  ) {}
 
   private async assertAdmin(operatorId?: string) {
     if (!operatorId) throw new BadRequestException('缺少操作人标识');
@@ -164,6 +168,24 @@ export class MatchGameMerchantService {
     this.logger.log(
       `商家报名消消乐 merchant=${merchantId} 原状态=${row?.enroll_status || 'none'} 必得=${guaranteed.length} 盲盒=${blindbox.length} 次数=${dailyPlayLimit}`,
     );
+
+    // 有商家报名就提醒平台管理者：站内通知 + 微信订阅消息（模板未配置时自动只发站内）
+    const { data: merchantRow } = await this.supabase
+      .from('merchants')
+      .select('name')
+      .eq('id', merchantId)
+      .maybeSingle();
+    this.notification
+      .notifyPlatformAdmins('merchant_enroll_apply', {
+        merchant_id: merchantId,
+        merchant_name: (merchantRow as any)?.name || `门店#${merchantId}`,
+        activity_name: '消消乐营销游戏',
+        guaranteed_count: guaranteed.length,
+        blindbox_count: blindbox.length,
+        daily_play_limit: Number(dailyPlayLimit),
+        page: '/pages/platform-marketing/match-game/index',
+      })
+      .catch((error) => this.logger.error(`报名提醒发送失败: ${error?.message}`));
     return { enrollStatus: 'pending' };
   }
 

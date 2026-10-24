@@ -15,6 +15,7 @@
  * 11. share_success           分享成功提示
  * 12. prize_redeemed          奖品核销成功通知
  * 13. customer_refund_success 客户退款成功通知
+ * 14. merchant_enroll_apply  商家活动报名待审核提醒（发给平台管理者）
  */
 
 export type NotificationType =
@@ -32,7 +33,8 @@ export type NotificationType =
   | 'prize_expiring'
   | 'share_success'
   | 'prize_redeemed'
-  | 'customer_refund_success';
+  | 'customer_refund_success'
+  | 'merchant_enroll_apply';
 
 export interface NotificationTemplate {
   /** 站内通知标题 */
@@ -122,6 +124,12 @@ export const NOTIFICATION_TEMPLATES: Record<NotificationType, NotificationTempla
   customer_refund_success: {
     title: '退款成功通知',
     render: (d) => `您的订单 ${d.order_no ?? ''} 退款 ¥${fmtAmount(d.amount)} 已原路退回，请注意查收。`,
+    wechatTemplateId: '',
+  },
+  merchant_enroll_apply: {
+    title: '有商家报名营销活动',
+    render: (d) =>
+      `${d.merchant_name ?? d.merchantName ?? '门店'} 提交了「${d.activity_name ?? '消消乐营销游戏'}」报名，必得奖池 ${d.guaranteed_count ?? 0} 个、盲盒奖池 ${d.blindbox_count ?? 0} 个、每日 ${d.daily_play_limit ?? 0} 次，请及时在「平台营销活动配置」中审核。`,
     wechatTemplateId: '',
   },
 };

@@ -33,6 +33,7 @@ export const TEMPLATE_TYPE_LABELS: Record<NotificationType, string> = {
   share_success: '分享成功提示（用户）',
   prize_redeemed: '奖品核销成功通知（用户）',
   customer_refund_success: '退款成功通知（用户）',
+  merchant_enroll_apply: '商家报名待审核提醒（平台管理员）',
 };
 
 /** 单条模板配置（含已同步的关键字规则） */

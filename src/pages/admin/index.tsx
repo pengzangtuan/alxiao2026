@@ -265,7 +265,8 @@ const AdminPage = () => {
             { icon: 'bell', label: '消息模板', color: '#6366f1', bg: '#eef2ff', page: '/pages/notify-template-config/index', adminOnly: true },
             { icon: 'shield', label: '微信配置', color: '#16a34a', bg: '#f0fdf4', page: '/pages/wechat-config/index', adminOnly: true },
             { icon: 'headphones', label: '客服配置', color: '#d946ef', bg: '#fdf4ff', page: '/pages/customer-service-admin/index', adminOnly: true },
-            { icon: 'sprout', label: '果园设置', color: '#22c55e', bg: '#f0fdf4', page: '/pages/orchard-admin/index', adminOnly: true },
+            // 平台营销活动配置：果园 / 消消乐等模块的系统参数与商家报名审核统一收口
+            { icon: 'megaphone', label: '营销配置', color: '#FF4757', bg: '#fef2f2', page: '/pages/platform-marketing/index', adminOnly: true },
             // 驿站快递查询板块（独立分包 packages/station，物理隔离）：入口仅系统管理员可见
             { icon: 'truck', label: '驿站查询', color: '#ff6b35', bg: '#fff3ea', page: '/packages/station/pages/home/index', adminOnly: true },
             // 驿站参数设置：驿站名称/编码/菜鸟stationId/地址/营业时间/团购列表（本地存储 mock）
