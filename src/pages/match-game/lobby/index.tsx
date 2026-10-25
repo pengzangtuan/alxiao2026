@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { View, Text, ScrollView, Image } from '@tarojs/components'
-import Taro, { useDidShow, useShareAppMessage } from '@tarojs/taro'
+import Taro, { useDidShow, useRouter, useShareAppMessage } from '@tarojs/taro'
 import { ChevronLeft, Sparkles, Clock, Gift, ChevronRight, Trophy, Info, Flame } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -54,21 +54,29 @@ interface LobbyData {
 }
 
 export default function MatchGameLobbyPage() {
+  const router = useRouter()
   const [data, setData] = useState<LobbyData | null>(null)
   const [loading, setLoading] = useState(true)
   const [rulesOpen, setRulesOpen] = useState(false)
   // 好友助力邀请 token（分享卡片 path 带上它，好友打开后才会真正 +1 次）
   const [shareToken, setShareToken] = useState('')
+  const [myId, setMyId] = useState('')
+  const bonusRef = useRef(0)
+  const assistTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  // 入站助力只发一次，避免重复请求
+  const inboundRef = useRef(false)
 
   const load = useCallback(async () => {
     try {
       const uid = (await ensureLogin()) || ''
+      setMyId(uid)
       const res = await Network.request({
         url: `/api/match-game/merchants?user_id=${encodeURIComponent(uid)}`,
       })
       console.log('[MatchGame] 门店列表响应:', res.data)
       const next = res.data?.data || null
       setData(next)
+      bonusRef.current = Number(next?.balance?.bonus) || 0
       // 预取助力邀请：分享卡片需要带上 token，好友打开才能帮他 +1
       try {
         const tokenRes = await Network.request({
@@ -90,12 +98,80 @@ export default function MatchGameLobbyPage() {
     }
   }, [])
 
-  useShareAppMessage(() => ({
-    title: '帮我助力 +1 次游玩机会，一起挑战消消乐',
-    path: shareToken
-      ? `/pages/match-game/assist/index?token=${shareToken}`
-      : '/pages/match-game/lobby/index',
-  }))
+  /** 分享后轮询助力进度：好友点开卡片即刻到账，页面上的次数和助力进度同步刷新 */
+  const pollAssist = useCallback((prevBonus: number) => {
+    if (assistTimerRef.current) clearInterval(assistTimerRef.current)
+    let tries = 0
+    assistTimerRef.current = setInterval(async () => {
+      tries += 1
+      if (tries > 20) {
+        if (assistTimerRef.current) clearInterval(assistTimerRef.current)
+        assistTimerRef.current = null
+        return
+      }
+      try {
+        const uid = (await ensureLogin()) || ''
+        const res = await Network.request({
+          url: `/api/match-game/assist/status?user_id=${encodeURIComponent(uid)}`,
+        })
+        const bonus = Number(res.data?.data?.bonus) || 0
+        console.log('[MatchGame] 助力进度:', res.data?.data)
+        if (bonus > prevBonus) {
+          if (assistTimerRef.current) clearInterval(assistTimerRef.current)
+          assistTimerRef.current = null
+          bonusRef.current = bonus
+          Taro.showToast({ title: `好友已助力，可玩次数 +${bonus - prevBonus}`, icon: 'none' })
+          load()
+        }
+      } catch (error) {
+        console.error('[MatchGame] 助力进度查询失败:', error)
+      }
+    }, 3000)
+  }, [load])
+
+  useEffect(
+    () => () => {
+      if (assistTimerRef.current) clearInterval(assistTimerRef.current)
+      assistTimerRef.current = null
+    },
+    [],
+  )
+
+  /** 好友打开分享卡片（可能落在助力页或大厅）：自动为分享者 +1 次 */
+  useEffect(() => {
+    const sharerId = String(router.params.sharer_id || '')
+    const token = String(router.params.token || '')
+    if (inboundRef.current || (!token && !sharerId)) return
+    inboundRef.current = true
+    const run = async () => {
+      try {
+        const helperId = (await ensureLogin()) || ''
+        if (!helperId || helperId === sharerId) return
+        console.log('[MatchGame] 打开分享卡片，发起助力', { token, sharerId, helperId })
+        const res = await Network.request({
+          url: '/api/match-game/assist',
+          method: 'POST',
+          data: { token, sharer_id: sharerId, helper_id: helperId },
+        })
+        console.log('[MatchGame] 助力响应:', res.data)
+        const message = res.data?.data?.message
+        if (message) Taro.showToast({ title: message, icon: 'none' })
+      } catch (error) {
+        console.error('[MatchGame] 助力失败:', error)
+      }
+    }
+    void run()
+  }, [router.params.sharer_id, router.params.token])
+
+  useShareAppMessage(() => {
+    // 分享即开始轮询：好友点开后本页次数与助力进度自动刷新
+    pollAssist(bonusRef.current)
+    const query = shareToken ? `token=${shareToken}&sharer_id=${myId}` : `sharer_id=${myId}`
+    return {
+      title: '帮我助力 +1 次游玩机会，一起挑战消消乐',
+      path: myId ? `/pages/match-game/assist/index?${query}` : '/pages/match-game/lobby/index',
+    }
+  })
 
   useDidShow(() => {
     load()
@@ -112,7 +188,7 @@ export default function MatchGameLobbyPage() {
     }
     const origin = typeof window !== 'undefined' ? window.location.origin : ''
     Taro.setClipboardData({
-      data: `${origin}/#/pages/match-game/assist/index?token=${shareToken}`,
+      data: `${origin}/#/pages/match-game/assist/index?token=${shareToken}&sharer_id=${myId}`,
     })
   }
 

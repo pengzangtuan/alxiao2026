@@ -62,6 +62,7 @@ export default function MatchGamePlayPage() {
   const [leaving, setLeaving] = useState(false)
   // 好友助力邀请 token：分享卡片带上它，好友打开后才会真正 +1 次
   const [shareToken, setShareToken] = useState('')
+  const [uid, setUid] = useState('')
   const bonusTodayRef = useRef(0)
   const assistTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const env = Taro.getEnv()
@@ -128,7 +129,7 @@ export default function MatchGamePlayPage() {
     if (assistTimerRef.current) clearInterval(assistTimerRef.current)
     assistTimerRef.current = setInterval(async () => {
       tries += 1
-      if (tries > 8) {
+      if (tries > 20) {
         if (assistTimerRef.current) clearInterval(assistTimerRef.current)
         assistTimerRef.current = null
         return
@@ -157,9 +158,10 @@ export default function MatchGamePlayPage() {
   useShareAppMessage(() => {
     // 分享给好友（助力邀请）：好友打开卡片后会为该用户 +1 次游玩机会
     pollAssist(bonusTodayRef.current)
+    const query = shareToken ? `token=${shareToken}&sharer_id=${uid}` : `sharer_id=${uid}`
     return {
       title: `我在${merchantName}玩消消乐，帮我助力 +1 次`,
-      path: shareToken ? `/pages/match-game/assist/index?token=${shareToken}` : '/pages/match-game/lobby/index',
+      path: uid ? `/pages/match-game/assist/index?${query}` : '/pages/match-game/lobby/index',
     }
   })
 
@@ -170,7 +172,7 @@ export default function MatchGamePlayPage() {
       return
     }
     const origin = typeof window !== 'undefined' ? window.location.origin : ''
-    Taro.setClipboardData({ data: `${origin}/#/pages/match-game/assist/index?token=${shareToken}` })
+    Taro.setClipboardData({ data: `${origin}/#/pages/match-game/assist/index?token=${shareToken}&sharer_id=${uid}` })
   }
 
   useEffect(() => {
@@ -194,6 +196,7 @@ export default function MatchGamePlayPage() {
         console.log('[MatchGame] 助力邀请响应:', tokenRes.data?.data)
         console.log('[MatchGame] 助力进度响应:', statusRes.data?.data)
         if (!alive) return
+        setUid(userId)
         if (tokenRes.data?.data?.token) setShareToken(String(tokenRes.data.data.token))
         bonusTodayRef.current = Number(statusRes.data?.data?.bonus) || 0
       } catch (error) {

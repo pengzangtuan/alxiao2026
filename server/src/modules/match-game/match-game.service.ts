@@ -396,22 +396,45 @@ export class MatchGameService {
 
   /**
    * 好友打开分享卡片后为他助力：分享者 +1 次游玩机会。
+   * 优先用 token 定位分享者；token 缺失/过期时用 sharer_id 兜底（老版本分享卡片、H5 复制链接场景）。
    * 防刷规则：不能给自己助力、同一好友每天只能助力同一分享者一次、分享者每天上限 3 次。
    */
-  async assistFriend(token: string, helperId: string) {
-    if (!token) throw new BadRequestException('缺少助力口令');
+  async assistFriend(params: { token?: string; sharerId?: string; helperId: string }) {
+    const token = String(params?.token || '').trim();
+    const sharerParam = String(params?.sharerId || '').trim();
+    const helperId = String(params?.helperId || '').trim();
     if (!helperId) throw new BadRequestException('缺少用户标识');
-    const { data } = await this.supabase
-      .from('match_game_share_tokens')
-      .select('*')
-      .eq('token', token)
-      .limit(1);
-    const row = (data as any[])?.[0];
-    if (!row) return { added: false, reason: 'invalid', message: '助力口令无效，请让好友重新分享' };
-    if (new Date(row.expires_at).getTime() < Date.now()) {
-      return { added: false, reason: 'expired', message: '这份分享已过期，请让好友重新分享' };
+    if (!token && !sharerParam) throw new BadRequestException('缺少助力参数');
+
+    let sharerId = '';
+    let merchantId: number | null = null;
+    if (token) {
+      const { data } = await this.supabase
+        .from('match_game_share_tokens')
+        .select('*')
+        .eq('token', token)
+        .limit(1);
+      const row = (data as any[])?.[0];
+      if (row && new Date(row.expires_at).getTime() >= Date.now()) {
+        sharerId = String(row.sharer_id);
+        merchantId = row.merchant_id ? Number(row.merchant_id) : null;
+      } else if (!sharerParam) {
+        // token 无效且没有 sharer_id 兜底，无法定位分享者
+        return row
+          ? { added: false, reason: 'expired', message: '这份分享已过期，请让好友重新分享' }
+          : { added: false, reason: 'invalid', message: '助力口令无效，请让好友重新分享' };
+      }
     }
-    const sharerId = String(row.sharer_id);
+    if (!sharerId) sharerId = sharerParam;
+
+    const { data: sharerUser } = await this.supabase
+      .from('users')
+      .select('user_id')
+      .eq('user_id', sharerId)
+      .limit(1);
+    if (!((sharerUser as any[]) || []).length) {
+      return { added: false, reason: 'invalid', message: '分享的好友不存在，请让他重新分享' };
+    }
     if (sharerId === helperId) {
       return { added: false, reason: 'self', message: '不能给自己助力，发给好友帮帮忙吧' };
     }
@@ -434,9 +457,9 @@ export class MatchGameService {
     await this.supabase.from('match_game_assists').insert({
       sharer_id: sharerId,
       helper_id: helperId,
-      merchant_id: row.merchant_id || null,
+      merchant_id: merchantId,
       day_key: dayKey,
-      token,
+      token: token || null,
     });
     await this.supabase.from('match_game_share_bonus').upsert(
       { user_id: sharerId, day_key: dayKey, bonus: next, updated_at: new Date().toISOString() },

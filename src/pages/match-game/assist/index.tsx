@@ -27,21 +27,28 @@ const REASON_TITLE: Record<string, string> = {
 export default function MatchGameAssistPage() {
   const router = useRouter()
   const token = String(router.params.token || '')
+  const sharerId = String(router.params.sharer_id || '')
   const [loading, setLoading] = useState(true)
   const [result, setResult] = useState<AssistResult | null>(null)
 
   const assist = useCallback(async () => {
-    if (!token) {
+    if (!token && !sharerId) {
       setLoading(false)
-      setResult({ added: false, reason: 'invalid', message: '缺少助力口令，请让好友重新分享' })
+      setResult({ added: false, reason: 'invalid', message: '缺少助力参数，请让好友重新分享' })
       return
     }
     try {
-      const helperId = (await ensureLogin()) || ''
+      // 好友首次打开小程序时需要静默登录，偶发失败则重试一次
+      let helperId = (await ensureLogin()) || ''
+      if (!helperId) {
+        await new Promise((resolve) => setTimeout(resolve, 800))
+        helperId = (await ensureLogin()) || ''
+      }
+      console.log('[MatchGame] 发起助力', { token, sharerId, helperId })
       const res = await Network.request({
         url: '/api/match-game/assist',
         method: 'POST',
-        data: { token, helper_id: helperId },
+        data: { token, sharer_id: sharerId, helper_id: helperId },
       })
       console.log('[MatchGame] 助力响应:', res.data)
       setResult(res.data?.data || { added: false, message: res.data?.msg || '助力失败' })
@@ -51,7 +58,7 @@ export default function MatchGameAssistPage() {
     } finally {
       setLoading(false)
     }
-  }, [token])
+  }, [token, sharerId])
 
   useEffect(() => {
     assist()
@@ -143,6 +150,22 @@ export default function MatchGameAssistPage() {
               <ChevronRight size={16} color="#FFFFFF" />
             </View>
           </Button>
+
+          {!loading && !added && !result?.reason ? (
+            <Button
+              className="w-full mt-3 border-0"
+              style={{ borderRadius: 999, background: '#FFF1F2' }}
+              onClick={() => {
+                setLoading(true)
+                setResult(null)
+                void assist()
+              }}
+            >
+              <Text className="block font-semibold" style={{ fontSize: 14, color: '#FF4757' }}>
+                重新助力
+              </Text>
+            </Button>
+          ) : null}
         </View>
 
         {added ? (
