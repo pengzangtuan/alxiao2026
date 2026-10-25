@@ -95,8 +95,9 @@ export default function MatchGameResultPage() {
   })
 
   /**
-   * 抽奖统一走系统盲盒形式：跳转到 pages/match-game/draw 开盒，
-   * 抽奖结果写入系统抽奖记录（带「游戏」标签）。
+   * 抽奖统一复用系统盲盒（pages/lottery），不单独搭建抽奖页：
+   * 携带 sessionId/mode 进入，抽奖由后端 match-game 发放，
+   * 结果写入系统抽奖记录（source=match_game，带「游戏」标签）。
    */
   const doDraw = (mode: 'guaranteed' | 'blindbox') => {
     if (drawing) return
@@ -106,7 +107,7 @@ export default function MatchGameResultPage() {
     }
     setDrawing(mode)
     Taro.navigateTo({
-      url: `/pages/match-game/draw/index?sessionId=${sessionId}&level=${level || 1}&mode=${mode}&merchantName=${encodeURIComponent(merchantName)}`,
+      url: `/pages/lottery/index?sessionId=${sessionId}&mode=${mode}&merchantName=${encodeURIComponent(merchantName)}`,
     })
     setTimeout(() => setDrawing(''), 600)
   }

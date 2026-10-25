@@ -90,6 +90,11 @@ export default function Lottery() {
   // 组队抽奖模式：从 team-lottery 页跳转时带 team_group_id 参数
   const teamGroupId = router.params?.team_group_id || ''
   const isTeamDraw = Boolean(teamGroupId)
+  // 游戏抽奖模式：消消乐等玩法统一复用本页盲盒引擎，通过 sessionId 指定对局
+  const gameSessionId = router.params?.sessionId || ''
+  const gameMode: 'guaranteed' | 'blindbox' = router.params?.mode === 'guaranteed' ? 'guaranteed' : 'blindbox'
+  const gameSourceName = router.params?.merchantName ? decodeURIComponent(router.params.merchantName) : ''
+  const isGameDraw = Boolean(gameSessionId)
 
   const [stage, setStage] = useState<Stage>('loading')
   const [userId, setUserId] = useState('')
@@ -105,8 +110,30 @@ export default function Lottery() {
   const [qrCodeUrl, setQrCodeUrl] = useState<string>('')
   const [showQrView, setShowQrView] = useState(false)
 
-  const stateRef = useRef({ sharePending, orderId, selectedBox, stage, isTeamDraw, teamGroupId, userId })
-  stateRef.current = { sharePending, orderId, selectedBox, stage, isTeamDraw, teamGroupId, userId }
+  const stateRef = useRef({
+    sharePending,
+    orderId,
+    selectedBox,
+    stage,
+    isTeamDraw,
+    teamGroupId,
+    userId,
+    isGameDraw,
+    gameSessionId,
+    gameMode,
+  })
+  stateRef.current = {
+    sharePending,
+    orderId,
+    selectedBox,
+    stage,
+    isTeamDraw,
+    teamGroupId,
+    userId,
+    isGameDraw,
+    gameSessionId,
+    gameMode,
+  }
 
   const env = Taro.getEnv()
   const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
@@ -321,6 +348,16 @@ export default function Lottery() {
         setStage('select')
         return
       }
+      // 游戏抽奖模式：不做订单/记录校验，直接进入选盒阶段
+      if (isGameDraw) {
+        if (!uid) {
+          Taro.showToast({ title: '请先登录', icon: 'none' })
+          setTimeout(() => goLoginPage(), 1200)
+          return
+        }
+        setStage('select')
+        return
+      }
       if (!orderId && !recordId) {
         Taro.showToast({ title: '缺少订单参数', icon: 'none' })
         setTimeout(() => Taro.navigateBack(), 1200)
@@ -418,12 +455,17 @@ export default function Lottery() {
 
     try {
       const isTeam = stateRef.current.isTeamDraw
+      const isGame = stateRef.current.isGameDraw
       const url = isTeam
         ? `/api/team-lottery/groups/${stateRef.current.teamGroupId}/draw`
-        : '/api/lottery/draw'
+        : isGame
+          ? `/api/match-game/sessions/${stateRef.current.gameSessionId}/draw`
+          : '/api/lottery/draw'
       const data = isTeam
         ? { user_id: stateRef.current.userId }
-        : { order_id: stateRef.current.orderId, user_id: stateRef.current.userId }
+        : isGame
+          ? { user_id: stateRef.current.userId, mode: stateRef.current.gameMode }
+          : { order_id: stateRef.current.orderId, user_id: stateRef.current.userId }
       console.log('[Lottery] 发起抽奖', { url, method: 'POST', data })
       const [res] = await Promise.all([
         Network.request({ url, method: 'POST', data }),
@@ -432,11 +474,11 @@ export default function Lottery() {
       console.log('[Lottery] 抽奖响应', res.data)
       const envelope = res.data as any
       if (envelope?.code === 200 && envelope?.data) {
-        if (isTeam) {
-          // 组队抽奖：直接把后端返回作为 drawResult 使用，不走 record 接口
+        if (isTeam || isGame) {
+          // 组队抽奖 / 游戏抽奖：直接把后端返回作为 drawResult 使用，不走 record 接口
           const d = envelope.data
           const result: DrawResultData = {
-            record_id: d.record_id || '',
+            record_id: isGame ? `mg_${stateRef.current.gameSessionId}` : d.record_id || '',
             prize_type: d.prize_type || 'coupon',
             prize_name: d.prize_name || '谢谢参与',
             is_winner: d.is_winner !== false,
@@ -452,7 +494,7 @@ export default function Lottery() {
             product_name: d.product_name,
             image_url: d.prize_image || d.image_url || '',
             expiry_date: d.expiry_date || null,
-            prize_image: d.prize_image || '',
+            prize_image: d.prize_image || d.image_url || '',
           }
           setDrawResult(result)
           // 预取二维码
@@ -460,8 +502,9 @@ export default function Lottery() {
             try {
               const qrRes = await Network.request({ url: `/api/lottery/qrcode/${result.record_id}`, method: 'GET' })
               const qrEnvelope = qrRes.data as any
-              if (qrEnvelope?.code === 200 && qrEnvelope.data?.qrcode_url) {
-                setQrCodeUrl(qrEnvelope.data.qrcode_url)
+              const qrUrl = qrEnvelope?.data?.qrcode || qrEnvelope?.data?.qrcode_url
+              if (qrEnvelope?.code === 200 && qrUrl) {
+                setQrCodeUrl(qrUrl)
               }
             } catch (e) {
               console.warn('[Lottery] 二维码预取失败', e)
@@ -669,6 +712,23 @@ export default function Lottery() {
       >
         <Image src={TITLE_CARD_URL} className="w-full h-auto" style={{ display: 'block' }} mode="widthFix" />
       </View>
+      {/* 游戏抽奖（消消乐等）来源提示：统一复用本页盲盒引擎，仅补充来源信息 */}
+      {stage === 'select' && isGameDraw && (
+        <View className="flex flex-col items-center mt-2">
+          <Text
+            className="block text-base font-black text-white"
+            style={{ textShadow: '0 2px 4px rgba(180, 80, 10, 0.35)' }}
+          >
+            {gameSourceName ? `${gameSourceName} · 闯关奖励` : '闯关奖励'}
+          </Text>
+          <Text
+            className="block text-xs font-bold text-white mt-1"
+            style={{ textShadow: '0 1px 3px rgba(180, 80, 10, 0.3)' }}
+          >
+            点一个盲盒，把奖励带回家
+          </Text>
+        </View>
+      )}
       {/* 开盒 / 结果阶段的动态文案 */}
       {stage !== 'select' && stage !== 'loading' && (
         <View className="flex flex-col items-center mt-2">

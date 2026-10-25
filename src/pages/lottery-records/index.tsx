@@ -138,7 +138,7 @@ export default function LotteryRecordsPage() {
   /** 跳转系统同款盲盒抽奖页 */
   const goGameDraw = (chance: GameChance) => {
     Taro.navigateTo({
-      url: `/pages/match-game/draw/index?sessionId=${chance.sessionId}&level=${chance.level}&mode=${chance.mode}&merchantName=${encodeURIComponent(chance.merchantName)}`,
+      url: `/pages/lottery/index?sessionId=${chance.sessionId}&mode=${chance.mode}&merchantName=${encodeURIComponent(chance.merchantName)}`,
     })
   }
 
