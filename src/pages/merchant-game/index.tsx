@@ -15,6 +15,7 @@ interface PrizeOption {
   stock: number
   product_name?: string | null
   discount_rate?: number | string | null
+  is_active?: boolean
 }
 
 interface MerchantConfig {
@@ -187,7 +188,16 @@ export default function MerchantGamePage() {
         },
       })
       console.log('[MerchantGame] 报名响应:', res.data)
-      Taro.showToast({ title: res.data?.code === 200 ? '已提交，等待平台审核' : res.data?.message || '提交失败', icon: 'none' })
+      const warning = res.data?.data?.warning
+      if (res.data?.code === 200) {
+        if (warning) {
+          Taro.showModal({ title: '奖池提醒', content: String(warning), showCancel: false })
+        } else {
+          Taro.showToast({ title: '已提交，等待平台审核', icon: 'none' })
+        }
+      } else {
+        Taro.showToast({ title: res.data?.message || '提交失败', icon: 'none' })
+      }
       loadConfig(merchantId)
     } catch (error: any) {
       console.error('[MerchantGame] 报名失败:', error)
@@ -217,17 +227,22 @@ export default function MerchantGamePage() {
     // 消消乐券包只支持折扣券（discount_rate 0~10），定额券发出去是 0 折废券，禁止选入奖池
     const rate = Number(prize.discount_rate) || 0
     const couponUsable = prize.prize_type !== 'coupon' || (rate > 0 && rate < 10)
+    const activePrize = prize.is_active !== false
     return (
       <View
         key={`${mode}-${prize.id}`}
         className="flex flex-row items-center mr-2 mb-2 px-3 py-2"
         style={{
           borderRadius: 999,
-          background: !couponUsable ? '#F2EFEF' : active ? '#FFF1F2' : '#F7F4F4',
+          background: !couponUsable || !activePrize ? '#F2EFEF' : active ? '#FFF1F2' : '#F7F4F4',
           border: active ? '1px solid #FF4757' : '1px solid transparent',
-          opacity: couponUsable ? 1 : 0.6,
+          opacity: couponUsable && activePrize ? 1 : 0.6,
         }}
         onClick={() => {
+          if (!activePrize) {
+            Taro.showToast({ title: '该奖品已停用，玩家抽不到，请先去奖品管理启用', icon: 'none' })
+            return
+          }
           if (!couponUsable) {
             Taro.showToast({ title: '定额券不能用于消消乐奖池，请改成折扣券奖品', icon: 'none' })
             return
@@ -237,15 +252,21 @@ export default function MerchantGamePage() {
       >
         <Text
           className="block"
-          style={{ fontSize: 12, color: !couponUsable ? '#9A8F8F' : active ? '#FF4757' : '#6B5B5B' }}
+          style={{
+            fontSize: 12,
+            color: !couponUsable || !activePrize ? '#9A8F8F' : active ? '#FF4757' : '#6B5B5B',
+          }}
         >
           {prize.product_name || prize.name}
         </Text>
         <Text
           className="block ml-1"
-          style={{ fontSize: 10, color: !couponUsable ? '#B9AEAE' : active ? '#FF8A3D' : '#B9AEAE' }}
+          style={{
+            fontSize: 10,
+            color: !couponUsable || !activePrize ? '#B9AEAE' : active ? '#FF8A3D' : '#B9AEAE',
+          }}
         >
-          {couponUsable ? `存${Number(prize.stock) || 0}` : '定额券不支持'}
+          {!activePrize ? '已停用' : couponUsable ? `存${Number(prize.stock) || 0}` : '定额券不支持'}
         </Text>
       </View>
     )

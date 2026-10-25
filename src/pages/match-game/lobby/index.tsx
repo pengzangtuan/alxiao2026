@@ -20,6 +20,8 @@ interface MerchantItem {
   runActive: boolean
   runStopped: boolean
   runLevel: number
+  /** 奖池暂时无可用奖品（奖品停用/无库存） */
+  soldOut?: boolean
   prizeCount: number
   topPrize: { name: string; imageUrl: string | null; guaranteed?: boolean } | null
 }
@@ -119,6 +121,10 @@ export default function MatchGameLobbyPage() {
       Taro.showToast({ title: '活动暂未开启', icon: 'none' })
       return
     }
+    if (merchant.soldOut) {
+      Taro.showToast({ title: '该门店奖品补货中，先看看其他门店', icon: 'none' })
+      return
+    }
     if (!merchant.runActive && merchant.remainToday <= 0) {
       Taro.showToast({ title: '今日次数已用完，明天再来', icon: 'none' })
       return
@@ -200,7 +206,7 @@ export default function MatchGameLobbyPage() {
             }}
           >
             <Text className="block text-white font-bold" style={{ fontSize: 20 }}>
-              {data?.list.length ?? 0}
+              {data?.list.filter(m => !m.soldOut).length ?? 0}
             </Text>
             <Text className="block text-white" style={{ fontSize: 11, opacity: 0.9 }}>
               可玩门店
@@ -413,20 +419,24 @@ export default function MatchGameLobbyPage() {
                     style={{
                       fontSize: 11,
                       color:
-                        merchant.runActive || merchant.runStopped
-                          ? '#D48806'
-                          : merchant.remainToday > 0
-                            ? '#FF4757'
-                            : '#A1A1AA',
+                        merchant.soldOut
+                          ? '#A1A1AA'
+                          : merchant.runActive || merchant.runStopped
+                            ? '#D48806'
+                            : merchant.remainToday > 0
+                              ? '#FF4757'
+                              : '#A1A1AA',
                     }}
                   >
-                    {merchant.runActive
-                      ? `续关免费 · 第 ${merchant.runLevel} 关`
-                      : merchant.runStopped
-                        ? `待继续 · 第 ${merchant.runLevel} 关`
-                        : merchant.remainToday > 0
-                          ? `今日还可玩 ${merchant.remainToday} 次`
-                          : '今日次数已用完'}
+                    {merchant.soldOut
+                      ? '奖品补货中'
+                      : merchant.runActive
+                        ? `续关免费 · 第 ${merchant.runLevel} 关`
+                        : merchant.runStopped
+                          ? `待继续 · 第 ${merchant.runLevel} 关`
+                          : merchant.remainToday > 0
+                            ? `今日还可玩 ${merchant.remainToday} 次`
+                            : '今日次数已用完'}
                   </Text>
                 </View>
               </View>
@@ -497,18 +507,20 @@ export default function MatchGameLobbyPage() {
                     paddingBottom: 8,
                     borderRadius: 999,
                     background:
-                      merchant.runActive || merchant.remainToday > 0
+                      !merchant.soldOut && (merchant.runActive || merchant.remainToday > 0)
                         ? 'linear-gradient(135deg,#FF9A6B 0%,#FF4757 100%)'
                         : '#E9E4E4',
                   }}
                   onClick={() => startGame(merchant)}
                 >
                   <Text className="block text-white font-semibold" style={{ fontSize: 13 }}>
-                    {merchant.runActive
-                      ? `继续第 ${merchant.runLevel} 关`
-                      : merchant.runStopped
-                        ? `重试第 ${merchant.runLevel} 关`
-                        : '开始闯关'}
+                    {merchant.soldOut
+                      ? '暂不可玩'
+                      : merchant.runActive
+                        ? `继续第 ${merchant.runLevel} 关`
+                        : merchant.runStopped
+                          ? `重试第 ${merchant.runLevel} 关`
+                          : '开始闯关'}
                   </Text>
                 </View>
               </View>

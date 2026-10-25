@@ -130,6 +130,18 @@ export class MatchGameMerchantService {
     if (!(Number(config.dailyPlayLimit) >= 1)) throw new BadRequestException('请先设置单店每日可玩次数（不少于 1 次）');
   }
 
+  /** 统计奖池里真正能发给玩家的奖品数（启用 + 有库存） */
+  private async countUsablePrizes(ids: string[]): Promise<number> {
+    const list = (ids || []).filter(Boolean);
+    if (!list.length) return 0;
+    const { data } = await this.supabase
+      .from('prizes')
+      .select('id, stock, is_active')
+      .in('id', list)
+      .eq('is_active', true);
+    return ((data as any[]) || []).filter(p => Number(p.stock) > 0).length;
+  }
+
   async enroll(dto: EnrollDto) {
     if (!dto.merchantId) throw new BadRequestException('缺少门店标识');
     const merchantId = Number(dto.merchantId);
@@ -171,9 +183,20 @@ export class MatchGameMerchantService {
       `商家报名消消乐 merchant=${merchantId} 原状态=${row?.enroll_status || 'none'} 必得=${guaranteed.length} 盲盒=${blindbox.length} 次数=${dailyPlayLimit}`,
     );
 
+    const usable = await this.countUsablePrizes([...guaranteed, ...blindbox]);
+    const prizeWarning =
+      usable === 0
+        ? '奖池里的奖品都已停用或无库存，玩家暂时看不到你的门店，请先启用奖品或补库存'
+        : '';
+    if (usable > 0) {
+      this.logger.log(`消消乐奖池可用奖品 merchant=${merchantId} usable=${usable}`);
+    } else {
+      this.logger.warn(`消消乐奖池无可用奖品 merchant=${merchantId} 必得=${guaranteed.length} 盲盒=${blindbox.length}`);
+    }
+
     if (isApproved) {
       this.logger.log(`商家已上线，更新配置 merchant=${merchantId} 必得=${guaranteed.length} 盲盒=${blindbox.length}`);
-      return { enrollStatus: 'approved', updated: true };
+      return { enrollStatus: 'approved', updated: true, warning: prizeWarning };
     }
 
     // 有商家报名就提醒平台管理者：站内通知 + 微信订阅消息（模板未配置时自动只发站内）
@@ -193,7 +216,7 @@ export class MatchGameMerchantService {
         page: '/pages/platform-marketing/match-game/index',
       })
       .catch((error) => this.logger.error(`报名提醒发送失败: ${error?.message}`));
-    return { enrollStatus: 'pending', updated: false };
+    return { enrollStatus: 'pending', updated: false, warning: prizeWarning };
   }
 
   /** 商家：撤销报名 */

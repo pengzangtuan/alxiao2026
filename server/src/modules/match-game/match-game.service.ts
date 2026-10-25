@@ -216,7 +216,7 @@ export class MatchGameService {
     if (!list.length) return new Map<string, any>();
     const { data } = await this.supabase
       .from('prizes')
-      .select('id, name, image_url, product_name, prize_type, stock, discount_rate')
+      .select('id, name, image_url, product_name, prize_type, stock, discount_rate, is_active')
       .in('id', list);
     return new Map<string, any>((data || []).map((p: any) => [String(p.id), p]));
   }
@@ -542,7 +542,6 @@ export class MatchGameService {
       const guaranteed: string[] = Array.isArray(row.guaranteed_prize_ids) ? row.guaranteed_prize_ids : [];
       const blindbox: string[] = Array.isArray(row.blindbox_prize_ids) ? row.blindbox_prize_ids : [];
       const hasStock = (await this.poolHasStock(guaranteed)) || (await this.poolHasStock(blindbox));
-      if (!hasStock) continue;
 
       const { data: merchant } = await this.supabase
         .from('merchants')
@@ -566,6 +565,8 @@ export class MatchGameService {
       // 定额券（仅有 coupon_amount、没有有效折扣）在消消乐券包中发不出去，展示时也要跳过
       const deliverable = (p: any) => {
         if (!p) return false;
+        // 已停用的奖品不会发给玩家，展示时一并跳过
+        if (p.is_active === false) return false;
         if (p.prize_type !== 'coupon') return true;
         const rate = Number(p.discount_rate) || 0;
         return rate > 0 && rate < 10;
@@ -590,6 +591,8 @@ export class MatchGameService {
         runStopped: !!activeRun && !runActive,
         runLevel: activeRun ? Number(activeRun.current_level) || 1 : 0,
         prizeCount: guaranteed.length + blindbox.length,
+        // 奖池暂时无可用奖品（全部停用/无库存）：门店仍然展示，但前端禁用开局并提示补货
+        soldOut: !hasStock,
         topPrize: topPrize
           ? {
               name: topPrize.product_name || topPrize.name,
