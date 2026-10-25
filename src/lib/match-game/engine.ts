@@ -40,8 +40,25 @@ export interface EngineConfig {
   targetSpec?: { color: number; need: number }[];
 }
 
+/**
+ * 一次连锁（cascade）的中间帧，仅用于前端播放「消除 → 上方下落补位」动画。
+ * 不参与 rng，不影响棋盘结果与服务端重放校验。
+ */
+export interface CascadeFrame {
+  /** 刚消除完的棋盘：被消除的格子为 -1 */
+  clearedBoard: number[][];
+  /** 上方图标下落 + 顶部补位之后的棋盘 */
+  board: number[][];
+  /** 补位后 idx → 从上方掉落的行数（大于 0 才需要播放下落动画） */
+  drops: Record<number, number>;
+  /** 本帧被消除的格子索引 */
+  cleared: number[];
+  /** 第几段连锁（从 1 开始） */
+  combo: number;
+}
+
 export type MoveResult =
-  | { ok: true; state: GameState; cleared: number; combo: number }
+  | { ok: true; state: GameState; cleared: number; combo: number; frames: CascadeFrame[] }
   | { ok: false; reason: 'not_adjacent' | 'out_of_range' | 'no_match' | 'finished' };
 
 /* ------------------------------------------------------------------ */
@@ -284,23 +301,33 @@ function allTargetsDone(s: GameState): boolean {
   return s.targets.every(t => t.got >= t.need);
 }
 
+/**
+ * 本列已有图标整体下移补空位，顶部再补新图标。
+ * 返回每个格子从上方掉落的行数，供前端播放下落动画（0/缺省表示原地不动）。
+ */
 function dropAndRefill(
   board: number[][],
   rows: number,
   cols: number,
   colorCount: number,
   rng: () => number,
-): void {
+): Record<number, number> {
+  const drops: Record<number, number> = {};
   for (let c = 0; c < cols; c++) {
-    const kept: number[] = [];
+    // 从底往上收集「没有被消除」的图标，同时记住它原来的行号
+    const kept: { color: number; row: number }[] = [];
     for (let r = rows - 1; r >= 0; r--) {
-      if (board[r][c] !== -1) kept.push(board[r][c]);
+      if (board[r][c] !== -1) kept.push({ color: board[r][c], row: r });
     }
     for (let r = rows - 1, i = 0; r >= 0; r--, i++) {
       if (i < kept.length) {
-        board[r][c] = kept[i];
+        board[r][c] = kept[i].color;
+        // 原行号在上方 → 需要向下移动 (r - row) 行
+        const moved = r - kept[i].row;
+        if (moved > 0) drops[r * cols + c] = moved;
         continue;
       }
+      // 空位由「生成器」从棋盘顶部之外补入，下落距离走出棋盘
       // 补位时尽量避免「补出来就三连」，保持连锁是惊喜而非必然（同 seed 结果一致，可重放）
       let color = randInt(rng, colorCount);
       for (let guard = 0; guard < 8; guard++) {
@@ -310,8 +337,10 @@ function dropAndRefill(
         color = randInt(rng, colorCount);
       }
       board[r][c] = color;
+      drops[r * cols + c] = r + 1;
     }
   }
+  return drops;
 }
 
 /**
@@ -335,12 +364,14 @@ export function applyMove(state: GameState, move: Move, rng: () => number): Move
   next.movesLeft -= 1;
   let combo = 0;
   let cleared = 0;
+  const frames: CascadeFrame[] = [];
   for (let cascade = 1; cascade <= 50; cascade++) {
     const matches = findMatches(next.board, rows, cols);
     if (matches.size === 0) break;
     combo = cascade;
     cleared += matches.size;
     next.score += matches.size * 10 * cascade;
+    const clearedIdx: number[] = [];
     matches.forEach(idx => {
       const r = Math.floor(idx / cols);
       const c = idx % cols;
@@ -348,8 +379,17 @@ export function applyMove(state: GameState, move: Move, rng: () => number): Move
       const target = next.targets.find(t => t.color === color);
       if (target) target.got += 1;
       next.board[r][c] = -1;
+      clearedIdx.push(idx);
     });
-    dropAndRefill(next.board, rows, cols, next.colorCount, rng);
+    const clearedBoard = next.board.map(row => [...row]);
+    const drops = dropAndRefill(next.board, rows, cols, next.colorCount, rng);
+    frames.push({
+      clearedBoard,
+      board: next.board.map(row => [...row]),
+      drops,
+      cleared: clearedIdx,
+      combo: cascade,
+    });
   }
 
   if (allTargetsDone(next)) {
@@ -364,7 +404,7 @@ export function applyMove(state: GameState, move: Move, rng: () => number): Move
     next.shufleCount += 1;
   }
 
-  return { ok: true, state: next, cleared, combo };
+  return { ok: true, state: next, cleared, combo, frames };
 }
 
 /**

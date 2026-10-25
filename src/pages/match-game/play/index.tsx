@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { View, Text, Image } from '@tarojs/components'
 import Taro, { useReady, useRouter, useShareAppMessage } from '@tarojs/taro'
 import { ChevronLeft, Info, Flame, Timer, Sparkles, Hand, Gift } from 'lucide-react-taro'
@@ -15,6 +16,8 @@ interface TargetItem {
   need: number
   got: number
 }
+
+const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms))
 
 export default function MatchGamePlayPage() {
   const router = useRouter()
@@ -36,7 +39,10 @@ export default function MatchGamePlayPage() {
   const [moveLimit, setMoveLimit] = useState(22)
   const [targets, setTargets] = useState<TargetItem[]>([])
   const [selected, setSelected] = useState<{ r: number; c: number } | null>(null)
-  const [flash, setFlash] = useState<Record<number, number>>({})
+  // 每个格子从上往下掉落的行数（>0 播放下落动画），空对象表示无动画
+  const [dropMap, setDropMap] = useState<Record<number, number>>({})
+  // 每段连锁动画递增，强制重挂棋盘格子以重播下落动画
+  const [roundKey, setRoundKey] = useState(0)
   const [burst, setBurst] = useState<{ idx: number; key: number } | null>(null)
   const [comboText, setComboText] = useState<{ key: number; text: string } | null>(null)
   const [shakeKey, setShakeKey] = useState(0)
@@ -95,6 +101,7 @@ export default function MatchGamePlayPage() {
       setRows(game.state.rows)
       setCols(game.state.cols)
       setBoard(game.state.board.map(row => [...row]))
+      setDropMap({})
       setTargets(game.state.targets.map(t => ({ ...t })))
       setMovesLeft(game.state.movesLeft)
       setMoveLimit(game.state.moveLimit)
@@ -244,7 +251,7 @@ export default function MatchGamePlayPage() {
       .exec()
   })
 
-  const handleTap = (r: number, c: number) => {
+  const handleTap = async (r: number, c: number) => {
     const game = gameRef.current
     if (!game || busyRef.current || finishing) return
     if (!selected) {
@@ -262,7 +269,6 @@ export default function MatchGamePlayPage() {
     }
 
     busyRef.current = true
-    const before = board
     const move: Move = { r1: selected.r, c1: selected.c, r2: r, c2: c }
     const res = game.move(move)
     if (!res.ok) {
@@ -273,21 +279,20 @@ export default function MatchGamePlayPage() {
     }
 
     movesRef.current.push(move)
-    const nextBoard = res.state.board.map(row => [...row])
-    const changed: number[] = []
-    for (let i = 0; i < rows; i++) {
-      for (let j = 0; j < cols; j++) {
-        if (before[i]?.[j] !== nextBoard[i][j]) changed.push(i * cols + j)
-      }
+    setSelected(null)
+
+    // 逐帧播放：先让被消除的图标消失，再由上方已有图标下落补位，顶部空位由生成器补入新图标
+    for (const frame of res.frames || []) {
+      setDropMap({})
+      setBoard(frame.clearedBoard)
+      await sleep(70)
+      setRoundKey(k => k + 1)
+      setDropMap(frame.drops)
+      setBoard(frame.board)
+      await sleep(150)
     }
-    setBoard(nextBoard)
-    setFlash(prev => {
-      const next = { ...prev }
-      changed.forEach(idx => {
-        next[idx] = (prev[idx] || 0) + 1
-      })
-      return next
-    })
+    setDropMap({})
+    setBoard(res.state.board.map(row => [...row]))
     setBurst({ idx: r * cols + c, key: Date.now() })
     if (res.combo > 1) setComboText({ key: Date.now(), text: `连锁 x${res.combo}` })
     else setComboText({ key: Date.now(), text: `+${res.cleared * 10}` })
@@ -295,7 +300,6 @@ export default function MatchGamePlayPage() {
     setScore(res.state.score)
     setMovesLeft(res.state.movesLeft)
     setTargets(res.state.targets.map(t => ({ ...t })))
-    setSelected(null)
     busyRef.current = false
 
     if (res.state.status !== 'playing') {
@@ -465,33 +469,47 @@ export default function MatchGamePlayPage() {
           {board.map((row, r) =>
             row.map((color, c) => {
               const idx = r * cols + c
-              const skin = getTileSkin(color)
+              const isHole = color < 0
+              const skin = isHole ? null : getTileSkin(color)
               const isSelected = selected?.r === r && selected?.c === c
+              const dropRows = dropMap[idx] || 0
               return (
                 <View
-                  key={`${idx}-${flash[idx] || 0}`}
-                  className={flash[idx] ? 'mg-drop' : ''}
+                  key={`${idx}-${roundKey}`}
+                  className={dropRows ? 'mg-fall' : ''}
                   onClick={() => handleTap(r, c)}
-                  style={{
-                    position: 'absolute',
-                    left: pad + c * (cell + gap),
-                    top: pad + r * (cell + gap),
-                    width: cell,
-                    height: cell,
-                    borderRadius: Math.max(8, Math.floor(cell / 5)),
-                    background: '#FFFFFF',
-                    border: isSelected ? '2px solid #FF4757' : '1px solid rgba(255,255,255,0.9)',
-                    boxShadow: isSelected
-                      ? '0 0 0 3px rgba(255,71,87,0.16), 0 6px 14px rgba(255,71,87,0.24)'
-                      : '0 2px 6px rgba(61,43,43,0.08)',
-                  }}
+                  style={
+                    {
+                      position: 'absolute',
+                      left: pad + c * (cell + gap),
+                      top: pad + r * (cell + gap),
+                      width: cell,
+                      height: cell,
+                      borderRadius: Math.max(8, Math.floor(cell / 5)),
+                      background: isHole ? 'transparent' : '#FFFFFF',
+                      border: isHole
+                        ? 'none'
+                        : isSelected
+                          ? '2px solid #FF4757'
+                          : '1px solid rgba(255,255,255,0.9)',
+                      boxShadow: isHole
+                        ? 'none'
+                        : isSelected
+                          ? '0 0 0 3px rgba(255,71,87,0.16), 0 6px 14px rgba(255,71,87,0.24)'
+                          : '0 2px 6px rgba(61,43,43,0.08)',
+                      // 下落动画起点：往上偏移实际掉落距离
+                      '--mg-drop-y': `${-dropRows * (cell + gap)}px`,
+                    } as unknown as CSSProperties
+                  }
                 >
-                  <Image
-                    src={skin.image}
-                    mode="aspectFit"
-                    className={isSelected ? 'mg-select' : ''}
-                    style={{ width: '100%', height: '100%', borderRadius: Math.max(8, Math.floor(cell / 5)) }}
-                  />
+                  {skin ? (
+                    <Image
+                      src={skin.image}
+                      mode="aspectFit"
+                      className={isSelected ? 'mg-select' : ''}
+                      style={{ width: '100%', height: '100%', borderRadius: Math.max(8, Math.floor(cell / 5)) }}
+                    />
+                  ) : null}
                 </View>
               )
             }),

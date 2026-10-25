@@ -302,6 +302,19 @@ button[plain] {
 .mg-burst {
   animation: mg-burst 0.5s ease-out both;
 }
+
+/* 上方图标下落补位：--mg-drop-y 由行内样式按实际掉落距离注入 */
+@keyframes mg-fall {
+  0% {
+    transform: translateY(var(--mg-drop-y, -20px));
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+.mg-fall {
+  animation: mg-fall 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
 .mg-spin {
   animation: mg-spin-glow 8s linear infinite;
 }
