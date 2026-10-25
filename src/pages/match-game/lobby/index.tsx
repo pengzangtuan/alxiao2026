@@ -216,13 +216,22 @@ export default function MatchGameLobbyPage() {
             className="bg-white flex flex-row items-center justify-between px-4 py-3"
             style={{ borderRadius: 20, boxShadow: '0 10px 24px rgba(255,71,87,0.14)' }}
           >
-            <View className="flex flex-row items-center">
+            <View className="flex flex-row items-center" style={{ flex: 1, overflow: 'hidden', minWidth: 0 }}>
               <Flame size={18} color="#FF4757" />
-              <Text className="block text-[#3D2B2B] font-semibold ml-2" style={{ fontSize: 14, flex: 1 }}>
-                交换相邻团子，三个连线即消除
+              <Text
+                className="block text-[#3D2B2B] font-semibold ml-2"
+                style={{
+                  fontSize: 14,
+                  flex: 1,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                交换相邻团子，三连即消除
               </Text>
             </View>
-            <View className="flex flex-row items-center">
+            <View className="flex flex-row items-center" style={{ flexShrink: 0 }}>
               {TILE_SKINS.slice(0, data?.config.colorCount || 4).map(skin => (
                 <Image
                   key={skin.key}
