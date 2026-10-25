@@ -90,9 +90,10 @@ const GAMES: GameItem[] = [
     url: '/pages/match-game/lobby/index',
     rules: {
       steps: [
-        '从游戏大厅进入消消乐，选一家门店开始挑战，消耗 1 次今日机会',
+        '选一家门店开始闯关，每轮从第 1 关打起，共 5 关越来越难',
         '在限定步数内交换相邻团子，三个同色连成一线即消除，连锁有加成',
-        '步数用完前达成收集目标即通关，通关后立刻领奖'
+        '过关直接进入下一关、不额外消耗次数；任一关失败则本轮结束，下次从第 1 关重来',
+        '通关后可立刻领取门店奖品，到店出示券码核销'
       ],
       rewards: ['通关可从「必得奖品」和「盲盒抽奖」中二选一', '必得池发完自动回落盲盒，盲盒空则退还次数'],
       notes: [
@@ -478,7 +479,7 @@ export default function GameHallPage() {
                     style={{ backgroundColor: game.softColor, paddingTop: 2, paddingBottom: 2 }}
                   >
                     <Text className="block text-xs font-bold" style={{ color: game.mainColor }}>
-                      即将上线
+                      {game.status === 'open' ? '进行中' : '即将上线'}
                     </Text>
                   </View>
                 </View>
@@ -514,12 +515,19 @@ export default function GameHallPage() {
 
             <View
               className="rounded-full flex flex-row items-center justify-center mt-3"
-              style={{ height: 38, backgroundColor: '#F6F2F3' }}
+              style={{
+                height: 38,
+                background:
+                  game.status === 'open' ? 'linear-gradient(135deg,#FF9A6B 0%,#FF4757 100%)' : '#F6F2F3',
+              }}
             >
-              <Text className="block text-sm font-bold" style={{ color: '#A39699' }}>
-                查看玩法
+              <Text
+                className="block text-sm font-bold"
+                style={{ color: game.status === 'open' ? '#FFFFFF' : '#A39699' }}
+              >
+                {game.status === 'open' ? '立即去玩' : '查看玩法'}
               </Text>
-              <ChevronRight size={15} color="#A39699" />
+              <ChevronRight size={15} color={game.status === 'open' ? '#FFFFFF' : '#A39699'} />
             </View>
           </View>
         ))}
