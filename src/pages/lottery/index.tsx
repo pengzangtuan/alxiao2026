@@ -108,6 +108,7 @@ export default function Lottery() {
   const [drawing, setDrawing] = useState(false)
   const [prizePool, setPrizePool] = useState<PrizePoolItem[]>([])
   const [qrCodeUrl, setQrCodeUrl] = useState<string>('')
+  const [qrError, setQrError] = useState<string>('')
   const [showQrView, setShowQrView] = useState(false)
 
   const stateRef = useRef({
@@ -217,10 +218,25 @@ export default function Lottery() {
           const data = (res.data as any)?.data
           if (data?.qrcode) {
             setQrCodeUrl(data.qrcode)
+            setQrError('')
+            // 游戏抽奖不走订单记录接口，有效期从二维码接口补齐
+            setDrawResult(prev =>
+              prev
+                ? {
+                    ...prev,
+                    expiry_hours: data.expiry_hours ?? prev.expiry_hours,
+                    expiry_date: data.expiry_date || prev.expiry_date,
+                    expired: !!data.expired,
+                  }
+                : prev,
+            )
+          } else {
+            setQrError((res.data as any)?.msg || '二维码生成失败，凭核销码到店核销')
           }
         })
         .catch((err) => {
           console.error('[Lottery] 获取核销二维码失败', err)
+          setQrError('二维码生成失败，凭核销码到店核销')
         })
     }
   }, [stage, drawResult, qrCodeUrl])
@@ -636,8 +652,15 @@ export default function Lottery() {
                           style={{ width: '180px', height: '180px' }}
                         />
                       ) : (
-                        <View style={{ width: '180px', height: '180px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                          <Text className="block text-xs text-gray-400 text-center">二维码加载中...</Text>
+                        <View style={{ width: '180px', height: '180px', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column' }}>
+                          <Text className="block text-xs text-gray-400 text-center">
+                            {qrError ? '二维码暂不可用' : '二维码加载中...'}
+                          </Text>
+                          {qrError ? (
+                            <Text className="block text-xs text-gray-400 text-center mt-1" style={{ paddingLeft: 12, paddingRight: 12 }}>
+                              凭下方核销码到店核销
+                            </Text>
+                          ) : null}
                         </View>
                       )}
                       <Text className="block text-xs text-gray-400 mt-2">商家扫一扫核销奖品</Text>

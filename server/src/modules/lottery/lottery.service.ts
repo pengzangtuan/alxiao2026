@@ -865,6 +865,14 @@ export class LotteryService {
       throw new BadRequestException('该商品已被核销或状态已变更，请勿重复扫码');
     }
 
+    // 消消乐游戏奖品：同步回写对局领奖状态，保证商家端与抽奖记录一致
+    if (String(recordData.id || '').startsWith('mg_')) {
+      await this.client
+        .from('match_game_draws')
+        .update({ refund_status: 'redeemed' })
+        .eq('session_id', String(recordData.id).slice(3));
+    }
+
     // 写入操作日志
     await this.logOperation({
       user_id: merchantUserId,
@@ -1306,12 +1314,53 @@ export class LotteryService {
       });
     }
 
+    // 消消乐游戏抽奖（mg_<sessionId>，与订单无关）：按对局关联门店补充门店信息
+    const gameShopMap = new Map<
+      string,
+      { name: string; address: string; latitude: number | null; longitude: number | null }
+    >();
+    const gameSessionIds = records
+      .map(r => String(r.id || ''))
+      .filter(id => id.startsWith('mg_'))
+      .map(id => id.slice(3))
+      .filter(Boolean);
+    if (gameSessionIds.length > 0) {
+      const { data: gameSessions } = await this.client
+        .from('match_game_sessions')
+        .select('id, merchant_id')
+        .in('id', gameSessionIds);
+      const gameMerchantIds = [
+        ...new Set(((gameSessions as any[]) || []).map(s => Number(s.merchant_id)).filter(Boolean)),
+      ];
+      const gameMerchantMap = new Map<number, any>();
+      if (gameMerchantIds.length > 0) {
+        const { data: gameMerchants } = await this.client
+          .from('merchants')
+          .select('id, name, address, latitude, longitude')
+          .in('id', gameMerchantIds);
+        ((gameMerchants as any[]) || []).forEach(m => gameMerchantMap.set(Number(m.id), m));
+      }
+      ((gameSessions as any[]) || []).forEach(s => {
+        const m = gameMerchantMap.get(Number(s.merchant_id));
+        if (!m) return;
+        gameShopMap.set(`mg_${s.id}`, {
+          name: m.name || '',
+          address: m.address || '',
+          latitude: this.toCoord(m.latitude),
+          longitude: this.toCoord(m.longitude),
+        });
+      });
+    }
+
     const normalMapped = records.map(r => {
       const prize = (r.prize_id ? prizeMap.get(r.prize_id) : null) || (r.prize_name ? prizeNameMap.get(r.prize_name) : null);
       const orderRow = r.order_id ? orderMap.get(r.order_id) : null;
       const orderPackageName = orderRow?.package_name || '';
       const orderShopName = orderRow?.shop_name || '';
       const orderShop = orderShopName ? shopMap.get(orderShopName) || null : null;
+      // 消消乐等无订单来源的记录：门店信息来自对局关联门店
+      const gameShop = String(r.id || '').startsWith('mg_') ? gameShopMap.get(String(r.id)) || null : null;
+      const finalShopName = orderShopName || gameShop?.name || '';
       const isFreeMealPrize = prize?.prize_type === 'free_meal' || /霸王餐|免单/.test(r.prize_name || '');
       // 退款/核销状态归一化：refunded / refund_failed（已返现）与 redeemed（已核销）都要回传给前端
       const rawRefundStatus = (r as any).refund_status;
@@ -1335,10 +1384,10 @@ export class LotteryService {
         product_value: prize?.product_value ?? null,
         prize_image: prize?.image_url || '',
         order_package_name: orderPackageName,
-        shop_name: orderShopName,
-        shop_address: orderShop?.address || '',
-        shop_latitude: orderShop?.latitude ?? null,
-        shop_longitude: orderShop?.longitude ?? null,
+        shop_name: finalShopName,
+        shop_address: orderShop?.address || gameShop?.address || '',
+        shop_latitude: orderShop?.latitude ?? gameShop?.latitude ?? null,
+        shop_longitude: orderShop?.longitude ?? gameShop?.longitude ?? null,
       };
       // 补充过期信息（优先奖品单品有效期）
       if (result.redemption_code) {
