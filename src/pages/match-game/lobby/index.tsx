@@ -21,7 +21,7 @@ interface MerchantItem {
   runStopped: boolean
   runLevel: number
   prizeCount: number
-  topPrize: { name: string; imageUrl: string | null } | null
+  topPrize: { name: string; imageUrl: string | null; guaranteed?: boolean } | null
 }
 
 interface LevelItem {
@@ -281,8 +281,16 @@ export default function MatchGameLobbyPage() {
                   </View>
                 ))}
               </View>
-              <Text className="block text-[#9A8F8F] mt-2" style={{ fontSize: 11 }}>
-                过关直接进下一关不消耗次数 · 失败可继续挑战，也可结束本轮去抽盲盒
+              <Text
+                className="block text-[#9A8F8F] mt-2"
+                style={{
+                  fontSize: 11,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                过关免次数续关 · 失败可重试或结束本轮去抽盲盒
               </Text>
               <View
                 className="flex flex-row items-center justify-between mt-3"
@@ -375,15 +383,6 @@ export default function MatchGameLobbyPage() {
                   <Text className="block text-[#3D2B2B] font-semibold" style={{ fontSize: 15 }}>
                     {merchant.name}
                   </Text>
-                  <View className="flex flex-row items-center mt-1">
-                    <Gift size={12} color="#FF8A3D" />
-                    <Text className="block text-[#FF8A3D] ml-1" style={{ fontSize: 12 }}>
-                      {merchant.topPrize?.name || '神秘奖品'}
-                    </Text>
-                    <Text className="block text-[#B9AEAE] ml-2" style={{ fontSize: 12 }}>
-                      共 {merchant.prizeCount} 种奖品
-                    </Text>
-                  </View>
                 </View>
                 <View
                   style={{
@@ -421,6 +420,56 @@ export default function MatchGameLobbyPage() {
                           : '今日次数已用完'}
                   </Text>
                 </View>
+              </View>
+
+              {/* 奖品亮点：把该店最有吸引力的奖品单独标出来，吸引玩家进店开玩 */}
+              <View
+                className="flex flex-row items-center mt-3"
+                style={{ background: '#FFF7F8', borderRadius: 12, padding: '6px 10px', overflow: 'hidden' }}
+              >
+                {merchant.topPrize?.imageUrl ? (
+                  <Image
+                    src={merchant.topPrize.imageUrl}
+                    mode="aspectFill"
+                    style={{ width: 18, height: 18, borderRadius: 5, flexShrink: 0 }}
+                  />
+                ) : (
+                  <Gift size={13} color="#FF4757" />
+                )}
+                <View
+                  style={{
+                    background: merchant.topPrize?.guaranteed ? '#FF4757' : '#FFE1E5',
+                    borderRadius: 5,
+                    padding: '1px 5px',
+                    marginLeft: 5,
+                    flexShrink: 0,
+                  }}
+                >
+                  <Text
+                    className="block font-semibold"
+                    style={{ fontSize: 9, color: merchant.topPrize?.guaranteed ? '#FFFFFF' : '#B4433D' }}
+                  >
+                    {merchant.topPrize?.guaranteed ? '通关必得' : '盲盒可抽'}
+                  </Text>
+                </View>
+                <Text
+                  className="block ml-1 font-semibold text-[#B4433D]"
+                  style={{
+                    fontSize: 12,
+                    flexShrink: 1,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {merchant.topPrize?.name || '神秘大奖'}
+                </Text>
+                <Text
+                  className="block text-[#C9A9A9] ml-1"
+                  style={{ fontSize: 10, flexShrink: 0, whiteSpace: 'nowrap' }}
+                >
+                  等 {merchant.prizeCount} 种奖品
+                </Text>
               </View>
 
               <View className="flex flex-row items-center mt-3">

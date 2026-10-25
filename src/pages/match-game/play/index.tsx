@@ -620,7 +620,16 @@ export default function MatchGamePlayPage() {
       <View className="px-4 pb-8">
         <View className="bg-white px-4 py-3 flex flex-row items-center" style={{ borderRadius: 18 }}>
           <Sparkles size={14} color="#FF4757" />
-          <Text className="block text-[#6B5B5B] ml-2" style={{ fontSize: 12, flex: 1 }}>
+          <Text
+            className="block text-[#6B5B5B] ml-2"
+            style={{
+              fontSize: 11,
+              flex: 1,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
             前 4 关过关得盲盒抽奖机会，通关第 5 关直领必得奖品
           </Text>
           <Gift size={16} color="#FF8A3D" />

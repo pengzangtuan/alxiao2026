@@ -186,7 +186,16 @@ export default function MatchGameResultPage() {
           {(won || (status === 'lost' && canDraw)) && !result ? (
             <View className="mt-4 flex flex-row items-center px-3 py-2" style={{ background: '#FFF7E6', borderRadius: 14 }}>
               <Gift size={13} color="#D48806" />
-              <Text className="block text-[#B07A00] ml-2" style={{ fontSize: 11, flex: 1 }}>
+              <Text
+                className="block text-[#B07A00] ml-2"
+                style={{
+                  fontSize: 11,
+                  flex: 1,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
                 {!won
                   ? `本轮闯关结束，可用今日抽奖机会抽一次盲盒${canDraw ? '' : '（今日奖品已领）'}`
                   : isMaxLevel

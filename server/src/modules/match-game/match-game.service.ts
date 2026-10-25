@@ -502,7 +502,8 @@ export class MatchGameService {
         : Math.min(remainByMerchant, remainByGlobal);
 
       const prizeMap = await this.loadPrizeMap([...guaranteed, ...blindbox]);
-      const topPrizeId = guaranteed.find(id => (Number(prizeMap.get(String(id))?.stock) || 0) > 0) || blindbox[0];
+      const topGuaranteedId = guaranteed.find(id => (Number(prizeMap.get(String(id))?.stock) || 0) > 0);
+      const topPrizeId = topGuaranteedId || blindbox[0];
       const topPrize = prizeMap.get(String(topPrizeId));
 
       list.push({
@@ -518,7 +519,14 @@ export class MatchGameService {
         runStopped: !!activeRun && !runActive,
         runLevel: activeRun ? Number(activeRun.current_level) || 1 : 0,
         prizeCount: guaranteed.length + blindbox.length,
-        topPrize: topPrize ? { name: topPrize.product_name || topPrize.name, imageUrl: topPrize.image_url } : null,
+        topPrize: topPrize
+          ? {
+              name: topPrize.product_name || topPrize.name,
+              imageUrl: topPrize.image_url,
+              // true = 通关第 5 关必得；false = 盲盒池可抽
+              guaranteed: !!topGuaranteedId,
+            }
+          : null,
       });
     }
 
