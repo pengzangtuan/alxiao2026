@@ -8,6 +8,7 @@ import { Network } from '@/network'
 import { ensureLogin } from '@/lib/silent-login'
 import { getNavSafeAreaTop } from '@/lib/utils'
 import { TILE_SKINS } from '@/lib/match-game/tiles'
+import { buildAssistH5Url, buildAssistPath, readCachedUserId } from '@/lib/match-game/share'
 
 interface MerchantItem {
   merchantId: number
@@ -60,8 +61,11 @@ export default function MatchGameLobbyPage() {
   const [rulesOpen, setRulesOpen] = useState(false)
   // 好友助力邀请 token（分享卡片 path 带上它，好友打开后才会真正 +1 次）
   const [shareToken, setShareToken] = useState('')
-  const [myId, setMyId] = useState('')
+  const [myId, setMyId] = useState(() => readCachedUserId())
   const bonusRef = useRef(0)
+  // 分享回调在页面挂载时就已注册（旧闭包读不到 state），因此用 ref 暴露最新值
+  const myIdRef = useRef(readCachedUserId())
+  const shareTokenRef = useRef('')
   const assistTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   // 入站助力只发一次，避免重复请求
   const inboundRef = useRef(false)
@@ -70,6 +74,7 @@ export default function MatchGameLobbyPage() {
     try {
       const uid = (await ensureLogin()) || ''
       setMyId(uid)
+      if (uid) myIdRef.current = uid
       const res = await Network.request({
         url: `/api/match-game/merchants?user_id=${encodeURIComponent(uid)}`,
       })
@@ -86,7 +91,9 @@ export default function MatchGameLobbyPage() {
         })
         console.log('[MatchGame] 助力邀请响应:', tokenRes.data)
         if (tokenRes.data?.code === 200 && tokenRes.data?.data?.token) {
-          setShareToken(String(tokenRes.data.data.token))
+          const nextToken = String(tokenRes.data.data.token)
+          setShareToken(nextToken)
+          shareTokenRef.current = nextToken
         }
       } catch (tokenError) {
         console.error('[MatchGame] 助力邀请生成失败:', tokenError)
@@ -166,10 +173,12 @@ export default function MatchGameLobbyPage() {
   useShareAppMessage(() => {
     // 分享即开始轮询：好友点开后本页次数与助力进度自动刷新
     pollAssist(bonusRef.current)
-    const query = shareToken ? `token=${shareToken}&sharer_id=${myId}` : `sharer_id=${myId}`
+    // 注意：该回调在页面首次挂载时注册，读 state 会拿到初始空值，必须读 ref
+    const path = buildAssistPath({ uid: myIdRef.current, token: shareTokenRef.current })
+    console.log('[MatchGame] 分享卡片 path:', path)
     return {
       title: '帮我助力 +1 次游玩机会，一起挑战消消乐',
-      path: myId ? `/pages/match-game/assist/index?${query}` : '/pages/match-game/lobby/index',
+      path,
     }
   })
 
@@ -187,9 +196,9 @@ export default function MatchGameLobbyPage() {
       return
     }
     const origin = typeof window !== 'undefined' ? window.location.origin : ''
-    Taro.setClipboardData({
-      data: `${origin}/#/pages/match-game/assist/index?token=${shareToken}&sharer_id=${myId}`,
-    })
+    const url = buildAssistH5Url(origin, { uid: myId, token: shareToken })
+    console.log('[MatchGame] 复制助力链接:', url)
+    Taro.setClipboardData({ data: url })
   }
 
   const startGame = (merchant: MerchantItem) => {
@@ -399,6 +408,10 @@ export default function MatchGameLobbyPage() {
                     openType="share"
                     size="sm"
                     className="bg-[#FF8A3D]"
+                    onClick={() => {
+                      // 分享 path 依赖 uid/token，未就绪时先预热，保证卡片带参数
+                      if (!myIdRef.current) void load()
+                    }}
                     style={{ borderRadius: 999, height: 26, paddingLeft: 12, paddingRight: 12 }}
                   >
                     <Text className="block text-white font-semibold" style={{ fontSize: 11 }}>

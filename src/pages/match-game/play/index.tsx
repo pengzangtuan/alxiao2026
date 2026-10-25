@@ -10,6 +10,7 @@ import { ensureLogin } from '@/lib/silent-login'
 import { getNavSafeAreaTop } from '@/lib/utils'
 import { MatchGame, Move } from '@/lib/match-game/engine'
 import { getTileSkin } from '@/lib/match-game/tiles'
+import { buildAssistH5Url, buildAssistPath } from '@/lib/match-game/share'
 
 interface TargetItem {
   color: number
@@ -64,6 +65,9 @@ export default function MatchGamePlayPage() {
   const [shareToken, setShareToken] = useState('')
   const [uid, setUid] = useState('')
   const bonusTodayRef = useRef(0)
+  // 分享回调在页面挂载时就已注册（旧闭包读不到 state），因此用 ref 暴露最新值
+  const uidRef = useRef('')
+  const shareTokenRef = useRef('')
   const assistTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const env = Taro.getEnv()
   const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
@@ -158,10 +162,12 @@ export default function MatchGamePlayPage() {
   useShareAppMessage(() => {
     // 分享给好友（助力邀请）：好友打开卡片后会为该用户 +1 次游玩机会
     pollAssist(bonusTodayRef.current)
-    const query = shareToken ? `token=${shareToken}&sharer_id=${uid}` : `sharer_id=${uid}`
+    // 注意：该回调在页面首次挂载时注册，读 state 会拿到初始空值，必须读 ref
+    const path = buildAssistPath({ uid: uidRef.current, token: shareTokenRef.current })
+    console.log('[MatchGame] 分享卡片 path:', path)
     return {
       title: `我在${merchantName}玩消消乐，帮我助力 +1 次`,
-      path: uid ? `/pages/match-game/assist/index?${query}` : '/pages/match-game/lobby/index',
+      path,
     }
   })
 
@@ -172,7 +178,9 @@ export default function MatchGamePlayPage() {
       return
     }
     const origin = typeof window !== 'undefined' ? window.location.origin : ''
-    Taro.setClipboardData({ data: `${origin}/#/pages/match-game/assist/index?token=${shareToken}&sharer_id=${uid}` })
+    const url = buildAssistH5Url(origin, { uid, token: shareToken })
+    console.log('[MatchGame] 复制助力链接:', url)
+    Taro.setClipboardData({ data: url })
   }
 
   useEffect(() => {
@@ -197,7 +205,12 @@ export default function MatchGamePlayPage() {
         console.log('[MatchGame] 助力进度响应:', statusRes.data?.data)
         if (!alive) return
         setUid(userId)
-        if (tokenRes.data?.data?.token) setShareToken(String(tokenRes.data.data.token))
+        if (userId) uidRef.current = userId
+        if (tokenRes.data?.data?.token) {
+          const nextToken = String(tokenRes.data.data.token)
+          setShareToken(nextToken)
+          shareTokenRef.current = nextToken
+        }
         bonusTodayRef.current = Number(statusRes.data?.data?.bonus) || 0
       } catch (error) {
         console.error('[MatchGame] 助力邀请获取失败:', error)

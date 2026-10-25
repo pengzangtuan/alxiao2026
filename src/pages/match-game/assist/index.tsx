@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Network } from '@/network'
 import { ensureLogin } from '@/lib/silent-login'
 import { getNavSafeAreaTop } from '@/lib/utils'
+import { buildAssistPath } from '@/lib/match-game/share'
 
 interface AssistResult {
   added: boolean
@@ -64,10 +65,15 @@ export default function MatchGameAssistPage() {
     assist()
   }, [assist])
 
-  useShareAppMessage(() => ({
-    title: '一起玩消消乐，通关领门店奖品',
-    path: '/pages/match-game/lobby/index',
-  }))
+  useShareAppMessage(() => {
+    // 二次转发继续沿用原助力参数，避免链路断掉
+    const path = buildAssistPath({ uid: sharerId, token })
+    console.log('[MatchGame] 助力页转发 path:', path)
+    return {
+      title: '一起玩消消乐，通关领门店奖品',
+      path,
+    }
+  })
 
   const goLobby = () => {
     Taro.redirectTo({ url: '/pages/match-game/lobby/index' })
