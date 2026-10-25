@@ -47,13 +47,31 @@ export class MatchGameController {
     return { code: 200, msg: 'success', data };
   }
 
-  /** 分享给好友助力，每天最多 +3 次游玩机会 */
-  @Post('share-bonus')
+  /** 生成好友助力邀请（分享卡片的 path 里带这个 token） */
+  @Post('share-token')
   @HttpCode(HttpStatus.OK)
-  async addShareBonus(@Body() body: { user_id?: string }) {
+  async createShareToken(@Body() body: { user_id?: string; merchant_id?: number }) {
     if (!body?.user_id) throw new BadRequestException('缺少用户标识');
-    const data = await this.game.addShareBonus(body.user_id);
+    const data = await this.game.createShareToken(body.user_id, Number(body.merchant_id) || undefined);
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 好友打开分享卡片后为他助力，分享者 +1 次游玩机会（每天上限 3 次） */
+  @Post('assist')
+  @HttpCode(HttpStatus.OK)
+  async assistFriend(@Body() body: { token?: string; helper_id?: string }) {
+    if (!body?.token || !body?.helper_id) throw new BadRequestException('缺少助力参数');
+    const data = await this.game.assistFriend(String(body.token).trim(), String(body.helper_id));
     return { code: 200, msg: data.message, data };
+  }
+
+  /** 好友助力进度：分享者今天已获得的助力次数 */
+  @Get('assist/status')
+  @HttpCode(HttpStatus.OK)
+  async getAssistStatus(@Query('user_id') userId?: string) {
+    if (!userId) throw new BadRequestException('缺少用户标识');
+    const data = await this.game.getAssistStatus(userId);
+    return { code: 200, msg: 'success', data };
   }
 
   /** 失败后放弃闯关，本轮结束，可直接去抽奖 */

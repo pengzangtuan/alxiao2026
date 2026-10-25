@@ -59,8 +59,13 @@ export default function MatchGamePlayPage() {
     remainPlay: number
     canDraw: boolean
   } | null>(null)
-  const [sharing, setSharing] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  // 好友助力邀请 token：分享卡片带上它，好友打开后才会真正 +1 次
+  const [shareToken, setShareToken] = useState('')
+  const bonusTodayRef = useRef(0)
+  const assistTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const env = Taro.getEnv()
+  const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
 
   const { windowWidth } = Taro.getWindowInfo()
   // 先用窗口宽度兜底，挂载后用容器实测宽度校准，保证棋盘永远贴合背景画布
@@ -117,14 +122,98 @@ export default function MatchGamePlayPage() {
     }
   }, [merchantId, requestLevel])
 
-  useShareAppMessage(() => ({
-    title: `我在${merchantName}玩消消乐，通关直接领奖`,
-    path: `/pages/match-game/lobby/index`,
-  }))
+  /** 好友打开分享卡片后轮询助力结果，助力到账就补一次次数 */
+  const pollAssist = useCallback((prevBonus: number) => {
+    let tries = 0
+    if (assistTimerRef.current) clearInterval(assistTimerRef.current)
+    assistTimerRef.current = setInterval(async () => {
+      tries += 1
+      if (tries > 8) {
+        if (assistTimerRef.current) clearInterval(assistTimerRef.current)
+        assistTimerRef.current = null
+        return
+      }
+      try {
+        const userId = (await ensureLogin()) || ''
+        const res = await Network.request({
+          url: `/api/match-game/assist/status?user_id=${encodeURIComponent(userId)}`,
+        })
+        const bonus = Number(res.data?.data?.bonus) || 0
+        console.log('[MatchGame] 助力状态:', res.data?.data)
+        if (bonus > prevBonus) {
+          if (assistTimerRef.current) clearInterval(assistTimerRef.current)
+          assistTimerRef.current = null
+          bonusTodayRef.current = bonus
+          const gained = bonus - prevBonus
+          setFailInfo(prev => (prev ? { ...prev, remainPlay: prev.remainPlay + gained } : prev))
+          Taro.showToast({ title: `好友已助力，可玩次数 +${gained}`, icon: 'none' })
+        }
+      } catch (error) {
+        console.error('[MatchGame] 助力状态轮询失败:', error)
+      }
+    }, 3000)
+  }, [])
+
+  useShareAppMessage(() => {
+    // 分享给好友（助力邀请）：好友打开卡片后会为该用户 +1 次游玩机会
+    pollAssist(bonusTodayRef.current)
+    return {
+      title: `我在${merchantName}玩消消乐，帮我助力 +1 次`,
+      path: shareToken ? `/pages/match-game/assist/index?token=${shareToken}` : '/pages/match-game/lobby/index',
+    }
+  })
+
+  /** H5 无法唤起分享面板，降级为复制助力链接 */
+  const copyAssistLink = () => {
+    if (!shareToken) {
+      Taro.showToast({ title: '助力邀请生成中，请稍后再试', icon: 'none' })
+      return
+    }
+    const origin = typeof window !== 'undefined' ? window.location.origin : ''
+    Taro.setClipboardData({ data: `${origin}/#/pages/match-game/assist/index?token=${shareToken}` })
+  }
 
   useEffect(() => {
     startGame()
   }, [startGame])
+
+  // 预取好友助力邀请（分享卡片 path 需要 token），并同步今天的助力数量
+  useEffect(() => {
+    let alive = true
+    const initShare = async () => {
+      try {
+        const userId = (await ensureLogin()) || ''
+        const [tokenRes, statusRes] = await Promise.all([
+          Network.request({
+            url: '/api/match-game/share-token',
+            method: 'POST',
+            data: { user_id: userId, merchant_id: merchantId },
+          }),
+          Network.request({ url: `/api/match-game/assist/status?user_id=${encodeURIComponent(userId)}` }),
+        ])
+        console.log('[MatchGame] 助力邀请响应:', tokenRes.data?.data)
+        console.log('[MatchGame] 助力进度响应:', statusRes.data?.data)
+        if (!alive) return
+        if (tokenRes.data?.data?.token) setShareToken(String(tokenRes.data.data.token))
+        bonusTodayRef.current = Number(statusRes.data?.data?.bonus) || 0
+      } catch (error) {
+        console.error('[MatchGame] 助力邀请获取失败:', error)
+      }
+    }
+    initShare()
+    return () => {
+      alive = false
+    }
+  }, [merchantId])
+
+  // 离开页面时清掉助力轮询
+  useEffect(
+    () => () => {
+      if (assistTimerRef.current) clearInterval(assistTimerRef.current)
+      assistTimerRef.current = null
+    },
+    [],
+  )
 
   useEffect(() => {
     if (!ready || finishing) return
@@ -211,33 +300,6 @@ export default function MatchGamePlayPage() {
         info?.canDraw ? 1 : 0
       }`,
     })
-  }
-
-  /** 次数用完时，分享给好友助力 +1 次 */
-  const askShareBonus = async () => {
-    if (sharing) return
-    setSharing(true)
-    try {
-      const userId = (await ensureLogin()) || ''
-      const res = await Network.request({
-        url: '/api/match-game/share-bonus',
-        method: 'POST',
-        data: { user_id: userId },
-      })
-      console.log('[MatchGame] 分享助力响应:', res.data)
-      const bonus = res.data?.data?.bonus
-      if (res.data?.data?.added) {
-        setFailInfo(prev => (prev ? { ...prev, remainPlay: prev.remainPlay + 1 } : prev))
-        Taro.showToast({ title: `助力成功，今日可玩 ${bonus} 次加成`, icon: 'none' })
-      } else {
-        Taro.showToast({ title: '今日助力次数已领满', icon: 'none' })
-      }
-    } catch (error) {
-      console.error('[MatchGame] 分享助力失败:', error)
-      Taro.showToast({ title: '助力失败，请稍后再试', icon: 'none' })
-    } finally {
-      setSharing(false)
-    }
   }
 
   useReady(() => {
@@ -601,16 +663,32 @@ export default function MatchGamePlayPage() {
               </Text>
             </Button>
           ) : (
-            <Button
-              className="w-full mt-4"
-              style={{ borderRadius: 999, background: sharing ? '#E9E2E2' : '#FF8A3D' }}
-              disabled={sharing}
-              onClick={askShareBonus}
-            >
-              <Text className="block text-white font-semibold" style={{ fontSize: 14 }}>
-                {sharing ? '助力中…' : '次数用完了，分享给好友 +1 次'}
+            <View>
+              {isMiniApp ? (
+                <Button
+                  className="w-full mt-4"
+                  style={{ borderRadius: 999, background: '#FF8A3D' }}
+                  openType="share"
+                >
+                  <Text className="block text-white font-semibold" style={{ fontSize: 14 }}>
+                    邀请好友助力 +1 次
+                  </Text>
+                </Button>
+              ) : (
+                <View
+                  className="w-full mt-4 flex items-center justify-center"
+                  style={{ borderRadius: 999, background: '#FF8A3D', paddingTop: 10, paddingBottom: 10 }}
+                  onClick={copyAssistLink}
+                >
+                  <Text className="block text-white font-semibold" style={{ fontSize: 14 }}>
+                    复制助力链接发给好友
+                  </Text>
+                </View>
+              )}
+              <Text className="block text-[#9A8F8F] text-center mt-2" style={{ fontSize: 11 }}>
+                好友打开你分享的卡片后，可玩次数 +1（每天最多 +3 次）
               </Text>
-            </Button>
+            </View>
           )}
 
           <Button

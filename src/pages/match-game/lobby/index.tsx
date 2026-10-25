@@ -55,7 +55,8 @@ export default function MatchGameLobbyPage() {
   const [data, setData] = useState<LobbyData | null>(null)
   const [loading, setLoading] = useState(true)
   const [rulesOpen, setRulesOpen] = useState(false)
-  const [sharing, setSharing] = useState(false)
+  // 好友助力邀请 token（分享卡片 path 带上它，好友打开后才会真正 +1 次）
+  const [shareToken, setShareToken] = useState('')
 
   const load = useCallback(async () => {
     try {
@@ -66,6 +67,20 @@ export default function MatchGameLobbyPage() {
       console.log('[MatchGame] 门店列表响应:', res.data)
       const next = res.data?.data || null
       setData(next)
+      // 预取助力邀请：分享卡片需要带上 token，好友打开才能帮他 +1
+      try {
+        const tokenRes = await Network.request({
+          url: '/api/match-game/share-token',
+          method: 'POST',
+          data: { user_id: uid },
+        })
+        console.log('[MatchGame] 助力邀请响应:', tokenRes.data)
+        if (tokenRes.data?.code === 200 && tokenRes.data?.data?.token) {
+          setShareToken(String(tokenRes.data.data.token))
+        }
+      } catch (tokenError) {
+        console.error('[MatchGame] 助力邀请生成失败:', tokenError)
+      }
     } catch (error) {
       console.error('[MatchGame] 门店列表加载失败:', error)
     } finally {
@@ -74,38 +89,29 @@ export default function MatchGameLobbyPage() {
   }, [])
 
   useShareAppMessage(() => ({
-    title: '限步消消乐，通关就能领门店奖品',
-    path: '/pages/match-game/lobby/index',
+    title: '帮我助力 +1 次游玩机会，一起挑战消消乐',
+    path: shareToken
+      ? `/pages/match-game/assist/index?token=${shareToken}`
+      : '/pages/match-game/lobby/index',
   }))
 
   useDidShow(() => {
     load()
   })
 
-  /** 分享给好友助力，每天最多 +3 次游玩机会 */
-  const claimShareBonus = async () => {
-    if (sharing) return
-    setSharing(true)
-    try {
-      const uid = (await ensureLogin()) || ''
-      const res = await Network.request({
-        url: '/api/match-game/share-bonus',
-        method: 'POST',
-        data: { user_id: uid },
-      })
-      console.log('[MatchGame] 分享助力响应:', res.data)
-      if (res.data?.data?.added) {
-        Taro.showToast({ title: '助力成功，次数 +1', icon: 'none' })
-      } else {
-        Taro.showToast({ title: '今日助力次数已领满', icon: 'none' })
-      }
-      await load()
-    } catch (error) {
-      console.error('[MatchGame] 分享助力失败:', error)
-      Taro.showToast({ title: '助力失败，请稍后再试', icon: 'none' })
-    } finally {
-      setSharing(false)
+  const env = Taro.getEnv()
+  const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
+
+  /** H5 无法唤起小程序分享面板，降级为复制助力链接发给好友 */
+  const copyAssistLink = () => {
+    if (!shareToken) {
+      Taro.showToast({ title: '助力邀请生成中，请稍后再试', icon: 'none' })
+      return
     }
+    const origin = typeof window !== 'undefined' ? window.location.origin : ''
+    Taro.setClipboardData({
+      data: `${origin}/#/pages/match-game/assist/index?token=${shareToken}`,
+    })
   }
 
   const startGame = (merchant: MerchantItem) => {
@@ -281,14 +287,35 @@ export default function MatchGameLobbyPage() {
               <View
                 className="flex flex-row items-center justify-between mt-3"
                 style={{ background: '#FFF7E6', borderRadius: 12, padding: '7px 10px' }}
-                onClick={claimShareBonus}
               >
                 <Text className="block text-[#B07A00]" style={{ fontSize: 11 }}>
-                  今日可玩 {data.balance.remainToday} 次 · 助力 {data.balance.bonus}/{data.balance.maxBonus}
+                  今日可玩 {data.balance.remainToday} 次 · 好友助力 {data.balance.bonus}/{data.balance.maxBonus}
                 </Text>
-                <Text className="block text-[#D48806] font-semibold" style={{ fontSize: 11 }}>
-                  {sharing ? '助力中…' : '分享给好友 +1 次'}
-                </Text>
+                {data.balance.bonus >= data.balance.maxBonus ? (
+                  <Text className="block text-[#B9AEAE] font-semibold" style={{ fontSize: 11 }}>
+                    今日助力已满
+                  </Text>
+                ) : isMiniApp ? (
+                  <Button
+                    openType="share"
+                    size="sm"
+                    className="bg-[#FF8A3D]"
+                    style={{ borderRadius: 999, height: 26, paddingLeft: 12, paddingRight: 12 }}
+                  >
+                    <Text className="block text-white font-semibold" style={{ fontSize: 11 }}>
+                      邀请好友助力 +1
+                    </Text>
+                  </Button>
+                ) : (
+                  <View
+                    style={{ background: '#FF8A3D', borderRadius: 999, padding: '4px 12px' }}
+                    onClick={copyAssistLink}
+                  >
+                    <Text className="block text-white font-semibold" style={{ fontSize: 11 }}>
+                      复制助力链接
+                    </Text>
+                  </View>
+                )}
               </View>
             </View>
           ) : null}
@@ -481,7 +508,7 @@ export default function MatchGameLobbyPage() {
               '达成收集目标即通关，过关直接进入下一关、不消耗次数',
               '某一关失败可以继续挑战这一关，也可以结束本轮去抽盲盒',
               '每天最多领 1 次奖：前 4 关通关抽盲盒，第 5 关通关直领必得奖品',
-              '次数用完后分享给好友助力，每天最多额外 +3 次',
+              '次数用完后点「邀请好友助力」，好友打开分享卡片即为你 +1 次，每天最多 +3 次',
               '奖品需到店出示券码核销，优惠券自动进入券包'
             ].map(text => (
               <View key={text} className="flex flex-row items-start mb-2">

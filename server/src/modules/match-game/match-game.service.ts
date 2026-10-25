@@ -279,19 +279,121 @@ export class MatchGameService {
     return Math.min(MAX_SHARE_BONUS, Number((data as any)?.bonus) || 0);
   }
 
-  /** 分享成功后领 1 次助力次数（每天上限 3 次） */
-  async addShareBonus(userId: string) {
+  /**
+   * 生成（或复用当天有效的）好友助力邀请 token。
+   * 分享卡片的 path 带上 token，好友打开后走 assistFriend 给分享者 +1 次。
+   */
+  async createShareToken(userId: string, merchantId?: number) {
     if (!userId) throw new BadRequestException('缺少用户标识');
-    const current = await this.getShareBonus(userId);
+    const dayKey = this.todayKey();
+    const bonus = await this.getShareBonus(userId);
+    const { data: existing } = await this.supabase
+      .from('match_game_share_tokens')
+      .select('token, expires_at')
+      .eq('sharer_id', userId)
+      .eq('day_key', dayKey)
+      .gt('expires_at', new Date().toISOString())
+      .order('created_at', { ascending: false })
+      .limit(1);
+    const row = (existing as any[])?.[0];
+    if (row) {
+      return { token: row.token, expiresAt: row.expires_at, bonus, maxBonus: MAX_SHARE_BONUS };
+    }
+    // 当天没有有效邀请则新建一个，12 小时有效
+    const token = `mg${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+    const expiresAt = new Date(Date.now() + 12 * 3600 * 1000).toISOString();
+    const { error } = await this.supabase.from('match_game_share_tokens').insert({
+      token,
+      sharer_id: userId,
+      merchant_id: merchantId || null,
+      day_key: dayKey,
+      expires_at: expiresAt,
+    });
+    if (error) throw new BadRequestException(`生成助力邀请失败：${error.message}`);
+    return { token, expiresAt, bonus, maxBonus: MAX_SHARE_BONUS };
+  }
+
+  /** 今天给分享者助力过的好友（用于前端展示助力进度） */
+  async getAssistStatus(userId: string) {
+    if (!userId) throw new BadRequestException('缺少用户标识');
+    const dayKey = this.todayKey();
+    const bonus = await this.getShareBonus(userId);
+    const { data } = await this.supabase
+      .from('match_game_assists')
+      .select('helper_id, created_at')
+      .eq('sharer_id', userId)
+      .eq('day_key', dayKey)
+      .order('created_at', { ascending: false });
+    const helpers = ((data as any[]) || []).map(r => String(r.helper_id));
+    return {
+      bonus,
+      maxBonus: MAX_SHARE_BONUS,
+      helperCount: helpers.length,
+      remain: Math.max(0, MAX_SHARE_BONUS - bonus),
+    };
+  }
+
+  /**
+   * 好友打开分享卡片后为他助力：分享者 +1 次游玩机会。
+   * 防刷规则：不能给自己助力、同一好友每天只能助力同一分享者一次、分享者每天上限 3 次。
+   */
+  async assistFriend(token: string, helperId: string) {
+    if (!token) throw new BadRequestException('缺少助力口令');
+    if (!helperId) throw new BadRequestException('缺少用户标识');
+    const { data } = await this.supabase
+      .from('match_game_share_tokens')
+      .select('*')
+      .eq('token', token)
+      .limit(1);
+    const row = (data as any[])?.[0];
+    if (!row) return { added: false, reason: 'invalid', message: '助力口令无效，请让好友重新分享' };
+    if (new Date(row.expires_at).getTime() < Date.now()) {
+      return { added: false, reason: 'expired', message: '这份分享已过期，请让好友重新分享' };
+    }
+    const sharerId = String(row.sharer_id);
+    if (sharerId === helperId) {
+      return { added: false, reason: 'self', message: '不能给自己助力，发给好友帮帮忙吧' };
+    }
+    const dayKey = this.todayKey();
+    const { data: dup } = await this.supabase
+      .from('match_game_assists')
+      .select('id')
+      .eq('sharer_id', sharerId)
+      .eq('helper_id', helperId)
+      .eq('day_key', dayKey)
+      .limit(1);
+    if (((dup as any[]) || []).length > 0) {
+      return { added: false, reason: 'repeat', message: '今天已经帮这位好友助力过啦，明天再来' };
+    }
+    const current = await this.getShareBonus(sharerId);
     if (current >= MAX_SHARE_BONUS) {
-      return { bonus: current, maxBonus: MAX_SHARE_BONUS, added: false, message: '今日助力次数已领满' };
+      return { added: false, reason: 'full', message: '好友今日助力次数已满，明天再来帮他吧' };
     }
     const next = current + 1;
+    await this.supabase.from('match_game_assists').insert({
+      sharer_id: sharerId,
+      helper_id: helperId,
+      merchant_id: row.merchant_id || null,
+      day_key: dayKey,
+      token,
+    });
     await this.supabase.from('match_game_share_bonus').upsert(
-      { user_id: userId, day_key: this.todayKey(), bonus: next, updated_at: new Date().toISOString() },
+      { user_id: sharerId, day_key: dayKey, bonus: next, updated_at: new Date().toISOString() },
       { onConflict: 'user_id,day_key' },
     );
-    return { bonus: next, maxBonus: MAX_SHARE_BONUS, added: true, message: `助力成功，今日可玩次数 +1` };
+    const { data: users } = await this.supabase
+      .from('users')
+      .select('nick_name')
+      .eq('user_id', sharerId)
+      .limit(1);
+    const sharerName = String((users as any[])?.[0]?.nick_name || '好友');
+    return {
+      added: true,
+      bonus: next,
+      maxBonus: MAX_SHARE_BONUS,
+      sharerName,
+      message: `已为 ${sharerName} 助力，可玩次数 +1`,
+    };
   }
 
   /**
@@ -1037,7 +1139,7 @@ export class MatchGameService {
         '集齐顶部目标数量即通关，过关直接进入下一关、不消耗次数',
         '某一关失败可以继续挑战这一关，也可以结束本轮去抽盲盒',
         '每天通过游戏最多领 1 次奖：第 1-4 关通关抽盲盒，第 5 关通关直领必得奖品',
-        '每日次数用完后可分享给好友助力，每天最多额外 +3 次',
+        '次数用完后点「邀请好友助力」，好友打开分享卡片即为你 +1 次，每人每天限 1 次',
         '奖品到账后凭核销码到店核销，优惠券自动进券包',
       ],
     };
