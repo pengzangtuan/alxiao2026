@@ -4,7 +4,7 @@ import { View, Text } from '@tarojs/components'
 import { Switch } from '@/components/ui/switch'
 import { Input } from '@/components/ui/input'
 import { Network } from '@/network'
-import { Wifi, Search, ChevronDown, Users, Gift } from 'lucide-react-taro'
+import { Wifi, Search, ChevronDown, ChevronRight, Users, Gift, Puzzle } from 'lucide-react-taro'
 import { cn } from '@/lib/utils'
 
 interface MarketingModule {
@@ -202,6 +202,40 @@ export default function MerchantMarketingPage() {
       </View>
 
       <View className="px-4 pb-20 flex flex-col gap-3">
+        {/* 平台活动报名：不依赖模块开关，商家可直接进入报名流程 */}
+        <View
+          className="rounded-2xl p-4 border border-red-100 shadow-sm"
+          style={{ background: 'linear-gradient(135deg,#FFF7F3 0%,#FFFFFF 70%)' }}
+          onClick={() => {
+            if (!merchantId) {
+              Taro.showToast({ title: '未获取到商家信息', icon: 'none' })
+              return
+            }
+            Taro.navigateTo({ url: `/pages/merchant-activity/index?merchant_id=${merchantId}` }).catch((error) => {
+              console.error('[MerchantMarketing] 打开平台活动报名失败', error)
+              Taro.showToast({ title: '页面打开失败，请重试', icon: 'none' })
+            })
+          }}
+        >
+          <View className="flex items-center gap-3">
+            <View className="w-10 h-10 rounded-full bg-white flex items-center justify-center">
+              <Puzzle size={20} color="#FF4757" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text className="block text-base font-bold text-gray-900">平台活动报名</Text>
+              <Text className="block text-xs text-gray-400 mt-1">
+                消消乐等活动，报名通过后门店进入首页游戏大厅，带来免费客流
+              </Text>
+            </View>
+            <ChevronRight size={16} color="#C9BEBE" />
+          </View>
+          <View className="flex flex-row items-center mt-3">
+            <View className="rounded-full px-2 py-1 bg-red-50">
+              <Text className="block text-xs text-red-500">先配置门店奖品 → 再提交报名</Text>
+            </View>
+          </View>
+        </View>
+
         {filteredModules.map((module) => {
           const enabled = !!marketingFeatures[module.key]
           const Icon = module.icon

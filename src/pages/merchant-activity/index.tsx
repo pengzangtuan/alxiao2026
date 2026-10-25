@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Store, Sparkles, Gift, ShieldCheck, Flame } 
 import { Badge } from '@/components/ui/badge'
 import { Network } from '@/network'
 import { getNavSafeAreaTop } from '@/lib/utils'
+import { ensureLogin } from '@/lib/silent-login'
 
 type EnrollStatus = 'none' | 'pending' | 'approved' | 'rejected'
 
@@ -17,6 +18,7 @@ interface ActivityState {
   guaranteedCount: number
   blindboxCount: number
   dailyPlayLimit: number
+  prizeCount: number
 }
 
 const STATUS_STYLE: Record<EnrollStatus, { text: string; bg: string; color: string }> = {
@@ -28,38 +30,57 @@ const STATUS_STYLE: Record<EnrollStatus, { text: string; bg: string; color: stri
 
 export default function MerchantActivityPage() {
   const router = useRouter()
-  const merchantId = String(router.params.merchant_id || router.params.merchantId || '')
+  const [merchantId, setMerchantId] = useState(
+    String(router.params.merchant_id || router.params.merchantId || ''),
+  )
   const [state, setState] = useState<ActivityState | null>(null)
   const [loading, setLoading] = useState(true)
 
+  /** 没有门店参数时（商家账号从任意入口进入），自动回落到账号绑定的门店 */
+  const resolveMerchantId = useCallback(async (current: string) => {
+    if (current) return current
+    try {
+      const uid = await ensureLogin()
+      const res = await Network.request({ url: `/api/users/${uid}/merchant` })
+      const boundId = String(res.data?.data?.id || '')
+      if (boundId) setMerchantId(boundId)
+      return boundId
+    } catch (error) {
+      console.error('[MerchantActivity] 获取绑定门店失败:', error)
+      return ''
+    }
+  }, [])
+
   const load = useCallback(async () => {
-    if (!merchantId) {
+    const currentId = await resolveMerchantId(merchantId)
+    if (!currentId) {
       setLoading(false)
       return
     }
     try {
-      const res = await Network.request({ url: `/api/match-game/merchant/config/${merchantId}` })
+      const res = await Network.request({ url: `/api/match-game/merchant/config/${currentId}` })
       console.log('[MerchantActivity] 活动状态响应:', res.data)
       const data = res.data?.data
       if (!data) return
       const enroll = data.enroll || {}
       const pool = data.config || {}
       setState({
-        merchantId: Number(data.merchantId) || Number(merchantId),
-        merchantName: data.merchantName || `门店#${merchantId}`,
+        merchantId: Number(data.merchantId) || Number(currentId),
+        merchantName: data.merchantName || `门店#${currentId}`,
         merchantCode: data.merchantCode || '',
         enrollStatus: (enroll.enrollStatus || 'none') as EnrollStatus,
         rejectReason: enroll.rejectReason || '',
         guaranteedCount: (pool.guaranteedPrizeIds || []).length,
         blindboxCount: (pool.blindboxPrizeIds || []).length,
         dailyPlayLimit: Number(pool.dailyPlayLimit) || 0,
+        prizeCount: Array.isArray(data.prizePool) ? data.prizePool.length : 0,
       })
     } catch (error) {
       console.error('[MerchantActivity] 活动状态加载失败:', error)
     } finally {
       setLoading(false)
     }
-  }, [merchantId])
+  }, [merchantId, resolveMerchantId])
 
   useDidShow(() => {
     load()
@@ -76,6 +97,13 @@ export default function MerchantActivityPage() {
       return
     }
     Taro.navigateTo({ url: `/pages/merchant-game/index?merchant_id=${merchantId}&from=merchant-activity` })
+  }
+
+  const openPrizeManage = () => {
+    Taro.navigateTo({ url: '/pages/prize-manage/index' }).catch((error) => {
+      console.error('[MerchantActivity] 打开奖品管理失败', error)
+      Taro.showToast({ title: '页面打开失败，请重试', icon: 'none' })
+    })
   }
 
   const status = state?.enrollStatus || 'none'
@@ -219,6 +247,34 @@ export default function MerchantActivityPage() {
               </Text>
             </View>
           ) : null}
+
+          {/* 门店奖品：奖池来源 */}
+          <View className="bg-white px-4 py-4 mt-3" style={{ borderRadius: 20 }}>
+            <View className="flex flex-row items-center justify-between">
+              <View className="flex flex-row items-center">
+                <Gift size={15} color="#FF4757" />
+                <Text className="block text-[#3D2B2B] font-bold ml-2" style={{ fontSize: 14 }}>
+                  门店奖品
+                </Text>
+              </View>
+              <Text className="block text-[#9A8F8F]" style={{ fontSize: 11 }}>
+                可用 {state?.prizeCount ?? 0} 个
+              </Text>
+            </View>
+            <Text className="block text-[#9A8F8F] mt-1" style={{ fontSize: 11 }}>
+              消消乐的必得奖池与盲盒奖池，只能从门店已上架的奖品中选择，先配置奖品再报名
+            </Text>
+            <View
+              className="flex flex-row items-center justify-center mt-3"
+              style={{ paddingTop: 9, paddingBottom: 9, borderRadius: 12, background: '#FFF1EC' }}
+              onClick={openPrizeManage}
+            >
+              <Text className="block text-[#FF4757] font-semibold" style={{ fontSize: 12 }}>
+                {state?.prizeCount ? '去管理门店奖品' : '还没有奖品，去添加'}
+              </Text>
+              <ChevronRight size={13} color="#FF4757" />
+            </View>
+          </View>
 
           {/* 报名流程 */}
           <View className="bg-white px-4 py-4 mt-3" style={{ borderRadius: 20 }}>

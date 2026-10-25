@@ -330,15 +330,40 @@ export default function MerchantGamePage() {
                 </View>
               </View>
 
+              {!prizes.length ? (
+                <View className="px-4 py-4 mb-3" style={{ background: '#FFF7E6', borderRadius: 20 }}>
+                  <Text className="block text-[#B07A00] font-semibold" style={{ fontSize: 13 }}>
+                    门店还没有可用奖品
+                  </Text>
+                  <Text className="block text-[#B07A00] mt-1" style={{ fontSize: 11 }}>
+                    必得池与盲盒池只能从门店已上架的奖品里选，先去奖品管理添加奖品再回来报名
+                  </Text>
+                  <View
+                    className="flex flex-row items-center justify-center mt-3"
+                    style={{ paddingTop: 9, paddingBottom: 9, borderRadius: 12, background: '#FFFFFF' }}
+                    onClick={() =>
+                      Taro.navigateTo({ url: '/pages/prize-manage/index' }).catch((error) => {
+                        console.error('[MerchantGame] 打开奖品管理失败', error)
+                        Taro.showToast({ title: '页面打开失败，请重试', icon: 'none' })
+                      })
+                    }
+                  >
+                    <Text className="block text-[#D48806] font-semibold" style={{ fontSize: 12 }}>
+                      去配置门店奖品
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
+
               <View className="bg-white px-4 py-4 mb-3" style={{ borderRadius: 20 }}>
                 <View className="flex flex-row items-center mb-2">
                   <Gift size={14} color="#FF4757" />
                   <Text className="block text-[#3D2B2B] font-semibold ml-2" style={{ fontSize: 14 }}>
-                    必得奖品池（通关必得）
+                    必得奖品池（第 5 关通关直发）
                   </Text>
                 </View>
                 <Text className="block text-[#9A8F8F] mb-2" style={{ fontSize: 11 }}>
-                  按勾选顺序优先发放，库存为 0 自动跳过
+                  通关第 5 关直接发放，按勾选顺序优先，库存为 0 自动跳过
                 </Text>
                 <View className="flex flex-row flex-wrap">{prizes.map(prize => renderPrizeChip('guaranteed', prize))}</View>
               </View>
@@ -347,11 +372,11 @@ export default function MerchantGamePage() {
                 <View className="flex flex-row items-center mb-2">
                   <Gift size={14} color="#F08A00" />
                   <Text className="block text-[#3D2B2B] font-semibold ml-2" style={{ fontSize: 14 }}>
-                    盲盒奖池（按概率抽取）
+                    盲盒奖池（第 1-4 关通关抽取）
                   </Text>
                 </View>
                 <Text className="block text-[#9A8F8F] mb-2" style={{ fontSize: 11 }}>
-                  可留空；盲盒抽空会回落到必得池，保证不空手
+                  通过第 1-4 关即可抽一次，按概率发放，抽空会回落到必得池
                 </Text>
                 <View className="flex flex-row flex-wrap">{prizes.map(prize => renderPrizeChip('blindbox', prize))}</View>
               </View>
