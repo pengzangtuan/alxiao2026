@@ -214,7 +214,10 @@ export class MatchGameService {
   private async loadPrizeMap(ids: string[]) {
     const list = (ids || []).filter(Boolean);
     if (!list.length) return new Map<string, any>();
-    const { data } = await this.supabase.from('prizes').select('id, name, image_url, product_name, prize_type, stock').in('id', list);
+    const { data } = await this.supabase
+      .from('prizes')
+      .select('id, name, image_url, product_name, prize_type, stock, discount_rate')
+      .in('id', list);
     return new Map<string, any>((data || []).map((p: any) => [String(p.id), p]));
   }
 
@@ -560,9 +563,19 @@ export class MatchGameService {
         : Math.min(remainByMerchant, remainByGlobal);
 
       const prizeMap = await this.loadPrizeMap([...guaranteed, ...blindbox]);
-      const topGuaranteedId = guaranteed.find(id => (Number(prizeMap.get(String(id))?.stock) || 0) > 0);
-      const topPrizeId = topGuaranteedId || blindbox[0];
-      const topPrize = prizeMap.get(String(topPrizeId));
+      // 定额券（仅有 coupon_amount、没有有效折扣）在消消乐券包中发不出去，展示时也要跳过
+      const deliverable = (p: any) => {
+        if (!p) return false;
+        if (p.prize_type !== 'coupon') return true;
+        const rate = Number(p.discount_rate) || 0;
+        return rate > 0 && rate < 10;
+      };
+      const topGuaranteedId = guaranteed.find(
+        id => (Number(prizeMap.get(String(id))?.stock) || 0) > 0 && deliverable(prizeMap.get(String(id))),
+      );
+      const topBlindboxId = blindbox.find(id => deliverable(prizeMap.get(String(id))));
+      const topPrizeId = topGuaranteedId || topBlindboxId;
+      const topPrize = topPrizeId ? prizeMap.get(String(topPrizeId)) : null;
 
       list.push({
         merchantId: Number(row.merchant_id),

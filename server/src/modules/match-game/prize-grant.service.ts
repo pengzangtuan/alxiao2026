@@ -71,7 +71,17 @@ export class MatchGamePrizeService {
     if (error) throw new Error(`查询奖品池失败: ${error.message}`);
     const map = new Map<string, any>((data || []).map((p: any) => [String(p.id), p]));
     // 保持配置顺序（商家在后台勾选的顺序即优先级）
-    return ids.map(id => map.get(String(id))).filter(Boolean) as any[];
+    // 券类校验：消消乐券包（discount_coupons）按折扣核销，定额券（仅有 coupon_amount）发出去会是 0 折废券，
+    // 因此这里直接跳过，避免玩家抽到无法使用的券。
+    return (ids.map(id => map.get(String(id))).filter(Boolean) as any[]).filter((p: any) => {
+      if (p.prize_type !== 'coupon') return true;
+      const rate = Number(p.discount_rate) || 0;
+      if (rate > 0 && rate < 10) return true;
+      this.logger.warn(
+        `奖品「${p.name}」是定额/未配置折扣的消费券，消消乐券包暂不支持，已从奖池跳过 prize=${p.id}`,
+      );
+      return false;
+    });
   }
 
   /** 必得池：顺序取第一个有库存的奖品 */

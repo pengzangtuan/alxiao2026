@@ -532,9 +532,20 @@ export class LotteryService {
       if (p.stock <= 0) continue; // 库存耗尽 → 份额归兜底
       if (await isQuotaExhausted(p.id, p.daily_quota)) continue; // 今日配额用尽 → 份额归兜底
       if (p.prize_type === 'coupon') {
-        // 折扣券：折扣必须在 (0, 10) 区间（如 8.5 表示 8.5 折），无消费门槛
+        // 消费券两种形态都参与抽奖：
+        // 1) 折扣券 discount_rate ∈ (0,10)（如 8.5 表示 8.5 折）
+        // 2) 定额券 coupon_amount > 0（如「2 元代金券」）
         const rate = parseFloat(p.discount_rate || '0');
-        if (!(rate > 0 && rate < 10)) continue; // 折扣配置无效 → 份额归兜底
+        const fixedAmount = parseFloat(p.coupon_amount || '0');
+        const rateValid = rate > 0 && rate < 10;
+        const amountValid = fixedAmount > 0;
+        if (!rateValid && !amountValid) {
+          // 配置无效（既不是折扣券也不是定额券）→ 份额归兜底，并打印显式告警便于后台排查
+          console.warn(
+            `[lottery] 奖品「${p.name}」为消费券但折扣/金额均未配置，已从奖池剔除 prize=${p.id} rate=${p.discount_rate} amount=${p.coupon_amount}`,
+          );
+          continue;
+        }
       }
       eligiblePrizes.push(p);
     }
@@ -584,13 +595,19 @@ export class LotteryService {
     if (isWinner && resultPrize) {
       const prize = resultPrize;
       if (prize.prize_type === 'coupon') {
-        // 优惠券：返还金额 = 订单金额 × (10 - 折扣) / 10，受【单笔最高优惠金额】封顶
-        // 先付后返模式：中奖后进入待返现(pending)，退款成功后置为 refunded；订单退款则权益作废(voided)
+        // 消费券：先付后返模式，中奖后进入待返现(pending)，退款成功后置为 refunded；订单退款则权益作废(voided)
+        // 折扣券：返还金额 = 订单金额 × (10 - 折扣) / 10，受【单笔最高优惠金额】封顶
+        // 定额券：返还固定面额，最高不超过订单金额
         const rate = parseFloat(prize.discount_rate || '0');
         const cap = parseFloat(prize.discount_cap || '0');
-        const raw = Math.round((orderTotal * (10 - rate) / 10) * 100) / 100;
-        discountCapped = cap > 0 && raw > cap;
-        refundAmount = discountCapped ? cap : raw;
+        const fixedAmount = parseFloat(prize.coupon_amount || '0');
+        if (rate > 0 && rate < 10) {
+          const raw = Math.round((orderTotal * (10 - rate) / 10) * 100) / 100;
+          discountCapped = cap > 0 && raw > cap;
+          refundAmount = discountCapped ? cap : raw;
+        } else {
+          refundAmount = Math.round(Math.min(fixedAmount, orderTotal) * 100) / 100;
+        }
         refundStatus = 'pending';
       } else if (prize.prize_type === 'product') {
         redemptionCode = `PRD-${Date.now()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
@@ -638,8 +655,11 @@ export class LotteryService {
 
     // 中奖自动返现：霸王餐退全款 / 折扣券退折扣差额（原路退回；内部容错，失败不阻塞抽奖结果）
     if (isWinner && refundAmount > 0 && (resultPrize?.prize_type === 'free_meal' || resultPrize?.prize_type === 'coupon')) {
+      const couponRate = parseFloat(resultPrize.discount_rate || '0');
       const refundReason = resultPrize.prize_type === 'coupon'
-        ? `膨胀团折扣券中奖返现（${resultPrize.discount_rate}折）`
+        ? couponRate > 0 && couponRate < 10
+          ? `膨胀团折扣券中奖返现（${couponRate}折）`
+          : `膨胀团消费券中奖返现（${refundAmount}元）`
         : '膨胀盲盒霸王餐中奖免单退款';
       const refundPrefix = resultPrize.prize_type === 'coupon' ? 'CP' : 'FM';
       await this.autoRefundPrize(record.id, orderId, refundAmount, refundReason, refundPrefix);

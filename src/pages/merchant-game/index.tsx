@@ -14,6 +14,7 @@ interface PrizeOption {
   prize_type: string
   stock: number
   product_name?: string | null
+  discount_rate?: number | string | null
 }
 
 interface MerchantConfig {
@@ -213,22 +214,38 @@ export default function MerchantGamePage() {
 
   const renderPrizeChip = (mode: 'guaranteed' | 'blindbox', prize: PrizeOption) => {
     const active = (mode === 'guaranteed' ? guaranteedIds : blindboxIds).includes(prize.id)
+    // 消消乐券包只支持折扣券（discount_rate 0~10），定额券发出去是 0 折废券，禁止选入奖池
+    const rate = Number(prize.discount_rate) || 0
+    const couponUsable = prize.prize_type !== 'coupon' || (rate > 0 && rate < 10)
     return (
       <View
         key={`${mode}-${prize.id}`}
         className="flex flex-row items-center mr-2 mb-2 px-3 py-2"
         style={{
           borderRadius: 999,
-          background: active ? '#FFF1F2' : '#F7F4F4',
+          background: !couponUsable ? '#F2EFEF' : active ? '#FFF1F2' : '#F7F4F4',
           border: active ? '1px solid #FF4757' : '1px solid transparent',
+          opacity: couponUsable ? 1 : 0.6,
         }}
-        onClick={() => togglePool(mode, prize.id)}
+        onClick={() => {
+          if (!couponUsable) {
+            Taro.showToast({ title: '定额券不能用于消消乐奖池，请改成折扣券奖品', icon: 'none' })
+            return
+          }
+          togglePool(mode, prize.id)
+        }}
       >
-        <Text className="block" style={{ fontSize: 12, color: active ? '#FF4757' : '#6B5B5B' }}>
+        <Text
+          className="block"
+          style={{ fontSize: 12, color: !couponUsable ? '#9A8F8F' : active ? '#FF4757' : '#6B5B5B' }}
+        >
           {prize.product_name || prize.name}
         </Text>
-        <Text className="block ml-1" style={{ fontSize: 10, color: active ? '#FF8A3D' : '#B9AEAE' }}>
-          存{Number(prize.stock) || 0}
+        <Text
+          className="block ml-1"
+          style={{ fontSize: 10, color: !couponUsable ? '#B9AEAE' : active ? '#FF8A3D' : '#B9AEAE' }}
+        >
+          {couponUsable ? `存${Number(prize.stock) || 0}` : '定额券不支持'}
         </Text>
       </View>
     )
