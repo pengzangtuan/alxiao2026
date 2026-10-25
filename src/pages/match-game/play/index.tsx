@@ -46,6 +46,7 @@ export default function MatchGamePlayPage() {
   const [finishing, setFinishing] = useState(false)
   const [level, setLevel] = useState(requestLevel || 1)
   const [levelName, setLevelName] = useState('')
+  const [runContinued, setRunContinued] = useState(false)
 
   const { windowWidth } = Taro.getWindowInfo()
   const boardWidth = Math.min(windowWidth, 420) - 40
@@ -61,7 +62,8 @@ export default function MatchGamePlayPage() {
       const res = await Network.request({
         url: '/api/match-game/sessions',
         method: 'POST',
-        data: { user_id: userId, merchant_id: merchantId, level: requestLevel || undefined },
+        // 关卡由服务端按闯关轮次决定：续关直接用当前关，新开从第 1 关开始
+        data: { user_id: userId, merchant_id: merchantId },
       })
       console.log('[MatchGame] 开局响应:', res.data)
       const data = res.data?.data
@@ -90,6 +92,7 @@ export default function MatchGamePlayPage() {
       setScore(0)
       setLevel(Number(data.level) || requestLevel || 1)
       setLevelName(String(data.levelName || ''))
+      setRunContinued(!!data.runContinued)
       setReady(true)
     } catch (error) {
       console.error('[MatchGame] 开局失败:', error)
@@ -134,12 +137,13 @@ export default function MatchGamePlayPage() {
         const finalStatus = settled?.status || status
         const lv = settled?.level ?? level
         const nx = settled?.nextLevel ?? Math.min(5, lv + 1)
+        const runStatus = settled?.runStatus || (finalStatus === 'won' ? 'active' : 'failed')
         Taro.redirectTo({
           url: `/pages/match-game/result/index?sessionId=${sessionId}&status=${finalStatus}&score=${
             settled?.score ?? nextScore
           }&merchantId=${merchantId}&merchantName=${encodeURIComponent(merchantName)}&level=${lv}&nextLevel=${nx}&levelUp=${
             settled?.levelUp ? 1 : 0
-          }&maxLevel=${settled?.isMaxLevel ? 1 : 0}`,
+          }&maxLevel=${settled?.isMaxLevel ? 1 : 0}&runStatus=${runStatus}`,
         })
       } catch (error) {
         console.error('[MatchGame] 结算失败:', error)
@@ -245,7 +249,7 @@ export default function MatchGamePlayPage() {
               style={{ background: 'rgba(255,71,87,0.12)', borderRadius: 10, padding: '1px 8px', marginTop: 2 }}
             >
               <Text className="block text-[#FF4757] font-semibold" style={{ fontSize: 10 }}>
-                第 {level} 关{levelName ? ` · ${levelName}` : ''}
+                {ready ? `第 ${level} 关${levelName ? ` · ${levelName}` : ''}` : '准备中…'}
               </Text>
             </View>
           </View>
@@ -300,6 +304,16 @@ export default function MatchGamePlayPage() {
               限 {moveLimit} 步通关，必得门店奖品
             </Text>
           </View>
+          {runContinued ? (
+            <View
+              className="flex flex-row items-center mb-2"
+              style={{ background: '#FFF7E6', borderRadius: 10, padding: '3px 8px' }}
+            >
+              <Text className="block text-[#D48806]" style={{ fontSize: 10 }}>
+                续关挑战 · 不消耗今日次数
+              </Text>
+            </View>
+          ) : null}
           <View className="flex flex-row items-center">
             {targets.map(target => {
               const skin = getTileSkin(target.color)

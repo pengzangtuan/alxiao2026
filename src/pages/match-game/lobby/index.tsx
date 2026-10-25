@@ -17,6 +17,8 @@ interface MerchantItem {
   category: string
   remainToday: number
   dailyPlayLimit: number
+  runActive: boolean
+  runLevel: number
   prizeCount: number
   topPrize: { name: string; imageUrl: string | null } | null
 }
@@ -52,7 +54,6 @@ export default function MatchGameLobbyPage() {
   const [data, setData] = useState<LobbyData | null>(null)
   const [loading, setLoading] = useState(true)
   const [rulesOpen, setRulesOpen] = useState(false)
-  const [selectedLevel, setSelectedLevel] = useState(1)
 
   const load = useCallback(async () => {
     try {
@@ -63,7 +64,6 @@ export default function MatchGameLobbyPage() {
       console.log('[MatchGame] 门店列表响应:', res.data)
       const next = res.data?.data || null
       setData(next)
-      if (next?.progress?.maxUnlocked) setSelectedLevel(next.progress.maxUnlocked)
     } catch (error) {
       console.error('[MatchGame] 门店列表加载失败:', error)
     } finally {
@@ -85,14 +85,14 @@ export default function MatchGameLobbyPage() {
       Taro.showToast({ title: '活动暂未开启', icon: 'none' })
       return
     }
-    if (merchant.remainToday <= 0) {
+    if (!merchant.runActive && merchant.remainToday <= 0) {
       Taro.showToast({ title: '今日次数已用完，明天再来', icon: 'none' })
       return
     }
     Taro.navigateTo({
       url: `/pages/match-game/play/index?merchantId=${merchant.merchantId}&merchantName=${encodeURIComponent(
         merchant.name,
-      )}&level=${selectedLevel}`,
+      )}`,
     })
   }
 
@@ -200,7 +200,7 @@ export default function MatchGameLobbyPage() {
             </View>
           </View>
 
-          {/* 闯关进度：五级难度，一关比一关难 */}
+          {/* 闯关进度：一轮从第 1 关打起，过关免费续关 */}
           {data?.progress ? (
             <View
               className="bg-white px-4 py-4 mt-3"
@@ -214,66 +214,42 @@ export default function MatchGameLobbyPage() {
                   </Text>
                 </View>
                 <Text className="block text-[#9A8F8F]" style={{ fontSize: 11 }}>
-                  已通关 {data.progress.maxLevel}/{data.progress.maxLevelCount}
+                  最高通关 {data.progress.maxLevel}/{data.progress.maxLevelCount}
                 </Text>
               </View>
               <View className="flex flex-row items-start justify-between mt-3">
-                {data.progress.levels.map(item => {
-                  const active = item.level === selectedLevel
-                  const bg = item.cleared
-                    ? 'linear-gradient(135deg,#FFD86E 0%,#FF9F1C 100%)'
-                    : item.unlocked
-                      ? 'linear-gradient(135deg,#FF7A6B 0%,#FF4757 100%)'
-                      : '#F2ECEC'
-                  return (
+                {data.progress.levels.map(item => (
+                  <View key={item.level} className="flex flex-col items-center" style={{ flex: 1 }}>
                     <View
-                      key={item.level}
-                      className="flex flex-col items-center"
-                      style={{ flex: 1 }}
-                      onClick={() => {
-                        if (!item.unlocked) {
-                          Taro.showToast({ title: `通关第 ${item.level - 1} 关后解锁`, icon: 'none' })
-                          return
-                        }
-                        setSelectedLevel(item.level)
+                      className="flex items-center justify-center"
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: 16,
+                        background: item.cleared
+                          ? 'linear-gradient(135deg,#FFD86E 0%,#FF9F1C 100%)'
+                          : '#F2ECEC',
                       }}
                     >
-                      <View
-                        className="flex items-center justify-center"
-                        style={{
-                          width: 32,
-                          height: 32,
-                          borderRadius: 16,
-                          background: bg,
-                          border: active ? '2px solid #FF4757' : '2px solid transparent',
-                        }}
-                      >
-                        <Text
-                          className="block font-bold"
-                          style={{ fontSize: 13, color: item.unlocked ? '#FFFFFF' : '#B9AEAE' }}
-                        >
-                          {item.cleared ? '✓' : item.level}
-                        </Text>
-                      </View>
                       <Text
-                        className="block mt-1"
-                        style={{ fontSize: 10, color: active ? '#FF4757' : item.unlocked ? '#6B5B5B' : '#B9AEAE' }}
+                        className="block font-bold"
+                        style={{ fontSize: 13, color: item.cleared ? '#FFFFFF' : '#B9AEAE' }}
                       >
-                        {item.name}
+                        {item.cleared ? '✓' : item.level}
                       </Text>
                     </View>
-                  )
-                })}
+                    <Text
+                      className="block mt-1"
+                      style={{ fontSize: 10, color: item.cleared ? '#6B5B5B' : '#B9AEAE' }}
+                    >
+                      {item.name}
+                    </Text>
+                  </View>
+                ))}
               </View>
-              {(() => {
-                const cur = data.progress?.levels.find(item => item.level === selectedLevel)
-                if (!cur) return null
-                return (
-                  <Text className="block text-[#9A8F8F] mt-2" style={{ fontSize: 11 }}>
-                    第 {cur.level} 关 · {cur.rewardTag} · 限 {cur.moveLimit} 步 · 收集 {cur.targetCount} 种颜色
-                  </Text>
-                )
-              })()}
+              <Text className="block text-[#9A8F8F] mt-2" style={{ fontSize: 11 }}>
+                每轮从第 1 关开始 · 过关直接进下一关不消耗次数 · 失败需从第 1 关重来
+              </Text>
             </View>
           ) : null}
 
@@ -349,14 +325,21 @@ export default function MatchGameLobbyPage() {
                     paddingTop: 6,
                     paddingBottom: 6,
                     borderRadius: 999,
-                    background: merchant.remainToday > 0 ? '#FFF1F2' : '#F4F4F5',
+                    background: merchant.runActive ? '#FFF7E6' : merchant.remainToday > 0 ? '#FFF1F2' : '#F4F4F5',
                   }}
                 >
                   <Text
                     className="block"
-                    style={{ fontSize: 11, color: merchant.remainToday > 0 ? '#FF4757' : '#A1A1AA' }}
+                    style={{
+                      fontSize: 11,
+                      color: merchant.runActive ? '#D48806' : merchant.remainToday > 0 ? '#FF4757' : '#A1A1AA',
+                    }}
                   >
-                    {merchant.remainToday > 0 ? `今日还可玩 ${merchant.remainToday} 次` : '今日次数已用完'}
+                    {merchant.runActive
+                      ? `闯关中 · 第 ${merchant.runLevel} 关`
+                      : merchant.remainToday > 0
+                        ? `今日还可玩 ${merchant.remainToday} 次`
+                        : '今日次数已用完'}
                   </Text>
                 </View>
               </View>
@@ -377,14 +360,14 @@ export default function MatchGameLobbyPage() {
                     paddingBottom: 8,
                     borderRadius: 999,
                     background:
-                      merchant.remainToday > 0
+                      merchant.runActive || merchant.remainToday > 0
                         ? 'linear-gradient(135deg,#FF9A6B 0%,#FF4757 100%)'
                         : '#E9E4E4',
                   }}
                   onClick={() => startGame(merchant)}
                 >
                   <Text className="block text-white font-semibold" style={{ fontSize: 13 }}>
-                    开始挑战
+                    {merchant.runActive ? `继续第 ${merchant.runLevel} 关` : '开始闯关'}
                   </Text>
                 </View>
               </View>

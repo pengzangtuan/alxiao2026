@@ -97,19 +97,27 @@ export default function MatchGameResultPage() {
     }
   }
 
-  const targetLevel = levelUp && !isMaxLevel && nextLevel ? nextLevel : level
-  const playAgainText = levelUp && !isMaxLevel && nextLevel ? `挑战第 ${nextLevel} 关` : level ? `第 ${level} 关再战` : '再来一局'
+  const won = status === 'won'
+  const nextRunLevel = levelUp && !isMaxLevel && nextLevel ? nextLevel : 0
+  const playAgainText = won
+    ? isMaxLevel
+      ? '从第 1 关重新闯'
+      : nextRunLevel
+        ? `进入第 ${nextRunLevel} 关`
+        : '继续闯关'
+    : '从第 1 关重来'
 
+  /**
+   * 继续下一关不消耗次数（服务端轮次内直接续上）；
+   * 失败或五关全通后重新开始，才算新的一次挑战
+   */
   const playAgain = () => {
     Taro.redirectTo({
-      url: `/pages/match-game/play/index?merchantId=${merchantId}&merchantName=${encodeURIComponent(merchantName)}${
-        targetLevel ? `&level=${targetLevel}` : ''
-      }`,
+      url: `/pages/match-game/play/index?merchantId=${merchantId}&merchantName=${encodeURIComponent(merchantName)}`,
     })
   }
 
   const topGuaranteed = guaranteed[0]
-  const won = status === 'won'
 
   return (
     <View className="min-h-screen" style={{ background: 'linear-gradient(180deg,#FF6E7F 0%,#FF4757 40%,#FFF7F5 40%)' }}>
@@ -123,16 +131,16 @@ export default function MatchGameResultPage() {
               {won ? <PartyPopper size={38} color="#FFFFFF" /> : <RotateCcw size={34} color="#FFFFFF" />}
             </View>
             <Text className="block text-white font-bold mt-3" style={{ fontSize: 24 }}>
-              {won ? (level ? `第 ${level} 关通关！` : '通关啦！') : '差一点点'}
+              {won ? (level ? `第 ${level} 关通关！` : '通关啦！') : `第 ${level || 1} 关失败`}
             </Text>
             <Text className="block text-white mt-1" style={{ fontSize: 13, opacity: 0.92 }}>
               {won
-                ? levelUp && !isMaxLevel
-                  ? `已解锁第 ${nextLevel} 关，难度升级奖励更香`
-                  : isMaxLevel
-                    ? '五关全通，你已是消消乐王者'
+                ? isMaxLevel
+                  ? '五关全通，你已是消消乐王者'
+                  : nextRunLevel
+                    ? `已进入第 ${nextRunLevel} 关 · 续关不消耗次数`
                     : `本局得分 ${score}，快来选你的奖品`
-                : `第 ${level || 1} 关没通关，再试一次就能赢`}
+                : '本轮结束，下次从第 1 关重新开始'}
             </Text>
           </View>
 
@@ -322,10 +330,10 @@ export default function MatchGameResultPage() {
                   ))}
                 </View>
                 <Text className="block text-[#3D2B2B] font-semibold mt-3" style={{ fontSize: 15 }}>
-                  目标没收集完，本局不计次数
+                  目标没收集完，本轮闯关结束
                 </Text>
                 <Text className="block text-[#9A8F8F] mt-1 text-center" style={{ fontSize: 12 }}>
-                  优先消除目标团子，多制造连锁能更快达标
+                  下次将从第 1 关重新开始，优先消除目标团子、多制造连锁更容易过关
                 </Text>
               </View>
               <Button className="w-full mt-4 bg-[#FF4757] text-white" style={{ borderRadius: 999 }} onClick={playAgain}>

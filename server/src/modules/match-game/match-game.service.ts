@@ -216,6 +216,71 @@ export class MatchGameService {
     return new Map<string, any>((data || []).map((p: any) => [String(p.id), p]));
   }
 
+  /**
+   * 次数口径：一轮闯关只计 1 次。
+   * 第 1 关通过自动进第 2 关，不重复扣次数；失败/通关后重新开始才算新的一次。
+   */
+  private async countTodayRuns(userId: string, merchantId?: number): Promise<number> {
+    let query = this.supabase
+      .from('match_game_runs')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .eq('day_key', this.todayKey())
+      .neq('status', 'voided');
+    if (merchantId !== undefined) query = query.eq('merchant_id', merchantId);
+    const { count } = await query;
+    return Number(count) || 0;
+  }
+
+  /** 当前进行中的闯关轮次；跨天的旧轮次会被就地作废，避免占住唯一索引 */
+  async getActiveRun(userId: string, merchantId: number) {
+    if (!userId) return null;
+    const { data } = await this.supabase
+      .from('match_game_runs')
+      .select('*')
+      .eq('user_id', userId)
+      .eq('merchant_id', merchantId)
+      .eq('status', 'active')
+      .maybeSingle();
+    const row = data as any;
+    if (!row) return null;
+    if (row.day_key !== this.todayKey()) {
+      await this.updateRun(row.id, { status: 'failed' });
+      return null;
+    }
+    return row;
+  }
+
+  private async startRun(userId: string, merchantId: number) {
+    // 兜底：清掉可能残留的 active 轮次，避免唯一索引冲突
+    await this.supabase
+      .from('match_game_runs')
+      .update({ status: 'failed', updated_at: new Date().toISOString() })
+      .eq('user_id', userId)
+      .eq('merchant_id', merchantId)
+      .eq('status', 'active');
+    const { data, error } = await this.supabase
+      .from('match_game_runs')
+      .insert({
+        user_id: userId,
+        merchant_id: merchantId,
+        day_key: this.todayKey(),
+        current_level: 1,
+        status: 'active',
+      })
+      .select('*')
+      .maybeSingle();
+    if (error) throw new Error(`创建闯关轮次失败: ${error.message}`);
+    return data as any;
+  }
+
+  private async updateRun(runId: string, patch: Record<string, any>) {
+    await this.supabase
+      .from('match_game_runs')
+      .update({ ...patch, updated_at: new Date().toISOString() })
+      .eq('id', runId);
+  }
+
   private async countTodaySessions(userId: string, merchantId?: number): Promise<number> {
     let query = this.supabase
       .from('match_game_sessions')
@@ -234,7 +299,7 @@ export class MatchGameService {
     const rows = await this.loadActiveMerchants();
     const list: any[] = [];
     let usedToday = 0;
-    if (userId) usedToday = await this.countTodaySessions(userId);
+    if (userId) usedToday = await this.countTodayRuns(userId);
 
     for (const row of rows) {
       const guaranteed: string[] = Array.isArray(row.guaranteed_prize_ids) ? row.guaranteed_prize_ids : [];
@@ -249,11 +314,13 @@ export class MatchGameService {
         .maybeSingle();
       if (!merchant) continue;
 
-      const merchantUsed = userId ? await this.countTodaySessions(userId, Number(row.merchant_id)) : 0;
+      const merchantUsed = userId ? await this.countTodayRuns(userId, Number(row.merchant_id)) : 0;
       const merchantLimit = Number(row.daily_play_limit) || 1;
       const remainByMerchant = Math.max(0, merchantLimit - merchantUsed);
       const remainByGlobal = Math.max(0, config.dailyPlayLimit - usedToday);
-      const remainToday = Math.min(remainByMerchant, remainByGlobal);
+      const activeRun = userId ? await this.getActiveRun(userId, Number(row.merchant_id)) : null;
+      // 有进行中的闯关轮次时可以直接续关，不占用今日次数
+      const remainToday = activeRun ? Math.max(1, Math.min(remainByMerchant, remainByGlobal)) : Math.min(remainByMerchant, remainByGlobal);
 
       const prizeMap = await this.loadPrizeMap([...guaranteed, ...blindbox]);
       const topPrizeId = guaranteed.find(id => (Number(prizeMap.get(String(id))?.stock) || 0) > 0) || blindbox[0];
@@ -268,6 +335,8 @@ export class MatchGameService {
         distance: null,
         remainToday,
         dailyPlayLimit: merchantLimit,
+        runActive: !!activeRun,
+        runLevel: activeRun ? Number(activeRun.current_level) || 1 : 0,
         prizeCount: guaranteed.length + blindbox.length,
         topPrize: topPrize ? { name: topPrize.product_name || topPrize.name, imageUrl: topPrize.image_url } : null,
       });
@@ -275,7 +344,11 @@ export class MatchGameService {
 
     return {
       config,
-      balance: { usedToday, remainToday: Math.max(0, config.dailyPlayLimit - usedToday), dailyPlayLimit: config.dailyPlayLimit },
+      balance: {
+        usedToday,
+        remainToday: Math.max(0, config.dailyPlayLimit - usedToday),
+        dailyPlayLimit: config.dailyPlayLimit,
+      },
       progress: userId ? await this.getProgress(userId) : null,
       list,
       tiles: TILE_COLORS.slice(0, config.colorCount),
@@ -387,7 +460,8 @@ export class MatchGameService {
   }
 
   /** C 端：开局。不返回棋盘，棋盘由客户端用 seed 本地生成 */
-  async createSession(userId: string, merchantId: number, level?: number) {
+  // 注：level 参数仅为兼容旧调用保留，实际关卡由服务端轮次决定（必须从第 1 关逐级往上）
+  async createSession(userId: string, merchantId: number, _level?: number) {
     if (!userId) throw new BadRequestException('缺少用户标识');
     const config = await this.getConfig();
     if (!config.enabled) throw new BadRequestException('消消乐活动暂未开启');
@@ -407,12 +481,6 @@ export class MatchGameService {
       throw new BadRequestException('该门店奖品已发完，去看看其他门店吧');
     }
 
-    const usedToday = await this.countTodaySessions(userId);
-    if (usedToday >= config.dailyPlayLimit) throw new BadRequestException('今日游玩次数已用完，明天再来');
-    const usedByMerchant = await this.countTodaySessions(userId, merchantId);
-    const merchantLimit = Number((row as any).daily_play_limit) || 1;
-    if (usedByMerchant >= merchantLimit) throw new BadRequestException('这家店的今日次数已用完');
-
     // 同一用户同时只能有 1 个 playing 会话：先把残留会话置为 expired
     await this.supabase
       .from('match_game_sessions')
@@ -420,11 +488,31 @@ export class MatchGameService {
       .eq('user_id', userId)
       .eq('status', 'playing');
 
-    // 关卡：只能挑战已解锁的关卡（最高 maxLevel + 1，最多 5 级），传超了自动回落
-    const progress = await this.getProgress(userId);
-    const requested = Number(level) || progress.maxUnlocked;
-    const levelNo = Math.max(1, Math.min(requested, progress.maxUnlocked));
+    /**
+     * 轮次规则：
+     * - 同一门店有进行中的轮次时，直接续上当前关卡，不扣次数（第 1 关通过后进第 2 关免费）
+     * - 没有进行中轮次（首次 / 失败重来 / 五关全通后重来）时，才校验并消耗一次次数，从第 1 关开始
+     */
+    const activeRun = await this.getActiveRun(userId, merchantId);
+    let levelNo: number;
+    let runId = '';
+    if (activeRun) {
+      levelNo = Math.max(1, Math.min(Number(activeRun.current_level) || 1, MAX_MATCH_GAME_LEVEL));
+      runId = activeRun.id;
+    } else {
+      const usedToday = await this.countTodayRuns(userId);
+      if (usedToday >= config.dailyPlayLimit) throw new BadRequestException('今日游玩次数已用完，明天再来');
+      const usedByMerchant = await this.countTodayRuns(userId, merchantId);
+      const merchantLimit = Number((row as any).daily_play_limit) || 1;
+      if (usedByMerchant >= merchantLimit) throw new BadRequestException('这家店的今日次数已用完');
+      const run = await this.startRun(userId, merchantId);
+      runId = run?.id || '';
+      levelNo = 1;
+    }
+
+    // 无论续关还是新开，都必须从第 1 关开始逐级往上，客户端传的 level 不再直接生效
     const levelInfo = config.levels.find((item) => item.level === levelNo) || config.levels[0];
+    const progress = await this.getProgress(userId);
 
     const seed = crypto.randomInt(1, 2147483647);
     const targets = this.buildTargets(levelInfo, seed);
@@ -474,6 +562,10 @@ export class MatchGameService {
       maxUnlocked: progress.maxUnlocked,
       nextLevel: Math.min(MAX_MATCH_GAME_LEVEL, levelInfo.level + 1),
       isMaxLevel: levelInfo.level >= MAX_MATCH_GAME_LEVEL,
+      runId,
+      runLevel: levelInfo.level,
+      runContinued: !!activeRun,
+      pausedLevel: 1,
     };
   }
 
@@ -535,10 +627,22 @@ export class MatchGameService {
 
     const cleared = state.targets.reduce((sum, t) => sum + t.got, 0);
     const currentLevel = Number(row.level) || 1;
+    const isFinalLevel = currentLevel >= MAX_MATCH_GAME_LEVEL;
     let maxLevel: number | null = null;
+
+    // 轮次推进：过关进入下一关（免费续关）；失败则整轮作废，下次从第 1 关重新开始
+    const run = await this.getActiveRun(row.user_id, Number(row.merchant_id));
     if (status === 'won') {
       maxLevel = await this.advanceProgress(row.user_id, currentLevel, cleared);
+      if (run) {
+        if (isFinalLevel) await this.updateRun(run.id, { status: 'cleared', current_level: MAX_MATCH_GAME_LEVEL });
+        else await this.updateRun(run.id, { current_level: currentLevel + 1 });
+      }
+    } else if (run) {
+      await this.updateRun(run.id, { status: 'failed', current_level: 1 });
     }
+
+    const runStatus = status === 'won' ? (isFinalLevel ? 'cleared' : 'active') : 'failed';
 
     return {
       status,
@@ -550,8 +654,11 @@ export class MatchGameService {
       level: currentLevel,
       maxLevel,
       nextLevel: Math.min(MAX_MATCH_GAME_LEVEL, currentLevel + 1),
-      isMaxLevel: currentLevel >= MAX_MATCH_GAME_LEVEL,
-      levelUp: status === 'won' && currentLevel >= (Number(maxLevel) || 0) && currentLevel < MAX_MATCH_GAME_LEVEL,
+      isMaxLevel: isFinalLevel,
+      levelUp: status === 'won' && !isFinalLevel,
+      runStatus,
+      // 失败后下一次从第 1 关重新开始
+      restartLevel: status === 'won' ? 1 : 1,
       engineVer: ENGINE_VERSION,
     };
   }
@@ -692,7 +799,11 @@ export class MatchGameService {
   }
 
   async abandonSession(sessionId: string, userId?: string) {
-    const { data: session } = await this.supabase.from('match_game_sessions').select('id, user_id, status').eq('id', sessionId).maybeSingle();
+    const { data: session } = await this.supabase
+      .from('match_game_sessions')
+      .select('id, user_id, status, merchant_id')
+      .eq('id', sessionId)
+      .maybeSingle();
     if (!session) throw new NotFoundException('对局不存在');
     if (userId && (session as any).user_id !== userId) throw new BadRequestException('无权操作该对局');
     if ((session as any).status !== 'playing') return { abandoned: false };
@@ -700,6 +811,9 @@ export class MatchGameService {
       .from('match_game_sessions')
       .update({ status: 'abandoned', finished_at: new Date().toISOString() })
       .eq('id', sessionId);
+    // 主动退出视为本轮放弃：整轮作废并返还次数，下次从第 1 关重新开始
+    const run = await this.getActiveRun((session as any).user_id, Number((session as any).merchant_id));
+    if (run) await this.updateRun(run.id, { status: 'voided', current_level: 1 });
     return { abandoned: true };
   }
 
