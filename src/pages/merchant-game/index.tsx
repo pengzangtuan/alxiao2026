@@ -287,7 +287,9 @@ export default function MerchantGamePage() {
                   </View>
                 </View>
                 <Text className="block text-[#B9AEAE] mt-2" style={{ fontSize: 11 }}>
-                  门店 ID 已与当前登录商家自动绑定，无需手动填写
+                  {config?.enrollStatus === 'approved'
+                    ? '活动已上线，修改奖池后点「保存配置」立即生效，无需重新审核'
+                    : '门店 ID 已与当前登录商家自动绑定，无需手动填写'}
                 </Text>
                 {config?.enrollStatus === 'rejected' && config.rejectReason ? (
                   <Text className="block text-[#FF4757] mt-2" style={{ fontSize: 11 }}>
@@ -296,11 +298,31 @@ export default function MerchantGamePage() {
                 ) : null}
                 <View className="flex flex-row mt-3">
                   {config?.enrollStatus === 'approved' ? (
-                    <Button className="flex-1 bg-white" style={{ borderRadius: 999, border: '1px solid #F3E7E7' }} onClick={withdraw}>
-                      <Text className="block text-[#6B5B5B]" style={{ fontSize: 13 }}>
-                        暂停活动
-                      </Text>
-                    </Button>
+                    <>
+                      <View className="flex-1 mr-2">
+                        <Button
+                          className="w-full"
+                          style={{ borderRadius: 999, background: saving ? '#E9E2E2' : '#FF4757' }}
+                          disabled={saving}
+                          onClick={() => saveConfig(false)}
+                        >
+                          <Text className="block text-white" style={{ fontSize: 13 }}>
+                            {saving ? '保存中…' : '保存配置'}
+                          </Text>
+                        </Button>
+                      </View>
+                      <View className="flex-1">
+                        <Button
+                          className="w-full bg-white"
+                          style={{ borderRadius: 999, border: '1px solid #F3E7E7' }}
+                          onClick={withdraw}
+                        >
+                          <Text className="block text-[#6B5B5B]" style={{ fontSize: 13 }}>
+                            暂停活动
+                          </Text>
+                        </Button>
+                      </View>
+                    </>
                   ) : (
                     <View className="flex-1">
                       <Button

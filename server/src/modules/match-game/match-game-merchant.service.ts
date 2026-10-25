@@ -147,10 +147,12 @@ export class MatchGameMerchantService {
     const dailyPlayLimit = dto.daily_play_limit ?? (row?.daily_play_limit || 0);
     this.assertReadyToEnroll({ guaranteed, blindbox, dailyPlayLimit });
 
+    // 已通过审核的门店再次提交，只更新奖池与次数配置，不会掉回待审核状态
+    const isApproved = row?.enroll_status === 'approved';
     const payload = {
       merchant_id: merchantId,
-      enroll_status: 'pending',
-      enroll_at: new Date().toISOString(),
+      enroll_status: isApproved ? 'approved' : 'pending',
+      enroll_at: isApproved ? row?.enroll_at || new Date().toISOString() : new Date().toISOString(),
       enroll_contact: dto.contact || row?.enroll_contact || null,
       enroll_phone: dto.phone || row?.enroll_phone || null,
       enroll_note: dto.note || row?.enroll_note || null,
@@ -169,6 +171,11 @@ export class MatchGameMerchantService {
       `商家报名消消乐 merchant=${merchantId} 原状态=${row?.enroll_status || 'none'} 必得=${guaranteed.length} 盲盒=${blindbox.length} 次数=${dailyPlayLimit}`,
     );
 
+    if (isApproved) {
+      this.logger.log(`商家已上线，更新配置 merchant=${merchantId} 必得=${guaranteed.length} 盲盒=${blindbox.length}`);
+      return { enrollStatus: 'approved', updated: true };
+    }
+
     // 有商家报名就提醒平台管理者：站内通知 + 微信订阅消息（模板未配置时自动只发站内）
     const { data: merchantRow } = await this.supabase
       .from('merchants')
@@ -186,7 +193,7 @@ export class MatchGameMerchantService {
         page: '/pages/platform-marketing/match-game/index',
       })
       .catch((error) => this.logger.error(`报名提醒发送失败: ${error?.message}`));
-    return { enrollStatus: 'pending' };
+    return { enrollStatus: 'pending', updated: false };
   }
 
   /** 商家：撤销报名 */
