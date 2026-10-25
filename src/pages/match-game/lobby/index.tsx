@@ -276,7 +276,7 @@ export default function MatchGameLobbyPage() {
                 ))}
               </View>
               <Text className="block text-[#9A8F8F] mt-2" style={{ fontSize: 11 }}>
-                过关直接进下一关不消耗次数 · 失败可继续挑战这一关，也可先去领奖
+                过关直接进下一关不消耗次数 · 失败可继续挑战，也可结束本轮去抽盲盒
               </Text>
               <View
                 className="flex flex-row items-center justify-between mt-3"
@@ -479,7 +479,7 @@ export default function MatchGameLobbyPage() {
             {[
               `每人每天最多挑战 ${data?.config.dailyPlayLimit || 3} 次，单店次数由商家配置`,
               '达成收集目标即通关，过关直接进入下一关、不消耗次数',
-              '某一关失败可以继续挑战这一关，也可以放弃闯关去领奖',
+              '某一关失败可以继续挑战这一关，也可以结束本轮去抽盲盒',
               '每天最多领 1 次奖：前 4 关通关抽盲盒，第 5 关通关直领必得奖品',
               '次数用完后分享给好友助力，每天最多额外 +3 次',
               '奖品需到店出示券码核销，优惠券自动进入券包'

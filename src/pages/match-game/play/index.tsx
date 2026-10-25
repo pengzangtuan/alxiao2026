@@ -585,7 +585,7 @@ export default function MatchGamePlayPage() {
 
           <View className="mt-4 px-1">
             <Text className="block text-[#6B5B5B]" style={{ fontSize: 12, lineHeight: '19px' }}>
-              继续玩可重试这一关，消耗 1 次游玩机会；放弃闯关则本轮结束，可以先去领奖
+              继续玩会消耗 1 次游玩机会，重试这一关；结束本轮则去抽盲盒，明日再来闯
             </Text>
           </View>
 
@@ -620,7 +620,7 @@ export default function MatchGamePlayPage() {
             onClick={quitAndDraw}
           >
             <Text className="block text-[#6B5B5B]" style={{ fontSize: 14 }}>
-              {failInfo?.canDraw ? '放弃闯关，去领奖' : '结束本轮闯关'}
+              {failInfo?.canDraw ? '去抽盲盒，结束本轮闯关' : '结束本轮闯关，去抽盲盒'}
             </Text>
           </Button>
         </DialogContent>
