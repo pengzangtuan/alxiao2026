@@ -44,6 +44,7 @@ export default function MatchGameResultPage() {
   const nextLevel = Number(router.params.nextLevel || 0)
   const levelUp = router.params.levelUp === '1'
   const isMaxLevel = router.params.maxLevel === '1'
+  const canDraw = router.params.canDraw !== '0'
 
   const [guaranteed, setGuaranteed] = useState<PrizeItem[]>([])
   const [blindbox, setBlindbox] = useState<PrizeItem[]>([])
@@ -105,7 +106,7 @@ export default function MatchGameResultPage() {
       : nextRunLevel
         ? `进入第 ${nextRunLevel} 关`
         : '继续闯关'
-    : '从第 1 关重来'
+    : '重新开始闯关'
 
   /**
    * 继续下一关不消耗次数（服务端轮次内直接续上）；
@@ -140,22 +141,26 @@ export default function MatchGameResultPage() {
                   : nextRunLevel
                     ? `已进入第 ${nextRunLevel} 关 · 续关不消耗次数`
                     : `本局得分 ${score}，快来选你的奖品`
-                : '本轮结束，下次从第 1 关重新开始'}
+                : '本轮闯关结束，今日可抽一次盲盒'}
             </Text>
           </View>
 
           {/* 奖励规则提示 */}
-          {won && !result ? (
+          {(won || (status === 'lost' && canDraw)) && !result ? (
             <View className="mt-4 flex flex-row items-center px-3 py-2" style={{ background: '#FFF7E6', borderRadius: 14 }}>
               <Gift size={13} color="#D48806" />
               <Text className="block text-[#B07A00] ml-2" style={{ fontSize: 11, flex: 1 }}>
-                {isMaxLevel ? '五关全通，可直接领取必得奖品' : '第 1-4 关通关获得盲盒抽奖机会，通关第 5 关可直领必得奖品'}
+                {!won
+                  ? `本轮闯关结束，可用今日抽奖机会抽一次盲盒${canDraw ? '' : '（今日奖品已领）'}`
+                  : isMaxLevel
+                    ? '五关全通，可直接领取必得奖品'
+                    : '第 1-4 关通关获得盲盒抽奖机会，通关第 5 关可直领必得奖品'}
               </Text>
             </View>
           ) : null}
 
           {/* 领奖入口 */}
-          {won && !result ? (
+          {(won || (status === 'lost' && canDraw)) && !result ? (
             <View className="mt-3">
               {loading ? (
                 <View className="bg-white px-4 py-8 flex flex-col items-center" style={{ borderRadius: 22 }}>
@@ -165,7 +170,7 @@ export default function MatchGameResultPage() {
                 </View>
               ) : null}
 
-              {!loading && isMaxLevel && topGuaranteed ? (
+              {!loading && won && isMaxLevel && topGuaranteed ? (
                 <View
                   className="bg-white px-4 py-4 mb-3"
                   style={{ borderRadius: 22, boxShadow: '0 12px 28px rgba(255,71,87,0.16)' }}
@@ -206,7 +211,7 @@ export default function MatchGameResultPage() {
                 </View>
               ) : null}
 
-              {!loading && !isMaxLevel && blindbox.length ? (
+              {!loading && (!won || !isMaxLevel) && blindbox.length ? (
                 <View
                   className="bg-white px-4 py-4"
                   style={{ borderRadius: 22, boxShadow: '0 12px 28px rgba(240,138,0,0.16)' }}
@@ -239,7 +244,7 @@ export default function MatchGameResultPage() {
                 </View>
               ) : null}
 
-              {!loading && (isMaxLevel ? !topGuaranteed : !blindbox.length) ? (
+              {!loading && (won && isMaxLevel ? !topGuaranteed : !blindbox.length) ? (
                 <View className="bg-white px-4 py-8 flex flex-col items-center" style={{ borderRadius: 22 }}>
                   <Text className="block text-[#3D2B2B] font-semibold" style={{ fontSize: 14 }}>
                     {isMaxLevel ? '必得奖品刚被抢空' : '盲盒奖品刚被抢空'}
@@ -342,10 +347,10 @@ export default function MatchGameResultPage() {
                   ))}
                 </View>
                 <Text className="block text-[#3D2B2B] font-semibold mt-3" style={{ fontSize: 15 }}>
-                  目标没收集完，本轮闯关结束
+                  目标没收集完，本关未通过
                 </Text>
                 <Text className="block text-[#9A8F8F] mt-1 text-center" style={{ fontSize: 12 }}>
-                  下次将从第 1 关重新开始，优先消除目标团子、多制造连锁更容易过关
+                  回大厅可继续挑战第 {level || 1} 关，也可以用今日抽奖机会抽一次盲盒
                 </Text>
               </View>
               <Button className="w-full mt-4 bg-[#FF4757] text-white" style={{ borderRadius: 999 }} onClick={playAgain}>

@@ -39,6 +39,8 @@ export interface MatchGameConfig {
 }
 
 export const MAX_MATCH_GAME_LEVEL = 5;
+/** 每天通过分享助力最多可额外增加的游玩次数 */
+export const MAX_SHARE_BONUS = 3;
 
 /**
  * 五级难度：Lv1 好上手，越往后越吃规划，给玩家「再试一关」的动机
@@ -217,38 +219,106 @@ export class MatchGameService {
   }
 
   /**
-   * 次数口径：一轮闯关只计 1 次。
-   * 第 1 关通过自动进第 2 关，不重复扣次数；失败/通关后重新开始才算新的一次。
+   * 次数口径：只有「开始 / 失败后继续」才消耗 1 次，过关直接进下一关不消耗。
+   * 每次真正开局都会写一条 match_game_plays 记录，便于按天统计。
    */
-  private async countTodayRuns(userId: string, merchantId?: number): Promise<number> {
+  private async countTodayPlays(userId: string, merchantId?: number): Promise<number> {
     let query = this.supabase
-      .from('match_game_runs')
+      .from('match_game_plays')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', userId)
-      .eq('day_key', this.todayKey())
-      .neq('status', 'voided');
+      .eq('day_key', this.todayKey());
     if (merchantId !== undefined) query = query.eq('merchant_id', merchantId);
     const { count } = await query;
     return Number(count) || 0;
   }
 
-  /** 当前进行中的闯关轮次；跨天的旧轮次会被就地作废，避免占住唯一索引 */
-  async getActiveRun(userId: string, merchantId: number) {
+  private async recordPlay(userId: string, merchantId: number, source = 'play') {
+    await this.supabase.from('match_game_plays').insert({
+      user_id: userId,
+      merchant_id: merchantId,
+      day_key: this.todayKey(),
+      source,
+    });
+  }
+
+  /** 当天 00:00（东八区）的 ISO 时间，用于按自然日统计抽奖次数 */
+  private todayStartIso() {
+    return `${this.todayKey()}T00:00:00+08:00`;
+  }
+
+  /** 每天通过游戏最多抽奖 1 次（含第 5 关的必得奖） */
+  async canDrawToday(userId: string) {
+    if (!userId) return false;
+    const { count } = await this.supabase
+      .from('match_game_draws')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', userId)
+      .gte('created_at', this.todayStartIso());
+    return (Number(count) || 0) === 0;
+  }
+
+  /** 放弃闯关：结束本轮，之后可去抽奖 */
+  async abandonRun(userId: string, merchantId: number) {
+    if (!userId) throw new BadRequestException('缺少用户标识');
+    const run = await this.getRun(userId, merchantId);
+    if (run) await this.updateRun(run.id, { status: 'abandoned' });
+    const canDraw = await this.canDrawToday(userId);
+    return { abandoned: !!run, canDraw };
+  }
+
+  /** 分享助力：每天最多额外 +3 次 */
+  async getShareBonus(userId: string): Promise<number> {
+    if (!userId) return 0;
+    const { data } = await this.supabase
+      .from('match_game_share_bonus')
+      .select('bonus')
+      .eq('user_id', userId)
+      .eq('day_key', this.todayKey())
+      .maybeSingle();
+    return Math.min(MAX_SHARE_BONUS, Number((data as any)?.bonus) || 0);
+  }
+
+  /** 分享成功后领 1 次助力次数（每天上限 3 次） */
+  async addShareBonus(userId: string) {
+    if (!userId) throw new BadRequestException('缺少用户标识');
+    const current = await this.getShareBonus(userId);
+    if (current >= MAX_SHARE_BONUS) {
+      return { bonus: current, maxBonus: MAX_SHARE_BONUS, added: false, message: '今日助力次数已领满' };
+    }
+    const next = current + 1;
+    await this.supabase.from('match_game_share_bonus').upsert(
+      { user_id: userId, day_key: this.todayKey(), bonus: next, updated_at: new Date().toISOString() },
+      { onConflict: 'user_id,day_key' },
+    );
+    return { bonus: next, maxBonus: MAX_SHARE_BONUS, added: true, message: `助力成功，今日可玩次数 +1` };
+  }
+
+  /**
+   * 当前可继续的闯关轮次：active（刚过关，下一关免费续）
+   * 或 stopped（本关失败，继续玩需再消耗 1 次，仍在失败这一关）
+   */
+  async getRun(userId: string, merchantId: number) {
     if (!userId) return null;
     const { data } = await this.supabase
       .from('match_game_runs')
       .select('*')
       .eq('user_id', userId)
       .eq('merchant_id', merchantId)
-      .eq('status', 'active')
+      .in('status', ['active', 'stopped'])
       .maybeSingle();
     const row = data as any;
     if (!row) return null;
     if (row.day_key !== this.todayKey()) {
-      await this.updateRun(row.id, { status: 'failed' });
+      await this.updateRun(row.id, { status: 'expired' });
       return null;
     }
     return row;
+  }
+
+  /** 兼容旧调用 */
+  async getActiveRun(userId: string, merchantId: number) {
+    return this.getRun(userId, merchantId);
   }
 
   private async startRun(userId: string, merchantId: number) {
@@ -258,7 +328,7 @@ export class MatchGameService {
       .update({ status: 'failed', updated_at: new Date().toISOString() })
       .eq('user_id', userId)
       .eq('merchant_id', merchantId)
-      .eq('status', 'active');
+      .in('status', ['active', 'stopped']);
     const { data, error } = await this.supabase
       .from('match_game_runs')
       .insert({
@@ -299,7 +369,11 @@ export class MatchGameService {
     const rows = await this.loadActiveMerchants();
     const list: any[] = [];
     let usedToday = 0;
-    if (userId) usedToday = await this.countTodayRuns(userId);
+    let bonus = 0;
+    if (userId) {
+      usedToday = await this.countTodayPlays(userId);
+      bonus = await this.getShareBonus(userId);
+    }
 
     for (const row of rows) {
       const guaranteed: string[] = Array.isArray(row.guaranteed_prize_ids) ? row.guaranteed_prize_ids : [];
@@ -314,13 +388,16 @@ export class MatchGameService {
         .maybeSingle();
       if (!merchant) continue;
 
-      const merchantUsed = userId ? await this.countTodayRuns(userId, Number(row.merchant_id)) : 0;
-      const merchantLimit = Number(row.daily_play_limit) || 1;
+      const merchantUsed = userId ? await this.countTodayPlays(userId, Number(row.merchant_id)) : 0;
+      const merchantLimit = (Number(row.daily_play_limit) || 1) + bonus;
       const remainByMerchant = Math.max(0, merchantLimit - merchantUsed);
-      const remainByGlobal = Math.max(0, config.dailyPlayLimit - usedToday);
-      const activeRun = userId ? await this.getActiveRun(userId, Number(row.merchant_id)) : null;
-      // 有进行中的闯关轮次时可以直接续关，不占用今日次数
-      const remainToday = activeRun ? Math.max(1, Math.min(remainByMerchant, remainByGlobal)) : Math.min(remainByMerchant, remainByGlobal);
+      const remainByGlobal = Math.max(0, config.dailyPlayLimit + bonus - usedToday);
+      const activeRun = userId ? await this.getRun(userId, Number(row.merchant_id)) : null;
+      const runActive = !!activeRun && activeRun.status === 'active' && (activeRun as any).free_pass === true;
+      // 刚过关的轮次可以直接续关，不占用今日次数
+      const remainToday = runActive
+        ? Math.max(1, Math.min(remainByMerchant, remainByGlobal))
+        : Math.min(remainByMerchant, remainByGlobal);
 
       const prizeMap = await this.loadPrizeMap([...guaranteed, ...blindbox]);
       const topPrizeId = guaranteed.find(id => (Number(prizeMap.get(String(id))?.stock) || 0) > 0) || blindbox[0];
@@ -334,8 +411,9 @@ export class MatchGameService {
         category: (merchant as any).category || '',
         distance: null,
         remainToday,
-        dailyPlayLimit: merchantLimit,
-        runActive: !!activeRun,
+        dailyPlayLimit: Number(row.daily_play_limit) || 1,
+        runActive,
+        runStopped: !!activeRun && !runActive,
         runLevel: activeRun ? Number(activeRun.current_level) || 1 : 0,
         prizeCount: guaranteed.length + blindbox.length,
         topPrize: topPrize ? { name: topPrize.product_name || topPrize.name, imageUrl: topPrize.image_url } : null,
@@ -346,8 +424,10 @@ export class MatchGameService {
       config,
       balance: {
         usedToday,
-        remainToday: Math.max(0, config.dailyPlayLimit - usedToday),
+        remainToday: Math.max(0, config.dailyPlayLimit + bonus - usedToday),
         dailyPlayLimit: config.dailyPlayLimit,
+        bonus,
+        maxBonus: MAX_SHARE_BONUS,
       },
       progress: userId ? await this.getProgress(userId) : null,
       list,
@@ -489,25 +569,42 @@ export class MatchGameService {
       .eq('status', 'playing');
 
     /**
-     * 轮次规则：
-     * - 同一门店有进行中的轮次时，直接续上当前关卡，不扣次数（第 1 关通过后进第 2 关免费）
-     * - 没有进行中轮次（首次 / 失败重来 / 五关全通后重来）时，才校验并消耗一次次数，从第 1 关开始
+     * 闯关规则：
+     * - active 轮次（上一局刚过关）→ 直接进下一关，不消耗次数
+     * - stopped 轮次（上一局失败）→ 仍停在失败这一关，继续玩要再消耗 1 次
+     * - 没有可继续的轮次 → 消耗 1 次，从第 1 关开始
      */
-    const activeRun = await this.getActiveRun(userId, merchantId);
+    const bonus = await this.getShareBonus(userId);
+    const run = await this.getRun(userId, merchantId);
+    const freePass = !!run && run.status === 'active' && (run as any).free_pass === true;
     let levelNo: number;
     let runId = '';
-    if (activeRun) {
-      levelNo = Math.max(1, Math.min(Number(activeRun.current_level) || 1, MAX_MATCH_GAME_LEVEL));
-      runId = activeRun.id;
+    if (run && freePass) {
+      // 刚过关进入下一关：这一次开局免费，凭证一次性使用
+      levelNo = Math.max(1, Math.min(Number(run.current_level) || 1, MAX_MATCH_GAME_LEVEL));
+      runId = run.id;
+      await this.updateRun(run.id, { free_pass: false });
     } else {
-      const usedToday = await this.countTodayRuns(userId);
-      if (usedToday >= config.dailyPlayLimit) throw new BadRequestException('今日游玩次数已用完，明天再来');
-      const usedByMerchant = await this.countTodayRuns(userId, merchantId);
-      const merchantLimit = Number((row as any).daily_play_limit) || 1;
-      if (usedByMerchant >= merchantLimit) throw new BadRequestException('这家店的今日次数已用完');
-      const run = await this.startRun(userId, merchantId);
-      runId = run?.id || '';
-      levelNo = 1;
+      const usedToday = await this.countTodayPlays(userId);
+      if (usedToday >= config.dailyPlayLimit + bonus) {
+        throw new BadRequestException('今日游玩次数已用完，分享给好友可获得额外次数');
+      }
+      const usedByMerchant = await this.countTodayPlays(userId, merchantId);
+      const merchantLimit = (Number((row as any).daily_play_limit) || 1) + bonus;
+      if (usedByMerchant >= merchantLimit) {
+        throw new BadRequestException('这家店的今日次数已用完，分享给好友可获得额外次数');
+      }
+      await this.recordPlay(userId, merchantId, run ? 'retry' : 'new');
+      if (run) {
+        // 失败后继续 / 中途退出后继续：仍停在当前这一关
+        levelNo = Math.max(1, Math.min(Number(run.current_level) || 1, MAX_MATCH_GAME_LEVEL));
+        runId = run.id;
+        await this.updateRun(run.id, { status: 'active', free_pass: false });
+      } else {
+        const created = await this.startRun(userId, merchantId);
+        runId = created?.id || '';
+        levelNo = 1;
+      }
     }
 
     // 无论续关还是新开，都必须从第 1 关开始逐级往上，客户端传的 level 不再直接生效
@@ -564,7 +661,9 @@ export class MatchGameService {
       isMaxLevel: levelInfo.level >= MAX_MATCH_GAME_LEVEL,
       runId,
       runLevel: levelInfo.level,
-      runContinued: !!activeRun,
+      runContinued: freePass,
+      runRetry: !!run && !freePass,
+      bonus,
       pausedLevel: 1,
     };
   }
@@ -630,19 +729,48 @@ export class MatchGameService {
     const isFinalLevel = currentLevel >= MAX_MATCH_GAME_LEVEL;
     let maxLevel: number | null = null;
 
-    // 轮次推进：过关进入下一关（免费续关）；失败则整轮作废，下次从第 1 关重新开始
-    const run = await this.getActiveRun(row.user_id, Number(row.merchant_id));
+    /**
+     * 轮次推进：
+     * - 过关 → 进入下一关（免费续关）；第 5 关通关则整轮完成
+     * - 失败 → 停在失败这一关（stopped），玩家可选择继续玩这一关或放弃去抽奖
+     */
+    const run = await this.getRun(row.user_id, Number(row.merchant_id));
     if (status === 'won') {
       maxLevel = await this.advanceProgress(row.user_id, currentLevel, cleared);
       if (run) {
-        if (isFinalLevel) await this.updateRun(run.id, { status: 'cleared', current_level: MAX_MATCH_GAME_LEVEL });
-        else await this.updateRun(run.id, { current_level: currentLevel + 1 });
+        if (isFinalLevel) {
+          await this.updateRun(run.id, { status: 'cleared', current_level: MAX_MATCH_GAME_LEVEL, free_pass: false });
+        } else {
+          // 过关后进入下一关的这一次开局免费（一次性凭证）
+          await this.updateRun(run.id, { current_level: currentLevel + 1, status: 'active', free_pass: true });
+        }
       }
     } else if (run) {
-      await this.updateRun(run.id, { status: 'failed', current_level: 1 });
+      await this.updateRun(run.id, { status: 'stopped', current_level: currentLevel, free_pass: false });
     }
 
-    const runStatus = status === 'won' ? (isFinalLevel ? 'cleared' : 'active') : 'failed';
+    const runStatus = status === 'won' ? (isFinalLevel ? 'cleared' : 'active') : 'stopped';
+
+    // 失败后给前端展示：还能不能再玩、今天还能不能抽奖
+    let remainPlay = 0;
+    let canDraw = false;
+    if (run) {
+      const bonus = await this.getShareBonus(row.user_id);
+      const config = await this.getConfig();
+      const usedToday = await this.countTodayPlays(row.user_id);
+      const usedByMerchant = await this.countTodayPlays(row.user_id, Number(row.merchant_id));
+      const { data: merchantRow } = await this.supabase
+        .from('match_game_merchants')
+        .select('daily_play_limit')
+        .eq('merchant_id', Number(row.merchant_id))
+        .maybeSingle();
+      const merchantLimit = (Number((merchantRow as any)?.daily_play_limit) || 1) + bonus;
+      remainPlay = Math.max(
+        0,
+        Math.min(merchantLimit - usedByMerchant, config.dailyPlayLimit + bonus - usedToday),
+      );
+      canDraw = await this.canDrawToday(row.user_id);
+    }
 
     return {
       status,
@@ -657,8 +785,9 @@ export class MatchGameService {
       isMaxLevel: isFinalLevel,
       levelUp: status === 'won' && !isFinalLevel,
       runStatus,
-      // 失败后下一次从第 1 关重新开始
-      restartLevel: status === 'won' ? 1 : 1,
+      remainPlay,
+      canDraw,
+      maxBonus: MAX_SHARE_BONUS,
       engineVer: ENGINE_VERSION,
     };
   }
@@ -688,7 +817,8 @@ export class MatchGameService {
       };
     }
 
-    if (row.status !== 'won') throw new BadRequestException('本局未通关，无法领奖');
+    // 通关可领奖；闯关失败（放弃闯关）也能用当日抽奖机会抽一次盲盒
+    if (row.status !== 'won' && row.status !== 'lost') throw new BadRequestException('本局已结束，无法领奖');
 
     const merchantId = Number(row.merchant_id);
     const { data: cfgRow } = await this.supabase
@@ -700,18 +830,25 @@ export class MatchGameService {
     const guaranteed: string[] = Array.isArray((cfgRow as any).guaranteed_prize_ids) ? (cfgRow as any).guaranteed_prize_ids : [];
     const blindbox: string[] = Array.isArray((cfgRow as any).blindbox_prize_ids) ? (cfgRow as any).blindbox_prize_ids : [];
 
+    // 每天通过游戏最多抽奖 1 次（含通关必得奖）
+    if (!(await this.canDrawToday(row.user_id))) {
+      throw new BadRequestException('今日游戏奖品已领取，明天再来');
+    }
+
     /**
      * 奖励规则（按关卡区分）：
      * - 第 1-4 关通关：只给盲盒抽奖资格，不能直接拿必得奖
      * - 第 5 关通关：直接领取必得奖品
+     * - 闯关失败后放弃：只能用当日抽奖机会抽一次盲盒
      */
+    const isLost = row.status === 'lost';
     const sessionLevel = Number(row.level) || 1;
-    const isFinalLevel = sessionLevel >= MAX_MATCH_GAME_LEVEL;
+    const isFinalLevel = !isLost && sessionLevel >= MAX_MATCH_GAME_LEVEL;
     const requestedMode: MatchGameMode = body.mode === 'blindbox' ? 'blindbox' : 'guaranteed';
-    if (!isFinalLevel && requestedMode === 'guaranteed') {
+    if (!isLost && !isFinalLevel && requestedMode === 'guaranteed') {
       throw new BadRequestException(`通关第 ${MAX_MATCH_GAME_LEVEL} 关才能领取必得奖品，本关通过可获得盲盒抽奖机会`);
     }
-    if (isFinalLevel && requestedMode === 'blindbox') {
+    if (!isLost && isFinalLevel && requestedMode === 'blindbox') {
       throw new BadRequestException('第 5 关通关可直接领取必得奖品，无需抽奖');
     }
     const mode: MatchGameMode = isFinalLevel ? 'guaranteed' : 'blindbox';
@@ -813,7 +950,9 @@ export class MatchGameService {
       isFinalLevel,
       ruleHint: isFinalLevel
         ? `第 ${MAX_MATCH_GAME_LEVEL} 关通关，已直接发放必得奖品`
-        : `第 ${sessionLevel} 关通关，已发放盲盒抽奖机会`,
+        : isLost
+          ? '闯关结束，已发放今日盲盒抽奖奖品'
+          : `第 ${sessionLevel} 关通关，已发放盲盒抽奖机会`,
     };
   }
 
@@ -830,9 +969,11 @@ export class MatchGameService {
       .from('match_game_sessions')
       .update({ status: 'abandoned', finished_at: new Date().toISOString() })
       .eq('id', sessionId);
-    // 主动退出视为本轮放弃：整轮作废并返还次数，下次从第 1 关重新开始
-    const run = await this.getActiveRun((session as any).user_id, Number((session as any).merchant_id));
-    if (run) await this.updateRun(run.id, { status: 'voided', current_level: 1 });
+    // 主动退出对局 = 本轮暂停在失败/当前关卡，继续玩时要再消耗 1 次
+    const run = await this.getRun((session as any).user_id, Number((session as any).merchant_id));
+    if (run && run.status === 'active') {
+      await this.updateRun(run.id, { status: 'stopped' });
+    }
     return { abandoned: true };
   }
 
@@ -893,8 +1034,10 @@ export class MatchGameService {
       steps: [
         '选一家正在玩消消乐的门店，点「开始游戏」',
         '在步数用完前，把 3 个及以上相同小动物连成一线消除',
-        '集齐顶部两种小动物的目标数量即通关',
-        '第 1-4 关通关只获得盲盒抽奖机会，第 5 关通关可直接领取必得奖品',
+        '集齐顶部目标数量即通关，过关直接进入下一关、不消耗次数',
+        '某一关失败可以继续挑战这一关，也可以放弃闯关去领奖',
+        '每天通过游戏最多领 1 次奖：第 1-4 关通关抽盲盒，第 5 关通关直领必得奖品',
+        '每日次数用完后可分享给好友助力，每天最多额外 +3 次',
         '奖品到账后凭核销码到店核销，优惠券自动进券包',
       ],
     };

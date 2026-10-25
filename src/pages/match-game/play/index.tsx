@@ -47,6 +47,14 @@ export default function MatchGamePlayPage() {
   const [level, setLevel] = useState(requestLevel || 1)
   const [levelName, setLevelName] = useState('')
   const [runContinued, setRunContinued] = useState(false)
+  const [failInfo, setFailInfo] = useState<{
+    level: number
+    score: number
+    remainPlay: number
+    canDraw: boolean
+  } | null>(null)
+  const [sharing, setSharing] = useState(false)
+  const [leaving, setLeaving] = useState(false)
 
   const { windowWidth } = Taro.getWindowInfo()
   const boardWidth = Math.min(windowWidth, 420) - 40
@@ -138,6 +146,17 @@ export default function MatchGamePlayPage() {
         const lv = settled?.level ?? level
         const nx = settled?.nextLevel ?? Math.min(5, lv + 1)
         const runStatus = settled?.runStatus || (finalStatus === 'won' ? 'active' : 'failed')
+        // 失败：先弹窗问玩家「继续这一关」还是「放弃闯关去抽奖」
+        if (finalStatus !== 'won') {
+          setFinishing(false)
+          setFailInfo({
+            level: lv,
+            score: settled?.score ?? nextScore,
+            remainPlay: Number(settled?.remainPlay) || 0,
+            canDraw: settled?.canDraw !== false,
+          })
+          return
+        }
         Taro.redirectTo({
           url: `/pages/match-game/result/index?sessionId=${sessionId}&status=${finalStatus}&score=${
             settled?.score ?? nextScore
@@ -154,6 +173,64 @@ export default function MatchGamePlayPage() {
     },
     [level, merchantId, merchantName, sessionId],
   )
+
+  /** 失败后继续玩这一关（消耗 1 次），直接重进本页由服务端续上同一关 */
+  const retryLevel = () => {
+    if (leaving) return
+    setLeaving(true)
+    Taro.redirectTo({
+      url: `/pages/match-game/play/index?merchantId=${merchantId}&merchantName=${encodeURIComponent(merchantName)}`,
+    })
+  }
+
+  /** 放弃闯关，去领奖页抽奖 */
+  const quitAndDraw = async () => {
+    if (leaving) return
+    setLeaving(true)
+    try {
+      const userId = (await ensureLogin()) || ''
+      await Network.request({
+        url: '/api/match-game/runs/abandon',
+        method: 'POST',
+        data: { user_id: userId, merchant_id: Number(merchantId) },
+      })
+    } catch (error) {
+      console.error('[MatchGame] 放弃闯关失败:', error)
+    }
+    const info = failInfo
+    Taro.redirectTo({
+      url: `/pages/match-game/result/index?status=lost&score=${info?.score || 0}&level=${info?.level || level}&merchantId=${merchantId}&merchantName=${encodeURIComponent(merchantName)}&canDraw=${
+        info?.canDraw ? 1 : 0
+      }`,
+    })
+  }
+
+  /** 次数用完时，分享给好友助力 +1 次 */
+  const askShareBonus = async () => {
+    if (sharing) return
+    setSharing(true)
+    try {
+      const userId = (await ensureLogin()) || ''
+      const res = await Network.request({
+        url: '/api/match-game/share-bonus',
+        method: 'POST',
+        data: { user_id: userId },
+      })
+      console.log('[MatchGame] 分享助力响应:', res.data)
+      const bonus = res.data?.data?.bonus
+      if (res.data?.data?.added) {
+        setFailInfo(prev => (prev ? { ...prev, remainPlay: prev.remainPlay + 1 } : prev))
+        Taro.showToast({ title: `助力成功，今日可玩 ${bonus} 次加成`, icon: 'none' })
+      } else {
+        Taro.showToast({ title: '今日助力次数已领满', icon: 'none' })
+      }
+    } catch (error) {
+      console.error('[MatchGame] 分享助力失败:', error)
+      Taro.showToast({ title: '助力失败，请稍后再试', icon: 'none' })
+    } finally {
+      setSharing(false)
+    }
+  }
 
   const handleTap = (r: number, c: number) => {
     const game = gameRef.current
@@ -451,6 +528,67 @@ export default function MatchGamePlayPage() {
           <Gift size={16} color="#FF8A3D" />
         </View>
       </View>
+
+      {/* 闯关失败：继续这一关 或 放弃闯关去抽奖 */}
+      <Dialog open={!!failInfo} onOpenChange={() => undefined}>
+        <DialogContent className="bg-white" style={{ borderRadius: 24, width: '86%' }}>
+          <View className="flex flex-col items-center">
+            <View
+              className="flex items-center justify-center"
+              style={{ width: 52, height: 52, borderRadius: 26, background: '#FFF1EC' }}
+            >
+              <Timer size={24} color="#FF4757" />
+            </View>
+            <Text className="block text-[#3D2B2B] font-bold mt-3" style={{ fontSize: 17 }}>
+              第 {failInfo?.level || 1} 关差一点点
+            </Text>
+            <Text className="block text-[#9A8F8F] mt-1" style={{ fontSize: 12 }}>
+              本局得分 {failInfo?.score ?? 0}
+            </Text>
+          </View>
+
+          <View className="mt-4 px-1">
+            <Text className="block text-[#6B5B5B]" style={{ fontSize: 12, lineHeight: '19px' }}>
+              继续玩可重试这一关，消耗 1 次游玩机会；放弃闯关则本轮结束，可以先去领奖
+            </Text>
+          </View>
+
+          {failInfo && failInfo.remainPlay > 0 ? (
+            <Button
+              className="w-full mt-4"
+              style={{ borderRadius: 999, background: leaving ? '#E9E2E2' : '#FF4757' }}
+              disabled={leaving}
+              onClick={retryLevel}
+            >
+              <Text className="block text-white font-semibold" style={{ fontSize: 14 }}>
+                继续第 {failInfo.level} 关（剩 {failInfo.remainPlay} 次）
+              </Text>
+            </Button>
+          ) : (
+            <Button
+              className="w-full mt-4"
+              style={{ borderRadius: 999, background: sharing ? '#E9E2E2' : '#FF8A3D' }}
+              disabled={sharing}
+              onClick={askShareBonus}
+            >
+              <Text className="block text-white font-semibold" style={{ fontSize: 14 }}>
+                {sharing ? '助力中…' : '次数用完了，分享给好友 +1 次'}
+              </Text>
+            </Button>
+          )}
+
+          <Button
+            className="w-full mt-2 bg-white"
+            style={{ borderRadius: 999, border: '1px solid #F3E7E7' }}
+            disabled={leaving}
+            onClick={quitAndDraw}
+          >
+            <Text className="block text-[#6B5B5B]" style={{ fontSize: 14 }}>
+              {failInfo?.canDraw ? '放弃闯关，去领奖' : '结束本轮闯关'}
+            </Text>
+          </Button>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={rulesOpen} onOpenChange={setRulesOpen}>
         <DialogContent className="bg-white" style={{ borderRadius: 24, width: '86%' }}>

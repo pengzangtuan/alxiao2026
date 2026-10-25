@@ -18,6 +18,7 @@ interface MerchantItem {
   remainToday: number
   dailyPlayLimit: number
   runActive: boolean
+  runStopped: boolean
   runLevel: number
   prizeCount: number
   topPrize: { name: string; imageUrl: string | null } | null
@@ -45,7 +46,7 @@ interface ProgressInfo {
 
 interface LobbyData {
   config: { enabled: boolean; moveLimit: number; colorCount: number; dailyPlayLimit: number }
-  balance: { usedToday: number; remainToday: number; dailyPlayLimit: number }
+  balance: { usedToday: number; remainToday: number; dailyPlayLimit: number; bonus: number; maxBonus: number }
   progress: ProgressInfo | null
   list: MerchantItem[]
 }
@@ -54,6 +55,7 @@ export default function MatchGameLobbyPage() {
   const [data, setData] = useState<LobbyData | null>(null)
   const [loading, setLoading] = useState(true)
   const [rulesOpen, setRulesOpen] = useState(false)
+  const [sharing, setSharing] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -79,6 +81,32 @@ export default function MatchGameLobbyPage() {
   useDidShow(() => {
     load()
   })
+
+  /** 分享给好友助力，每天最多 +3 次游玩机会 */
+  const claimShareBonus = async () => {
+    if (sharing) return
+    setSharing(true)
+    try {
+      const uid = (await ensureLogin()) || ''
+      const res = await Network.request({
+        url: '/api/match-game/share-bonus',
+        method: 'POST',
+        data: { user_id: uid },
+      })
+      console.log('[MatchGame] 分享助力响应:', res.data)
+      if (res.data?.data?.added) {
+        Taro.showToast({ title: '助力成功，次数 +1', icon: 'none' })
+      } else {
+        Taro.showToast({ title: '今日助力次数已领满', icon: 'none' })
+      }
+      await load()
+    } catch (error) {
+      console.error('[MatchGame] 分享助力失败:', error)
+      Taro.showToast({ title: '助力失败，请稍后再试', icon: 'none' })
+    } finally {
+      setSharing(false)
+    }
+  }
 
   const startGame = (merchant: MerchantItem) => {
     if (!data?.config.enabled) {
@@ -248,8 +276,20 @@ export default function MatchGameLobbyPage() {
                 ))}
               </View>
               <Text className="block text-[#9A8F8F] mt-2" style={{ fontSize: 11 }}>
-                每轮从第 1 关开始 · 过关直接进下一关不消耗次数 · 失败需从第 1 关重来
+                过关直接进下一关不消耗次数 · 失败可继续挑战这一关，也可先去领奖
               </Text>
+              <View
+                className="flex flex-row items-center justify-between mt-3"
+                style={{ background: '#FFF7E6', borderRadius: 12, padding: '7px 10px' }}
+                onClick={claimShareBonus}
+              >
+                <Text className="block text-[#B07A00]" style={{ fontSize: 11 }}>
+                  今日可玩 {data.balance.remainToday} 次 · 助力 {data.balance.bonus}/{data.balance.maxBonus}
+                </Text>
+                <Text className="block text-[#D48806] font-semibold" style={{ fontSize: 11 }}>
+                  {sharing ? '助力中…' : '分享给好友 +1 次'}
+                </Text>
+              </View>
             </View>
           ) : null}
 
@@ -325,21 +365,33 @@ export default function MatchGameLobbyPage() {
                     paddingTop: 6,
                     paddingBottom: 6,
                     borderRadius: 999,
-                    background: merchant.runActive ? '#FFF7E6' : merchant.remainToday > 0 ? '#FFF1F2' : '#F4F4F5',
+                    background:
+                      merchant.runActive || merchant.runStopped
+                        ? '#FFF7E6'
+                        : merchant.remainToday > 0
+                          ? '#FFF1F2'
+                          : '#F4F4F5',
                   }}
                 >
                   <Text
                     className="block"
                     style={{
                       fontSize: 11,
-                      color: merchant.runActive ? '#D48806' : merchant.remainToday > 0 ? '#FF4757' : '#A1A1AA',
+                      color:
+                        merchant.runActive || merchant.runStopped
+                          ? '#D48806'
+                          : merchant.remainToday > 0
+                            ? '#FF4757'
+                            : '#A1A1AA',
                     }}
                   >
                     {merchant.runActive
-                      ? `闯关中 · 第 ${merchant.runLevel} 关`
-                      : merchant.remainToday > 0
-                        ? `今日还可玩 ${merchant.remainToday} 次`
-                        : '今日次数已用完'}
+                      ? `续关免费 · 第 ${merchant.runLevel} 关`
+                      : merchant.runStopped
+                        ? `待继续 · 第 ${merchant.runLevel} 关`
+                        : merchant.remainToday > 0
+                          ? `今日还可玩 ${merchant.remainToday} 次`
+                          : '今日次数已用完'}
                   </Text>
                 </View>
               </View>
@@ -367,7 +419,11 @@ export default function MatchGameLobbyPage() {
                   onClick={() => startGame(merchant)}
                 >
                   <Text className="block text-white font-semibold" style={{ fontSize: 13 }}>
-                    {merchant.runActive ? `继续第 ${merchant.runLevel} 关` : '开始闯关'}
+                    {merchant.runActive
+                      ? `继续第 ${merchant.runLevel} 关`
+                      : merchant.runStopped
+                        ? `重试第 ${merchant.runLevel} 关`
+                        : '开始闯关'}
                   </Text>
                 </View>
               </View>
@@ -422,10 +478,10 @@ export default function MatchGameLobbyPage() {
           <View className="mt-3">
             {[
               `每人每天最多挑战 ${data?.config.dailyPlayLimit || 3} 次，单店次数由商家配置`,
-              `每局限 ${data?.config.moveLimit || 22} 步，达成收集目标即通关`,
-              '第 1-4 关通关只获得盲盒抽奖机会，每关可抽一次',
-              '通关第 5 关可直接领取门店必得奖品，无需抽奖',
-              '奖品全部发完时会退还本次游玩次数',
+              '达成收集目标即通关，过关直接进入下一关、不消耗次数',
+              '某一关失败可以继续挑战这一关，也可以放弃闯关去领奖',
+              '每天最多领 1 次奖：前 4 关通关抽盲盒，第 5 关通关直领必得奖品',
+              '次数用完后分享给好友助力，每天最多额外 +3 次',
               '奖品需到店出示券码核销，优惠券自动进入券包'
             ].map(text => (
               <View key={text} className="flex flex-row items-start mb-2">

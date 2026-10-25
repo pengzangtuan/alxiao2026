@@ -47,6 +47,24 @@ export class MatchGameController {
     return { code: 200, msg: 'success', data };
   }
 
+  /** 分享给好友助力，每天最多 +3 次游玩机会 */
+  @Post('share-bonus')
+  @HttpCode(HttpStatus.OK)
+  async addShareBonus(@Body() body: { user_id?: string }) {
+    if (!body?.user_id) throw new BadRequestException('缺少用户标识');
+    const data = await this.game.addShareBonus(body.user_id);
+    return { code: 200, msg: data.message, data };
+  }
+
+  /** 失败后放弃闯关，本轮结束，可直接去抽奖 */
+  @Post('runs/abandon')
+  @HttpCode(HttpStatus.OK)
+  async abandonRun(@Body() body: { user_id?: string; merchant_id?: number }) {
+    if (!body?.user_id || !body?.merchant_id) throw new BadRequestException('缺少必要参数');
+    const data = await this.game.abandonRun(body.user_id, Number(body.merchant_id));
+    return { code: 200, msg: 'success', data };
+  }
+
   @Get('records')
   @HttpCode(HttpStatus.OK)
   async getRecords(
