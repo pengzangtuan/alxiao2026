@@ -70,9 +70,10 @@ export default function MatchGameResultPage() {
   }, [merchantId])
 
   useEffect(() => {
-    if (status === 'won') loadPool()
+    // 通关和失败都可能在结算页直接抽奖，因此有门店就加载奖池
+    if (merchantId) loadPool()
     else setLoading(false)
-  }, [loadPool, status])
+  }, [loadPool, merchantId])
 
   const doDraw = async (mode: 'guaranteed' | 'blindbox') => {
     if (drawing) return
@@ -106,7 +107,7 @@ export default function MatchGameResultPage() {
       : nextRunLevel
         ? `进入第 ${nextRunLevel} 关`
         : '继续闯关'
-    : '重新开始闯关'
+    : '继续闯关'
 
   /**
    * 继续下一关不消耗次数（服务端轮次内直接续上）；
@@ -120,9 +121,45 @@ export default function MatchGameResultPage() {
 
   const topGuaranteed = guaranteed[0]
 
+  /** 底部两个并列操作：抽奖 / 继续闯关 */
+  const drawButtonText = result ? '已领取奖品' : won && isMaxLevel ? '领取必得奖品' : '抽盲盒奖品'
+  const drawButtonEnabled = !result && canDraw && !drawing
+
+  const handleDrawTap = () => {
+    if (result) {
+      Taro.showToast({ title: '奖品已经领到啦', icon: 'none' })
+      return
+    }
+    if (!canDraw) {
+      Taro.showToast({ title: '今日抽奖机会已用完，明天再来', icon: 'none' })
+      return
+    }
+    if (drawing) return
+    if (won && isMaxLevel) {
+      if (!topGuaranteed) {
+        Taro.showToast({ title: '本店必得奖品已发完', icon: 'none' })
+        return
+      }
+      doDraw('guaranteed')
+      return
+    }
+    if (!blindbox.length) {
+      Taro.showToast({ title: '本店盲盒奖品已发完', icon: 'none' })
+      return
+    }
+    doDraw('blindbox')
+  }
+
   return (
-    <View className="min-h-screen" style={{ background: 'linear-gradient(180deg,#FF6E7F 0%,#FF4757 40%,#FFF7F5 40%)' }}>
-      <ScrollView scrollY className="flex-1">
+    <View
+      style={{
+        minHeight: '100vh',
+        display: 'flex',
+        flexDirection: 'column',
+        background: 'linear-gradient(180deg,#FF6E7F 0%,#FF4757 40%,#FFF7F5 40%)',
+      }}
+    >
+      <ScrollView scrollY style={{ flex: 1, height: '100%' }}>
         <View className="px-4 pb-10" style={{ paddingTop: getNavSafeAreaTop() + 8 }}>
           <View className="flex flex-col items-center">
             <View
@@ -316,20 +353,21 @@ export default function MatchGameResultPage() {
                 </>
               )}
 
-              <Button className="w-full mt-5 bg-[#FF4757] text-white" style={{ borderRadius: 999 }} onClick={playAgain}>
-                <Text className="block text-white font-semibold" style={{ fontSize: 14 }}>
-                  {playAgainText}
-                </Text>
-              </Button>
-              <View
-                className="w-full mt-2 flex items-center justify-center"
-                style={{ paddingTop: 10, paddingBottom: 10, borderRadius: 999, border: '1px solid #F3E7E7' }}
-                onClick={() => Taro.redirectTo({ url: '/pages/match-game/records/index' })}
-              >
-                <Trophy size={14} color="#6B5B5B" />
-                <Text className="block text-[#6B5B5B] ml-1" style={{ fontSize: 13 }}>
-                  查看我的记录
-                </Text>
+              <View className="w-full mt-5 flex flex-row items-center" style={{ gap: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Button
+                    className="w-full bg-white"
+                    style={{ borderRadius: 999, border: '1px solid #F3E7E7' }}
+                    onClick={() => Taro.redirectTo({ url: '/pages/match-game/records/index' })}
+                  >
+                    <View className="flex flex-row items-center justify-center">
+                      <Trophy size={14} color="#6B5B5B" />
+                      <Text className="block ml-1" style={{ fontSize: 13, color: '#6B5B5B' }}>
+                        查看记录
+                      </Text>
+                    </View>
+                  </Button>
+                </View>
               </View>
             </View>
           ) : null}
@@ -353,23 +391,49 @@ export default function MatchGameResultPage() {
                   回大厅可继续挑战第 {level || 1} 关，也可以用今日抽奖机会抽一次盲盒
                 </Text>
               </View>
-              <Button className="w-full mt-4 bg-[#FF4757] text-white" style={{ borderRadius: 999 }} onClick={playAgain}>
-                <Text className="block text-white font-semibold" style={{ fontSize: 14 }}>
-                  {playAgainText}
-                </Text>
-              </Button>
             </View>
           ) : null}
+
+          {/* 两个并列操作：抽奖 / 继续闯关 */}
+          <View className="mt-5 flex flex-row" style={{ gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <Button
+                className="w-full text-white"
+                style={{
+                  borderRadius: 999,
+                  background: drawButtonEnabled ? '#FF4757' : '#E8DCDC',
+                }}
+                onClick={handleDrawTap}
+              >
+                <View className="flex flex-row items-center justify-center">
+                  {drawButtonEnabled ? <Gift size={15} color="#FFFFFF" /> : null}
+                  <Text
+                    className="block ml-1 font-semibold"
+                    style={{ fontSize: 14, color: drawButtonEnabled ? '#FFFFFF' : '#9A8F8F' }}
+                  >
+                    {drawing ? '发放中…' : drawButtonText}
+                  </Text>
+                </View>
+              </Button>
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button className="w-full bg-white" style={{ borderRadius: 999, border: '1px solid #F3E7E7' }} onClick={playAgain}>
+                <View className="flex flex-row items-center justify-center">
+                  <RotateCcw size={14} color="#FF4757" />
+                  <Text className="block ml-1 font-semibold" style={{ fontSize: 14, color: '#FF4757' }}>
+                    {playAgainText}
+                  </Text>
+                </View>
+              </Button>
+            </View>
+          </View>
 
           <View
             className="mt-4 flex flex-row items-center justify-center"
             onClick={() => Taro.redirectTo({ url: '/pages/match-game/lobby/index' })}
           >
-            <Store size={13} color={won && !result ? '#FFFFFF' : '#9A8F8F'} />
-            <Text
-              className="block ml-1"
-              style={{ fontSize: 12, color: won && !result ? '#FFFFFF' : '#9A8F8F' }}
-            >
+            <Store size={13} color="#9A8F8F" />
+            <Text className="block ml-1" style={{ fontSize: 12, color: '#9A8F8F' }}>
               换一家门店挑战
             </Text>
           </View>
