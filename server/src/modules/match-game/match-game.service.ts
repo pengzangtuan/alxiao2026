@@ -258,6 +258,64 @@ export class MatchGameService {
     return (Number(count) || 0) === 0;
   }
 
+  /**
+   * 系统抽奖记录页的「未抽奖」机会：消消乐当日可抽的 1 次机会。
+   * 与订单抽奖口径一致——有资格但还没抽，就作为一条待抽奖记录展示。
+   */
+  async getDrawChances(userId: string) {
+    if (!userId) return { list: [], canDraw: false };
+    const canDraw = await this.canDrawToday(userId);
+    if (!canDraw) return { list: [], canDraw: false };
+
+    const { data: sessions } = await this.supabase
+      .from('match_game_sessions')
+      .select('id, merchant_id, level, status, created_at')
+      .eq('user_id', userId)
+      .in('status', ['won', 'lost'])
+      .gte('created_at', this.todayStartIso())
+      .order('created_at', { ascending: false });
+    const rows = ((sessions as any[]) || []).filter(r => String(r.id));
+    if (!rows.length) return { list: [], canDraw: false };
+
+    const { data: draws } = await this.supabase
+      .from('match_game_draws')
+      .select('session_id')
+      .in('session_id', rows.map(r => String(r.id)));
+    const drawn = new Set(((draws as any[]) || []).map(d => String(d.session_id)));
+    const pending = rows.filter(r => !drawn.has(String(r.id)));
+    if (!pending.length) return { list: [], canDraw: false };
+
+    const latest = pending[0];
+    const merchantId = Number(latest.merchant_id);
+    const { data: merchant } = await this.supabase
+      .from('merchants')
+      .select('name')
+      .eq('id', merchantId)
+      .maybeSingle();
+    const level = Number(latest.level) || 1;
+    const isFinalLevel = latest.status === 'won' && level >= MAX_MATCH_GAME_LEVEL;
+    return {
+      canDraw: true,
+      list: [
+        {
+          source: 'match_game',
+          sessionId: String(latest.id),
+          merchantId,
+          merchantName: (merchant as any)?.name || '消消乐门店',
+          level,
+          status: latest.status,
+          mode: isFinalLevel ? 'guaranteed' : 'blindbox',
+          title: isFinalLevel
+            ? '消消乐第 5 关通关 · 必得奖品待领取'
+            : latest.status === 'lost'
+              ? '消消乐闯关结束 · 盲盒待抽'
+              : `消消乐第 ${level} 关通关 · 盲盒待抽`,
+          subtitle: '今日 1 次抽奖机会，点开盲盒立即到账',
+        },
+      ],
+    };
+  }
+
   /** 放弃闯关：结束本轮，之后可去抽奖 */
   async abandonRun(userId: string, merchantId: number) {
     if (!userId) throw new BadRequestException('缺少用户标识');
@@ -1047,6 +1105,28 @@ export class MatchGameService {
     }
 
     const { data: merchant } = await this.supabase.from('merchants').select('name').eq('id', merchantId).maybeSingle();
+
+    // 与系统抽奖打通：同步写入 lottery_records，抽奖记录页可按「游戏」标签展示
+    const recordId = `mg_${sessionId}`;
+    const { error: syncError } = await this.supabase.from('lottery_records').insert({
+      id: recordId,
+      order_id: recordId,
+      user_id: row.user_id,
+      prize_id: grant.prize_id || null,
+      prize_name: grant.prize_name || '',
+      is_winner: true,
+      redemption_code: grant.redemption_code || null,
+      refund_amount: Number(grant.refund_amount) || 0,
+      refund_status: grant.refund_status || 'none',
+      user_weight: 1,
+      ip_address: '',
+      nick_name: null,
+      source: 'match_game',
+    });
+    if (syncError && String(syncError.code) !== '23505') {
+      console.error('[MatchGame] 同步系统抽奖记录失败:', syncError.message);
+    }
+
     await this.supabase
       .from('match_game_sessions')
       .update({ status: 'settled' })

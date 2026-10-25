@@ -39,6 +39,14 @@ export class MatchGameController {
     return { code: 200, msg: 'success', data };
   }
 
+  /** 系统抽奖记录页「未抽奖」tab：消消乐当日待抽奖机会 */
+  @Get('draw-chances')
+  @HttpCode(HttpStatus.OK)
+  async getDrawChances(@Query('user_id') userId?: string) {
+    const data = await this.game.getDrawChances(String(userId || ''));
+    return { code: 200, msg: 'success', data };
+  }
+
   @Get('progress')
   @HttpCode(HttpStatus.OK)
   async getProgress(@Query('user_id') userId?: string) {

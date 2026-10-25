@@ -6,14 +6,28 @@ import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Trophy, Package, Clock, Gift, QrCode, MapPin, Navigation, Users, Share2 } from 'lucide-react-taro'
+import { Trophy, Package, Clock, Gift, QrCode, MapPin, Navigation, Users, Share2, Gamepad2 } from 'lucide-react-taro'
 import { formatDateTime, formatShortDateTime } from '@/lib/utils'
 import './index.css'
+
+/** 消消乐抽奖机会：与系统抽奖打通后，作为一条待抽奖记录展示 */
+interface GameChance {
+  sessionId: string
+  merchantId: number
+  merchantName: string
+  level: number
+  status: string
+  mode: 'guaranteed' | 'blindbox'
+  title: string
+  subtitle: string
+}
 
 interface LotteryRecord {
   id: string
   user_id: string
   order_id: string
+  /** order = 订单抽奖；match_game = 消消乐抽奖 */
+  source?: string
   prize_id: string
   prize_name: string
   prize_type: string
@@ -101,8 +115,32 @@ export default function LotteryRecordsPage() {
     if (uid) {
       loadRecords(uid)
       loadUnparticipated(uid)
+      loadGameChances(uid)
     }
   })
+
+  const [gameChances, setGameChances] = useState<GameChance[]>([])
+
+  /** 消消乐待抽奖机会（与系统抽奖打通的「未抽奖记录」） */
+  const loadGameChances = async (uid: string) => {
+    try {
+      const res = await Network.request({
+        url: `/api/match-game/draw-chances?user_id=${encodeURIComponent(uid)}`,
+      })
+      console.log('消消乐待抽奖机会:', res.data)
+      const list = res.data?.data?.list
+      setGameChances(Array.isArray(list) ? list : [])
+    } catch (err) {
+      console.error('加载消消乐抽奖机会失败:', err)
+    }
+  }
+
+  /** 跳转系统同款盲盒抽奖页 */
+  const goGameDraw = (chance: GameChance) => {
+    Taro.navigateTo({
+      url: `/pages/match-game/draw/index?sessionId=${chance.sessionId}&level=${chance.level}&mode=${chance.mode}&merchantName=${encodeURIComponent(chance.merchantName)}`,
+    })
+  }
 
   const loadRecords = async (uid: string, silent = false) => {
     if (!silent) setLoading(true)
@@ -402,7 +440,9 @@ export default function LotteryRecordsPage() {
               <Text className="block text-sm font-bold">抽奖记录 ({records.length})</Text>
             </TabsTrigger>
             <TabsTrigger value="unparticipated" className="flex-1 rounded-xl data-[state=active]:bg-rose-50">
-              <Text className="block text-sm font-bold">还没抽 ({unparticipated.length})</Text>
+              <Text className="block text-sm font-bold">
+                还没抽 ({unparticipated.length + gameChances.length})
+              </Text>
             </TabsTrigger>
           </TabsList>
 
@@ -438,7 +478,11 @@ export default function LotteryRecordsPage() {
                                   ? '已开盒'
                                   : '差一点点'}
                               </Text>
-                              {record.lottery_type === 'team' ? (
+                              {record.source === 'match_game' ? (
+                                <Badge className="bg-emerald-100 text-emerald-700 text-xs shrink-0">
+                                  <Text>游戏盲盒</Text>
+                                </Badge>
+                              ) : record.lottery_type === 'team' ? (
                                 <Badge className="bg-purple-100 text-purple-700 text-xs shrink-0">
                                   <Text>组队盲盒</Text>
                                 </Badge>
@@ -563,13 +607,47 @@ export default function LotteryRecordsPage() {
 
           {/* 未参与抽奖 */}
           <TabsContent value="unparticipated" className="mt-4">
-            {unparticipated.length === 0 ? (
+            {/* 消消乐抽奖机会：已与系统抽奖打通，等价于一条待抽奖记录 */}
+            {gameChances.map((chance) => (
+              <View key={chance.sessionId} className="pop-card p-4 mb-3">
+                <View className="flex items-start gap-3">
+                  <View
+                    className="flex items-center justify-center flex-shrink-0"
+                    style={{ width: 56, height: 56, borderRadius: 16, background: '#FFF1F2' }}
+                  >
+                    <Gamepad2 size={26} color="#FF4757" />
+                  </View>
+                  <View className="flex-1 min-w-0">
+                    <View className="flex flex-row items-center overflow-hidden">
+                      <Badge className="bg-emerald-100 text-emerald-700 text-xs shrink-0">
+                        <Text>游戏</Text>
+                      </Badge>
+                      <Text className="text-base font-black text-[#2b1417] ml-2 truncate">
+                        {chance.merchantName}
+                      </Text>
+                    </View>
+                    <Text className="block text-xs text-[#8a6a6e] mt-1">{chance.title}</Text>
+                    <Text className="block text-xs text-[#b09a9d] mt-1">{chance.subtitle}</Text>
+                  </View>
+                </View>
+                <View className="mt-3 pt-3 border-t border-rose-50">
+                  <Button className="w-full pop-btn h-11 border-0" onClick={() => goGameDraw(chance)}>
+                    <Gift size={16} color="#ffffff" />
+                    <Text className="ml-2 font-black text-white">去开盲盒</Text>
+                  </Button>
+                </View>
+              </View>
+            ))}
+
+            {unparticipated.length === 0 && gameChances.length === 0 ? (
               <View className="flex flex-col items-center justify-center py-16">
                 <Package size={48} color="#ffc4cb" />
-                <Text className="block text-[#a08a8d] text-sm mt-4 font-bold">没有待抽的订单</Text>
-                <Text className="block text-[#c4aeb1] text-xs mt-2">买个套餐就能解锁抽奖啦</Text>
+                <Text className="block text-[#a08a8d] text-sm mt-4 font-bold">没有待抽的奖励</Text>
+                <Text className="block text-[#c4aeb1] text-xs mt-2">买个套餐，或去消消乐闯关都能解锁抽奖</Text>
               </View>
-            ) : (
+            ) : null}
+
+            {unparticipated.length > 0 ? (
               <View className="space-y-3 pb-4">
                 {unparticipated.map((order) => (
                   <View key={order.id} className="pop-card p-4">
@@ -607,7 +685,7 @@ export default function LotteryRecordsPage() {
                   </View>
                 ))}
               </View>
-            )}
+            ) : null}
           </TabsContent>
         </Tabs>
       </View>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { View, Text, Image, ScrollView } from '@tarojs/components'
-import Taro, { useRouter } from '@tarojs/taro'
+import Taro, { useRouter, useDidShow } from '@tarojs/taro'
 import { Gift, Sparkles, Ticket, Trophy, RotateCcw, ChevronRight, Store, PartyPopper } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Network } from '@/network'
@@ -50,7 +50,9 @@ export default function MatchGameResultPage() {
   const [blindbox, setBlindbox] = useState<PrizeItem[]>([])
   const [loading, setLoading] = useState(true)
   const [drawing, setDrawing] = useState<'guaranteed' | 'blindbox' | ''>('')
-  const [result, setResult] = useState<DrawResult | null>(null)
+  /** 今日是否还有抽奖机会（抽完或从盲盒页返回后置为 false） */
+  const [chanceOpen, setChanceOpen] = useState(true)
+  const [result] = useState<DrawResult | null>(null)
 
   const loadPool = useCallback(async () => {
     try {
@@ -75,28 +77,38 @@ export default function MatchGameResultPage() {
     else setLoading(false)
   }, [loadPool, merchantId])
 
-  const doDraw = async (mode: 'guaranteed' | 'blindbox') => {
-    if (drawing) return
-    setDrawing(mode)
-    try {
-      const userId = (await ensureLogin()) || ''
-      const res = await Network.request({
-        url: `/api/match-game/sessions/${sessionId}/draw`,
-        method: 'POST',
-        data: { user_id: userId, mode },
-      })
-      console.log('[MatchGame] 领奖响应:', res.data)
-      if (res.data?.code !== 200) {
-        Taro.showToast({ title: res.data?.message || '领奖失败', icon: 'none' })
-        return
+  // 从盲盒抽奖页返回时刷新是否还有机会，避免重复开盒
+  useDidShow(() => {
+    const refreshChance = async () => {
+      try {
+        const userId = (await ensureLogin()) || ''
+        const res = await Network.request({
+          url: `/api/match-game/draw-chances?user_id=${encodeURIComponent(userId)}`,
+        })
+        console.log('[MatchGame] 今日抽奖机会:', res.data)
+        setChanceOpen(Boolean(res.data?.data?.canDraw))
+      } catch (error) {
+        console.error('[MatchGame] 查询抽奖机会失败:', error)
       }
-      setResult(res.data.data)
-    } catch (error) {
-      console.error('[MatchGame] 领奖失败:', error)
-      Taro.showToast({ title: '领奖失败，请稍后重试', icon: 'none' })
-    } finally {
-      setDrawing('')
     }
+    refreshChance()
+  })
+
+  /**
+   * 抽奖统一走系统盲盒形式：跳转到 pages/match-game/draw 开盒，
+   * 抽奖结果写入系统抽奖记录（带「游戏」标签）。
+   */
+  const doDraw = (mode: 'guaranteed' | 'blindbox') => {
+    if (drawing) return
+    if (!sessionId) {
+      Taro.showToast({ title: '缺少对局信息，请回大厅重试', icon: 'none' })
+      return
+    }
+    setDrawing(mode)
+    Taro.navigateTo({
+      url: `/pages/match-game/draw/index?sessionId=${sessionId}&level=${level || 1}&mode=${mode}&merchantName=${encodeURIComponent(merchantName)}`,
+    })
+    setTimeout(() => setDrawing(''), 600)
   }
 
   const won = status === 'won'
@@ -122,8 +134,14 @@ export default function MatchGameResultPage() {
   const topGuaranteed = guaranteed[0]
 
   /** 底部两个并列操作：抽奖 / 继续闯关 */
-  const drawButtonText = result ? '已领取奖品' : won && isMaxLevel ? '领取必得奖品' : '抽盲盒奖品'
-  const drawButtonEnabled = !result && canDraw && !drawing
+  const drawButtonText = result
+    ? '已领取奖品'
+    : !chanceOpen
+      ? '今日奖品已领'
+      : won && isMaxLevel
+        ? '领取必得奖品'
+        : '抽盲盒奖品'
+  const drawButtonEnabled = !result && canDraw && chanceOpen && !drawing
 
   const handleDrawTap = () => {
     if (result) {

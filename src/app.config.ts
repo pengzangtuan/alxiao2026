@@ -28,7 +28,10 @@ export default defineAppConfig({
   ],
   subPackages: [
     // ===== 分包：消消乐活动（C 端 + 商家端） =====
-    { root: 'pages/match-game', pages: ['lobby/index', 'play/index', 'result/index', 'records/index', 'assist/index'] },
+    {
+      root: 'pages/match-game',
+      pages: ['lobby/index', 'play/index', 'result/index', 'records/index', 'assist/index', 'draw/index'],
+    },
     { root: 'pages/merchant-game', pages: ['index'] },
     // ===== 分包：后台管理页 =====
     { root: 'pages/admin', pages: ['index'] },
