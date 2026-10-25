@@ -301,7 +301,7 @@ export default function MatchGamePlayPage() {
               收集目标
             </Text>
             <Text className="block text-[#B9AEAE] ml-2" style={{ fontSize: 11 }}>
-              限 {moveLimit} 步通关，必得门店奖品
+              限 {moveLimit} 步通关，过关拿奖励
             </Text>
           </View>
           {runContinued ? (
@@ -446,7 +446,7 @@ export default function MatchGamePlayPage() {
         <View className="bg-white px-4 py-3 flex flex-row items-center" style={{ borderRadius: 18 }}>
           <Sparkles size={14} color="#FF4757" />
           <Text className="block text-[#6B5B5B] ml-2" style={{ fontSize: 12, flex: 1 }}>
-            通关后可在「必得奖品」和「盲盒抽奖」中二选一
+            前 4 关过关得盲盒抽奖机会，通关第 5 关直领必得奖品
           </Text>
           <Gift size={16} color="#FF8A3D" />
         </View>
@@ -462,7 +462,7 @@ export default function MatchGamePlayPage() {
               '点击一个团子选中，再点相邻团子交换位置',
               '交换后横向或纵向连成 3 个及以上同色即消除',
               '消除后上方团子掉落补位，形成连锁分数翻倍',
-              `在 ${moveLimit} 步内收集满目标即通关，通关必得奖品`
+              `在 ${moveLimit} 步内收集满目标即通关，第 5 关通关可直领必得奖品`
             ].map(text => (
               <View key={text} className="flex flex-row items-start mb-2">
                 <View style={{ width: 5, height: 5, borderRadius: 3, background: '#FF4757', marginTop: 7 }} />

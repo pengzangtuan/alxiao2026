@@ -237,7 +237,7 @@ export default function PlatformMatchGamePage() {
                 </Text>
               </View>
               <Text className="block text-[#9A8F8F] mb-2" style={{ fontSize: 11 }}>
-                玩家通关后自动解锁下一关，越往后步数越紧、目标越高
+                每轮从第 1 关开始，过关直接进下一关（不消耗次数）；第 1-4 关通关得盲盒抽奖机会，第 5 关通关直领必得奖品
               </Text>
               {levels.map(item => (
                 <View

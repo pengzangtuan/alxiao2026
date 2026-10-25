@@ -144,9 +144,19 @@ export default function MatchGameResultPage() {
             </Text>
           </View>
 
-          {/* 奖品二选一 */}
+          {/* 奖励规则提示 */}
           {won && !result ? (
-            <View className="mt-6">
+            <View className="mt-4 flex flex-row items-center px-3 py-2" style={{ background: '#FFF7E6', borderRadius: 14 }}>
+              <Gift size={13} color="#D48806" />
+              <Text className="block text-[#B07A00] ml-2" style={{ fontSize: 11, flex: 1 }}>
+                {isMaxLevel ? '五关全通，可直接领取必得奖品' : '第 1-4 关通关获得盲盒抽奖机会，通关第 5 关可直领必得奖品'}
+              </Text>
+            </View>
+          ) : null}
+
+          {/* 领奖入口 */}
+          {won && !result ? (
+            <View className="mt-3">
               {loading ? (
                 <View className="bg-white px-4 py-8 flex flex-col items-center" style={{ borderRadius: 22 }}>
                   <Text className="block text-[#9A8F8F]" style={{ fontSize: 12 }}>
@@ -155,7 +165,7 @@ export default function MatchGameResultPage() {
                 </View>
               ) : null}
 
-              {!loading && topGuaranteed ? (
+              {!loading && isMaxLevel && topGuaranteed ? (
                 <View
                   className="bg-white px-4 py-4 mb-3"
                   style={{ borderRadius: 22, boxShadow: '0 12px 28px rgba(255,71,87,0.16)' }}
@@ -188,7 +198,7 @@ export default function MatchGameResultPage() {
                         </Text>
                       </View>
                       <Text className="block text-[#9A8F8F] mt-1" style={{ fontSize: 11 }}>
-                        稳稳到手，到店出示券码即可领取
+                        五关全通奖励 · 稳稳到手，到店出示券码即可领取
                       </Text>
                     </View>
                     <ChevronRight size={16} color="#FF4757" />
@@ -196,7 +206,7 @@ export default function MatchGameResultPage() {
                 </View>
               ) : null}
 
-              {!loading && blindbox.length ? (
+              {!loading && !isMaxLevel && blindbox.length ? (
                 <View
                   className="bg-white px-4 py-4"
                   style={{ borderRadius: 22, boxShadow: '0 12px 28px rgba(240,138,0,0.16)' }}
@@ -217,11 +227,11 @@ export default function MatchGameResultPage() {
                           </Text>
                         </View>
                         <Text className="block text-[#3D2B2B] font-semibold ml-2" style={{ fontSize: 15 }}>
-                          抽一次，可能抽到更大的奖
+                          获得 1 次盲盒抽奖机会
                         </Text>
                       </View>
                       <Text className="block text-[#9A8F8F] mt-1" style={{ fontSize: 11 }}>
-                        奖池 {blindbox.length} 种，抽空会自动保底
+                        奖池 {blindbox.length} 种 · 通关第 5 关可直领必得奖品
                       </Text>
                     </View>
                     <ChevronRight size={16} color="#F08A00" />
@@ -229,13 +239,15 @@ export default function MatchGameResultPage() {
                 </View>
               ) : null}
 
-              {!loading && !topGuaranteed && !blindbox.length ? (
+              {!loading && (isMaxLevel ? !topGuaranteed : !blindbox.length) ? (
                 <View className="bg-white px-4 py-8 flex flex-col items-center" style={{ borderRadius: 22 }}>
                   <Text className="block text-[#3D2B2B] font-semibold" style={{ fontSize: 14 }}>
-                    奖品刚被抢空
+                    {isMaxLevel ? '必得奖品刚被抢空' : '盲盒奖品刚被抢空'}
                   </Text>
-                  <Text className="block text-[#9A8F8F] mt-1" style={{ fontSize: 12 }}>
-                    本次游玩次数已自动退还，去其他门店试试吧
+                  <Text className="block text-[#9A8F8F] mt-1 text-center" style={{ fontSize: 12 }}>
+                    {isMaxLevel
+                      ? '本次奖品池已发完，去其他门店试试或等商家补充'
+                      : '本关抽奖资格已记录，去其他门店继续闯关吧'}
                   </Text>
                 </View>
               ) : null}

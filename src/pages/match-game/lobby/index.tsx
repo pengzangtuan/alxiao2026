@@ -133,7 +133,7 @@ export default function MatchGameLobbyPage() {
             消完团子 赢霸王餐
           </Text>
           <Text className="block text-white mt-1" style={{ fontSize: 13, opacity: 0.9 }}>
-            限 {data?.config.moveLimit || 22} 步 · 通关必得门店奖品
+            限步通关 · 第 5 关直领必得奖品
           </Text>
         </View>
 
@@ -385,7 +385,7 @@ export default function MatchGameLobbyPage() {
             {[
               '选一家门店开始挑战，消耗 1 次今日机会',
               '限步数内交换相邻团子，三连即消除、连锁有加成',
-              '达成收集目标即通关，必得奖品或抽盲盒'
+              '达成收集目标即通关，过关得盲盒抽奖机会'
             ].map((text, index) => (
               <View key={text} className="flex flex-row items-start mb-2">
                 <View
@@ -423,8 +423,9 @@ export default function MatchGameLobbyPage() {
             {[
               `每人每天最多挑战 ${data?.config.dailyPlayLimit || 3} 次，单店次数由商家配置`,
               `每局限 ${data?.config.moveLimit || 22} 步，达成收集目标即通关`,
-              '通关后可在「必得奖品」和「盲盒抽奖」中二选一，每人每局只能选一次',
-              '必得奖品发完会自动降到盲盒池；奖品全部发完则退还本次次数',
+              '第 1-4 关通关只获得盲盒抽奖机会，每关可抽一次',
+              '通关第 5 关可直接领取门店必得奖品，无需抽奖',
+              '奖品全部发完时会退还本次游玩次数',
               '奖品需到店出示券码核销，优惠券自动进入券包'
             ].map(text => (
               <View key={text} className="flex flex-row items-start mb-2">

@@ -700,7 +700,21 @@ export class MatchGameService {
     const guaranteed: string[] = Array.isArray((cfgRow as any).guaranteed_prize_ids) ? (cfgRow as any).guaranteed_prize_ids : [];
     const blindbox: string[] = Array.isArray((cfgRow as any).blindbox_prize_ids) ? (cfgRow as any).blindbox_prize_ids : [];
 
-    const mode: MatchGameMode = body.mode === 'blindbox' ? 'blindbox' : 'guaranteed';
+    /**
+     * 奖励规则（按关卡区分）：
+     * - 第 1-4 关通关：只给盲盒抽奖资格，不能直接拿必得奖
+     * - 第 5 关通关：直接领取必得奖品
+     */
+    const sessionLevel = Number(row.level) || 1;
+    const isFinalLevel = sessionLevel >= MAX_MATCH_GAME_LEVEL;
+    const requestedMode: MatchGameMode = body.mode === 'blindbox' ? 'blindbox' : 'guaranteed';
+    if (!isFinalLevel && requestedMode === 'guaranteed') {
+      throw new BadRequestException(`通关第 ${MAX_MATCH_GAME_LEVEL} 关才能领取必得奖品，本关通过可获得盲盒抽奖机会`);
+    }
+    if (isFinalLevel && requestedMode === 'blindbox') {
+      throw new BadRequestException('第 5 关通关可直接领取必得奖品，无需抽奖');
+    }
+    const mode: MatchGameMode = isFinalLevel ? 'guaranteed' : 'blindbox';
     let prize: any = null;
     let isFallback = false;
     if (mode === 'guaranteed') {
@@ -795,6 +809,11 @@ export class MatchGameService {
       ...grant,
       mode,
       merchantName: (merchant as any)?.name || '',
+      level: sessionLevel,
+      isFinalLevel,
+      ruleHint: isFinalLevel
+        ? `第 ${MAX_MATCH_GAME_LEVEL} 关通关，已直接发放必得奖品`
+        : `第 ${sessionLevel} 关通关，已发放盲盒抽奖机会`,
     };
   }
 
@@ -875,7 +894,7 @@ export class MatchGameService {
         '选一家正在玩消消乐的门店，点「开始游戏」',
         '在步数用完前，把 3 个及以上相同小动物连成一线消除',
         '集齐顶部两种小动物的目标数量即通关',
-        '通关后二选一：直接领必得奖，或开盲盒冲大奖（盲盒空了自动回落必得奖）',
+        '第 1-4 关通关只获得盲盒抽奖机会，第 5 关通关可直接领取必得奖品',
         '奖品到账后凭核销码到店核销，优惠券自动进券包',
       ],
     };
