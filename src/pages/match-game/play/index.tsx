@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { View, Text, Image } from '@tarojs/components'
-import Taro, { useRouter, useShareAppMessage } from '@tarojs/taro'
+import Taro, { useReady, useRouter, useShareAppMessage } from '@tarojs/taro'
 import { ChevronLeft, Info, Flame, Timer, Sparkles, Hand, Gift } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -57,7 +57,8 @@ export default function MatchGamePlayPage() {
   const [leaving, setLeaving] = useState(false)
 
   const { windowWidth } = Taro.getWindowInfo()
-  const boardWidth = Math.min(windowWidth, 420) - 40
+  // 先用窗口宽度兜底，挂载后用容器实测宽度校准，保证棋盘永远贴合背景画布
+  const [boardWidth, setBoardWidth] = useState(Math.min(windowWidth, 420) - 40)
   const gap = 4
   const cell = Math.floor((boardWidth - gap * (cols - 1) - 8) / cols)
   const pad = Math.max(2, Math.floor((boardWidth - (cols * cell + (cols - 1) * gap)) / 2))
@@ -232,6 +233,17 @@ export default function MatchGamePlayPage() {
     }
   }
 
+  useReady(() => {
+    Taro.createSelectorQuery()
+      .select('#mg-board-wrap')
+      .boundingClientRect((rect: any) => {
+        const width = Number(rect?.width) || 0
+        // 容器带左右各 16px 内边距，棋盘宽度要扣掉这部分，才能刚好落在背景画布里
+        if (width > 32) setBoardWidth(Math.floor(width) - 32)
+      })
+      .exec()
+  })
+
   const handleTap = (r: number, c: number) => {
     const game = gameRef.current
     if (!game || busyRef.current || finishing) return
@@ -392,28 +404,30 @@ export default function MatchGamePlayPage() {
             </View>
           ) : null}
           <View className="flex flex-row items-center">
-            {targets.map(target => {
+            {targets.map((target, index) => {
               const skin = getTileSkin(target.color)
               const done = target.got >= target.need
               const percent = Math.min(100, Math.round((target.got / Math.max(1, target.need)) * 100))
               return (
-                <View key={target.color} className="flex flex-row items-center flex-1 mr-2">
-                  <Image src={skin.image} mode="aspectFit" style={{ width: 34, height: 34, borderRadius: 10 }} />
-                  <View className="flex-1 ml-2">
-                    <View className="flex flex-row items-center justify-between">
-                      <Text className="block text-[#3D2B2B] font-semibold" style={{ fontSize: 12 }}>
-                        {target.got}/{target.need}
-                      </Text>
-                      {done ? (
-                        <Text className="block text-[#22C55E]" style={{ fontSize: 11 }}>
-                          已达成
-                        </Text>
-                      ) : null}
-                    </View>
-                    <View style={{ height: 6, borderRadius: 3, background: '#F4EDED', marginTop: 4, overflow: 'hidden' }}>
+                <View
+                  key={target.color}
+                  className="flex flex-row items-center"
+                  style={{ flex: 1, marginRight: index === targets.length - 1 ? 0 : 8 }}
+                >
+                  <Image src={skin.image} mode="aspectFit" style={{ width: 28, height: 28, borderRadius: 8 }} />
+                  <View style={{ flex: 1, marginLeft: 6 }}>
+                    <Text
+                      className="block font-semibold"
+                      style={{ fontSize: 11, color: done ? '#22C55E' : '#3D2B2B' }}
+                    >
+                      {target.got}/{target.need}
+                    </Text>
+                    <View
+                      style={{ height: 5, borderRadius: 3, background: '#F4EDED', marginTop: 3, overflow: 'hidden' }}
+                    >
                       <View
                         style={{
-                          height: 6,
+                          height: 5,
                           borderRadius: 3,
                           width: `${percent}%`,
                           background: done ? '#22C55E' : skin.glow,
@@ -429,7 +443,11 @@ export default function MatchGamePlayPage() {
       </View>
 
       {/* 棋盘 */}
-      <View className="px-4 mt-3">
+      <View
+        id="mg-board-wrap"
+        className="mt-3"
+        style={{ paddingLeft: 16, paddingRight: 16, display: 'flex', justifyContent: 'center' }}
+      >
         <View
           key={shakeKey}
           className={shakeKey ? 'mg-shake' : ''}
