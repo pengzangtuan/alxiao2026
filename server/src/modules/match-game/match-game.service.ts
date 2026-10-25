@@ -118,14 +118,16 @@ export const DEFAULT_MATCH_GAME_CONFIG: MatchGameConfig = {
   levels: DEFAULT_MATCH_GAME_LEVELS,
 };
 
-/** 与规格书一致的默认色板（6 个原创动物方块，4 色为默认开启） */
+/**
+ * 默认色板：5 种互不相同的棋子（蓝/红/绿/紫/橙），与前端 src/lib/match-game/tiles.ts 严格对齐。
+ * 素材中没有第 6 种颜色，不能重复用图，否则收集目标会出现两个一模一样的图标。
+ */
 export const TILE_COLORS = [
-  { color: 0, key: 'chick', name: '小鸡', primary: '#FFC107' },
-  { color: 1, key: 'hippo', name: '河马', primary: '#2563EB' },
-  { color: 2, key: 'fox', name: '狐狸', primary: '#EF4444' },
-  { color: 3, key: 'frog', name: '青蛙', primary: '#22C55E' },
-  { color: 4, key: 'octopus', name: '章鱼', primary: '#7C3AED' },
-  { color: 5, key: 'panda', name: '熊猫', primary: '#F97316' },
+  { color: 0, key: 'hippo', name: '河马', primary: '#2563EB' },
+  { color: 1, key: 'fox', name: '狐狸', primary: '#EF4444' },
+  { color: 2, key: 'frog', name: '青蛙', primary: '#22C55E' },
+  { color: 3, key: 'octopus', name: '章鱼', primary: '#7C3AED' },
+  { color: 4, key: 'panda', name: '熊猫', primary: '#F97316' },
 ];
 
 @Injectable()
