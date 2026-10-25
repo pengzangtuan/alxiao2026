@@ -184,7 +184,7 @@ export default function MatchGameLobbyPage() {
           >
             <View className="flex flex-row items-center">
               <Flame size={18} color="#FF4757" />
-              <Text className="block text-[#3D2B2B] font-semibold ml-2" style={{ fontSize: 14 }}>
+              <Text className="block text-[#3D2B2B] font-semibold ml-2" style={{ fontSize: 14, flex: 1 }}>
                 交换相邻团子，三个连线即消除
               </Text>
             </View>
@@ -194,7 +194,7 @@ export default function MatchGameLobbyPage() {
                   key={skin.key}
                   src={skin.image}
                   mode="aspectFit"
-                  style={{ width: 26, height: 26, borderRadius: 8, marginLeft: 4 }}
+                  style={{ width: 24, height: 24, borderRadius: 8, marginLeft: 4 }}
                 />
               ))}
             </View>

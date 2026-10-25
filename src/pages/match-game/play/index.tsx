@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { View, Text, Image } from '@tarojs/components'
 import Taro, { useRouter, useShareAppMessage } from '@tarojs/taro'
-import { ChevronLeft, Info, Flame, Timer, Sparkles, Hand } from 'lucide-react-taro'
+import { ChevronLeft, Info, Flame, Timer, Sparkles, Hand, Gift } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Network } from '@/network'
 import { ensureLogin } from '@/lib/silent-login'
 import { getNavSafeAreaTop } from '@/lib/utils'
 import { MatchGame, Move } from '@/lib/match-game/engine'
-import { getTileSkin, TILE_SKINS } from '@/lib/match-game/tiles'
+import { getTileSkin } from '@/lib/match-game/tiles'
 
 interface TargetItem {
   color: number
@@ -431,14 +431,10 @@ export default function MatchGamePlayPage() {
       <View className="px-4 pb-8">
         <View className="bg-white px-4 py-3 flex flex-row items-center" style={{ borderRadius: 18 }}>
           <Sparkles size={14} color="#FF4757" />
-          <Text className="block text-[#6B5B5B] ml-2" style={{ fontSize: 12 }}>
+          <Text className="block text-[#6B5B5B] ml-2" style={{ fontSize: 12, flex: 1 }}>
             通关后可在「必得奖品」和「盲盒抽奖」中二选一
           </Text>
-          <View className="flex flex-row items-center ml-2">
-            {TILE_SKINS.slice(0, 3).map(skin => (
-              <Image key={skin.key} src={skin.image} mode="aspectFit" style={{ width: 20, height: 20, marginLeft: 2 }} />
-            ))}
-          </View>
+          <Gift size={16} color="#FF8A3D" />
         </View>
       </View>
 
