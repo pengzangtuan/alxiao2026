@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1, user-scalable=no" />
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+  <style type="text/tailwindcss">
+    @theme {
+      --color-primary:#FF3D5C; --color-primary-container:#FFE3E7; --color-on-primary:#ffffff;
+      --color-background:#FAF6F5; --color-surface-container-lowest:#FFFFFF; --color-surface:#FFFFFF;
+      --color-surface-container:#F4EEED; --color-surface-container-high:#ECE4E2; --color-surface-container-highest:#E3D9D7;
+      --color-on-surface:#23181A; --color-on-surface-variant:#7A6A6C; --color-success:#22c55e; --color-error:#ef4444; --color-warning:#f59e0b;
+      --color-outline:#CBB9BB; --color-outline-variant:#EADCDD; --radius-sm:.5rem; --radius-md:.75rem; --radius-lg:1rem; --radius-xl:1.25rem; --radius-2xl:1.5rem; --radius-full:9999px;
+      --shadow-card:0 4px 12px rgba(35,24,26,.08); --shadow-float:0 10px 25px rgba(35,24,26,.12); --shadow-dialog:0 25px 50px rgba(35,24,26,.18); --font-sans:system-ui,"Noto Sans SC",sans-serif;
+    }
+  </style>
+  <style>
+    body { min-height:max(812px,100dvh); font-family:system-ui,"Noto Sans SC",sans-serif; }
+    .tile { aspect-ratio:1; }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-sans">
+  <header class="sticky top-0 z-40 h-14 flex items-center justify-between px-4 bg-background">
+    <button id="btn-back" aria-label="返回游戏大厅" class="w-12 h-12 flex items-center justify-center text-on-surface-variant rounded-full hover:bg-surface-container active:bg-surface-container-high transition-colors">
+      <i data-lucide="arrow-left" class="w-5 h-5"></i>
+    </button>
+    <h1 class="text-base font-semibold text-on-surface">第 18 关</h1>
+    <button id="btn-pause" aria-label="暂停游戏" class="w-12 h-12 flex items-center justify-center text-on-surface-variant rounded-full hover:bg-surface-container active:bg-surface-container-high transition-colors">
+      <i data-lucide="pause" class="w-5 h-5"></i>
+    </button>
+  </header>
+
+  <main class="px-4 pb-[env(safe-area-inset-bottom)]">
+    <section id="level-info" aria-label="关卡信息" class="pt-3 pb-4 flex items-end justify-between">
+      <div>
+        <p class="text-xs font-medium text-on-surface-variant">本关目标</p>
+        <div class="flex items-center gap-2 mt-1">
+          <span class="w-7 h-7 rounded-lg bg-primary-container text-primary flex items-center justify-center"><i data-lucide="gem" class="w-4 h-4"></i></span>
+          <h2 class="text-xl font-bold">消除 24 颗草莓团子</h2>
+        </div>
+      </div>
+      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant text-xs font-semibold"><i data-lucide="zap" class="w-3.5 h-3.5 text-warning"></i>连消加成</span>
+    </section>
+
+    <!-- 广告位-棋盘上方：克制横幅，不改变玩法操作区域 -->
+    <section id="top-ad" aria-label="本地商家推荐" class="bg-surface-container-lowest rounded-xl shadow-card px-3 py-2.5 mb-4 flex items-center gap-3">
+      <div class="w-9 h-9 shrink-0 rounded-lg bg-[#FFF0D9] text-[#B76E00] flex items-center justify-center"><i data-lucide="store" class="w-5 h-5"></i></div>
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center gap-1.5"><span class="text-sm font-semibold truncate">莓好时光烘焙</span><span class="text-[10px] text-on-surface-variant">本地商家推荐</span></div>
+        <p class="text-xs text-on-surface-variant truncate mt-0.5">草莓奶油盒子，今日第二件半价 · 620m</p>
+      </div>
+      <button id="btn-top-ad-offer" class="shrink-0 min-h-12 px-2 text-xs font-semibold text-primary inline-flex items-center gap-0.5">查看优惠<i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+    </section>
+
+    <section id="score-panel" aria-label="对局数据" class="flex items-center justify-between px-1 mb-3">
+      <div><p class="text-xs text-on-surface-variant">剩余次数</p><p class="text-2xl font-bold text-primary mt-0.5"><span id="moves-count">23</span><span class="text-sm font-medium text-on-surface-variant"> / 30</span></p></div>
+      <div class="text-right"><p class="text-xs text-on-surface-variant">当前分数</p><p class="text-2xl font-bold mt-0.5" id="score-count">1,280</p></div>
+    </section>
+
+    <section id="game-board" aria-label="6乘6团子棋盘" class="bg-surface-container rounded-2xl p-2.5 shadow-card">
+      <div class="grid grid-cols-6 gap-1.5">
+        <!-- 棋盘-第1行 -->
+        <button id="tile-1" aria-label="第1行第1列，粉色团子" class="tile rounded-lg bg-[#FF9DB0] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="heart" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-2" aria-label="第1行第2列，黄色团子" class="tile rounded-lg bg-[#FFD56A] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="star" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-3" aria-label="第1行第3列，薄荷团子" class="tile rounded-lg bg-[#8EDBC6] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="leaf" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-4" aria-label="第1行第4列，紫色团子" class="tile rounded-lg bg-[#B9A1E8] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="sparkles" class="w-5 h-5"></i></button>
+        <button id="tile-5" aria-label="第1行第5列，蓝色团子" class="tile rounded-lg bg-[#8DBDE8] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="droplet" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-6" aria-label="第1行第6列，粉色团子" class="tile rounded-lg bg-[#FF9DB0] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="heart" class="w-5 h-5 fill-current"></i></button>
+        <!-- 棋盘-第2行 -->
+        <button id="tile-7" aria-label="第2行第1列，薄荷团子" class="tile rounded-lg bg-[#8EDBC6] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="leaf" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-8" aria-label="第2行第2列，紫色团子" class="tile rounded-lg bg-[#B9A1E8] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="sparkles" class="w-5 h-5"></i></button>
+        <button id="tile-9" aria-label="第2行第3列，粉色团子" class="tile rounded-lg bg-[#FF9DB0] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="heart" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-10" aria-label="第2行第4列，黄色团子" class="tile rounded-lg bg-[#FFD56A] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="star" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-11" aria-label="第2行第5列，蓝色团子" class="tile rounded-lg bg-[#8DBDE8] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="droplet" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-12" aria-label="第2行第6列，薄荷团子" class="tile rounded-lg bg-[#8EDBC6] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="leaf" class="w-5 h-5 fill-current"></i></button>
+        <!-- 棋盘-第3行 -->
+        <button id="tile-13" aria-label="第3行第1列，黄色团子" class="tile rounded-lg bg-[#FFD56A] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="star" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-14" aria-label="第3行第2列，蓝色团子" class="tile rounded-lg bg-[#8DBDE8] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="droplet" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-15" aria-label="第3行第3列，薄荷团子" class="tile rounded-lg bg-[#8EDBC6] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="leaf" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-16" aria-label="第3行第4列，粉色团子" class="tile rounded-lg bg-[#FF9DB0] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="heart" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-17" aria-label="第3行第5列，紫色团子" class="tile rounded-lg bg-[#B9A1E8] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="sparkles" class="w-5 h-5"></i></button>
+        <button id="tile-18" aria-label="第3行第6列，粉色团子" class="tile rounded-lg bg-[#FF9DB0] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="heart" class="w-5 h-5 fill-current"></i></button>
+        <!-- 棋盘-第4行 -->
+        <button id="tile-19" aria-label="第4行第1列，紫色团子" class="tile rounded-lg bg-[#B9A1E8] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="sparkles" class="w-5 h-5"></i></button>
+        <button id="tile-20" aria-label="第4行第2列，黄色团子" class="tile rounded-lg bg-[#FFD56A] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="star" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-21" aria-label="第4行第3列，蓝色团子" class="tile rounded-lg bg-[#8DBDE8] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="droplet" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-22" aria-label="第4行第4列，薄荷团子" class="tile rounded-lg bg-[#8EDBC6] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="leaf" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-23" aria-label="第4行第5列，黄色团子" class="tile rounded-lg bg-[#FFD56A] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="star" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-24" aria-label="第4行第6列，蓝色团子" class="tile rounded-lg bg-[#8DBDE8] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="droplet" class="w-5 h-5 fill-current"></i></button>
+        <!-- 棋盘-第5行 -->
+        <button id="tile-25" aria-label="第5行第1列，粉色团子" class="tile rounded-lg bg-[#FF9DB0] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="heart" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-26" aria-label="第5行第2列，薄荷团子" class="tile rounded-lg bg-[#8EDBC6] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="leaf" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-27" aria-label="第5行第3列，黄色团子" class="tile rounded-lg bg-[#FFD56A] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="star" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-28" aria-label="第5行第4列，紫色团子" class="tile rounded-lg bg-[#B9A1E8] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="sparkles" class="w-5 h-5"></i></button>
+        <button id="tile-29" aria-label="第5行第5列，粉色团子" class="tile rounded-lg bg-[#FF9DB0] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="heart" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-30" aria-label="第5行第6列，薄荷团子" class="tile rounded-lg bg-[#8EDBC6] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="leaf" class="w-5 h-5 fill-current"></i></button>
+        <!-- 棋盘-第6行 -->
+        <button id="tile-31" aria-label="第6行第1列，蓝色团子" class="tile rounded-lg bg-[#8DBDE8] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="droplet" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-32" aria-label="第6行第2列，粉色团子" class="tile rounded-lg bg-[#FF9DB0] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="heart" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-33" aria-label="第6行第3列，紫色团子" class="tile rounded-lg bg-[#B9A1E8] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="sparkles" class="w-5 h-5"></i></button>
+        <button id="tile-34" aria-label="第6行第4列，黄色团子" class="tile rounded-lg bg-[#FFD56A] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="star" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-35" aria-label="第6行第5列，薄荷团子" class="tile rounded-lg bg-[#8EDBC6] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="leaf" class="w-5 h-5 fill-current"></i></button>
+        <button id="tile-36" aria-label="第6行第6列，蓝色团子" class="tile rounded-lg bg-[#8DBDE8] shadow-sm flex items-center justify-center text-white active:scale-90 transition-transform"><i data-lucide="droplet" class="w-5 h-5 fill-current"></i></button>
+      </div>
+    </section>
+
+    <section class="flex items-center justify-between mt-4 px-1">
+      <button id="btn-hint" class="min-h-12 inline-flex items-center gap-2 px-3 rounded-xl bg-surface text-on-surface-variant text-sm font-semibold shadow-card active:bg-surface-container"><i data-lucide="lightbulb" class="w-4 h-4 text-warning"></i>提示</button>
+      <p id="game-feedback" class="text-xs text-on-surface-variant text-center">找到相同团子，连成三颗即可消除</p>
+      <button id="btn-shuffle" class="min-h-12 inline-flex items-center gap-2 px-3 rounded-xl bg-surface text-on-surface-variant text-sm font-semibold shadow-card active:bg-surface-container"><i data-lucide="shuffle" class="w-4 h-4"></i>换一组</button>
+    </section>
+
+    <!-- 广告位-棋盘下方：可关闭优惠条，与棋盘和操作区保持间距 -->
+    <section id="bottom-ad" aria-label="商家优惠" class="mt-5 mb-5 bg-primary-container rounded-xl px-3 py-2.5 flex items-center gap-3">
+      <div class="w-9 h-9 shrink-0 rounded-lg bg-primary text-on-primary flex items-center justify-center"><i data-lucide="ticket-percent" class="w-5 h-5"></i></div>
+      <div class="min-w-0 flex-1"><p class="text-sm font-semibold truncate">附近咖啡站 · 游戏玩家专享</p><p class="text-xs text-on-surface-variant mt-0.5 truncate">到店出示即可领取冰美式 9.9 元券</p></div>
+      <button id="btn-bottom-ad-offer" aria-label="查看咖啡站优惠" class="min-h-12 px-1.5 text-xs font-semibold text-primary">查看</button>
+      <button id="btn-close-bottom-ad" aria-label="关闭商家优惠条" class="w-12 h-12 shrink-0 flex items-center justify-center text-on-surface-variant rounded-full hover:bg-white/50"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </section>
+  </main>
+
+  <div id="pause-dialog" class="hidden fixed inset-0 z-50 bg-black/40 flex items-center justify-center px-6" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+    <div class="bg-surface rounded-2xl w-full max-w-sm p-6 shadow-dialog text-center"><div class="w-12 h-12 rounded-full bg-primary-container text-primary mx-auto flex items-center justify-center"><i data-lucide="pause" class="w-6 h-6"></i></div><h2 id="pause-title" class="text-lg font-bold mt-3">游戏已暂停</h2><p class="text-sm text-on-surface-variant mt-1">休息一下，准备好后继续挑战</p><button id="btn-resume" class="w-full mt-5 bg-primary text-on-primary py-3.5 rounded-xl text-base font-semibold">继续游戏</button></div>
+  </div>
+
+  <script>
+    function navPush(route) { console.log('[原型演示] PUSH 到: ' + route); window.location.href = route; }
+    function navReplace(route) { console.log('[原型演示] REPLACE 为: ' + route); window.location.replace(route); }
+    function navReset(route) { console.log('[原型演示] RESET 到: ' + route); window.location.href = route; }
+    function navBack() { console.log('[原型演示] BACK 返回上一页'); if (window.history.length > 1) window.history.back(); else navReplace('game-lobby-ads.html'); }
+
+    $(function() {
+      $('#btn-back').on('click', function() { navBack(); });
+      $('#btn-pause').on('click', function() { $('#pause-dialog').removeClass('hidden'); });
+      $('#btn-resume').on('click', function() { $('#pause-dialog').addClass('hidden'); $('#game-feedback').text('继续挑战，连成三颗即可消除'); });
+      $('#btn-hint').on('click', function() { $('#game-feedback').text('提示：试试交换左上区域的粉色与黄色团子'); });
+      $('#btn-shuffle').on('click', function() { $('#game-feedback').text('棋盘已换组，寻找新的消除机会'); });
+      $('#game-board').on('click', 'button', function() { $('#game-board button').removeClass('ring-4 ring-primary ring-offset-2'); $(this).addClass('ring-4 ring-primary ring-offset-2'); $('#game-feedback').text('已选中一个团子，再选择相邻团子交换'); });
+      $('#btn-top-ad-offer').on('click', function() { $('#game-feedback').text('已打开莓好时光烘焙优惠：草莓奶油盒子第二件半价'); });
+      $('#btn-bottom-ad-offer').on('click', function() { $('#game-feedback').text('已领取附近咖啡站优惠：冰美式 9.9 元券'); });
+      $('#btn-close-bottom-ad').on('click', function() { $('#bottom-ad').slideUp(180, function() { $('#game-feedback').text('优惠条已关闭，祝你顺利通关'); }); });
+    });
+  </script>
+  <script>lucide.createIcons();</script>
+</body>
+</html>

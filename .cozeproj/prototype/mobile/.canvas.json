@@ -3,49 +3,25 @@
     {
       "type": "html",
       "options": {
-        "path": ".cozeproj/prototype/mobile/merchant-game-list.html"
+        "path": ".cozeproj/prototype/mobile/game-lobby-ads.html"
       },
-      "title": "消消乐活动",
+      "title": "游戏大厅广告位",
       "size": "mobile"
     },
     {
       "type": "html",
       "options": {
-        "path": ".cozeproj/prototype/mobile/merchant-game-create.html"
+        "path": ".cozeproj/prototype/mobile/game-play-ads.html"
       },
-      "title": "新建活动",
+      "title": "对局页广告位",
       "size": "mobile"
     },
     {
       "type": "html",
       "options": {
-        "path": ".cozeproj/prototype/mobile/merchant-game-stats.html"
+        "path": ".cozeproj/prototype/mobile/game-result-ads.html"
       },
-      "title": "活动数据",
-      "size": "mobile"
-    },
-    {
-      "type": "html",
-      "options": {
-        "path": ".cozeproj/prototype/mobile/game-lobby.html"
-      },
-      "title": "玩法介绍",
-      "size": "mobile"
-    },
-    {
-      "type": "html",
-      "options": {
-        "path": ".cozeproj/prototype/mobile/game-board.html"
-      },
-      "title": "开始消除",
-      "size": "mobile"
-    },
-    {
-      "type": "html",
-      "options": {
-        "path": ".cozeproj/prototype/mobile/game-result.html"
-      },
-      "title": "通关领奖",
+      "title": "结算页广告位",
       "size": "mobile"
     }
   ]
