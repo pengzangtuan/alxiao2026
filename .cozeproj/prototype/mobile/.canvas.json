@@ -47,6 +47,38 @@
       },
       "title": "通关领奖",
       "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/game-lobby-ads.html"
+      },
+      "title": "大厅广告位",
+      "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/game-board-ads.html"
+      },
+      "title": "对局广告位",
+      "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/game-result-ads.html"
+      },
+      "title": "结算页转化",
+      "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/merchant-ad-center.html"
+      },
+      "title": "广告投放中心",
+      "size": "mobile"
     }
   ]
 }
