@@ -63,11 +63,13 @@ export default function MatchGamePlayPage() {
   const [leaving, setLeaving] = useState(false)
   // 好友助力邀请 token：分享卡片带上它，好友打开后才会真正 +1 次
   const [shareToken, setShareToken] = useState('')
+  const [shareCode, setShareCode] = useState('')
   const [uid, setUid] = useState('')
   const bonusTodayRef = useRef(0)
   // 分享回调在页面挂载时就已注册（旧闭包读不到 state），因此用 ref 暴露最新值
   const uidRef = useRef('')
   const shareTokenRef = useRef('')
+  const shareCodeRef = useRef('')
   const assistTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const env = Taro.getEnv()
   const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
@@ -163,7 +165,11 @@ export default function MatchGamePlayPage() {
     // 分享给好友（助力邀请）：好友打开卡片后会为该用户 +1 次游玩机会
     pollAssist(bonusTodayRef.current)
     // 注意：该回调在页面首次挂载时注册，读 state 会拿到初始空值，必须读 ref
-    const path = buildAssistPath({ uid: uidRef.current, token: shareTokenRef.current })
+    const path = buildAssistPath({
+      uid: uidRef.current,
+      token: shareTokenRef.current,
+      code: shareCodeRef.current,
+    })
     console.log('[MatchGame] 分享卡片 path:', path)
     return {
       title: `我在${merchantName}玩消消乐，帮我助力 +1 次`,
@@ -173,12 +179,12 @@ export default function MatchGamePlayPage() {
 
   /** H5 无法唤起分享面板，降级为复制助力链接 */
   const copyAssistLink = () => {
-    if (!shareToken) {
+    if (!shareToken && !shareCode) {
       Taro.showToast({ title: '助力邀请生成中，请稍后再试', icon: 'none' })
       return
     }
     const origin = typeof window !== 'undefined' ? window.location.origin : ''
-    const url = buildAssistH5Url(origin, { uid, token: shareToken })
+    const url = buildAssistH5Url(origin, { uid, token: shareToken, code: shareCode })
     console.log('[MatchGame] 复制助力链接:', url)
     Taro.setClipboardData({ data: url })
   }
@@ -210,6 +216,11 @@ export default function MatchGamePlayPage() {
           const nextToken = String(tokenRes.data.data.token)
           setShareToken(nextToken)
           shareTokenRef.current = nextToken
+        }
+        const nextCode = String(tokenRes.data?.data?.code || '').toUpperCase()
+        if (nextCode) {
+          setShareCode(nextCode)
+          shareCodeRef.current = nextCode
         }
         bonusTodayRef.current = Number(statusRes.data?.data?.bonus) || 0
       } catch (error) {

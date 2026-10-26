@@ -4,6 +4,7 @@ import Taro, { useDidShow, useRouter, useShareAppMessage } from '@tarojs/taro'
 import { ChevronLeft, Sparkles, Clock, Gift, ChevronRight, Trophy, Info, Flame } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
 import { Network } from '@/network'
 import { ensureLogin } from '@/lib/silent-login'
 import { getNavSafeAreaTop } from '@/lib/utils'
@@ -59,13 +60,20 @@ export default function MatchGameLobbyPage() {
   const [data, setData] = useState<LobbyData | null>(null)
   const [loading, setLoading] = useState(true)
   const [rulesOpen, setRulesOpen] = useState(false)
+  // 手动帮好友助力（分享参数丢失时的兜底入口）
+  const [assistCodeOpen, setAssistCodeOpen] = useState(false)
+  const [assistCodeInput, setAssistCodeInput] = useState('')
+  const [assistSubmitting, setAssistSubmitting] = useState(false)
   // 好友助力邀请 token（分享卡片 path 带上它，好友打开后才会真正 +1 次）
   const [shareToken, setShareToken] = useState('')
+  // 6 位助力码：分享卡片参数丢失时，好友可在大厅手动输入这个码助力
+  const [shareCode, setShareCode] = useState('')
   const [myId, setMyId] = useState(() => readCachedUserId())
   const bonusRef = useRef(0)
   // 分享回调在页面挂载时就已注册（旧闭包读不到 state），因此用 ref 暴露最新值
   const myIdRef = useRef(readCachedUserId())
   const shareTokenRef = useRef('')
+  const shareCodeRef = useRef('')
   const assistTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   // 入站助力只发一次，避免重复请求
   const inboundRef = useRef(false)
@@ -94,6 +102,11 @@ export default function MatchGameLobbyPage() {
           const nextToken = String(tokenRes.data.data.token)
           setShareToken(nextToken)
           shareTokenRef.current = nextToken
+          const nextCode = String(tokenRes.data.data.code || '').toUpperCase()
+          if (nextCode) {
+            setShareCode(nextCode)
+            shareCodeRef.current = nextCode
+          }
         }
       } catch (tokenError) {
         console.error('[MatchGame] 助力邀请生成失败:', tokenError)
@@ -148,17 +161,18 @@ export default function MatchGameLobbyPage() {
   useEffect(() => {
     const sharerId = String(router.params.sharer_id || '')
     const token = String(router.params.token || '')
-    if (inboundRef.current || (!token && !sharerId)) return
+    const code = String(router.params.code || '')
+    if (inboundRef.current || (!token && !code && !sharerId)) return
     inboundRef.current = true
     const run = async () => {
       try {
         const helperId = (await ensureLogin()) || ''
         if (!helperId || helperId === sharerId) return
-        console.log('[MatchGame] 打开分享卡片，发起助力', { token, sharerId, helperId })
+        console.log('[MatchGame] 打开分享卡片，发起助力', { token, code, sharerId, helperId })
         const res = await Network.request({
           url: '/api/match-game/assist',
           method: 'POST',
-          data: { token, sharer_id: sharerId, helper_id: helperId },
+          data: { token, code, sharer_id: sharerId, helper_id: helperId },
         })
         console.log('[MatchGame] 助力响应:', res.data)
         const message = res.data?.data?.message
@@ -168,13 +182,17 @@ export default function MatchGameLobbyPage() {
       }
     }
     void run()
-  }, [router.params.sharer_id, router.params.token])
+  }, [router.params.sharer_id, router.params.token, router.params.code])
 
   useShareAppMessage(() => {
     // 分享即开始轮询：好友点开后本页次数与助力进度自动刷新
     pollAssist(bonusRef.current)
     // 注意：该回调在页面首次挂载时注册，读 state 会拿到初始空值，必须读 ref
-    const path = buildAssistPath({ uid: myIdRef.current, token: shareTokenRef.current })
+    const path = buildAssistPath({
+      uid: myIdRef.current,
+      token: shareTokenRef.current,
+      code: shareCodeRef.current,
+    })
     console.log('[MatchGame] 分享卡片 path:', path)
     return {
       title: '帮我助力 +1 次游玩机会，一起挑战消消乐',
@@ -191,14 +209,52 @@ export default function MatchGameLobbyPage() {
 
   /** H5 无法唤起小程序分享面板，降级为复制助力链接发给好友 */
   const copyAssistLink = () => {
-    if (!shareToken) {
+    if (!shareToken && !shareCode) {
       Taro.showToast({ title: '助力邀请生成中，请稍后再试', icon: 'none' })
       return
     }
     const origin = typeof window !== 'undefined' ? window.location.origin : ''
-    const url = buildAssistH5Url(origin, { uid: myId, token: shareToken })
+    const url = buildAssistH5Url(origin, { uid: myId, token: shareToken, code: shareCode })
     console.log('[MatchGame] 复制助力链接:', url)
     Taro.setClipboardData({ data: url })
+  }
+
+  /** 复制 6 位助力码：分享参数丢了的兜底方案，好友在大厅输入即可助力 */
+  const copyShareCode = () => {
+    if (!shareCode) {
+      Taro.showToast({ title: '助力码生成中，请稍后再试', icon: 'none' })
+      return
+    }
+    Taro.setClipboardData({ data: shareCode })
+  }
+
+  /** 好友手动输入助力码为好友助力 */
+  const submitAssistCode = async () => {
+    const code = assistCodeInput.trim().toUpperCase()
+    if (code.length < 4) {
+      Taro.showToast({ title: '请输入 6 位助力码', icon: 'none' })
+      return
+    }
+    setAssistSubmitting(true)
+    try {
+      const helperId = (await ensureLogin()) || ''
+      console.log('[MatchGame] 手动助力提交:', { code, helperId })
+      const res = await Network.request({
+        url: '/api/match-game/assist',
+        method: 'POST',
+        data: { code, helper_id: helperId },
+      })
+      console.log('[MatchGame] 手动助力响应:', res.data)
+      const payload = res.data?.data
+      Taro.showToast({ title: payload?.message || '助力已提交', icon: 'none' })
+      setAssistCodeOpen(false)
+      setAssistCodeInput('')
+      load()
+    } catch (error) {
+      console.error('[MatchGame] 手动助力失败:', error)
+    } finally {
+      setAssistSubmitting(false)
+    }
   }
 
   const startGame = (merchant: MerchantItem) => {
@@ -429,8 +485,36 @@ export default function MatchGameLobbyPage() {
                   </View>
                 )}
               </View>
+
             </View>
           ) : null}
+
+          {/* 助力码兜底：分享卡片的参数万一丢失，好友在大厅输入这 6 位码也能助力 */}
+          <View
+            className="flex flex-row items-center justify-between mt-3"
+            style={{ background: '#FFFBF0', borderRadius: 12, padding: '8px 12px' }}
+          >
+            <View className="flex flex-row items-center" onClick={copyShareCode}>
+              <Text className="block text-[#B07A00]" style={{ fontSize: 11 }}>
+                我的助力码
+              </Text>
+              <View style={{ background: '#FFF1E6', borderRadius: 6, padding: '2px 8px', marginLeft: 4 }}>
+                <Text className="block font-bold text-[#B07A00]" style={{ fontSize: 12, letterSpacing: 1 }}>
+                  {shareCode || '------'}
+                </Text>
+              </View>
+              <Text className="block text-[#B9AEAE] ml-1" style={{ fontSize: 10 }}>
+                点我复制
+              </Text>
+            </View>
+            <Text
+              className="block text-[#FF8A3D]"
+              style={{ fontSize: 11 }}
+              onClick={() => setAssistCodeOpen(true)}
+            >
+              帮好友助力 ›
+            </Text>
+          </View>
 
           {/* 门店列表 */}
           <View className="flex flex-row items-center justify-between mt-5 mb-3">
@@ -683,6 +767,43 @@ export default function MatchGameLobbyPage() {
               知道啦
             </Text>
           </Button>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={assistCodeOpen} onOpenChange={setAssistCodeOpen}>
+        <DialogContent className="bg-white" style={{ borderRadius: 24, width: '86%' }}>
+          <Text className="block text-[#3D2B2B] font-bold text-center" style={{ fontSize: 17 }}>
+            帮好友助力
+          </Text>
+          <Text className="block text-[#9A8F8F] text-center mt-1" style={{ fontSize: 11 }}>
+            输入好友在大厅看到的 6 位助力码，好友可多得 1 次游玩机会
+          </Text>
+          <View style={{ background: '#F7F3F2', borderRadius: 14, padding: '4px 14px', marginTop: 12 }}>
+            <Input
+              className="border-0 bg-transparent h-10"
+              value={assistCodeInput}
+              placeholder="请输入 6 位助力码"
+              maxlength={8}
+              style={{ fontSize: '15px', textAlign: 'center', letterSpacing: '2px' }}
+              onInput={e => setAssistCodeInput(String(e.detail.value || '').toUpperCase())}
+            />
+          </View>
+          <Button
+            className="w-full mt-3 bg-[#FF4757] text-white"
+            style={{ borderRadius: 999 }}
+            disabled={assistSubmitting}
+            onClick={submitAssistCode}
+          >
+            <Text className="block text-white" style={{ fontSize: 14 }}>
+              {assistSubmitting ? '提交中…' : '确认助力'}
+            </Text>
+          </Button>
+          <Text
+            className="block text-[#9A8F8F] text-center mt-2"
+            style={{ fontSize: 11 }}
+            onClick={() => setAssistCodeOpen(false)}
+          >
+            取消
+          </Text>
         </DialogContent>
       </Dialog>
     </View>
