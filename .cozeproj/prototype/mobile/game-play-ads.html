@@ -19,7 +19,18 @@
   <style>
     body { min-height:max(812px,100dvh); font-family:system-ui,"Noto Sans SC",sans-serif; }
     .tile { aspect-ratio:1; }
+    .no-scrollbar::-webkit-scrollbar{display:none}
+    .no-scrollbar{-ms-overflow-style:none;scrollbar-width:none}
   </style>
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const label = (img.alt || '商家图片').slice(0, 8);
+      img.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="100%" height="100%" fill="#f3d7d4"/><text x="50%" y="48%" text-anchor="middle" font-size="44">店</text><text x="50%" y="72%" text-anchor="middle" font-size="18" fill="#9c7777">' + label + '</text></svg>');
+    }, true);
+  </script>
 </head>
 <body class="bg-background text-on-surface font-sans">
   <header class="sticky top-0 z-40 h-14 flex items-center justify-between px-4 bg-background">
@@ -44,20 +55,37 @@
       <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container text-on-surface-variant text-xs font-semibold"><i data-lucide="zap" class="w-3.5 h-3.5 text-warning"></i>连消加成</span>
     </section>
 
-    <!-- 广告位-棋盘上方：克制横幅，不改变玩法操作区域 -->
-    <section id="top-ad" aria-label="本地商家推荐" class="bg-surface-container-lowest rounded-xl shadow-card px-3 py-2.5 mb-4 flex items-center gap-3">
-      <div class="w-9 h-9 shrink-0 rounded-lg bg-[#FFF0D9] text-[#B76E00] flex items-center justify-center"><i data-lucide="store" class="w-5 h-5"></i></div>
-      <div class="min-w-0 flex-1">
-        <div class="flex items-center gap-1.5"><span class="text-sm font-semibold truncate">莓好时光烘焙</span><span class="text-[10px] text-on-surface-variant">本地商家推荐</span></div>
-        <p class="text-xs text-on-surface-variant truncate mt-0.5">草莓奶油盒子，今日第二件半价 · 620m</p>
+    <!-- 广告位-棋盘上方：图片横幅，高度克制，不侵占棋盘与操作区 -->
+    <section id="top-ad" aria-label="本地商家推荐广告" class="bg-surface rounded-xl shadow-card p-2.5 mb-4 flex items-center gap-3">
+      <div class="relative shrink-0">
+        <img data-category="食物" src="https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=240&q=70" alt="莓好时光烘焙的草莓奶油盒子" class="w-16 h-16 rounded-lg object-cover" />
+        <span class="absolute top-1 left-1 px-1 py-0.5 rounded bg-black/45 text-white text-[9px] leading-3">广告</span>
       </div>
-      <button id="btn-top-ad-offer" class="shrink-0 min-h-12 px-2 text-xs font-semibold text-primary inline-flex items-center gap-0.5">查看优惠<i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center gap-1.5"><span class="text-sm font-semibold truncate">莓好时光烘焙</span><span class="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-primary-container text-primary font-semibold">第二件半价</span></div>
+        <p class="text-xs text-on-surface-variant truncate mt-1">草莓奶油盒子 · 620m · 营业中</p>
+      </div>
+      <button id="btn-top-ad-offer" class="shrink-0 min-h-12 px-2 text-xs font-semibold text-primary inline-flex items-center gap-0.5">领券<i data-lucide="chevron-right" class="w-4 h-4"></i></button>
     </section>
 
     <section id="score-panel" aria-label="对局数据" class="flex items-center justify-between px-1 mb-3">
       <div><p class="text-xs text-on-surface-variant">剩余次数</p><p class="text-2xl font-bold text-primary mt-0.5"><span id="moves-count">23</span><span class="text-sm font-medium text-on-surface-variant"> / 30</span></p></div>
       <div class="text-right"><p class="text-xs text-on-surface-variant">当前分数</p><p class="text-2xl font-bold mt-0.5" id="score-count">1,280</p></div>
     </section>
+
+    <!-- 激励视频入口：次数不够时看广告 +1 次，单行高度不干扰棋盘 -->
+    <section id="ad-boost" aria-label="看广告获取游戏次数" class="mb-3 rounded-xl bg-primary-container px-3 py-2 flex items-center gap-2">
+      <i data-lucide="clapperboard" class="w-4 h-4 shrink-0 text-primary"></i>
+      <div class="min-w-0 flex-1">
+        <p class="text-xs font-semibold text-on-surface truncate">次数不够？看 15 秒广告再 +1 次</p>
+        <p class="text-[10px] text-on-surface-variant truncate">今日还可看 <span id="ad-reward-left" class="font-semibold text-primary">3</span> 次</p>
+      </div>
+      <button id="btn-watch-ad" class="shrink-0 min-h-11 px-3 rounded-lg bg-primary text-on-primary text-xs font-semibold inline-flex items-center gap-1"><i data-lucide="play" class="w-3.5 h-3.5"></i>看广告 +1</button>
+    </section>
+    <div id="ad-playing" class="hidden mb-3 rounded-xl bg-surface shadow-card px-3 py-2">
+      <div class="flex items-center justify-between text-[11px] text-on-surface-variant"><span>广告播放中，看完自动到账</span><span id="ad-countdown">5s</span></div>
+      <div class="h-1.5 rounded-full bg-surface-container mt-1.5 overflow-hidden"><div id="ad-progress" class="h-full w-0 bg-primary transition-all duration-200"></div></div>
+    </div>
 
     <section id="game-board" aria-label="6乘6团子棋盘" class="bg-surface-container rounded-2xl p-2.5 shadow-card">
       <div class="grid grid-cols-6 gap-1.5">
@@ -112,12 +140,45 @@
       <button id="btn-shuffle" class="min-h-12 inline-flex items-center gap-2 px-3 rounded-xl bg-surface text-on-surface-variant text-sm font-semibold shadow-card active:bg-surface-container"><i data-lucide="shuffle" class="w-4 h-4"></i>换一组</button>
     </section>
 
-    <!-- 广告位-棋盘下方：可关闭优惠条，与棋盘和操作区保持间距 -->
-    <section id="bottom-ad" aria-label="商家优惠" class="mt-5 mb-5 bg-primary-container rounded-xl px-3 py-2.5 flex items-center gap-3">
-      <div class="w-9 h-9 shrink-0 rounded-lg bg-primary text-on-primary flex items-center justify-center"><i data-lucide="ticket-percent" class="w-5 h-5"></i></div>
-      <div class="min-w-0 flex-1"><p class="text-sm font-semibold truncate">附近咖啡站 · 游戏玩家专享</p><p class="text-xs text-on-surface-variant mt-0.5 truncate">到店出示即可领取冰美式 9.9 元券</p></div>
-      <button id="btn-bottom-ad-offer" aria-label="查看咖啡站优惠" class="min-h-12 px-1.5 text-xs font-semibold text-primary">查看</button>
-      <button id="btn-close-bottom-ad" aria-label="关闭商家优惠条" class="w-12 h-12 shrink-0 flex items-center justify-center text-on-surface-variant rounded-full hover:bg-white/50"><i data-lucide="x" class="w-4 h-4"></i></button>
+    <!-- 广告位-棋盘下方：图片优惠卡，可关闭，与棋盘和操作区保持间距 -->
+    <section id="bottom-ad" aria-label="商家优惠广告" class="mt-5 mb-5 bg-surface rounded-xl shadow-card p-2.5 flex items-center gap-3">
+      <div class="relative shrink-0">
+        <img data-category="食物" src="https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=240&q=70" alt="附近咖啡站的冰美式" class="w-16 h-16 rounded-lg object-cover" />
+        <span class="absolute top-1 left-1 px-1 py-0.5 rounded bg-black/45 text-white text-[9px] leading-3">广告</span>
+      </div>
+      <div class="min-w-0 flex-1">
+        <p class="text-sm font-semibold truncate">附近咖啡站 · 玩家专享</p>
+        <p class="text-xs text-on-surface-variant mt-1 truncate">冰美式 9.9 元券 · 到店出示即可用</p>
+        <div class="mt-1.5 flex items-center gap-1.5"><span class="text-[10px] px-1.5 py-0.5 rounded bg-[#FFF0D9] text-[#B76E00] font-semibold">9.9 元</span><span class="text-[10px] text-on-surface-variant">380m</span></div>
+      </div>
+      <button id="btn-bottom-ad-offer" aria-label="领取咖啡站优惠" class="shrink-0 min-h-12 px-2.5 text-xs font-semibold text-primary">领券</button>
+      <button id="btn-close-bottom-ad" aria-label="关闭商家优惠广告" class="w-10 h-12 shrink-0 flex items-center justify-center text-on-surface-variant rounded-full hover:bg-surface-container"><i data-lucide="x" class="w-4 h-4"></i></button>
+    </section>
+
+    <!-- 广告位-更多商家图片条：低矮横滑，只做图片露出 -->
+    <section id="ad-thumbs" aria-label="更多附近商家广告" class="mb-5">
+      <div class="flex items-center justify-between px-1 mb-2">
+        <span class="text-xs font-semibold text-on-surface-variant inline-flex items-center gap-1"><i data-lucide="image" class="w-3.5 h-3.5 text-primary"></i>附近商家 · 广告</span>
+        <span class="text-[10px] text-on-surface-variant">左右滑动</span>
+      </div>
+      <div class="no-scrollbar flex gap-2.5 overflow-x-auto pb-1">
+        <figure class="w-20 shrink-0">
+          <div class="relative"><img data-category="食物" src="https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=200&q=70" alt="暖光咖啡店座位" class="w-20 h-20 rounded-lg object-cover" /><span class="absolute top-1 left-1 px-1 rounded bg-black/45 text-white text-[8px] leading-3">广告</span></div>
+          <figcaption class="mt-1 text-[10px] text-on-surface-variant truncate">拾光咖啡</figcaption>
+        </figure>
+        <figure class="w-20 shrink-0">
+          <div class="relative"><img data-category="食物" src="https://images.unsplash.com/photo-1544787219-7f47ccb76574?auto=format&fit=crop&w=200&q=70" alt="邻里茶铺手作茶" class="w-20 h-20 rounded-lg object-cover" /><span class="absolute top-1 left-1 px-1 rounded bg-black/45 text-white text-[8px] leading-3">广告</span></div>
+          <figcaption class="mt-1 text-[10px] text-on-surface-variant truncate">邻里茶铺</figcaption>
+        </figure>
+        <figure class="w-20 shrink-0">
+          <div class="relative"><img data-category="食物" src="https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=200&q=70" alt="轻食研究所沙拉" class="w-20 h-20 rounded-lg object-cover" /><span class="absolute top-1 left-1 px-1 rounded bg-black/45 text-white text-[8px] leading-3">广告</span></div>
+          <figcaption class="mt-1 text-[10px] text-on-surface-variant truncate">轻食研究所</figcaption>
+        </figure>
+        <figure class="w-20 shrink-0">
+          <div class="relative"><img data-category="其他" src="https://images.unsplash.com/photo-1481627834876-b7833e8f5570?auto=format&fit=crop&w=200&q=70" alt="页间书店阅读区" class="w-20 h-20 rounded-lg object-cover" /><span class="absolute top-1 left-1 px-1 rounded bg-black/45 text-white text-[8px] leading-3">广告</span></div>
+          <figcaption class="mt-1 text-[10px] text-on-surface-variant truncate">页间书店</figcaption>
+        </figure>
+      </div>
     </section>
   </main>
 
@@ -138,9 +199,39 @@
       $('#btn-hint').on('click', function() { $('#game-feedback').text('提示：试试交换左上区域的粉色与黄色团子'); });
       $('#btn-shuffle').on('click', function() { $('#game-feedback').text('棋盘已换组，寻找新的消除机会'); });
       $('#game-board').on('click', 'button', function() { $('#game-board button').removeClass('ring-4 ring-primary ring-offset-2'); $(this).addClass('ring-4 ring-primary ring-offset-2'); $('#game-feedback').text('已选中一个团子，再选择相邻团子交换'); });
-      $('#btn-top-ad-offer').on('click', function() { $('#game-feedback').text('已打开莓好时光烘焙优惠：草莓奶油盒子第二件半价'); });
+      $('#btn-top-ad-offer').on('click', function() { $('#game-feedback').text('已领取莓好时光烘焙券：草莓奶油盒子第二件半价'); });
       $('#btn-bottom-ad-offer').on('click', function() { $('#game-feedback').text('已领取附近咖啡站优惠：冰美式 9.9 元券'); });
-      $('#btn-close-bottom-ad').on('click', function() { $('#bottom-ad').slideUp(180, function() { $('#game-feedback').text('优惠条已关闭，祝你顺利通关'); }); });
+      $('#btn-close-bottom-ad').on('click', function() { $('#bottom-ad').slideUp(180, function() { $('#game-feedback').text('优惠卡已关闭，祝你顺利通关'); }); });
+
+      /* 看广告 +1 次：模拟激励视频，播完给一次额外步数 */
+      var adsLeft = 3, playing = false;
+      $('#btn-watch-ad').on('click', function() {
+        if (playing || adsLeft <= 0) return;
+        playing = true;
+        var btn = $(this).prop('disabled', true).html('<i data-lucide="loader" class="w-3.5 h-3.5 animate-spin"></i>播放中');
+        lucide.createIcons();
+        $('#ad-playing').removeClass('hidden');
+        var total = 5, left = total;
+        $('#ad-countdown').text(left + 's');
+        $('#ad-progress').css('width', '0%');
+        var timer = setInterval(function() {
+          left--;
+          $('#ad-countdown').text(Math.max(left, 0) + 's');
+          $('#ad-progress').css('width', ((total - left) / total * 100) + '%');
+          if (left <= 0) {
+            clearInterval(timer);
+            adsLeft--; playing = false;
+            $('#ad-playing').addClass('hidden');
+            $('#ad-reward-left').text(adsLeft);
+            var moves = parseInt($('#moves-count').text(), 10) + 1;
+            $('#moves-count').text(moves);
+            $('#game-feedback').text('广告奖励已到账：步数 +1，今日还可看 ' + adsLeft + ' 次');
+            if (adsLeft > 0) btn.prop('disabled', false).html('<i data-lucide="play" class="w-3.5 h-3.5"></i>再看 +1 次');
+            else btn.prop('disabled', true).html('今日已领完').addClass('opacity-60');
+            lucide.createIcons();
+          }
+        }, 1000);
+      });
     });
   </script>
   <script>lucide.createIcons();</script>
