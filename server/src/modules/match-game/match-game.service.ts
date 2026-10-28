@@ -350,7 +350,7 @@ export class MatchGameService {
     const bonus = await this.getShareBonus(userId);
     const { data: existing } = await this.supabase
       .from('match_game_share_tokens')
-      .select('token, code, expires_at')
+      .select('token, expires_at')
       .eq('sharer_id', userId)
       .eq('day_key', dayKey)
       .gt('expires_at', new Date().toISOString())
@@ -358,50 +358,20 @@ export class MatchGameService {
       .limit(1);
     const row = (existing as any[])?.[0];
     if (row) {
-      // 老数据没有助力码时补写一个，保证大厅能展示 6 位助力码
-      let code = String(row.code || '').toUpperCase();
-      if (!code) {
-        code = await this.pickUniqueAssistCode(dayKey);
-        await this.supabase
-          .from('match_game_share_tokens')
-          .update({ code })
-          .eq('token', row.token);
-      }
-      return { token: row.token, code, expiresAt: row.expires_at, bonus, maxBonus: MAX_SHARE_BONUS };
+      return { token: row.token, expiresAt: row.expires_at, bonus, maxBonus: MAX_SHARE_BONUS };
     }
     // 当天没有有效邀请则新建一个，12 小时有效
     const token = `mg${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
-    const code = await this.pickUniqueAssistCode(dayKey);
     const expiresAt = new Date(Date.now() + 12 * 3600 * 1000).toISOString();
     const { error } = await this.supabase.from('match_game_share_tokens').insert({
       token,
-      code,
       sharer_id: userId,
       merchant_id: merchantId || null,
       day_key: dayKey,
       expires_at: expiresAt,
     });
     if (error) throw new BadRequestException(`生成助力邀请失败：${error.message}`);
-    return { token, code, expiresAt, bonus, maxBonus: MAX_SHARE_BONUS };
-  }
-
-  /** 生成 6 位助力码（去掉易混淆字符），当天内唯一 */
-  private async pickUniqueAssistCode(dayKey: string): Promise<string> {
-    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    for (let attempt = 0; attempt < 8; attempt += 1) {
-      let code = '';
-      for (let i = 0; i < 6; i += 1) {
-        code += alphabet[Math.floor(Math.random() * alphabet.length)];
-      }
-      const { data } = await this.supabase
-        .from('match_game_share_tokens')
-        .select('token')
-        .eq('code', code)
-        .eq('day_key', dayKey)
-        .limit(1);
-      if (!((data as any[]) || []).length) return code;
-    }
-    return `M${Date.now().toString(36).slice(-5).toUpperCase()}`;
+    return { token, expiresAt, bonus, maxBonus: MAX_SHARE_BONUS };
   }
 
   /** 今天给分享者助力过的好友（用于前端展示助力进度） */
@@ -416,22 +386,11 @@ export class MatchGameService {
       .eq('day_key', dayKey)
       .order('created_at', { ascending: false });
     const helpers = ((data as any[]) || []).map(r => String(r.helper_id));
-    // 顺手把当天有效的助力码带出去，前端大厅可直接展示「好友助力码」
-    const { data: tokenRow } = await this.supabase
-      .from('match_game_share_tokens')
-      .select('code')
-      .eq('sharer_id', userId)
-      .eq('day_key', dayKey)
-      .gt('expires_at', new Date().toISOString())
-      .order('created_at', { ascending: false })
-      .limit(1);
-    const code = String((tokenRow as any[])?.[0]?.code || '').toUpperCase();
     return {
       bonus,
       maxBonus: MAX_SHARE_BONUS,
       helperCount: helpers.length,
       remain: Math.max(0, MAX_SHARE_BONUS - bonus),
-      code,
     };
   }
 
@@ -440,27 +399,27 @@ export class MatchGameService {
    * 优先用 token 定位分享者；token 缺失/过期时用 sharer_id 兜底（老版本分享卡片、H5 复制链接场景）。
    * 防刷规则：不能给自己助力、同一好友每天只能助力同一分享者一次、分享者每天上限 3 次。
    */
-  async assistFriend(params: { token?: string; code?: string; sharerId?: string; helperId: string }) {
+  async assistFriend(params: { token?: string; sharerId?: string; helperId: string }) {
     const token = String(params?.token || '').trim();
-    const code = String(params?.code || '').trim().toUpperCase();
     const sharerParam = String(params?.sharerId || '').trim();
     const helperId = String(params?.helperId || '').trim();
     if (!helperId) throw new BadRequestException('缺少用户标识');
-    if (!token && !code && !sharerParam) throw new BadRequestException('缺少助力参数');
+    if (!token && !sharerParam) throw new BadRequestException('缺少助力参数');
 
     let sharerId = '';
     let merchantId: number | null = null;
-    if (token || code) {
-      const query = this.supabase.from('match_game_share_tokens').select('*');
-      const { data } = token
-        ? await query.eq('token', token).limit(1)
-        : await query.eq('code', code).limit(1);
+    if (token) {
+      const { data } = await this.supabase
+        .from('match_game_share_tokens')
+        .select('*')
+        .eq('token', token)
+        .limit(1);
       const row = (data as any[])?.[0];
       if (row && new Date(row.expires_at).getTime() >= Date.now()) {
         sharerId = String(row.sharer_id);
         merchantId = row.merchant_id ? Number(row.merchant_id) : null;
       } else if (!sharerParam) {
-        // token / code 无效且没有 sharer_id 兜底，无法定位分享者
+        // token 无效且没有 sharer_id 兜底，无法定位分享者
         return row
           ? { added: false, reason: 'expired', message: '这份分享已过期，请让好友重新分享' }
           : { added: false, reason: 'invalid', message: '助力口令无效，请让好友重新分享' };

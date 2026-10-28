@@ -67,13 +67,12 @@ export class MatchGameController {
   /** 好友打开分享卡片后为他助力，分享者 +1 次游玩机会（每天上限 3 次） */
   @Post('assist')
   @HttpCode(HttpStatus.OK)
-  async assistFriend(@Body() body: { token?: string; code?: string; sharer_id?: string; helper_id?: string }) {
-    if (!body?.helper_id || (!body?.token && !body?.code && !body?.sharer_id)) {
+  async assistFriend(@Body() body: { token?: string; sharer_id?: string; helper_id?: string }) {
+    if (!body?.helper_id || (!body?.token && !body?.sharer_id)) {
       throw new BadRequestException('缺少助力参数');
     }
     const data = await this.game.assistFriend({
       token: body.token,
-      code: body.code,
       sharerId: body.sharer_id,
       helperId: String(body.helper_id),
     });

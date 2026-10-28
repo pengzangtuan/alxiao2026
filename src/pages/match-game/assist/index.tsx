@@ -28,13 +28,12 @@ const REASON_TITLE: Record<string, string> = {
 export default function MatchGameAssistPage() {
   const router = useRouter()
   const token = String(router.params.token || '')
-  const code = String(router.params.code || '').toUpperCase()
   const sharerId = String(router.params.sharer_id || '')
   const [loading, setLoading] = useState(true)
   const [result, setResult] = useState<AssistResult | null>(null)
 
   const assist = useCallback(async () => {
-    if (!token && !code && !sharerId) {
+    if (!token && !sharerId) {
       setLoading(false)
       setResult({ added: false, reason: 'invalid', message: '缺少助力参数，请让好友重新分享' })
       return
@@ -46,11 +45,11 @@ export default function MatchGameAssistPage() {
         await new Promise((resolve) => setTimeout(resolve, 800))
         helperId = (await ensureLogin()) || ''
       }
-      console.log('[MatchGame] 发起助力', { token, code, sharerId, helperId })
+      console.log('[MatchGame] 发起助力', { token, sharerId, helperId })
       const res = await Network.request({
         url: '/api/match-game/assist',
         method: 'POST',
-        data: { token, code, sharer_id: sharerId, helper_id: helperId },
+        data: { token, sharer_id: sharerId, helper_id: helperId },
       })
       console.log('[MatchGame] 助力响应:', res.data)
       setResult(res.data?.data || { added: false, message: res.data?.msg || '助力失败' })
@@ -60,7 +59,7 @@ export default function MatchGameAssistPage() {
     } finally {
       setLoading(false)
     }
-  }, [token, code, sharerId])
+  }, [token, sharerId])
 
   useEffect(() => {
     assist()
@@ -68,7 +67,7 @@ export default function MatchGameAssistPage() {
 
   useShareAppMessage(() => {
     // 二次转发继续沿用原助力参数，避免链路断掉
-    const path = buildAssistPath({ uid: sharerId, token, code })
+    const path = buildAssistPath({ uid: sharerId, token })
     console.log('[MatchGame] 助力页转发 path:', path)
     return {
       title: '一起玩消消乐，通关领门店奖品',
