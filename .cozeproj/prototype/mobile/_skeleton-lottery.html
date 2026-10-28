@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色（膨胀盲盒：橙红糖果 + 奶黄） === */
+      --color-primary:              #FF4D2E;
+      --color-primary-container:    #FFE7C2;
+      --color-on-primary:           #ffffff;
+      /* === 背景 / 表面 === */
+      --color-background:                 #FFF6E5;
+      --color-surface-container-lowest:   #FFFFFF;
+      --color-surface:                    #FFFBF1;
+      --color-surface-container:          #FFF0D3;
+      --color-surface-container-high:     #FFE5B8;
+      --color-surface-container-highest:  #FFD89A;
+      /* === 文字 === */
+      --color-on-surface:           #4A2B10;
+      --color-on-surface-variant:   #8A6642;
+      /* === 功能色 === */
+      --color-success:  #22c55e;
+      --color-error:    #ef4444;
+      --color-warning:  #f59e0b;
+      /* === 边框 === */
+      --color-outline:          #F3C68C;
+      --color-outline-variant:  #FBE6C5;
+      /* === 圆角 === */
+      --radius-sm:   0.5rem;
+      --radius-md:   0.75rem;
+      --radius-lg:   1.25rem;
+      --radius-xl:   1.75rem;
+      --radius-2xl:  2.25rem;
+      --radius-full: 9999px;
+      /* === 阴影（暖色柔和投影，营造粘土感） === */
+      --shadow-card:   0 6px 16px rgba(196, 108, 37, 0.12);
+      --shadow-float:  0 14px 30px rgba(196, 108, 37, 0.18);
+      --shadow-dialog: 0 24px 60px rgba(120, 60, 10, 0.24);
+      /* === 字体 === */
+      --font-sans: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+    }
+  </style>
+
+  <style>
+    body {
+      min-height: max(812px, 100dvh);
+      font-family: system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ===== 全局动效（子页面可直接复用） ===== */
+    @keyframes floaty {
+      0%, 100% { transform: translateY(0) }
+      50%      { transform: translateY(-8px) }
+    }
+    @keyframes breathe {
+      0%, 100% { transform: scale(1); opacity: .9 }
+      50%      { transform: scale(1.06); opacity: 1 }
+    }
+    @keyframes shine-sweep {
+      0%   { transform: translateX(-120%) skewX(-18deg) }
+      100% { transform: translateX(220%)  skewX(-18deg) }
+    }
+    @keyframes confetti-fall {
+      0%   { transform: translate3d(0,-40px,0) rotate(0deg); opacity: 0 }
+      10%  { opacity: 1 }
+      100% { transform: translate3d(20px, 780px, 0) rotate(540deg); opacity: 0 }
+    }
+    @keyframes coin-spin {
+      0%, 100% { transform: rotateY(0deg) translateY(0) }
+      50%      { transform: rotateY(180deg) translateY(-10px) }
+    }
+    @keyframes pop-in {
+      0%   { transform: scale(.6); opacity: 0 }
+      60%  { transform: scale(1.06); opacity: 1 }
+      100% { transform: scale(1) }
+    }
+    @keyframes shake-box {
+      0%, 100% { transform: rotate(0deg) }
+      20%      { transform: rotate(-6deg) scale(1.02) }
+      40%      { transform: rotate(5deg) }
+      60%      { transform: rotate(-3deg) }
+      80%      { transform: rotate(2deg) }
+    }
+    @keyframes glow-pulse {
+      0%, 100% { opacity: .45; transform: scale(.9) }
+      50%      { opacity: .9;  transform: scale(1.12) }
+    }
+    @keyframes rise-fade {
+      0%   { transform: translateY(16px); opacity: 0 }
+      100% { transform: translateY(0);    opacity: 1 }
+    }
+
+    .anim-float     { animation: floaty 3.2s ease-in-out infinite }
+    .anim-breathe   { animation: breathe 2.4s ease-in-out infinite }
+    .anim-pop       { animation: pop-in .5s cubic-bezier(.22,1.4,.36,1) both }
+    .anim-rise      { animation: rise-fade .5s ease-out both }
+    .anim-shake     { animation: shake-box .6s ease-in-out }
+    .anim-glow      { animation: glow-pulse 2.6s ease-in-out infinite }
+    .anim-coin      { animation: coin-spin 3s ease-in-out infinite }
+
+    .shine::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .75), transparent);
+      animation: shine-sweep 2.8s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    /* 3D 粘土盲盒基础件 */
+    .box3d {
+      position: relative;
+      border-radius: 18px;
+      box-shadow: inset 0 -10px 16px rgba(0, 0, 0, .06),
+                  inset 0 8px 12px rgba(255, 255, 255, .75),
+                  0 10px 18px rgba(196, 108, 37, .18);
+    }
+    .box3d::before {
+      content: "";
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      top: -9%;
+      height: 26%;
+      border-radius: 50%;
+      background: inherit;
+      filter: brightness(1.06);
+      box-shadow: inset 0 6px 8px rgba(255, 255, 255, .8);
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none }
+    .no-scrollbar { scrollbar-width: none }
+  </style>
+
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239ca3af" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans">
+
+  <!-- @nav:start 导航组件，不需要的页面则不要复制此段（从 @nav:start 到 @nav:end） -->
+  <!-- 主 Agent 在此处生成实际的导航 HTML 代码（header / TabBar 等） -->
+  <!-- @nav:end 导航组件，不需要的页面则不要复制此段 -->
+
+  <main class="flex-1">
+    <!-- @main-content:start -->
+    <!-- @main-content:end -->
+  </main>
+
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>

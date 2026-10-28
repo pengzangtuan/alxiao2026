@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, user-scalable=no" />
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色（膨胀盲盒：橙红糖果 + 奶黄） === */
+      --color-primary:              #FF4D2E;
+      --color-primary-container:    #FFE7C2;
+      --color-on-primary:           #ffffff;
+      /* === 背景 / 表面 === */
+      --color-background:                 #FFF6E5;
+      --color-surface-container-lowest:   #FFFFFF;
+      --color-surface:                    #FFFBF1;
+      --color-surface-container:          #FFF0D3;
+      --color-surface-container-high:     #FFE5B8;
+      --color-surface-container-highest:  #FFD89A;
+      /* === 文字 === */
+      --color-on-surface:           #4A2B10;
+      --color-on-surface-variant:   #8A6642;
+      /* === 功能色 === */
+      --color-success:  #22c55e;
+      --color-error:    #ef4444;
+      --color-warning:  #f59e0b;
+      /* === 边框 === */
+      --color-outline:          #F3C68C;
+      --color-outline-variant:  #FBE6C5;
+      /* === 圆角 === */
+      --radius-sm:   0.5rem;
+      --radius-md:   0.75rem;
+      --radius-lg:   1.25rem;
+      --radius-xl:   1.75rem;
+      --radius-2xl:  2.25rem;
+      --radius-full: 9999px;
+      /* === 阴影（暖色柔和投影，营造粘土感） === */
+      --shadow-card:   0 6px 16px rgba(196, 108, 37, 0.12);
+      --shadow-float:  0 14px 30px rgba(196, 108, 37, 0.18);
+      --shadow-dialog: 0 24px 60px rgba(120, 60, 10, 0.24);
+      /* === 字体 === */
+      --font-sans: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+    }
+  </style>
+
+  <style>
+    body {
+      min-height: max(812px, 100dvh);
+      font-family: system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ===== 全局动效（子页面可直接复用） ===== */
+    @keyframes floaty {
+      0%, 100% { transform: translateY(0) }
+      50%      { transform: translateY(-8px) }
+    }
+    @keyframes breathe {
+      0%, 100% { transform: scale(1); opacity: .9 }
+      50%      { transform: scale(1.06); opacity: 1 }
+    }
+    @keyframes shine-sweep {
+      0%   { transform: translateX(-120%) skewX(-18deg) }
+      100% { transform: translateX(220%)  skewX(-18deg) }
+    }
+    @keyframes confetti-fall {
+      0%   { transform: translate3d(0,-40px,0) rotate(0deg); opacity: 0 }
+      10%  { opacity: 1 }
+      100% { transform: translate3d(20px, 780px, 0) rotate(540deg); opacity: 0 }
+    }
+    @keyframes coin-spin {
+      0%, 100% { transform: rotateY(0deg) translateY(0) }
+      50%      { transform: rotateY(180deg) translateY(-10px) }
+    }
+    @keyframes pop-in {
+      0%   { transform: scale(.6); opacity: 0 }
+      60%  { transform: scale(1.06); opacity: 1 }
+      100% { transform: scale(1) }
+    }
+    @keyframes shake-box {
+      0%, 100% { transform: rotate(0deg) }
+      20%      { transform: rotate(-6deg) scale(1.02) }
+      40%      { transform: rotate(5deg) }
+      60%      { transform: rotate(-3deg) }
+      80%      { transform: rotate(2deg) }
+    }
+    @keyframes glow-pulse {
+      0%, 100% { opacity: .45; transform: scale(.9) }
+      50%      { opacity: .9;  transform: scale(1.12) }
+    }
+    @keyframes rise-fade {
+      0%   { transform: translateY(16px); opacity: 0 }
+      100% { transform: translateY(0);    opacity: 1 }
+    }
+
+    .anim-float     { animation: floaty 3.2s ease-in-out infinite }
+    .anim-breathe   { animation: breathe 2.4s ease-in-out infinite }
+    .anim-pop       { animation: pop-in .5s cubic-bezier(.22,1.4,.36,1) both }
+    .anim-rise      { animation: rise-fade .5s ease-out both }
+    .anim-shake     { animation: shake-box .6s ease-in-out }
+    .anim-glow      { animation: glow-pulse 2.6s ease-in-out infinite }
+    .anim-coin      { animation: coin-spin 3s ease-in-out infinite }
+
+    .shine::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .75), transparent);
+      animation: shine-sweep 2.8s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    /* 3D 粘土盲盒基础件 */
+    .box3d {
+      position: relative;
+      border-radius: 18px;
+      box-shadow: inset 0 -10px 16px rgba(0, 0, 0, .06),
+                  inset 0 8px 12px rgba(255, 255, 255, .75),
+                  0 10px 18px rgba(196, 108, 37, .18);
+    }
+    .box3d::before {
+      content: "";
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      top: -9%;
+      height: 26%;
+      border-radius: 50%;
+      background: inherit;
+      filter: brightness(1.06);
+      box-shadow: inset 0 6px 8px rgba(255, 255, 255, .8);
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none }
+    .no-scrollbar { scrollbar-width: none }
+
+    /* ===== 本页新增动效 ===== */
+    /* 恭喜中奖弹入：缩放 + -2deg 微倾斜收尾 */
+    @keyframes pop-bounce {
+      0%   { transform: scale(.5) rotate(-10deg); opacity: 0 }
+      55%  { transform: scale(1.14) rotate(1.5deg); opacity: 1 }
+      76%  { transform: scale(.95) rotate(-2.8deg) }
+      100% { transform: scale(1) rotate(-2deg) }
+    }
+    .anim-pop-bounce { animation: pop-bounce .82s cubic-bezier(.2,1.45,.4,1) both }
+
+    /* 顶部耶稣光缓慢旋转 */
+    @keyframes spin-slow {
+      from { transform: rotate(0deg) }
+      to   { transform: rotate(360deg) }
+    }
+    .anim-spin-slow { animation: spin-slow 70s linear infinite }
+
+    /* 闪粒 twinkle */
+    @keyframes twinkle {
+      0%, 100% { opacity: .18; transform: scale(.6) }
+      50%      { opacity: 1;   transform: scale(1.18) }
+    }
+    .anim-twinkle { animation: twinkle 2.8s ease-in-out infinite }
+
+    /* IP 眨眼 */
+    @keyframes blink {
+      0%, 90%, 100% { transform: scaleY(1) }
+      94%           { transform: scaleY(.1) }
+    }
+    .svg-blink {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: blink 4.4s ease-in-out infinite;
+    }
+
+    /* 人物光晕脉动 */
+    @keyframes halo-pulse {
+      0%, 100% { opacity: .32; transform: scale(.86) }
+      50%      { opacity: .78; transform: scale(1.1) }
+    }
+    .anim-halo { animation: halo-pulse 3s ease-in-out infinite }
+
+    /* 顶部耶稣光光束层（conic-gradient + 径向遮罩） */
+    .jesus-rays {
+      background: repeating-conic-gradient(from 0deg at 50% 34%,
+        rgba(255, 255, 255, .9) 0deg 3.5deg,
+        rgba(255, 255, 255, 0) 3.5deg 21deg);
+      -webkit-mask-image: radial-gradient(circle at 50% 34%, #000 0%, rgba(0, 0, 0, .5) 40%, transparent 72%);
+      mask-image: radial-gradient(circle at 50% 34%, #000 0%, rgba(0, 0, 0, .5) 40%, transparent 72%);
+    }
+
+    /* 无障碍：偏好减少动态时降级为静态 */
+    @media (prefers-reduced-motion: reduce) {
+      .anim-float,
+      .anim-breathe,
+      .anim-glow,
+      .anim-coin,
+      .anim-pop,
+      .anim-rise,
+      .anim-shake,
+      .anim-pop-bounce,
+      .anim-spin-slow,
+      .anim-twinkle,
+      .anim-halo,
+      .svg-blink { animation: none !important }
+      .shine::after { animation: none !important; display: none }
+    }
+  </style>
+
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239ca3af" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="relative min-h-dvh overflow-x-hidden bg-background text-on-surface font-sans">
+
+  <!-- ===================== 背景层：金色喜庆渐变 + 耶稣光 + 浮动装饰 ===================== -->
+  <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+
+    <!-- 底色：深金边缘 → 暖金 → 奶白中心 -->
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_50%_30%,#FFF8E7_0%,#FFEFCB_22%,#FFDDA0_42%,#FFB23F_68%,#E09B2D_85%,#B4791A_100%)]"></div>
+
+    <!-- 顶部耶稣光（缓慢旋转，低透明度） -->
+    <div class="absolute left-1/2 top-0 z-0 h-[70vh] w-[190vw] -translate-x-1/2 opacity-[0.20]">
+      <div class="jesus-rays anim-spin-slow h-full w-full"></div>
+    </div>
+
+    <!-- 中心光晕扩散 -->
+    <div class="absolute left-1/2 top-[14%] h-72 w-72 -translate-x-1/2">
+      <div class="anim-halo h-full w-full rounded-full bg-[radial-gradient(circle,rgba(255,255,255,.85)_0%,rgba(255,240,190,.35)_48%,rgba(255,240,190,0)_74%)]"></div>
+    </div>
+
+    <!-- 装饰-金币 1 -->
+    <div class="anim-coin absolute left-[7%] top-[15%] flex h-7 w-7 items-center justify-center rounded-full bg-[radial-gradient(circle_at_32%_26%,#FFF6CE_0%,#FFD24D_46%,#DE960F_100%)] text-[11px] font-black text-[#9C5A0B] shadow-[0_4px_10px_rgba(150,85,10,.35),inset_0_0_0_2px_rgba(255,248,214,.6)]" style="animation-delay:-.4s">¥</div>
+
+    <!-- 装饰-金币 2 -->
+    <div class="anim-coin absolute right-[9%] top-[30%] flex h-6 w-6 items-center justify-center rounded-full bg-[radial-gradient(circle_at_32%_26%,#FFF6CE_0%,#FFD24D_46%,#DE960F_100%)] text-[10px] font-black text-[#9C5A0B] shadow-[0_4px_10px_rgba(150,85,10,.35),inset_0_0_0_2px_rgba(255,248,214,.6)]" style="animation-delay:-1.6s">¥</div>
+
+    <!-- 装饰-金币 3 -->
+    <div class="anim-coin absolute left-[16%] top-[56%] flex h-5 w-5 items-center justify-center rounded-full bg-[radial-gradient(circle_at_32%_26%,#FFF6CE_0%,#FFD24D_46%,#DE960F_100%)] text-[9px] font-black text-[#9C5A0B] shadow-[0_4px_10px_rgba(150,85,10,.3),inset_0_0_0_1.5px_rgba(255,248,214,.6)]" style="animation-delay:-2.4s">¥</div>
+
+    <!-- 装饰-金星 1 -->
+    <svg viewBox="0 0 24 24" class="anim-twinkle absolute left-[12%] top-[9%] h-5 w-5 text-[#FFF3C4]"><path d="M12 2.4l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3 6.1 20.4l1.2-6.5L2.5 9.3l6.6-.9z" fill="currentColor" /></svg>
+
+    <!-- 装饰-金星 2 -->
+    <svg viewBox="0 0 24 24" class="anim-twinkle absolute right-[13%] top-[7%] h-6 w-6 text-[#FFF6D0]" style="animation-delay:-.9s"><path d="M12 2.4l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3 6.1 20.4l1.2-6.5L2.5 9.3l6.6-.9z" fill="currentColor" /></svg>
+
+    <!-- 装饰-金星 3 -->
+    <svg viewBox="0 0 24 24" class="anim-twinkle absolute left-[6%] top-[38%] h-4 w-4 text-[#FFEFB6]" style="animation-delay:-1.8s"><path d="M12 2.4l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3 6.1 20.4l1.2-6.5L2.5 9.3l6.6-.9z" fill="currentColor" /></svg>
+
+    <!-- 装饰-金星 4 -->
+    <svg viewBox="0 0 24 24" class="anim-twinkle absolute right-[5%] top-[52%] h-5 w-5 text-[#FFF3C4]" style="animation-delay:-2.6s"><path d="M12 2.4l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3 6.1 20.4l1.2-6.5L2.5 9.3l6.6-.9z" fill="currentColor" /></svg>
+
+    <!-- 装饰-彩带 1 -->
+    <span class="absolute left-[3%] top-[26%] h-8 w-2 rotate-[28deg]">
+      <span class="anim-float block h-full w-full rounded-full bg-[linear-gradient(180deg,#FF9AC0,#FF4D87)] opacity-80" style="animation-delay:-.7s"></span>
+    </span>
+
+    <!-- 装饰-彩带 2 -->
+    <span class="absolute right-[4%] top-[18%] h-7 w-1.5 rotate-[-22deg]">
+      <span class="anim-float block h-full w-full rounded-full bg-[linear-gradient(180deg,#9AE7FF,#2E8BE0)] opacity-80" style="animation-delay:-1.9s"></span>
+    </span>
+
+    <!-- 装饰-彩带 3 -->
+    <span class="absolute right-[20%] top-[46%] h-6 w-1.5 rotate-[38deg]">
+      <span class="anim-float block h-full w-full rounded-full bg-[linear-gradient(180deg,#FFF0A8,#FFC824)] opacity-85" style="animation-delay:-1.2s"></span>
+    </span>
+
+    <!-- 装饰-闪粒 1 -->
+    <span class="anim-twinkle absolute left-[28%] top-[19%] h-1.5 w-1.5 rounded-full bg-[#FFFDF2]"></span>
+    <!-- 装饰-闪粒 2 -->
+    <span class="anim-twinkle absolute right-[26%] top-[13%] h-2 w-2 rounded-full bg-[#FFF9DC]" style="animation-delay:-.5s"></span>
+    <!-- 装饰-闪粒 3 -->
+    <span class="anim-twinkle absolute left-[38%] top-[6%] h-1 w-1 rounded-full bg-[#FFFFFF]" style="animation-delay:-1.4s"></span>
+    <!-- 装饰-闪粒 4 -->
+    <span class="anim-twinkle absolute right-[15%] top-[62%] h-1.5 w-1.5 rounded-full bg-[#FFF6D0]" style="animation-delay:-2s"></span>
+    <!-- 装饰-闪粒 5 -->
+    <span class="anim-twinkle absolute left-[22%] top-[70%] h-2 w-2 rounded-full bg-[#FFFBE8]" style="animation-delay:-2.8s"></span>
+
+    <!-- 彩纸下落 1 -->
+    <span class="absolute left-[18%] top-0 h-2.5 w-1.5 rounded-[1px] bg-[#FFE9A8]" style="animation:confetti-fall 6.5s linear infinite;animation-delay:-.5s"></span>
+    <!-- 彩纸下落 2 -->
+    <span class="absolute left-[42%] top-0 h-2 w-2 rounded-[1px] bg-[#FFB3C8]" style="animation:confetti-fall 7.5s linear infinite;animation-delay:-2.2s"></span>
+    <!-- 彩纸下落 3 -->
+    <span class="absolute left-[68%] top-0 h-3 w-1.5 rounded-[1px] bg-[#A8E6FF]" style="animation:confetti-fall 8s linear infinite;animation-delay:-3.6s"></span>
+    <!-- 彩纸下落 4 -->
+    <span class="absolute left-[86%] top-0 h-2 w-1 rounded-[1px] bg-[#FFF2C4]" style="animation:confetti-fall 6.8s linear infinite;animation-delay:-1.4s"></span>
+    <!-- 彩纸下落 5 -->
+    <span class="absolute left-[55%] top-0 h-2.5 w-1 rounded-[1px] bg-[#FFD24D]" style="animation:confetti-fall 9s linear infinite;animation-delay:-5s"></span>
+  </div>
+
+  <!-- ===================== 主体内容 ===================== -->
+  <main class="relative z-10 pb-[calc(9.5rem+env(safe-area-inset-bottom))]">
+    <!-- @main-content:start -->
+
+    <!-- ===== 顶部信息条 ===== -->
+    <div id="top-bar" class="flex items-center gap-2.5 px-4 pt-3">
+
+      <!-- 头像：奶白团子 -->
+      <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/85 shadow-[0_4px_12px_rgba(160,90,20,.24)] ring-2 ring-[#FFD98A]">
+        <svg viewBox="0 0 64 64" class="h-9 w-9" aria-hidden="true">
+          <defs>
+            <radialGradient id="lr-avatar-body" cx="38%" cy="28%" r="80%">
+              <stop offset="0%" stop-color="#FFFEFA" />
+              <stop offset="58%" stop-color="#FFF4DE" />
+              <stop offset="100%" stop-color="#FFDFAE" />
+            </radialGradient>
+          </defs>
+          <ellipse cx="32" cy="34" rx="22" ry="20" fill="url(#lr-avatar-body)" stroke="#F0B45E" stroke-width="2" />
+          <ellipse cx="21" cy="38" rx="3.6" ry="2.4" fill="#FFB3A0" opacity="0.8" />
+          <ellipse cx="43" cy="38" rx="3.6" ry="2.4" fill="#FFB3A0" opacity="0.8" />
+          <path d="M20 32q3.2-3.4 6.4 0" fill="none" stroke="#5A3A16" stroke-width="2.4" stroke-linecap="round" />
+          <path d="M37.6 32q3.2-3.4 6.4 0" fill="none" stroke="#5A3A16" stroke-width="2.4" stroke-linecap="round" />
+          <path d="M28.8 39q3.2 3 6.4 0" fill="none" stroke="#5A3A16" stroke-width="2" stroke-linecap="round" />
+          <ellipse cx="27" cy="25" rx="6" ry="2.6" fill="#FFFFFF" opacity="0.7" />
+        </svg>
+      </div>
+
+      <!-- 昵称 + 团徽章 -->
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center gap-1.5">
+          <span class="truncate text-sm font-bold text-[#4A2B10]">玩家001</span>
+          <span class="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[linear-gradient(120deg,#FF5A3C_0%,#E01F13_100%)] px-1.5 py-[1px] text-[9px] font-bold text-white shadow-[0_2px_6px_rgba(200,30,20,.35)]">
+            <i data-lucide="sparkles" class="h-2.5 w-2.5"></i>膨胀团
+          </span>
+        </div>
+        <p class="mt-0.5 truncate text-[10px] font-medium text-[#8A6642]">今日好运已到账</p>
+      </div>
+
+      <!-- 我的奖品入口 -->
+      <button id="btn-my-prize" type="button"
+              class="inline-flex min-h-12 shrink-0 items-center gap-1.5 rounded-full border border-[#E9A94E]/45 bg-white/85 px-3.5 text-[12px] font-bold text-[#A05A12] shadow-[0_4px_12px_rgba(160,90,20,.2)] backdrop-blur transition-transform active:scale-95">
+        <i data-lucide="gift" class="h-4 w-4"></i>我的奖品
+      </button>
+    </div>
+
+    <!-- ===== 主标题区 ===== -->
+    <section class="mt-5 px-4 text-center">
+      <h1 id="win-title"
+          class="anim-pop-bounce inline-block text-[2.9rem] font-black leading-none tracking-[0.01em] text-[#FFF9E2] [text-shadow:0_2px_0_#FFA62E,0_4px_0_#EE7C14,0_7px_0_#C2410C,0_10px_0_#96390B,0_18px_30px_rgba(90,42,6,.5)]">
+        恭喜中奖
+      </h1>
+
+      <p class="anim-rise mt-3.5 text-[13px] font-semibold text-[#7A4412]" style="animation-delay:.25s">膨胀团为你送上惊喜福利</p>
+
+      <p class="anim-rise mt-2 flex items-center justify-center gap-2 text-[11px] font-bold tracking-[0.3em] text-[#A05A12]" style="animation-delay:.4s">
+        <span aria-hidden="true" class="h-px w-9 bg-[#8A4A0E]/35"></span>抢免单<span aria-hidden="true" class="h-px w-9 bg-[#8A4A0E]/35"></span>
+      </p>
+    </section>
+
+    <!-- ===== 中奖卡 ===== -->
+    <section class="mt-4 px-3.5">
+      <div class="anim-rise relative overflow-hidden rounded-[32px] border border-[#F0C070]/70 bg-surface-container-lowest px-4 pb-5 pt-6 shadow-[0_16px_40px_rgba(150,80,15,.26)]" style="animation-delay:.15s">
+
+        <!-- 卡顶柔光 -->
+        <div aria-hidden="true" class="pointer-events-none absolute -top-16 left-1/2 h-32 w-64 -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(255,216,120,.6)_0%,rgba(255,216,120,0)_72%)]"></div>
+
+        <!-- 卡内糖果渐变字 -->
+        <p id="card-title"
+           class="relative mx-auto w-fit bg-[linear-gradient(180deg,#FFFAD9_0%,#FFD75E_34%,#F7A82A_62%,#DE7A0E_100%)] bg-clip-text text-[2.15rem] font-black leading-none tracking-[0.02em] text-transparent [-webkit-text-stroke:6px_#FFFFFF] [paint-order:stroke_fill] [filter:drop-shadow(0_3px_3px_rgba(190,110,20,.32))]">
+          恭喜中奖
+        </p>
+
+        <!-- 玩法胶囊 + 副标 -->
+        <div class="relative mt-3 flex flex-col items-center gap-2">
+          <span class="inline-flex items-center gap-1 rounded-full bg-[linear-gradient(120deg,#FF8A3D_0%,#FF3D2E_100%)] px-3 py-1 text-[11px] font-bold text-on-primary shadow-[0_4px_12px_rgba(255,77,46,.35)]">
+            <i data-lucide="sparkles" class="h-3 w-3"></i>盲盒玩法
+          </span>
+          <span class="text-[11px] font-semibold text-on-surface-variant">— 膨胀团你送上惊喜福利 —</span>
+        </div>
+
+        <!-- ===== 奖品牌匾 ===== -->
+        <div class="relative mt-5 flex justify-center">
+          <div class="anim-float relative">
+            <div class="relative flex items-center justify-center overflow-hidden rounded-full bg-[linear-gradient(180deg,#9A5316_0%,#B86B26_42%,#7C3F0E_100%)] px-10 py-2.5 shadow-[0_8px_18px_rgba(120,60,15,.38),inset_0_2px_0_rgba(255,214,150,.55),inset_0_-5px_12px_rgba(60,25,0,.5)] ring-2 ring-[#E7B25C]/70">
+              <!-- 木纹肌理 -->
+              <span aria-hidden="true" class="pointer-events-none absolute inset-0 bg-[repeating-linear-gradient(90deg,rgba(255,220,170,.28)_0px,rgba(255,220,170,.28)_1px,transparent_1px,transparent_7px)]"></span>
+              <!-- 左右菱形装饰 -->
+              <span aria-hidden="true" class="absolute left-3 top-1/2 h-2 w-2 -translate-y-1/2 rotate-45 bg-[#FFD24D] shadow-[0_0_8px_rgba(255,210,77,.9)]"></span>
+              <span aria-hidden="true" class="absolute right-3 top-1/2 h-2 w-2 -translate-y-1/2 rotate-45 bg-[#FFD24D] shadow-[0_0_8px_rgba(255,210,77,.9)]"></span>
+              <span class="relative text-[1.3rem] font-black tracking-[0.06em] text-[#FFE9A8] [text-shadow:0_2px_0_#6B3210,0_4px_8px_rgba(0,0,0,.45)]">霸王餐一份</span>
+            </div>
+
+            <!-- 限量惊喜标签 -->
+            <span class="absolute -right-3 -top-3.5 rotate-[10deg] rounded-full bg-[linear-gradient(120deg,#FF5A3C_0%,#E01F13_100%)] px-2 py-0.5 text-[10px] font-bold text-white shadow-[0_4px_10px_rgba(200,30,20,.42)]">
+              限量惊喜
+            </span>
+          </div>
+        </div>
+
+        <!-- ===== IP 插画：团子从橙色盲盒弹出 ===== -->
+        <div class="relative mx-auto mt-2 h-[232px] w-full max-w-[320px]">
+
+          <!-- 人物光晕脉动 -->
+          <div aria-hidden="true" class="pointer-events-none absolute left-1/2 top-[44%] h-[172px] w-[214px] -translate-x-1/2 -translate-y-1/2">
+            <div class="anim-halo h-full w-full rounded-full bg-[radial-gradient(circle,rgba(255,246,198,.95)_0%,rgba(255,206,90,.42)_46%,rgba(255,206,90,0)_74%)]"></div>
+          </div>
+
+          <!-- 漂浮金币 1 -->
+          <div aria-hidden="true" class="anim-coin absolute left-1 top-12 flex h-6 w-6 items-center justify-center rounded-full bg-[radial-gradient(circle_at_32%_26%,#FFF6CE_0%,#FFD24D_46%,#DE960F_100%)] text-[10px] font-black text-[#9C5A0B] shadow-[0_3px_8px_rgba(150,85,10,.32),inset_0_0_0_1.5px_rgba(255,248,214,.6)]" style="animation-delay:-.8s">¥</div>
+          <!-- 漂浮金币 2 -->
+          <div aria-hidden="true" class="anim-coin absolute right-0 top-24 flex h-5 w-5 items-center justify-center rounded-full bg-[radial-gradient(circle_at_32%_26%,#FFF6CE_0%,#FFD24D_46%,#DE960F_100%)] text-[9px] font-black text-[#9C5A0B] shadow-[0_3px_8px_rgba(150,85,10,.3),inset_0_0_0_1.5px_rgba(255,248,214,.6)]" style="animation-delay:-2s">¥</div>
+          <!-- 漂浮星星 1 -->
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="anim-twinkle absolute right-4 top-8 h-5 w-5 text-[#FFD24D]" style="animation-delay:-.6s"><path d="M12 2.4l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3 6.1 20.4l1.2-6.5L2.5 9.3l6.6-.9z" fill="currentColor" /></svg>
+          <!-- 漂浮星星 2 -->
+          <svg aria-hidden="true" viewBox="0 0 24 24" class="anim-twinkle absolute left-3 bottom-12 h-4 w-4 text-[#FFB84D]" style="animation-delay:-1.7s"><path d="M12 2.4l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3 6.1 20.4l1.2-6.5L2.5 9.3l6.6-.9z" fill="currentColor" /></svg>
+          <!-- 漂浮彩纸 1 -->
+          <span aria-hidden="true" class="absolute left-9 top-4 h-2.5 w-1.5 rotate-[24deg] rounded-[1px] bg-[#FF8FA8] opacity-90"></span>
+          <!-- 漂浮彩纸 2 -->
+          <span aria-hidden="true" class="absolute right-10 top-3 h-2 w-2 rotate-[-16deg] rounded-[1px] bg-[#7FD4FF] opacity-90"></span>
+          <!-- 漂浮彩纸 3 -->
+          <span aria-hidden="true" class="absolute right-2 bottom-16 h-2 w-1 rotate-[32deg] rounded-[1px] bg-[#FFD24D] opacity-90"></span>
+          <!-- 漂浮彩纸 4 -->
+          <span aria-hidden="true" class="absolute left-1/2 top-0 h-2 w-1.5 rotate-[12deg] rounded-[1px] bg-[#FFE9A8] opacity-90"></span>
+
+          <!-- 团子 + 盲盒 -->
+          <svg viewBox="0 0 320 260" class="anim-float relative h-full w-full" role="img" aria-label="奶白团子从橙色盲盒中探身庆祝中奖">
+            <defs>
+              <radialGradient id="lr-ip-body" cx="36%" cy="24%" r="84%">
+                <stop offset="0%" stop-color="#FFFEFB" />
+                <stop offset="50%" stop-color="#FFF7E5" />
+                <stop offset="84%" stop-color="#FFE4B6" />
+                <stop offset="100%" stop-color="#F7CB89" />
+              </radialGradient>
+              <linearGradient id="lr-box-front" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#FFB65C" />
+                <stop offset="46%" stop-color="#FF8A2E" />
+                <stop offset="100%" stop-color="#E75D10" />
+              </linearGradient>
+              <linearGradient id="lr-box-side" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#B84A0C" stop-opacity="0" />
+                <stop offset="100%" stop-color="#A63E08" stop-opacity="0.42" />
+              </linearGradient>
+              <linearGradient id="lr-lid" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#FFDCA4" />
+                <stop offset="55%" stop-color="#FFA94A" />
+                <stop offset="100%" stop-color="#EC771A" />
+              </linearGradient>
+              <radialGradient id="lr-ground" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#8A4A0E" stop-opacity="0.32" />
+                <stop offset="100%" stop-color="#8A4A0E" stop-opacity="0" />
+              </radialGradient>
+              <clipPath id="lr-box-clip">
+                <rect x="84" y="150" width="152" height="88" rx="24" />
+              </clipPath>
+            </defs>
+
+            <!-- 地面投影 -->
+            <ellipse cx="160" cy="241" rx="96" ry="13" fill="url(#lr-ground)" />
+
+            <!-- 翻起的盒盖 -->
+            <g transform="rotate(-30 232 156)">
+              <rect x="232" y="132" width="76" height="24" rx="9" fill="url(#lr-lid)" stroke="#E2740F" stroke-width="1.5" />
+              <rect x="238" y="136.5" width="26" height="4.5" rx="2.2" fill="#FFFFFF" opacity="0.55" />
+              <rect x="232" y="150" width="76" height="6" rx="3" fill="#B4530A" opacity="0.32" />
+            </g>
+
+            <!-- 盒口内腔 -->
+            <ellipse cx="160" cy="152" rx="76" ry="20" fill="#D45F10" />
+            <ellipse cx="160" cy="149" rx="68" ry="15" fill="#9C3D06" opacity="0.75" />
+
+            <!-- ===== 团子 IP ===== -->
+            <g>
+              <!-- 左手臂 -->
+              <path d="M116 146C104 140 92 128 84 112" fill="none" stroke="#F0B45E" stroke-width="23" stroke-linecap="round" />
+              <path d="M116 146C104 140 92 128 84 112" fill="none" stroke="#FFF6E4" stroke-width="18" stroke-linecap="round" />
+              <circle cx="83" cy="109" r="13" fill="#FFF6E4" stroke="#F0B45E" stroke-width="2.5" />
+              <!-- 右手臂 -->
+              <path d="M204 146C216 140 228 128 236 112" fill="none" stroke="#F0B45E" stroke-width="23" stroke-linecap="round" />
+              <path d="M204 146C216 140 228 128 236 112" fill="none" stroke="#FFF6E4" stroke-width="18" stroke-linecap="round" />
+              <circle cx="237" cy="109" r="13" fill="#FFF6E4" stroke="#F0B45E" stroke-width="2.5" />
+
+              <!-- 身体 -->
+              <ellipse cx="160" cy="114" rx="63" ry="57" fill="url(#lr-ip-body)" />
+              <ellipse cx="160" cy="114" rx="63" ry="57" fill="none" stroke="#F0B45E" stroke-width="2.5" />
+
+              <!-- 头部高光 -->
+              <ellipse cx="136" cy="80" rx="24" ry="12" fill="#FFFFFF" opacity="0.72" transform="rotate(-20 136 80)" />
+
+              <!-- 腮红 -->
+              <ellipse cx="118" cy="126" rx="11" ry="7" fill="#FFA894" opacity="0.75" />
+              <ellipse cx="202" cy="126" rx="11" ry="7" fill="#FFA894" opacity="0.75" />
+
+              <!-- 眉毛 -->
+              <path d="M120 94q9-7 18-1" fill="none" stroke="#7A4A18" stroke-width="4" stroke-linecap="round" />
+              <path d="M200 94q-9-7-18-1" fill="none" stroke="#7A4A18" stroke-width="4" stroke-linecap="round" />
+
+              <!-- 眼睛（自动眨眼） -->
+              <g class="svg-blink">
+                <ellipse cx="132" cy="112" rx="8.5" ry="10.5" fill="#5A3A16" />
+                <ellipse cx="188" cy="112" rx="8.5" ry="10.5" fill="#5A3A16" />
+                <circle cx="129" cy="107.5" r="2.8" fill="#FFFFFF" opacity="0.92" />
+                <circle cx="185" cy="107.5" r="2.8" fill="#FFFFFF" opacity="0.92" />
+              </g>
+
+              <!-- 张嘴笑 -->
+              <path d="M146 128q14-6.5 28 0-2 18-14 18t-14-18z" fill="#8A2F16" />
+              <ellipse cx="160" cy="141" rx="7" ry="4.5" fill="#FF8A7A" />
+            </g>
+
+            <!-- ===== 盒身 ===== -->
+            <rect x="84" y="150" width="152" height="88" rx="24" fill="url(#lr-box-front)" />
+            <g clip-path="url(#lr-box-clip)">
+              <rect x="196" y="150" width="42" height="88" fill="url(#lr-box-side)" />
+              <rect x="88" y="154" width="152" height="10" fill="#FFFFFF" opacity="0.30" />
+              <rect x="97" y="170" width="24" height="56" rx="12" fill="#FFFFFF" opacity="0.22" />
+              <ellipse cx="160" cy="240" rx="86" ry="16" fill="#B8450A" opacity="0.22" />
+            </g>
+            <rect x="84" y="150" width="152" height="88" rx="24" fill="none" stroke="#D9660F" stroke-width="1.5" />
+
+            <!-- 白色 ? 浮雕 -->
+            <text x="160" y="213" text-anchor="middle" font-family="system-ui, sans-serif" font-size="46" font-weight="900" fill="#C05A0C" opacity="0.45">?</text>
+            <text x="160" y="209" text-anchor="middle" font-family="system-ui, sans-serif" font-size="46" font-weight="900" fill="#FFFFFF" opacity="0.95">?</text>
+
+            <!-- 编号 02 / 03 -->
+            <text x="222" y="231" text-anchor="end" font-family="system-ui, sans-serif" font-size="11" font-weight="700" letter-spacing="1" fill="#FFFFFF" opacity="0.82">02 / 03</text>
+          </svg>
+        </div>
+
+        <!-- ===== 立即领取按钮 ===== -->
+        <div class="relative mt-1 px-1">
+          <span id="claim-glow" aria-hidden="true" class="anim-glow pointer-events-none absolute inset-x-8 top-1 h-14 rounded-full bg-[#FF7A3D] opacity-50 blur-[16px]"></span>
+          <button id="btn-claim" type="button"
+                  class="relative flex min-h-[3.35rem] w-full items-center justify-center gap-1.5 overflow-hidden rounded-full bg-[linear-gradient(120deg,#FF8A3D_0%,#FF3D2E_100%)] text-[17px] font-black tracking-wide text-white shadow-[0_12px_24px_rgba(255,77,46,.45),inset_0_2px_0_rgba(255,255,255,.55),inset_0_-5px_12px_rgba(190,40,15,.35)] transition-transform active:scale-[0.98]">
+            <span class="shine absolute inset-0 overflow-hidden opacity-40"></span>
+            <span id="claim-label" class="relative">立即领取</span>
+          </button>
+        </div>
+
+        <!-- ===== 次要入口：奖品记录 ===== -->
+        <button id="btn-prize-records" type="button"
+                class="mx-auto mt-2 flex min-h-12 items-center justify-center gap-1 px-3 text-[12px] font-semibold text-[#A05A12] transition-opacity active:opacity-60">
+          查看我的奖品记录
+          <span aria-hidden="true" class="text-[15px] leading-none">›</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ===== 底部说明 ===== -->
+    <p class="mt-4 px-8 text-center text-[10px] leading-relaxed text-[#8A4A0E]/75">
+      奖品由「膨胀团」赞助 · 到店出示核销码即可使用<br />活动最终解释权归商家所有
+    </p>
+
+    <!-- @main-content:end -->
+  </main>
+
+  <!-- ===================== 底部游戏手柄导航 ===================== -->
+  <nav id="game-pad" aria-label="游戏手柄导航"
+       class="fixed inset-x-0 bottom-0 z-30 px-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+    <div class="relative flex items-center gap-2 rounded-[26px] border border-white/25 bg-[linear-gradient(180deg,rgba(133,92,240,.92)_0%,rgba(86,42,180,.95)_100%)] px-3 py-2.5 shadow-[inset_0_2px_0_rgba(255,255,255,.45),inset_0_-8px_18px_rgba(40,10,90,.55),0_14px_30px_rgba(60,20,120,.42)] backdrop-blur-md">
+
+      <!-- 塑料质感顶部高光 -->
+      <span aria-hidden="true" class="pointer-events-none absolute inset-x-7 top-1 h-1 rounded-full bg-white/40 blur-[1.5px]"></span>
+      <span aria-hidden="true" class="pointer-events-none absolute inset-x-10 bottom-1.5 h-1 rounded-full bg-[#2A0C58]/40 blur-[2px]"></span>
+
+      <!-- 左侧十字键（装饰） -->
+      <div aria-hidden="true" class="relative h-11 w-11 shrink-0">
+        <span class="absolute left-1/2 top-0 h-11 w-3.5 -translate-x-1/2 rounded-[5px] bg-[linear-gradient(180deg,#5B34B4_0%,#2E1566_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,.32),0_2px_4px_rgba(20,5,50,.45)]"></span>
+        <span class="absolute left-0 top-1/2 h-3.5 w-11 -translate-y-1/2 rounded-[5px] bg-[linear-gradient(180deg,#5B34B4_0%,#2E1566_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,.32),0_2px_4px_rgba(20,5,50,.45)]"></span>
+        <span class="absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#1E0B48]/70"></span>
+      </div>
+
+      <!-- 四个功能入口 -->
+      <div class="flex flex-1 items-center justify-around gap-1">
+
+        <!-- 入口-大厅 -->
+        <a id="pad-hall" href="game-lobby-ads.html"
+           class="flex min-h-12 flex-1 flex-col items-center justify-center gap-1 text-white/85 transition-transform active:scale-95">
+          <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[linear-gradient(160deg,#7FD4FF_0%,#2E8BE0_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,.65),0_4px_8px_rgba(20,10,60,.42)]">
+            <i data-lucide="gamepad-2" class="h-4 w-4 text-white"></i>
+          </span>
+          <span class="text-[10px] font-bold tracking-wide">大厅</span>
+        </a>
+
+        <!-- 入口-盲盒（当前页） -->
+        <a id="pad-box" href="lottery-select.html" aria-current="page"
+           class="flex min-h-12 flex-1 flex-col items-center justify-center gap-1 text-white transition-transform active:scale-95">
+          <span class="relative flex h-9 w-9 items-center justify-center rounded-full bg-[linear-gradient(160deg,#FFB45C_0%,#FF3D2E_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,.7),0_4px_10px_rgba(200,40,20,.5)]">
+            <span aria-hidden="true" class="anim-breathe absolute -inset-1 rounded-full bg-white/25 blur-[6px]"></span>
+            <i data-lucide="gift" class="relative h-4 w-4 text-white"></i>
+          </span>
+          <span class="text-[10px] font-bold tracking-wide">盲盒</span>
+        </a>
+
+        <!-- 入口-任务（禁用态） -->
+        <button id="pad-task" type="button" aria-disabled="true"
+                class="flex min-h-12 flex-1 flex-col items-center justify-center gap-0.5 text-white/45 transition-transform active:scale-95">
+          <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[linear-gradient(160deg,#8E7BAE_0%,#5B4276_100%)] opacity-70 shadow-[inset_0_1px_0_rgba(255,255,255,.28),0_3px_6px_rgba(20,10,60,.35)]">
+            <i data-lucide="lock" class="h-4 w-4 text-white/90"></i>
+          </span>
+          <span class="text-[10px] font-bold tracking-wide">任务</span>
+          <span class="text-[8px] font-semibold text-white/55">敬请期待</span>
+        </button>
+
+        <!-- 入口-我的 -->
+        <a id="pad-mine" href="lottery-qrcode.html"
+           class="flex min-h-12 flex-1 flex-col items-center justify-center gap-1 text-white/85 transition-transform active:scale-95">
+          <span class="flex h-9 w-9 items-center justify-center rounded-full bg-[linear-gradient(160deg,#9CF0C8_0%,#22A87A_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,.65),0_4px_8px_rgba(15,60,45,.42)]">
+            <i data-lucide="user" class="h-4 w-4 text-white"></i>
+          </span>
+          <span class="text-[10px] font-bold tracking-wide">我的</span>
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 轻提示 -->
+  <div id="toast"
+       class="pointer-events-none fixed inset-x-0 bottom-[calc(8rem+env(safe-area-inset-bottom))] z-50 mx-auto hidden w-fit whitespace-nowrap rounded-full bg-[#4A2B10]/90 px-4 py-2 text-[12px] font-semibold text-white shadow-float">
+    任务中心敬请期待
+  </div>
+
+  <script>
+    function navPush(route) {
+      console.log(`[原型演示] PUSH 到: ${route}`);
+      window.location.href = route;
+    }
+
+    function navReplace(route) {
+      console.log(`[原型演示] REPLACE 为: ${route}`);
+      window.location.replace(route);
+    }
+
+    function navReset(route) {
+      console.log(`[原型演示] RESET 到: ${route}`);
+      window.location.href = route;
+    }
+
+    function navBack() {
+      console.log(`[原型演示] BACK 返回上一页`);
+      if (window.history.length > 1) window.history.back();
+    }
+
+    $(function () {
+      // 已领取状态标记
+      let claimed = false;
+
+      // 顶部「我的奖品」→ 奖品核销页
+      $('#btn-my-prize').on('click', function () {
+        navPush('lottery-qrcode.html');
+      });
+
+      // 立即领取：首次点击切换为「已领取，去核销 ›」，随后跳转核销页
+      $('#btn-claim').on('click', function () {
+        if (!claimed) {
+          claimed = true;
+          $('#claim-glow').addClass('hidden');
+          $('#claim-label').text('已领取，去核销 ›');
+          $(this).attr('data-claimed', '1');
+        }
+        setTimeout(function () {
+          navPush('lottery-qrcode.html');
+        }, 420);
+      });
+
+      // 查看我的奖品记录 → 奖品核销页（奖品列表入口）
+      $('#btn-prize-records').on('click', function () {
+        navPush('lottery-qrcode.html');
+      });
+
+      // 手柄-大厅
+      $('#pad-hall').on('click', function (e) {
+        e.preventDefault();
+        navReset('game-lobby-ads.html');
+      });
+
+      // 手柄-盲盒（回到选盒页）
+      $('#pad-box').on('click', function (e) {
+        e.preventDefault();
+        navReset('lottery-select.html');
+      });
+
+      // 手柄-我的
+      $('#pad-mine').on('click', function (e) {
+        e.preventDefault();
+        navReset('lottery-qrcode.html');
+      });
+
+      // 手柄-任务：禁用态，仅给出轻提示
+      // 后续接入任务系统时，应改为跳转 task-center.html 并展示每日任务列表与完成进度
+      $('#pad-task').on('click', function () {
+        const $toast = $('#toast');
+        if ($toast.hasClass('hidden')) {
+          $toast.removeClass('hidden').addClass('anim-pop');
+          setTimeout(function () {
+            $toast.addClass('hidden').removeClass('anim-pop');
+          }, 1600);
+        }
+      });
+    });
+  </script>
+
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>

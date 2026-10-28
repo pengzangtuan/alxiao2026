@@ -23,6 +23,38 @@
       },
       "title": "结算页广告位",
       "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/lottery-select.html"
+      },
+      "title": "膨胀盲盒-选盒",
+      "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/lottery-opening.html"
+      },
+      "title": "膨胀盲盒-开盒中",
+      "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/lottery-result.html"
+      },
+      "title": "膨胀盲盒-恭喜中奖",
+      "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/lottery-qrcode.html"
+      },
+      "title": "膨胀盲盒-核销领奖",
+      "size": "mobile"
     }
   ]
 }
