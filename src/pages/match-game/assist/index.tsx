@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { View, Text } from '@tarojs/components'
 import Taro, { useRouter, useShareAppMessage } from '@tarojs/taro'
-import { HandHeart, PartyPopper, Sparkles, Gift, ChevronRight, Users } from 'lucide-react-taro'
+import { HandHeart, PartyPopper, Sparkles, Gift, ChevronRight, Users, UserPlus } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Network } from '@/network'
 import { ensureLogin } from '@/lib/silent-login'
 import { getNavSafeAreaTop } from '@/lib/utils'
-import { buildAssistPath } from '@/lib/match-game/share'
+import { buildAssistPath, readCachedUserId } from '@/lib/match-game/share'
 
 interface AssistResult {
   added: boolean
@@ -29,27 +29,69 @@ export default function MatchGameAssistPage() {
   const router = useRouter()
   const token = String(router.params.token || '')
   const sharerId = String(router.params.sharer_id || '')
-  const [loading, setLoading] = useState(true)
+  const [loginChecked, setLoginChecked] = useState(false)
+  const [loggedIn, setLoggedIn] = useState(false)
+  const [helperId, setHelperId] = useState('')
+  const [assisting, setAssisting] = useState(false)
   const [result, setResult] = useState<AssistResult | null>(null)
 
-  const assist = useCallback(async () => {
+  // 第一步：检查是否已登录
+  const checkLogin = useCallback(async () => {
+    // 先从缓存读，有则直接用
+    const cached = readCachedUserId()
+    if (cached) {
+      setHelperId(cached)
+      setLoggedIn(true)
+      setLoginChecked(true)
+      return
+    }
+    // 缓存没有，尝试静默登录
+    try {
+      const uid = (await ensureLogin()) || ''
+      if (uid) {
+        setHelperId(uid)
+        setLoggedIn(true)
+      } else {
+        setLoggedIn(false)
+      }
+    } catch (error) {
+      console.error('[MatchGame] 助力页登录失败:', error)
+      setLoggedIn(false)
+    }
+    setLoginChecked(true)
+  }, [])
+
+  useEffect(() => {
+    void checkLogin()
+  }, [checkLogin])
+
+  // 第二步：已登录后，点击「为好友助力」按钮
+  const doAssist = useCallback(async () => {
     if (!token && !sharerId) {
-      setLoading(false)
       setResult({ added: false, reason: 'invalid', message: '缺少助力参数，请让好友重新分享' })
       return
     }
-    try {
-      // 好友首次打开小程序时需要静默登录，偶发失败则重试一次
-      let helperId = (await ensureLogin()) || ''
-      if (!helperId) {
-        await new Promise((resolve) => setTimeout(resolve, 800))
-        helperId = (await ensureLogin()) || ''
+    if (!helperId) {
+      // 再试一次登录
+      try {
+        const uid = (await ensureLogin()) || ''
+        if (!uid) {
+          setResult({ added: false, message: '登录失败，请稍后重试' })
+          return
+        }
+        setHelperId(uid)
+      } catch {
+        setResult({ added: false, message: '登录失败，请稍后重试' })
+        return
       }
-      console.log('[MatchGame] 发起助力', { token, sharerId, helperId })
+    }
+    setAssisting(true)
+    try {
+      console.log('[MatchGame] 发起助力', { token, sharerId, helperId: helperId || readCachedUserId() })
       const res = await Network.request({
         url: '/api/match-game/assist',
         method: 'POST',
-        data: { token, sharer_id: sharerId, helper_id: helperId },
+        data: { token, sharer_id: sharerId, helper_id: helperId || readCachedUserId() },
       })
       console.log('[MatchGame] 助力响应:', res.data)
       setResult(res.data?.data || { added: false, message: res.data?.msg || '助力失败' })
@@ -57,16 +99,11 @@ export default function MatchGameAssistPage() {
       console.error('[MatchGame] 助力失败:', error)
       setResult({ added: false, message: '助力失败，请稍后重试' })
     } finally {
-      setLoading(false)
+      setAssisting(false)
     }
-  }, [token, sharerId])
-
-  useEffect(() => {
-    assist()
-  }, [assist])
+  }, [token, sharerId, helperId])
 
   useShareAppMessage(() => {
-    // 二次转发继续沿用原助力参数，避免链路断掉
     const path = buildAssistPath({ uid: sharerId, token })
     console.log('[MatchGame] 助力页转发 path:', path)
     return {
@@ -80,7 +117,11 @@ export default function MatchGameAssistPage() {
   }
 
   const added = !!result?.added
-  const title = added ? '助力成功' : loading ? '正在助力…' : REASON_TITLE[String(result?.reason || '')] || '助力未完成'
+  const title = added
+    ? '助力成功'
+    : result?.reason
+      ? REASON_TITLE[result.reason]
+      : '为好友助力'
 
   return (
     <View
@@ -111,18 +152,60 @@ export default function MatchGameAssistPage() {
               background: added ? '#FFF1F2' : '#FFF7E6',
             }}
           >
-            {added ? <PartyPopper size={36} color="#FF4757" /> : loading ? <Sparkles size={34} color="#D48806" /> : <HandHeart size={34} color="#D48806" />}
+            {added ? (
+              <PartyPopper size={36} color="#FF4757" />
+            ) : !loginChecked ? (
+              <Sparkles size={34} color="#D48806" />
+            ) : (
+              <HandHeart size={34} color="#FF4757" />
+            )}
           </View>
 
           <Text className="block text-[#3D2B2B] font-bold mt-4" style={{ fontSize: 20 }}>
             {title}
           </Text>
-          <Text className="block text-[#9A8F8F] mt-2 text-center" style={{ fontSize: 13, lineHeight: '20px' }}>
-            {loading
-              ? '正在为你和好友连接，请稍候…'
-              : result?.message || (added ? `已为 ${result?.sharerName || '好友'} 助力，可玩次数 +1` : '助力没有成功')}
-          </Text>
 
+          {/* 未登录态 */}
+          {!loginChecked ? (
+            <Text className="block text-[#9A8F8F] mt-2 text-center" style={{ fontSize: 13, lineHeight: '20px' }}>
+              正在检查登录状态…
+            </Text>
+          ) : !loggedIn ? (
+            <>
+              <Text className="block text-[#9A8F8F] mt-2 text-center" style={{ fontSize: 13, lineHeight: '20px' }}>
+                请先登录后再帮好友助力
+              </Text>
+              <Button
+                className="w-full mt-5 bg-[#FF4757]"
+                style={{ borderRadius: 999 }}
+                onClick={async () => {
+                  setLoginChecked(false)
+                  await checkLogin()
+                }}
+              >
+                <View className="flex flex-row items-center justify-center">
+                  <UserPlus size={16} color="#FFFFFF" />
+                  <Text className="block text-white font-semibold ml-2" style={{ fontSize: 15 }}>
+                    授权登录
+                  </Text>
+                </View>
+              </Button>
+            </>
+          ) : added ? (
+            <Text className="block text-[#9A8F8F] mt-2 text-center" style={{ fontSize: 13, lineHeight: '20px' }}>
+              {result?.message || `已为 ${result?.sharerName || '好友'} 助力，可玩次数 +1`}
+            </Text>
+          ) : result ? (
+            <Text className="block text-[#9A8F8F] mt-2 text-center" style={{ fontSize: 13, lineHeight: '20px' }}>
+              {result?.message || '助力没有成功'}
+            </Text>
+          ) : (
+            <Text className="block text-[#9A8F8F] mt-2 text-center" style={{ fontSize: 13, lineHeight: '20px' }}>
+              好友邀请你帮他增加一次游玩机会，点击下方按钮即可助力
+            </Text>
+          )}
+
+          {/* 助力成功后的进度信息 */}
           {added ? (
             <View className="w-full mt-4 px-4 py-3" style={{ background: '#FFF7F5', borderRadius: 16 }}>
               <View className="flex flex-row items-center">
@@ -137,34 +220,51 @@ export default function MatchGameAssistPage() {
             </View>
           ) : null}
 
-          {!loading && !added ? (
+          {/* 未助力时的玩法说明 */}
+          {loginChecked && loggedIn && !added && !result ? (
             <View className="w-full mt-4 px-4 py-3" style={{ background: '#FFF7F5', borderRadius: 16 }}>
               <View className="flex flex-row items-center">
                 <Users size={15} color="#9A8F8F" />
                 <Text className="block text-[#6B5B5B] ml-2" style={{ fontSize: 12 }}>
-                  玩法：好友闯关次数用完时分享卡片给你，你打开即可为他 +1 次游玩机会
+                  点击「为好友助力」即可为 TA 增加一次游玩机会
                 </Text>
               </View>
             </View>
           ) : null}
 
-          <Button className="w-full mt-5 bg-[#FF4757]" style={{ borderRadius: 999 }} onClick={goLobby}>
-            <View className="flex flex-row items-center justify-center">
-              <Text className="block text-white font-semibold" style={{ fontSize: 15 }}>
-                我也要玩消消乐
-              </Text>
-              <ChevronRight size={16} color="#FFFFFF" />
-            </View>
-          </Button>
+          {/* 主操作按钮 */}
+          {loginChecked && loggedIn && !added ? (
+            <Button
+              className="w-full mt-5 bg-[#FF4757]"
+              style={{ borderRadius: 999 }}
+              disabled={assisting}
+              onClick={() => void doAssist()}
+            >
+              <View className="flex flex-row items-center justify-center">
+                {assisting ? (
+                  <Text className="block text-white font-semibold" style={{ fontSize: 15 }}>
+                    助力中…
+                  </Text>
+                ) : (
+                  <>
+                    <HandHeart size={16} color="#FFFFFF" />
+                    <Text className="block text-white font-semibold ml-2" style={{ fontSize: 15 }}>
+                      为好友助力
+                    </Text>
+                  </>
+                )}
+              </View>
+            </Button>
+          ) : null}
 
-          {!loading && !added && !result?.reason ? (
+          {/* 重新助力 */}
+          {!assisting && !added && result && !result.reason ? (
             <Button
               className="w-full mt-3 border-0"
               style={{ borderRadius: 999, background: '#FFF1F2' }}
               onClick={() => {
-                setLoading(true)
                 setResult(null)
-                void assist()
+                void doAssist()
               }}
             >
               <Text className="block font-semibold" style={{ fontSize: 14, color: '#FF4757' }}>
@@ -172,15 +272,25 @@ export default function MatchGameAssistPage() {
               </Text>
             </Button>
           ) : null}
-        </View>
 
-        {added ? (
-          <View className="mt-4 flex flex-row items-center justify-center">
-            <Text className="block text-[#9A8F8F]" style={{ fontSize: 12 }}>
-              感谢帮忙，好友可以继续闯关啦
-            </Text>
-          </View>
-        ) : null}
+          {/* 去大厅 */}
+          <Button className="w-full mt-3 border-0" style={{ borderRadius: 999, background: '#FFF1F2' }} onClick={goLobby}>
+            <View className="flex flex-row items-center justify-center">
+              <Text className="block font-semibold" style={{ fontSize: 14, color: '#FF4757' }}>
+                我也要玩消消乐
+              </Text>
+              <ChevronRight size={16} color="#FF4757" />
+            </View>
+          </Button>
+
+          {added ? (
+            <View className="mt-4 flex flex-row items-center justify-center">
+              <Text className="block text-[#9A8F8F]" style={{ fontSize: 12 }}>
+                感谢帮忙，好友可以继续闯关啦
+              </Text>
+            </View>
+          ) : null}
+        </View>
       </View>
     </View>
   )
