@@ -14,31 +14,31 @@ echo "Installing dependencies..."
 pnpm install
 
 echo "Building the Taro project..."
-# 串行构建替代 pnpm build 的 7 任务并发：
-# 并发时 web/weapp/tt/admin/tsc 等多个 Node 进程同时驻留，内存峰值可达 3-5GB，
-# 部署容器内存有限会被 OOM Kill，导致部署持续失败。
-# 串行执行 + 限制单进程堆内存，将峰值控制在容器可承受范围内。
-export NODE_OPTIONS="--max-old-space-size=1536 ${NODE_OPTIONS:-}"
+# 部署时 runtime 和 build_wechatmini 两条流水线并行运行同一份脚本，
+# 旧的 7 步全量构建（含 build:web 35s + build:tt 16s）会让两条流水线各自跑一遍全量，
+# 双倍内存 + 双倍耗时导致沙箱 OOM 或超时被 kill（"connection closed without exit message"）。
+#
+# 优化策略：
+#   - lint + tsc：快速校验，保留
+#   - build:server + build:admin：服务端运行时需要，保留
+#   - build:weapp：微信小程序产物，保留
+#   - build:web / build:tt：H5 和抖音端，部署 wechatmini 时不需要，跳过
+#   - 单进程堆内存从 1536 降到 1024，降低并行双流水线时的总内存峰值
+export NODE_OPTIONS="--max-old-space-size=1024 ${NODE_OPTIONS:-}"
 
-echo "[1/7] lint..."
+echo "[1/5] lint..."
 pnpm lint:build
 
-echo "[2/7] tsc..."
+echo "[2/5] tsc..."
 pnpm tsc
 
-echo "[3/7] server..."
+echo "[3/5] server..."
 pnpm build:server
 
-echo "[4/7] admin..."
+echo "[4/5] admin..."
 pnpm build:admin
 
-echo "[5/7] web..."
-pnpm build:web
-
-echo "[6/7] weapp..."
+echo "[5/5] weapp..."
 pnpm build:weapp
-
-echo "[7/7] tt..."
-pnpm build:tt
 
 echo "Build completed successfully! Assets are in /dist"
