@@ -34,6 +34,29 @@ export function buildAssistPath(opts: { uid: string; token?: string }): string {
   return `/pages/match-game/assist/index?${query}`
 }
 
+/**
+ * 助力 token 落本地缓存：分享回调是同步的，读不到异步请求结果，
+ * 页面重挂载时也要能立刻拿到上一次生成的 token。
+ */
+const SHARE_TOKEN_KEY = 'match_game_share_token'
+
+export function saveShareToken(token: string): void {
+  try {
+    Taro.setStorageSync(SHARE_TOKEN_KEY, String(token || ''))
+  } catch (error) {
+    console.error('[MatchGame] 助力 token 缓存失败:', error)
+  }
+}
+
+export function getCachedShareToken(): string {
+  try {
+    return String(Taro.getStorageSync(SHARE_TOKEN_KEY) || '')
+  } catch (error) {
+    console.error('[MatchGame] 助力 token 读取失败:', error)
+    return ''
+  }
+}
+
 /** H5 复制链接用的 hash 路由地址（需要前导斜杠） */
 export function buildAssistH5Url(origin: string, opts: { uid: string; token?: string }): string {
   const uid = String(opts.uid || '').trim()
