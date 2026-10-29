@@ -186,6 +186,8 @@ const STATUS_CONFIG: Record<string, { label: string; navColor: string; bgGradien
   },
 }
 
+const toAmount = (v: string | number | null | undefined) => parseFloat(String(v || '0')) || 0
+
 export default function OrderDetail() {
   const router = useRouter()
   const { id } = router.params
@@ -935,8 +937,6 @@ export default function OrderDetail() {
     }
     return code
   }
-
-  const toAmount = (v: string | number | null | undefined) => parseFloat(String(v || '0')) || 0
 
   // 导航栏跟随订单状态取色，与状态横幅顶部同色，避免上下两块颜色断层
   useEffect(() => {
