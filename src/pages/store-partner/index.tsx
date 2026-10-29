@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import Taro, { useDidShow, useLoad, useShareAppMessage } from '@tarojs/taro'
-import { ScrollView, Text, View } from '@tarojs/components'
+import { Image, ScrollView, Text, View } from '@tarojs/components'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
 import { Network } from '@/network'
 import { PopAlert } from '@/components/pop-alert'
-import { ChevronRight, Copy, Gift, ScanLine, Share2, Store, WalletCards, X } from 'lucide-react-taro'
+import { ChevronRight, Copy, Gift, ImagePlus, LoaderCircle, RefreshCw, ScanLine, Share2, Store, Trash2, WalletCards, X } from 'lucide-react-taro'
 import { copyText } from '@/lib/clipboard'
+import { chooseImageH5, ensurePrivacyAuthorized, isMiniAppEnv, uploadLocalImage } from '@/lib/upload-image'
 import { goLoginPage } from '@/utils/login-redirect'
 import './index.css'
 
@@ -72,6 +73,7 @@ export default function StorePartnerPage() {
   const [accountName, setAccountName] = useState('')
   const [accountNumber, setAccountNumber] = useState('')
   const [qrCodeUrl, setQrCodeUrl] = useState('')
+  const [qrUploading, setQrUploading] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
   const [loading, setLoading] = useState(false)
   const [bindCode, setBindCode] = useState('')
@@ -93,8 +95,31 @@ export default function StorePartnerPage() {
     setSummary(res?.data?.data || { total_amount: 0, available_amount: 0, frozen_amount: 0, withdrawn_amount: 0, withdrawing_amount: 0 })
   }, [])
 
-  const loadShareAndCircle = useCallback(async (uid: string, merchantId: number) => {
-    const [shareRes, circleRes] = await Promise.all([
+  /** 读取已保存的收款方式，回填表单（含已上传的收款二维码图片） */
+  const loadPayoutAccount = useCallback(async (uid: string) => {
+    try {
+      const res = await Network.request({ url: `${API}/my/${uid}/payout-accounts`, method: 'GET' })
+      console.log('[StorePartner] payout accounts response', res?.data?.data)
+      const list = (res?.data?.data || []) as Array<{
+        id?: string
+        account_type?: string
+        account_name?: string
+        account_number?: string
+        qr_code_url?: string
+      }>
+      const latest = list[0]
+      if (!latest) return
+      setAccountId(latest.id || '')
+      setAccountType(latest.account_type === 'bank_card' ? 'bank_card' : 'wechat_qr')
+      setAccountName(latest.account_name || '')
+      setAccountNumber(latest.account_number || '')
+      setQrCodeUrl(latest.qr_code_url || '')
+    } catch (error) {
+      console.warn('[StorePartner] load payout account failed', error)
+    }
+  }, [])
+
+  const loadShareAndCircle = useCallback(async (uid: string, merchantId: number) => {    const [shareRes, circleRes] = await Promise.all([
       Network.request({ url: `${API}/my/${uid}/share-card?merchant_id=${merchantId}`, method: 'GET' }),
       Network.request({ url: `${API}/my/${uid}/circle?merchant_id=${merchantId}`, method: 'GET' }),
     ])
@@ -115,6 +140,7 @@ export default function StorePartnerPage() {
     try {
       const nextStores = await loadStores(String(storedUserId))
       await loadSummary(String(storedUserId))
+      await loadPayoutAccount(String(storedUserId))
       const merchantId = selectedMerchantId || nextStores[0]?.merchant_id
       if (merchantId) await loadShareAndCircle(String(storedUserId), merchantId)
     } catch (error) {
@@ -122,7 +148,7 @@ export default function StorePartnerPage() {
     } finally {
       setLoading(false)
     }
-  }, [loadShareAndCircle, loadStores, loadSummary, selectedMerchantId])
+  }, [loadShareAndCircle, loadPayoutAccount, loadStores, loadSummary, selectedMerchantId])
 
   useEffect(() => {
     loadPage()
@@ -381,8 +407,65 @@ export default function StorePartnerPage() {
     }
   }
 
+  /** 上传微信收款二维码图片：小程序走 chooseMedia + 七牛直传，H5 走 input[file] + 直传 */
+  const handleChooseQrCode = async () => {
+    if (qrUploading) return
+    setQrUploading(true)
+    try {
+      let url: string | null = null
+      if (isMiniAppEnv()) {
+        await ensurePrivacyAuthorized()
+        const choose = await Taro.chooseMedia({
+          count: 1,
+          mediaType: ['image'],
+          sizeType: ['compressed'],
+          sourceType: ['album', 'camera'],
+        })
+        console.log('[StorePartner] 选择收款二维码:', choose.tempFiles?.[0]?.tempFilePath)
+        const path = choose.tempFiles?.[0]?.tempFilePath
+        if (path) url = await uploadLocalImage(path)
+      } else {
+        const picked = await chooseImageH5()
+        console.log('[StorePartner] 选择收款二维码(H5):', picked?.file?.name)
+        if (picked) url = await uploadLocalImage(picked.localUrl, picked.file)
+      }
+      if (url) {
+        setQrCodeUrl(url)
+        Taro.showToast({ title: '二维码已上传', icon: 'success' })
+      }
+    } catch (error: any) {
+      const errMsg = String(error?.errMsg || error?.message || '')
+      // 用户取消选择不提示
+      if (!/cancel|取消/i.test(errMsg)) {
+        console.error('[StorePartner] 上传收款二维码失败:', errMsg)
+        PopAlert.show({ title: '上传失败', content: '二维码图片上传失败，请检查网络后重试。', type: 'error' })
+      }
+    } finally {
+      setQrUploading(false)
+    }
+  }
+
   const handleSaveAccount = async () => {
     if (!requireLogin()) return
+    if (!accountName.trim()) {
+      PopAlert.show({ title: '还差一步', content: '请先填写收款人姓名。', type: 'error' })
+      return
+    }
+    if (accountType === 'bank_card') {
+      if (!accountNumber.trim()) {
+        PopAlert.show({ title: '还差一步', content: '请先填写银行卡号。', type: 'error' })
+        return
+      }
+    } else {
+      if (!qrCodeUrl) {
+        PopAlert.show({ title: '还差一步', content: '请先上传微信收款二维码图片。', type: 'error' })
+        return
+      }
+      if (!confirmed) {
+        PopAlert.show({ title: '还差一步', content: '请勾选「我确认二维码清晰、有效且可正常收款」。', type: 'error' })
+        return
+      }
+    }
     try {
       const res = await Network.request({
         url: `${API}/my/${userId}/payout-accounts`,
@@ -464,7 +547,7 @@ export default function StorePartnerPage() {
   )
 
   const renderWithdraw = () => (
-    <View className="space-y-4 partner-safe-bottom"><Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5"><Text className="block text-2xl font-bold text-[#202027]">申请收米</Text><Text className="mt-2 block text-sm text-[#77747d]">平台审核后由财务统一打款，微信收款码与银行卡同一处理周期。</Text><View className="mt-5 rounded-2xl bg-[#fff7f1] p-4"><Text className="block text-sm text-[#77747d]">当前可提现</Text><Text className="mt-2 block text-3xl font-bold">¥ {summary.available_amount.toFixed(2)}</Text><Text className="mt-1 block text-xs text-[#77747d]">申请后会经历：平台审核 → 财务打款 → 凭证通知到账</Text></View><Text className="mt-5 block font-bold text-[#202027]">本次提现金额</Text><View className="mt-2 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full text-lg" type="digit" value={amount} onInput={(event) => setAmount(event.detail.value)} placeholder="请输入金额" /></View><Text className="mt-2 block text-xs text-[#77747d]">最低提现门槛按已绑定门店规则执行</Text></CardContent></Card><Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5"><Text className="block text-xl font-bold text-[#202027]">收款方式</Text><View className="mt-4 flex gap-2"><Button className={`flex-1 rounded-2xl ${accountType === 'wechat_qr' ? 'bg-[#ffece9] text-[#ff4757]' : 'bg-[#f3f4f6] text-[#77747d]'}`} onClick={() => setAccountType('wechat_qr')}><WalletCards size={18} color={accountType === 'wechat_qr' ? '#ff4757' : '#77747d'} />微信收款二维码</Button><Button className={`flex-1 rounded-2xl ${accountType === 'bank_card' ? 'bg-[#ffece9] text-[#ff4757]' : 'bg-[#f3f4f6] text-[#77747d]'}`} onClick={() => setAccountType('bank_card')}><WalletCards size={18} color={accountType === 'bank_card' ? '#ff4757' : '#77747d'} />收款银行卡</Button></View><View className="mt-4 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full" value={accountName} onInput={(event) => setAccountName(event.detail.value)} placeholder="收款人姓名" /></View>{accountType === 'bank_card' ? <View className="mt-3 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full" type="number" value={accountNumber} onInput={(event) => setAccountNumber(event.detail.value)} placeholder="银行卡号" /></View> : <View className="mt-3 rounded-2xl border border-dashed border-[#e1c5bc] bg-[#fff7f1] p-4"><Text className="block text-sm text-[#77747d]">请先上传微信收款二维码，再填写二维码地址</Text><View className="mt-3 rounded-2xl border border-[#e6e1d9] bg-white px-4 py-3"><Input className="w-full" value={qrCodeUrl} onInput={(event) => setQrCodeUrl(event.detail.value)} placeholder="收款二维码 URL" /></View><View className="mt-3 flex items-center gap-2"><Switch checked={confirmed} onCheckedChange={setConfirmed} /><Text className="text-sm text-[#77747d]">我确认二维码清晰、有效且可正常收款</Text></View></View>}<Button className="mt-4 w-full rounded-2xl border border-[#e6e1d9] bg-white text-[#202027]" onClick={handleSaveAccount}>保存收款方式</Button></CardContent></Card><Button className="w-full rounded-2xl bg-[#ff563f] py-4 text-lg font-bold text-white" disabled={loading} onClick={handleWithdraw}>提交提现申请</Button></View>
+    <View className="space-y-4 partner-safe-bottom"><Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5"><Text className="block text-2xl font-bold text-[#202027]">申请收米</Text><Text className="mt-2 block text-sm text-[#77747d]">平台审核后由财务统一打款，微信收款码与银行卡同一处理周期。</Text><View className="mt-5 rounded-2xl bg-[#fff7f1] p-4"><Text className="block text-sm text-[#77747d]">当前可提现</Text><Text className="mt-2 block text-3xl font-bold">¥ {summary.available_amount.toFixed(2)}</Text><Text className="mt-1 block text-xs text-[#77747d]">申请后会经历：平台审核 → 财务打款 → 凭证通知到账</Text></View><Text className="mt-5 block font-bold text-[#202027]">本次提现金额</Text><View className="mt-2 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full text-lg" type="digit" value={amount} onInput={(event) => setAmount(event.detail.value)} placeholder="请输入金额" /></View><Text className="mt-2 block text-xs text-[#77747d]">最低提现门槛按已绑定门店规则执行</Text></CardContent></Card><Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5"><Text className="block text-xl font-bold text-[#202027]">收款方式</Text><View className="mt-4 flex gap-2"><Button className={`flex-1 rounded-2xl ${accountType === 'wechat_qr' ? 'bg-[#ffece9] text-[#ff4757]' : 'bg-[#f3f4f6] text-[#77747d]'}`} onClick={() => setAccountType('wechat_qr')}><WalletCards size={18} color={accountType === 'wechat_qr' ? '#ff4757' : '#77747d'} />微信收款二维码</Button><Button className={`flex-1 rounded-2xl ${accountType === 'bank_card' ? 'bg-[#ffece9] text-[#ff4757]' : 'bg-[#f3f4f6] text-[#77747d]'}`} onClick={() => setAccountType('bank_card')}><WalletCards size={18} color={accountType === 'bank_card' ? '#ff4757' : '#77747d'} />收款银行卡</Button></View><View className="mt-4 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full" value={accountName} onInput={(event) => setAccountName(event.detail.value)} placeholder="收款人姓名" /></View>{accountType === 'bank_card' ? <View className="mt-3 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full" type="number" value={accountNumber} onInput={(event) => setAccountNumber(event.detail.value)} placeholder="银行卡号" /></View> : <View className="mt-3 rounded-2xl border border-dashed border-[#e1c5bc] bg-[#fff7f1] p-4"><Text className="block text-sm text-[#77747d]">上传微信收款二维码图片，用于财务打款</Text><View className="mt-3 flex items-center gap-3"><View className="w-24 h-24 rounded-2xl border border-[#e6e1d9] bg-white flex items-center justify-center overflow-hidden">{qrCodeUrl ? <Image src={qrCodeUrl} mode="aspectFit" className="w-20 h-20" onError={(e: any) => console.warn('[StorePartner] 二维码加载失败:', e?.detail?.errMsg || e)} /> : <Text className="text-xs text-[#c9c4bd]">未上传</Text>}</View><View className="flex-1"><Button className="w-full rounded-2xl bg-[#ff563f] text-white" disabled={qrUploading} onClick={handleChooseQrCode}><View className="flex flex-row items-center justify-center gap-1">{qrUploading ? <LoaderCircle size={16} color="#fff" className="animate-spin" /> : qrCodeUrl ? <RefreshCw size={16} color="#fff" /> : <ImagePlus size={16} color="#fff" />}<Text className="text-white text-sm">{qrUploading ? '上传中...' : qrCodeUrl ? '重新上传' : '上传二维码'}</Text></View></Button>{qrCodeUrl ? <Button className="mt-2 w-full rounded-2xl border border-[#e6e1d9] bg-white text-[#77747d]" onClick={() => setQrCodeUrl('')}><View className="flex flex-row items-center justify-center gap-1"><Trash2 size={14} color="#77747d" /><Text className="text-[#77747d] text-sm">删除重传</Text></View></Button> : null}</View></View><View className="mt-3 flex items-center gap-2"><Switch checked={confirmed} onCheckedChange={setConfirmed} /><Text className="text-sm text-[#77747d]">我确认二维码清晰、有效且可正常收款</Text></View></View>}<Button className="mt-4 w-full rounded-2xl border border-[#e6e1d9] bg-white text-[#202027]" onClick={handleSaveAccount}>保存收款方式</Button></CardContent></Card><Button className="w-full rounded-2xl bg-[#ff563f] py-4 text-lg font-bold text-white" disabled={loading} onClick={handleWithdraw}>提交提现申请</Button></View>
   )
 
   if (!userId) return <View className="min-h-screen bg-[#faf7f2] px-5 pt-16"><Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-6 text-center"><Gift size={48} color="#ff5a52" /><Text className="mt-4 block text-2xl font-bold text-[#202027]">带货合伙人</Text><Text className="mt-2 block text-sm text-[#77747d]">绑定门店，分享活动，奖励按规则到账。</Text><Button className="mt-6 w-full rounded-2xl bg-[#ff563f] text-white" onClick={() => goLoginPage()}>登录后开启</Button></CardContent></Card></View>
