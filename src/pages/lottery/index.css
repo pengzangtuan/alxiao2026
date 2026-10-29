@@ -1,43 +1,37 @@
 /* ===== 膨胀盲盒 · 3D黏土软萌风 ===== */
 
-/* 立体气泡大标题（黄色泡泡字 + 橙红厚度阴影） */
+/* 立体气泡大标题（白色泡泡字 + 珊瑚橘厚度阴影） */
 .clay-title {
-  color: #ffd93d;
+  color: #ffffff;
   font-weight: 900;
   letter-spacing: 4px;
   text-shadow:
-    0 2px 0 #ff9f43,
-    0 4px 0 #f37b21,
-    0 6px 0 #d95a10,
-    0 10px 18px rgba(217, 90, 16, 0.35);
+    0 2px 0 #ff8a5c,
+    0 4px 0 #f76b3d,
+    0 6px 0 #d95a3a,
+    0 10px 18px rgba(217, 90, 58, 0.35);
 }
 
-/* 3D 黏土主按钮（橙红渐变 + 底部厚度 + 按压下沉） */
+/* 主按钮：糖果粉橙渐变 + 柔和投影（扁平年轻化） */
 .clay-btn {
-  background: linear-gradient(180deg, #ffc53d 0%, #ff7a29 55%, #f74e16 100%);
+  background: linear-gradient(135deg, #ff6c8a 0%, #ff8f4d 100%);
   border-radius: 999px;
-  box-shadow:
-    0 6px 0 #c23a0e,
-    0 14px 24px rgba(247, 78, 22, 0.35);
+  box-shadow: 0 10px 22px rgba(255, 108, 138, 0.32);
   transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 .clay-btn:active {
-  transform: translateY(4px) scale(0.98);
-  box-shadow:
-    0 2px 0 #c23a0e,
-    0 6px 12px rgba(247, 78, 22, 0.3);
+  transform: scale(0.97);
+  box-shadow: 0 4px 12px rgba(255, 108, 138, 0.26);
 }
 .clay-btn-waiting {
   filter: saturate(0.75) brightness(1.06);
 }
 
-/* 白色悬浮大卡 */
+/* 白色悬浮大卡：与标题图卡共用同一套圆角与阴影 */
 .clay-card {
-  background: #fffdf6;
-  border-radius: 28px;
-  box-shadow:
-    0 10px 24px rgba(214, 140, 42, 0.18),
-    inset 0 2px 0 rgba(255, 255, 255, 0.9);
+  background: #ffffff;
+  border-radius: 24px;
+  box-shadow: 0 12px 28px rgba(255, 118, 88, 0.14);
 }
 
 /* 红橙胶囊标题（今日奖池 / 盲盒玩法） */
@@ -196,35 +190,31 @@
   }
 }
 
-/* ===== 重新设计：3D 黏土胶囊标签 ===== */
+/* ===== 糖果渐变胶囊标签 ===== */
 .clay-tag {
-  background: linear-gradient(180deg, #FF9A52 0%, #FF6B1A 45%, #E8400C 100%);
+  background: linear-gradient(135deg, #ff6c8a 0%, #ff8f4d 100%);
   border-radius: 999px;
-  border: 2px solid #FFE0B2;
-  box-shadow:
-    0 4px 0 #B8350A,
-    0 10px 18px rgba(232, 64, 12, 0.38),
-    inset 0 2px 0 rgba(255, 255, 255, 0.45),
-    inset 0 -2px 4px rgba(160, 50, 5, 0.2);
+  border: none;
+  box-shadow: 0 8px 18px rgba(255, 108, 138, 0.3);
 }
 
 /* ===== 重新设计：3D 黏土 CTA 按钮 ===== */
 .clay-cta-btn {
-  background: linear-gradient(180deg, #FFB347 0%, #FF8A29 35%, #F74E16 100%);
+  background: linear-gradient(180deg, #FFA8B8 0%, #FF8A5C 35%, #FF6B3D 100%);
   border-radius: 20px;
-  border: 2.5px solid #FFD89E;
+  border: 2.5px solid #FFD9C4;
   box-shadow:
-    0 6px 0 #C23A0E,
-    0 14px 28px rgba(247, 78, 22, 0.42),
+    0 6px 0 #D94B2E,
+    0 14px 28px rgba(255, 107, 61, 0.42),
     inset 0 3px 0 rgba(255, 255, 255, 0.5),
-    inset 0 -3px 6px rgba(160, 50, 5, 0.15);
+    inset 0 -3px 6px rgba(160, 50, 30, 0.15);
   transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 .clay-cta-btn:active {
   transform: translateY(4px) scale(0.98);
   box-shadow:
-    0 2px 0 #C23A0E,
-    0 6px 12px rgba(247, 78, 22, 0.3),
+    0 2px 0 #D94B2E,
+    0 6px 12px rgba(255, 107, 61, 0.3),
     inset 0 3px 0 rgba(255, 255, 255, 0.5);
 }
 
@@ -235,18 +225,18 @@
 @keyframes clayCtaGlow {
   0%, 100% {
     box-shadow:
-      0 6px 0 #C23A0E,
-      0 14px 28px rgba(247, 78, 22, 0.42),
+      0 6px 0 #D94B2E,
+      0 14px 28px rgba(255, 107, 61, 0.42),
       inset 0 3px 0 rgba(255, 255, 255, 0.5),
-      inset 0 -3px 6px rgba(160, 50, 5, 0.15);
+      inset 0 -3px 6px rgba(160, 50, 30, 0.15);
   }
   50% {
     box-shadow:
-      0 6px 0 #C23A0E,
-      0 14px 38px rgba(247, 78, 22, 0.65),
-      0 0 20px rgba(255, 180, 80, 0.4),
+      0 6px 0 #D94B2E,
+      0 14px 38px rgba(255, 107, 61, 0.65),
+      0 0 20px rgba(255, 168, 184, 0.4),
       inset 0 3px 0 rgba(255, 255, 255, 0.5),
-      inset 0 -3px 6px rgba(160, 50, 5, 0.15);
+      inset 0 -3px 6px rgba(160, 50, 30, 0.15);
   }
 }
 
@@ -431,8 +421,8 @@
   align-items: center;
   justify-content: center;
   gap: 8rpx;
-  background: #FFF6E9;
-  border: 3rpx solid #FFB347;
+  background: #FFF6EE;
+  border: 3rpx solid #FF8A5C;
   border-radius: 999rpx;
   padding: 0;
 }

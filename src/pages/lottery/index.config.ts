@@ -1,17 +1,17 @@
 export default typeof definePageConfig === 'function'
   ? definePageConfig({
       navigationBarTitleText: '膨胀盲盒',
-      navigationBarBackgroundColor: '#FF6B4A',
+      navigationBarBackgroundColor: '#FF8A5C',
       navigationBarTextStyle: 'white',
-      backgroundColor: '#FFF3CC',
+      backgroundColor: '#FFE9DC',
       enableShareAppMessage: true,
       enableShareTimeline: true,
     })
   : {
       navigationBarTitleText: '膨胀盲盒',
-      navigationBarBackgroundColor: '#FF6B4A',
+      navigationBarBackgroundColor: '#FF7A5C',
       navigationBarTextStyle: 'white',
-      backgroundColor: '#FFF3CC',
+      backgroundColor: '#FFF4EA',
       enableShareAppMessage: true,
       enableShareTimeline: true,
     }

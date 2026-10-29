@@ -9,7 +9,7 @@
     "enhance": false,
     "compileHotReLoad": false,
     "postcss": false,
-    "minified": true
+    "minified": false
   },
   "compileType": "miniprogram",
   "packOptions": { "ignore": [{ "type": "folder", "value": "./assets" }] }

@@ -905,7 +905,7 @@ export default function Lottery() {
                 <View
                   className="w-full aspect-square rounded-2xl flex items-center justify-center overflow-hidden"
                   style={{
-                    background: 'linear-gradient(160deg, #FFF2D9 0%, #FFE3B0 100%)',
+                    background: 'linear-gradient(160deg, #FFF6EE 0%, #FFE9DC 100%)',
                     border: '1.5px solid #FFD98E',
                   }}
                 >
@@ -926,7 +926,7 @@ export default function Lottery() {
                 <View
                   className="w-full aspect-square rounded-2xl flex items-center justify-center"
                   style={{
-                    background: 'linear-gradient(160deg, #FFF7E8 0%, #FFEFD2 100%)',
+                    background: 'linear-gradient(160deg, #FFF8F0 0%, #FFEDE0 100%)',
                     border: '1.5px dashed #FFD98E',
                   }}
                 >
@@ -1003,7 +1003,7 @@ export default function Lottery() {
                         position: 'absolute',
                         top: '-12px',
                         right: '-14px',
-                        background: 'linear-gradient(180deg, #FF8A5C 0%, #F74E16 100%)',
+                        background: 'linear-gradient(180deg, #FF6C8A 0%, #FF8F4D 100%)',
                         transform: 'rotate(8deg)',
                         boxShadow: '0 3px 6px rgba(247,78,22,0.35)',
                       }}
@@ -1070,7 +1070,7 @@ export default function Lottery() {
         <View className="clay-card mx-5 px-6 pt-6 pb-8 flex flex-col items-center" style={{ position: 'relative' }}>
           <View
             className="w-20 h-20 rounded-full flex items-center justify-center mt-6"
-            style={{ background: 'linear-gradient(135deg, #FFF0D6 0%, #FFE1A8 100%)' }}
+            style={{ background: 'linear-gradient(135deg, #FFF6EE 0%, #FFE9DC 100%)' }}
           >
             <PartyPopper size={40} color="#E8A33D" />
           </View>
@@ -1094,7 +1094,7 @@ export default function Lottery() {
     <View
       className="min-h-screen flex flex-col"
       style={{
-        background: 'linear-gradient(180deg, #FF9A3D 0%, #FFC966 22%, #FFF0CC 48%, #FFE3A1 100%)',
+        background: 'linear-gradient(180deg, #FF8A5C 0%, #FFB07C 26%, #FFF3E6 55%, #FFE9DC 100%)',
       }}
     >
       {renderTitleCard()}
