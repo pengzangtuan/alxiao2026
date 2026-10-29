@@ -198,7 +198,7 @@
 
 /* ===== 重新设计：3D 黏土胶囊标签 ===== */
 .clay-tag {
-  background: linear-gradient(180deg, #FFB35C 0%, #FF8A29 45%, #E8400C 100%);
+  background: linear-gradient(180deg, #FF9A52 0%, #FF6B1A 45%, #E8400C 100%);
   border-radius: 999px;
   border: 2px solid #FFE0B2;
   box-shadow:
