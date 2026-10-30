@@ -4,9 +4,10 @@ import Taro, { useRouter, useShareAppMessage } from '@tarojs/taro'
 import { HandHeart, PartyPopper, Sparkles, Gift, ChevronRight, Users, UserPlus } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Network } from '@/network'
-import { ensureLogin } from '@/lib/silent-login'
+import { goLoginPage } from '@/utils/login-redirect'
 import { getNavSafeAreaTop } from '@/lib/utils'
 import { buildAssistPath, readCachedUserId } from '@/lib/match-game/share'
+import { isRealLoggedIn } from '@/lib/match-game/auth-guard'
 
 interface AssistResult {
   added: boolean
@@ -35,35 +36,34 @@ export default function MatchGameAssistPage() {
   const [assisting, setAssisting] = useState(false)
   const [result, setResult] = useState<AssistResult | null>(null)
 
-  // 第一步：检查是否已登录
-  const checkLogin = useCallback(async () => {
-    // 先从缓存读，有则直接用
+  // 第一步：检查是否已在登录页完成登录（静默游客账号不算）
+  const checkLogin = useCallback(() => {
     const cached = readCachedUserId()
-    if (cached) {
+    if (cached && isRealLoggedIn()) {
       setHelperId(cached)
       setLoggedIn(true)
-      setLoginChecked(true)
-      return
-    }
-    // 缓存没有，尝试静默登录
-    try {
-      const uid = (await ensureLogin()) || ''
-      if (uid) {
-        setHelperId(uid)
-        setLoggedIn(true)
-      } else {
-        setLoggedIn(false)
-      }
-    } catch (error) {
-      console.error('[MatchGame] 助力页登录失败:', error)
+    } else {
       setLoggedIn(false)
     }
     setLoginChecked(true)
   }, [])
 
   useEffect(() => {
-    void checkLogin()
+    checkLogin()
   }, [checkLogin])
+
+  /** 未登录时点「授权登录」：进登录页，登录成功后带原参数回本页继续助力 */
+  const goLogin = () => {
+    const query = [
+      token ? `token=${encodeURIComponent(token)}` : '',
+      sharerId ? `sharer_id=${encodeURIComponent(sharerId)}` : '',
+    ]
+      .filter(Boolean)
+      .join('&')
+    const path = `/pages/match-game/assist/index${query ? `?${query}` : ''}`
+    console.log('[MatchGame] 助力页去登录，登录后回:', path)
+    goLoginPage(path)
+  }
 
   // 第二步：已登录后，点击「为好友助力」按钮
   const doAssist = useCallback(async () => {
@@ -72,18 +72,9 @@ export default function MatchGameAssistPage() {
       return
     }
     if (!helperId) {
-      // 再试一次登录
-      try {
-        const uid = (await ensureLogin()) || ''
-        if (!uid) {
-          setResult({ added: false, message: '登录失败，请稍后重试' })
-          return
-        }
-        setHelperId(uid)
-      } catch {
-        setResult({ added: false, message: '登录失败，请稍后重试' })
-        return
-      }
+      // 理论上未登录时看不到助力按钮，这里兜底引导去登录
+      goLogin()
+      return
     }
     setAssisting(true)
     try {
@@ -178,10 +169,7 @@ export default function MatchGameAssistPage() {
               <Button
                 className="w-full mt-5 bg-[#FF4757]"
                 style={{ borderRadius: 999 }}
-                onClick={async () => {
-                  setLoginChecked(false)
-                  await checkLogin()
-                }}
+                onClick={goLogin}
               >
                 <View className="flex flex-row items-center justify-center">
                   <UserPlus size={16} color="#FFFFFF" />

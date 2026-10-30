@@ -9,6 +9,7 @@ import { ensureLogin } from '@/lib/silent-login'
 import { getNavSafeAreaTop } from '@/lib/utils'
 import { TILE_SKINS } from '@/lib/match-game/tiles'
 import { buildAssistH5Url, buildAssistPath, readCachedUserId, saveShareToken, getCachedShareToken } from '@/lib/match-game/share'
+import { requireGameLogin } from '@/lib/match-game/auth-guard'
 
 interface MerchantItem {
   merchantId: number
@@ -193,6 +194,8 @@ export default function MatchGameLobbyPage() {
   })
 
   useDidShow(() => {
+    // 未登录不能玩：跳登录页，登录完成后自动回游戏大厅
+    if (!requireGameLogin()) return
     load()
   })
 

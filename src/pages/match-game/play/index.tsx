@@ -11,6 +11,7 @@ import { getNavSafeAreaTop } from '@/lib/utils'
 import { MatchGame, Move } from '@/lib/match-game/engine'
 import { getTileSkin } from '@/lib/match-game/tiles'
 import { buildAssistH5Url, buildAssistPath, readCachedUserId, saveShareToken, getCachedShareToken } from '@/lib/match-game/share'
+import { requireGameLogin, isRealLoggedIn } from '@/lib/match-game/auth-guard'
 
 interface TargetItem {
   color: number
@@ -87,7 +88,9 @@ export default function MatchGamePlayPage() {
   /** 开局 */
   const startGame = useCallback(async () => {
     try {
-      const userId = (await ensureLogin()) || ''
+      // 未登录不能玩：跳登录页，登录完成后自动回游戏大厅
+      if (!requireGameLogin()) return
+      const userId = readCachedUserId() || (await ensureLogin()) || ''
       const res = await Network.request({
         url: '/api/match-game/sessions',
         method: 'POST',
@@ -203,8 +206,10 @@ export default function MatchGamePlayPage() {
   useEffect(() => {
     let alive = true
     const initShare = async () => {
+      // 未登录不开局，也无需生成分享邀请（守卫会跳登录页）
+      if (!isRealLoggedIn()) return
       try {
-        const userId = (await ensureLogin()) || ''
+        const userId = readCachedUserId() || (await ensureLogin()) || ''
         const [tokenRes, statusRes] = await Promise.all([
           Network.request({
             url: '/api/match-game/share-token',
