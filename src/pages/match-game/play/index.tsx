@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { View, Text, Image } from '@tarojs/components'
-import Taro, { useReady, useRouter, useShareAppMessage } from '@tarojs/taro'
+import Taro, { useReady, useRouter, useShareAppMessage, useLoad } from '@tarojs/taro'
 import { ChevronLeft, Info, Flame, Timer, Sparkles, Hand, Gift } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Network } from '@/network'
-import { ensureLogin } from '@/lib/silent-login'
 import { getNavSafeAreaTop } from '@/lib/utils'
 import { MatchGame, Move } from '@/lib/match-game/engine'
 import { getTileSkin } from '@/lib/match-game/tiles'
@@ -90,7 +89,7 @@ export default function MatchGamePlayPage() {
     try {
       // 未登录不能玩：跳登录页，登录完成后自动回游戏大厅
       if (!requireGameLogin()) return
-      const userId = readCachedUserId() || (await ensureLogin()) || ''
+      const userId = readCachedUserId()
       const res = await Network.request({
         url: '/api/match-game/sessions',
         method: 'POST',
@@ -146,7 +145,7 @@ export default function MatchGamePlayPage() {
         return
       }
       try {
-        const userId = (await ensureLogin()) || ''
+        const userId = readCachedUserId()
         const res = await Network.request({
           url: `/api/match-game/assist/status?user_id=${encodeURIComponent(userId)}`,
         })
@@ -199,8 +198,17 @@ export default function MatchGamePlayPage() {
   }
 
   useEffect(() => {
+    // 未登录不能玩：守卫会跳登录页，不自动开局
+    if (!isRealLoggedIn()) return
     startGame()
   }, [startGame])
+
+  // 首次进入兜底拦截（分包页面 didShow 可能未触发）
+  useLoad(() => {
+    if (!isRealLoggedIn()) {
+      requireGameLogin()
+    }
+  })
 
   // 预取好友助力邀请（分享卡片 path 需要 token），并同步今天的助力数量
   useEffect(() => {
@@ -209,7 +217,7 @@ export default function MatchGamePlayPage() {
       // 未登录不开局，也无需生成分享邀请（守卫会跳登录页）
       if (!isRealLoggedIn()) return
       try {
-        const userId = readCachedUserId() || (await ensureLogin()) || ''
+        const userId = readCachedUserId() || ''
         const [tokenRes, statusRes] = await Promise.all([
           Network.request({
             url: '/api/match-game/share-token',
@@ -268,7 +276,7 @@ export default function MatchGamePlayPage() {
     async (status: string, nextScore: number) => {
       try {
         setFinishing(true)
-        const userId = (await ensureLogin()) || ''
+        const userId = readCachedUserId()
         const res = await Network.request({
           url: `/api/match-game/sessions/${sessionId}/settle`,
           method: 'POST',
@@ -328,7 +336,7 @@ export default function MatchGamePlayPage() {
     if (leaving) return
     setLeaving(true)
     try {
-      const userId = (await ensureLogin()) || ''
+      const userId = readCachedUserId()
       await Network.request({
         url: '/api/match-game/runs/abandon',
         method: 'POST',
@@ -418,7 +426,7 @@ export default function MatchGamePlayPage() {
   const quit = async () => {
     if (sessionId) {
       try {
-        const userId = (await ensureLogin()) || ''
+        const userId = readCachedUserId()
         await Network.request({
           url: `/api/match-game/sessions/${sessionId}/abandon`,
           method: 'POST',

@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { View, Text, ScrollView, Image } from '@tarojs/components'
-import Taro, { useDidShow, useRouter, useShareAppMessage } from '@tarojs/taro'
+import Taro, { useDidShow, useLoad, useRouter, useShareAppMessage } from '@tarojs/taro'
 import { ChevronLeft, Sparkles, Clock, Gift, ChevronRight, Trophy, Info, Flame } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Network } from '@/network'
-import { ensureLogin } from '@/lib/silent-login'
 import { getNavSafeAreaTop } from '@/lib/utils'
 import { TILE_SKINS } from '@/lib/match-game/tiles'
 import { buildAssistH5Url, buildAssistPath, readCachedUserId, saveShareToken, getCachedShareToken } from '@/lib/match-game/share'
-import { requireGameLogin } from '@/lib/match-game/auth-guard'
+import { requireGameLogin, isRealLoggedIn, currentUserId } from '@/lib/match-game/auth-guard'
 
 interface MerchantItem {
   merchantId: number
@@ -59,6 +58,8 @@ export default function MatchGameLobbyPage() {
   const router = useRouter()
   const [data, setData] = useState<LobbyData | null>(null)
   const [loading, setLoading] = useState(true)
+  /** 未登录拦截态：整页替换为登录引导，杜绝未登录进入游戏 */
+  const [needLogin, setNeedLogin] = useState(false)
   const [rulesOpen, setRulesOpen] = useState(false)
   // 好友助力邀请 token（分享卡片 path 带上它，好友打开后才会真正 +1 次）
   const [shareToken, setShareToken] = useState('')
@@ -77,8 +78,15 @@ export default function MatchGameLobbyPage() {
 
   const load = useCallback(async () => {
     let uid = ''
+    // 未登录不能玩：不加载任何游戏数据，也不创建静默游客账号
+    if (!isRealLoggedIn()) {
+      console.log('[MatchGame] 未登录，跳过大厅加载')
+      setNeedLogin(true)
+      setLoading(false)
+      return
+    }
     try {
-      uid = (await ensureLogin()) || ''
+      uid = currentUserId()
       setMyId(uid)
       if (uid) myIdRef.current = uid
       const res = await Network.request({
@@ -132,7 +140,7 @@ export default function MatchGameLobbyPage() {
         return
       }
       try {
-        const uid = (await ensureLogin()) || ''
+        const uid = currentUserId()
         const res = await Network.request({
           url: `/api/match-game/assist/status?user_id=${encodeURIComponent(uid)}`,
         })
@@ -193,11 +201,29 @@ export default function MatchGameLobbyPage() {
     }
   })
 
+  useLoad(() => {
+    // 兜底：分包页面首次进入若 didShow 未触发，这里同样拦截
+    if (!isRealLoggedIn()) {
+      console.log('[MatchGame] useLoad 检测未登录，进入拦截态')
+      setNeedLogin(true)
+      setLoading(false)
+    }
+  })
+
   useDidShow(() => {
     // 未登录不能玩：跳登录页，登录完成后自动回游戏大厅
-    if (!requireGameLogin()) return
+    if (!requireGameLogin('/pages/match-game/lobby/index')) {
+      setNeedLogin(true)
+      setLoading(false)
+      return
+    }
+    setNeedLogin(false)
     load()
   })
+
+  const goLoginNow = () => {
+    requireGameLogin('/pages/match-game/lobby/index')
+  }
 
   const env = Taro.getEnv()
   const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
@@ -234,6 +260,16 @@ export default function MatchGameLobbyPage() {
         merchant.name,
       )}`,
     })
+  }
+
+  if (needLogin) {
+    return (
+      <View className="flex flex-col items-center justify-center min-h-screen bg-[#FFF7F5] px-8">
+        <Text className="block text-xl font-bold text-[#FF4757] mb-3">请先登录后开始游戏</Text>
+        <Text className="block text-sm text-[#77747d] text-center mb-6">登录后即可挑战消消乐，赢取现金奖励</Text>
+        <Button className="bg-[#FF4757] text-white rounded-full px-8" onClick={goLoginNow}>去登录</Button>
+      </View>
+    )
   }
 
   return (
