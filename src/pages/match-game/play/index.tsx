@@ -64,6 +64,10 @@ export default function MatchGamePlayPage() {
   // 好友助力邀请 token：分享卡片带上它，好友打开后才会真正 +1 次
   const [shareToken, setShareToken] = useState('')
   const [uid, setUid] = useState('')
+  /** 邀请链接是否已就绪：就绪后才允许直接唤起转发面板，避免分享出无参数卡片 */
+  const [shareReady, setShareReady] = useState(false)
+  /** 预生成的分享路径，回调里直接取用 */
+  const sharePathRef = useRef('')
   const bonusTodayRef = useRef(0)
   // 分享回调在页面挂载时就已注册（旧闭包读不到 state），因此用 ref 暴露最新值
   const uidRef = useRef(readCachedUserId())
@@ -162,11 +166,15 @@ export default function MatchGamePlayPage() {
   useShareAppMessage(() => {
     // 分享给好友（助力邀请）：好友打开卡片后会为该用户 +1 次游玩机会
     pollAssist(bonusTodayRef.current)
-    // 回调在页面挂载时注册，读 state 会拿到初始空值，必须读 ref + storage 兜底
-    const shareUid = uidRef.current || readCachedUserId()
-    const shareTok = shareTokenRef.current || getCachedShareToken()
-    const path = buildAssistPath({ uid: shareUid, token: shareTok })
-    console.log('[MatchGame] 分享卡片 path:', path, 'uid:', shareUid, 'token:', shareTok)
+    // 优先用预生成的路径（进入页面时就已算好），保证卡片 100% 带 token / sharer_id
+    let path = sharePathRef.current
+    if (!path) {
+      // 极端兜底：ref + storage 双读
+      const shareUid = uidRef.current || readCachedUserId()
+      const shareTok = shareTokenRef.current || getCachedShareToken()
+      path = buildAssistPath({ uid: shareUid, token: shareTok })
+    }
+    console.log('[MatchGame] 分享卡片 path:', path)
     return {
       title: `我在${merchantName}玩消消乐，帮我助力 +1 次`,
       path,
@@ -219,6 +227,15 @@ export default function MatchGamePlayPage() {
         bonusTodayRef.current = Number(statusRes.data?.data?.bonus) || 0
       } catch (error) {
         console.error('[MatchGame] 助力邀请获取失败:', error)
+      } finally {
+        // 预生成分享路径：即便接口异常，只要拿到 uid 也能分享出带参卡片
+        const finalUid = String(uidRef.current || readCachedUserId())
+        const finalToken = shareTokenRef.current || getCachedShareToken()
+        if (alive && (finalUid || finalToken)) {
+          sharePathRef.current = buildAssistPath({ uid: finalUid, token: finalToken })
+          setShareReady(true)
+          console.log('[MatchGame] 邀请链接已就绪:', sharePathRef.current)
+        }
       }
     }
     initShare()
@@ -695,15 +712,30 @@ export default function MatchGamePlayPage() {
           ) : (
             <View>
               {isMiniApp ? (
-                <Button
-                  className="w-full mt-4"
-                  style={{ borderRadius: 999, background: '#FF8A3D' }}
-                  openType="share"
-                >
-                  <Text className="block text-white font-semibold" style={{ fontSize: 14 }}>
-                    邀请好友助力 +1 次
-                  </Text>
-                </Button>
+                shareReady ? (
+                  <Button
+                    className="w-full mt-4"
+                    style={{ borderRadius: 999, background: '#FF8A3D' }}
+                    openType="share"
+                  >
+                    <Text className="block text-white font-semibold" style={{ fontSize: 14 }}>
+                      邀请好友助力 +1 次
+                    </Text>
+                  </Button>
+                ) : (
+                  <Button
+                    className="w-full mt-4"
+                    style={{ borderRadius: 999, background: '#FF8A3D' }}
+                    onClick={() => {
+                      // 邀请链接还没就绪：先拉起生成，避免分享出无参数卡片
+                      Taro.showToast({ title: '正在生成邀请链接，请稍后再点一次', icon: 'none' })
+                    }}
+                  >
+                    <Text className="block text-white font-semibold" style={{ fontSize: 14 }}>
+                      邀请好友助力 +1 次
+                    </Text>
+                  </Button>
+                )
               ) : (
                 <View
                   className="w-full mt-4 flex items-center justify-center"

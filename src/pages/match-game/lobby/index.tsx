@@ -62,6 +62,10 @@ export default function MatchGameLobbyPage() {
   // 好友助力邀请 token（分享卡片 path 带上它，好友打开后才会真正 +1 次）
   const [shareToken, setShareToken] = useState('')
   const [myId, setMyId] = useState(() => readCachedUserId())
+  /** 邀请链接是否已就绪：就绪后分享按钮才允许直接唤起转发面板，避免分享出无参数卡片 */
+  const [shareReady, setShareReady] = useState(false)
+  /** 预生成的分享路径，回调里直接取用，杜绝分享时参数还没准备好的情况 */
+  const sharePathRef = useRef('')
   const bonusRef = useRef(0)
   // 分享回调在页面挂载时就已注册（旧闭包读不到 state），因此用 ref 暴露最新值
   const myIdRef = useRef(readCachedUserId())
@@ -71,8 +75,9 @@ export default function MatchGameLobbyPage() {
   const inboundRef = useRef(false)
 
   const load = useCallback(async () => {
+    let uid = ''
     try {
-      const uid = (await ensureLogin()) || ''
+      uid = (await ensureLogin()) || ''
       setMyId(uid)
       if (uid) myIdRef.current = uid
       const res = await Network.request({
@@ -102,6 +107,14 @@ export default function MatchGameLobbyPage() {
     } catch (error) {
       console.error('[MatchGame] 门店列表加载失败:', error)
     } finally {
+      // 预生成分享路径：即使门店列表或 token 接口异常，也保证只要拿到 uid 就能分享出带参卡片
+      const finalUid = String(uid || myIdRef.current || readCachedUserId())
+      const finalToken = shareTokenRef.current || getCachedShareToken()
+      if (finalUid || finalToken) {
+        sharePathRef.current = buildAssistPath({ uid: finalUid, token: finalToken })
+        setShareReady(true)
+        console.log('[MatchGame] 邀请链接已就绪:', sharePathRef.current)
+      }
       setLoading(false)
     }
   }, [])
@@ -145,40 +158,34 @@ export default function MatchGameLobbyPage() {
     [],
   )
 
-  /** 好友打开分享卡片（可能落在助力页或大厅）：自动为分享者 +1 次 */
+  /**
+   * 从分享卡片进入大厅（带 token / sharer_id）时不再自动助力，
+   * 统一跳到助力页，由用户检查登录后手动点击「为好友助力」完成。
+   */
   useEffect(() => {
     const sharerId = String(router.params.sharer_id || '')
     const token = String(router.params.token || '')
     if (inboundRef.current || (!token && !sharerId)) return
     inboundRef.current = true
-    const run = async () => {
-      try {
-        const helperId = (await ensureLogin()) || ''
-        if (!helperId || helperId === sharerId) return
-        console.log('[MatchGame] 打开分享卡片，发起助力', { token, sharerId, helperId })
-        const res = await Network.request({
-          url: '/api/match-game/assist',
-          method: 'POST',
-          data: { token, sharer_id: sharerId, helper_id: helperId },
-        })
-        console.log('[MatchGame] 助力响应:', res.data)
-        const message = res.data?.data?.message
-        if (message) Taro.showToast({ title: message, icon: 'none' })
-      } catch (error) {
-        console.error('[MatchGame] 助力失败:', error)
-      }
-    }
-    void run()
+    const query = `token=${encodeURIComponent(token)}&sharer_id=${encodeURIComponent(sharerId)}`
+    console.log('[MatchGame] 识别到助力参数，跳转助力页:', query)
+    Taro.redirectTo({ url: `/pages/match-game/assist/index?${query}` }).catch((error) => {
+      console.error('[MatchGame] 跳转助力页失败:', error)
+    })
   }, [router.params.sharer_id, router.params.token])
 
   useShareAppMessage(() => {
     // 分享即开始轮询：好友点开后本页次数与助力进度自动刷新
     pollAssist(bonusRef.current)
-    // 回调在页面挂载时注册，读 state 会拿到初始空值，必须读 ref + storage 兜底
-    const uid = myIdRef.current || readCachedUserId()
-    const token = shareTokenRef.current || getCachedShareToken()
-    const path = buildAssistPath({ uid, token })
-    console.log('[MatchGame] 分享卡片 path:', path, 'uid:', uid, 'token:', token)
+    // 优先用预生成的路径（进入页面时就已算好），保证卡片 100% 带 token / sharer_id
+    let path = sharePathRef.current
+    if (!path) {
+      // 极端兜底：ref + storage 双读，保证不分享出无参数卡片
+      const uid = myIdRef.current || readCachedUserId()
+      const token = shareTokenRef.current || getCachedShareToken()
+      path = buildAssistPath({ uid, token })
+    }
+    console.log('[MatchGame] 分享卡片 path:', path)
     return {
       title: '帮我助力 +1 次游玩机会，一起挑战消消乐',
       path,
@@ -409,20 +416,37 @@ export default function MatchGameLobbyPage() {
                     今日助力已满
                   </Text>
                 ) : isMiniApp ? (
-                  <Button
-                    openType="share"
-                    size="sm"
-                    className="bg-[#FF8A3D]"
-                    onClick={() => {
-                      // 分享 path 依赖 uid/token，未就绪时先预热，保证卡片带参数
-                      if (!myIdRef.current) void load()
-                    }}
-                    style={{ borderRadius: 999, height: 26, paddingLeft: 12, paddingRight: 12 }}
-                  >
-                    <Text className="block text-white font-semibold" style={{ fontSize: 11 }}>
-                      邀请好友助力 +1
-                    </Text>
-                  </Button>
+                  shareReady ? (
+                    <Button
+                      openType="share"
+                      size="sm"
+                      className="bg-[#FF8A3D]"
+                      onClick={() => {
+                        // 分享 path 已预生成，这里只兜底刷新登录态
+                        if (!myIdRef.current) void load()
+                      }}
+                      style={{ borderRadius: 999, height: 26, paddingLeft: 12, paddingRight: 12 }}
+                    >
+                      <Text className="block text-white font-semibold" style={{ fontSize: 11 }}>
+                        邀请好友助力 +1
+                      </Text>
+                    </Button>
+                  ) : (
+                    <Button
+                      size="sm"
+                      className="bg-[#FF8A3D]"
+                      onClick={() => {
+                        // 邀请链接还没就绪，先拉起生成，避免分享出无参数卡片
+                        void load()
+                        Taro.showToast({ title: '正在生成邀请链接，请稍后再点一次', icon: 'none' })
+                      }}
+                      style={{ borderRadius: 999, height: 26, paddingLeft: 12, paddingRight: 12 }}
+                    >
+                      <Text className="block text-white font-semibold" style={{ fontSize: 11 }}>
+                        邀请好友助力 +1
+                      </Text>
+                    </Button>
+                  )
                 ) : (
                   <View
                     style={{ background: '#FF8A3D', borderRadius: 999, padding: '4px 12px' }}
