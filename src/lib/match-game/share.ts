@@ -4,6 +4,7 @@
  * 小程序转发卡片的 path 必须带助力参数（token / sharer_id），
  * 否则好友点开只是普通大厅页面，无法为分享者 +1 次。
  * 这里统一收口，避免各页面写法不一致再次漏参数。
+ * 分享入口统一先落到大厅页，再由大厅按参数重定向助力页，兼容微信冷启动和分包页面加载。
  */
 import Taro from '@tarojs/taro'
 
@@ -31,7 +32,7 @@ export function buildAssistPath(opts: { uid: string; token?: string }): string {
   ]
     .filter(Boolean)
     .join('&')
-  return `/pages/match-game/assist/index?${query}`
+  return `/pages/match-game/lobby/index?${query}`
 }
 
 /**
@@ -64,5 +65,5 @@ export function buildAssistH5Url(origin: string, opts: { uid: string; token?: st
   const query = token
     ? `token=${encodeURIComponent(token)}&sharer_id=${encodeURIComponent(uid)}`
     : `sharer_id=${encodeURIComponent(uid)}`
-  return `${origin}/#/pages/match-game/assist/index?${query}`
+  return `${origin}/#/pages/match-game/lobby/index?${query}`
 }
