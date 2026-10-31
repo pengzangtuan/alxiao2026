@@ -19,7 +19,8 @@ const generateTTProjectConfig = (outputRoot: string) => {
     appid: process.env.TARO_APP_TT_APPID || '',
     setting: {
       urlCheck: false,
-      es6: false,
+      es6: true,
+      enhance: true,
       postcss: false,
       minified: false,
     },

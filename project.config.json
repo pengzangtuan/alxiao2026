@@ -5,8 +5,8 @@
   "appid": "wx4ff14fc03ff7d7d5",
   "setting": {
     "urlCheck": true,
-    "es6": false,
-    "enhance": false,
+    "es6": true,
+    "enhance": true,
     "compileHotReLoad": false,
     "postcss": false,
     "minified": false
