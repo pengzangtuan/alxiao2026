@@ -280,6 +280,19 @@ export default function MatchGameLobbyPage() {
     goLoginPage('/pages/match-game/lobby/index')
   }
 
+  /** 返回上一页；若当前是页面栈首层（分享/扫码直接打开），则回到首页 */
+  const handleBack = useCallback(() => {
+    const pages = Taro.getCurrentPages()
+    if (pages.length > 1) {
+      Taro.navigateBack({ delta: 1 })
+      return
+    }
+    // 页面栈只有一页时 navigateBack 会静默失败，必须用 switchTab/reLaunch 兜底
+    Taro.switchTab({ url: '/pages/index/index' }).catch(() => {
+      Taro.reLaunch({ url: '/pages/index/index' })
+    })
+  }, [])
+
   const env = Taro.getEnv()
   const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
 
@@ -343,7 +356,7 @@ export default function MatchGameLobbyPage() {
           <View
             className="flex items-center justify-center"
             style={{ width: 36, height: 36 }}
-            onClick={() => Taro.navigateBack()}
+            onClick={handleBack}
           >
             <ChevronLeft size={22} color="#FFFFFF" />
           </View>
