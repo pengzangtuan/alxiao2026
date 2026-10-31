@@ -7,7 +7,7 @@ import { Network } from '@/network'
 import { goLoginPage } from '@/utils/login-redirect'
 import { getNavSafeAreaTop } from '@/lib/utils'
 import { buildAssistPath, readCachedUserId } from '@/lib/match-game/share'
-import { isRealLoggedIn } from '@/lib/match-game/auth-guard'
+import { isLocalAuthed } from '@/lib/auth/session'
 
 interface AssistResult {
   added: boolean
@@ -39,7 +39,7 @@ export default function MatchGameAssistPage() {
   // 第一步：检查是否已在登录页完成登录（静默游客账号不算）
   const checkLogin = useCallback(() => {
     const cached = readCachedUserId()
-    if (cached && isRealLoggedIn()) {
+    if (cached && isLocalAuthed()) {
       setHelperId(cached)
       setLoggedIn(true)
     } else {

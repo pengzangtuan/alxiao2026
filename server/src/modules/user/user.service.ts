@@ -549,6 +549,49 @@ export class UserService {
   }
 
   /**
+   * 校验登录态是否有效（供各营销模块统一登录守卫调用）
+   * 判定：user_id 存在 + 后端 users 表能查到该用户
+   */
+  async checkSession(userId?: string): Promise<{
+    valid: boolean;
+    reason?: string;
+    user?: {
+      user_id: string;
+      nick_name: string | null;
+      avatar_url: string | null;
+      role: string | null;
+      merchant_id: number | null;
+      has_openid: boolean;
+      last_login_at: string | null;
+    };
+  }> {
+    if (!userId) return { valid: false, reason: 'missing_user_id' };
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase
+      .from('users')
+      .select('user_id, nick_name, avatar_url, role, merchant_id, open_id, last_login_at, login_type')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) {
+      console.error('[UserService] checkSession 查询失败:', error);
+      throw error;
+    }
+    if (!data) return { valid: false, reason: 'user_not_found' };
+    return {
+      valid: true,
+      user: {
+        user_id: data.user_id,
+        nick_name: data.nick_name,
+        avatar_url: data.avatar_url,
+        role: data.role,
+        merchant_id: data.merchant_id,
+        has_openid: Boolean(data.open_id),
+        last_login_at: data.last_login_at,
+      },
+    };
+  }
+
+  /**
    * 已登录账号绑定微信 open_id（支付场景就地绑定）
    * 用于商户/超管/手机号注册账号在小程序内自助绑定当前微信号
    */

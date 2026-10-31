@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import * as crypto from 'crypto';
 import {
@@ -341,11 +341,31 @@ export class MatchGameService {
   }
 
   /**
+   * 登录态二次校验（后端权威校验，防止前端绕过）
+   * 校验规则：user_id 必须存在，且能在 users 表查到该用户
+   * 未通过时抛出 401，由 Controller 统一返回，前端据此跳转登录页
+   */
+  private async assertLoggedUser(userId?: string): Promise<string> {
+    if (!userId) throw new UnauthorizedException('请先登录后再参与消消乐游戏');
+    const { data, error } = await this.supabase
+      .from('users')
+      .select('user_id')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (error) {
+      this.logger.error(`[登录校验] 查询用户失败: ${userId}`, error);
+      throw new UnauthorizedException('登录态校验失败，请重新登录');
+    }
+    if (!data) throw new UnauthorizedException('登录态已失效，请重新登录');
+    return userId;
+  }
+
+  /**
    * 生成（或复用当天有效的）好友助力邀请 token。
    * 分享卡片的 path 带上 token，好友打开后走 assistFriend 给分享者 +1 次。
    */
   async createShareToken(userId: string, merchantId?: number) {
-    if (!userId) throw new BadRequestException('缺少用户标识');
+    await this.assertLoggedUser(userId);
     const dayKey = this.todayKey();
     const bonus = await this.getShareBonus(userId);
     const { data: existing } = await this.supabase
@@ -404,6 +424,7 @@ export class MatchGameService {
     const sharerParam = String(params?.sharerId || '').trim();
     const helperId = String(params?.helperId || '').trim();
     if (!helperId) throw new BadRequestException('缺少用户标识');
+    await this.assertLoggedUser(helperId);
     if (!token && !sharerParam) throw new BadRequestException('缺少助力参数');
 
     let sharerId = '';
@@ -749,7 +770,7 @@ export class MatchGameService {
   /** C 端：开局。不返回棋盘，棋盘由客户端用 seed 本地生成 */
   // 注：level 参数仅为兼容旧调用保留，实际关卡由服务端轮次决定（必须从第 1 关逐级往上）
   async createSession(userId: string, merchantId: number, _level?: number) {
-    if (!userId) throw new BadRequestException('缺少用户标识');
+    await this.assertLoggedUser(userId);
     const config = await this.getConfig();
     if (!config.enabled) throw new BadRequestException('消消乐活动暂未开启');
 
@@ -883,6 +904,7 @@ export class MatchGameService {
     claimedStatus?: string;
     durationMs?: number;
   }) {
+    await this.assertLoggedUser(body.user_id);
     const { data: session } = await this.supabase.from('match_game_sessions').select('*').eq('id', sessionId).maybeSingle();
     if (!session) throw new NotFoundException('对局不存在');
     const row = session as any;
@@ -1001,6 +1023,7 @@ export class MatchGameService {
 
   /** C 端：领奖（必得 / 盲盒二选一） */
   async drawPrize(sessionId: string, body: { user_id: string; mode?: MatchGameMode }) {
+    await this.assertLoggedUser(body.user_id);
     const { data: session } = await this.supabase.from('match_game_sessions').select('*').eq('id', sessionId).maybeSingle();
     if (!session) throw new NotFoundException('对局不存在');
     const row = session as any;
@@ -1186,6 +1209,7 @@ export class MatchGameService {
   }
 
   async abandonSession(sessionId: string, userId?: string) {
+    await this.assertLoggedUser(userId);
     const { data: session } = await this.supabase
       .from('match_game_sessions')
       .select('id, user_id, status, merchant_id')

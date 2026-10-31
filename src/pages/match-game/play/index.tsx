@@ -10,7 +10,7 @@ import { getNavSafeAreaTop } from '@/lib/utils'
 import { MatchGame, Move } from '@/lib/match-game/engine'
 import { getTileSkin } from '@/lib/match-game/tiles'
 import { buildAssistH5Url, buildAssistPath, readCachedUserId, saveShareToken, getCachedShareToken } from '@/lib/match-game/share'
-import { requireGameLogin, isRealLoggedIn } from '@/lib/match-game/auth-guard'
+import { isLocalAuthed, requireLoginAuth } from '@/lib/auth/session'
 
 interface TargetItem {
   color: number
@@ -87,9 +87,12 @@ export default function MatchGamePlayPage() {
   /** 开局 */
   const startGame = useCallback(async () => {
     try {
-      // 未登录不能玩：跳登录页，登录完成后自动回游戏大厅
-      if (!requireGameLogin()) return
-      const userId = readCachedUserId()
+      // 未登录不能玩：本地+后端双重校验，未通过跳登录页
+      const auth = await requireLoginAuth({
+        redirectTo: `/pages/match-game/play/index?merchantId=${merchantId}&merchantName=${encodeURIComponent(merchantName)}`,
+      })
+      if (!auth.ok) return
+      const userId = auth.userId || readCachedUserId()
       const res = await Network.request({
         url: '/api/match-game/sessions',
         method: 'POST',
@@ -199,14 +202,16 @@ export default function MatchGamePlayPage() {
 
   useEffect(() => {
     // 未登录不能玩：守卫会跳登录页，不自动开局
-    if (!isRealLoggedIn()) return
+    if (!isLocalAuthed()) return
     startGame()
   }, [startGame])
 
   // 首次进入兜底拦截（分包页面 didShow 可能未触发）
   useLoad(() => {
-    if (!isRealLoggedIn()) {
-      requireGameLogin()
+    if (!isLocalAuthed()) {
+      requireLoginAuth({
+        redirectTo: `/pages/match-game/play/index?merchantId=${merchantId}&merchantName=${encodeURIComponent(merchantName)}`,
+      })
     }
   })
 
@@ -215,7 +220,7 @@ export default function MatchGamePlayPage() {
     let alive = true
     const initShare = async () => {
       // 未登录不开局，也无需生成分享邀请（守卫会跳登录页）
-      if (!isRealLoggedIn()) return
+      if (!isLocalAuthed()) return
       try {
         const userId = readCachedUserId() || ''
         const [tokenRes, statusRes] = await Promise.all([

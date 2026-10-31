@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { View, Text, Image } from '@tarojs/components';
-import Taro from '@tarojs/taro';
+import Taro, { useLoad } from '@tarojs/taro';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
@@ -71,6 +71,24 @@ const LoginPage: React.FC = () => {
   const [avatarUploading, setAvatarUploading] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const finishedRef = useRef(false);
+  // 从消消乐等营销模块跳来时的登录提示
+  const [loginHint, setLoginHint] = useState('');
+
+  useLoad(() => {
+    // 检查是否从消消乐等营销模块跳来，显示引导提示
+    try {
+      const raw = Taro.getStorageSync('login_redirect');
+      if (raw) {
+        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        const url = String(parsed?.url || '');
+        if (url.includes('match-game')) {
+          setLoginHint('需要登录后才能参与消消乐游戏，领取奖励');
+        }
+      }
+    } catch {
+      // ignore
+    }
+  });
 
   /** 登录流程收尾：优先回到登录前浏览的页面，否则进「我的」（防重入） */
   const finishLogin = () => {
@@ -650,6 +668,13 @@ const LoginPage: React.FC = () => {
         <Text className="block text-2xl font-bold text-gray-900 mt-4">膨胀团</Text>
         <Text className="block text-sm text-gray-400 mt-1">给生活来点小惊喜 ✨</Text>
       </View>
+
+      {/* 从消消乐等营销模块跳来时显示登录提示 */}
+      {!!loginHint && (
+        <View className="mx-8 mt-4 px-4 py-3 rounded-2xl bg-[#FFF0F2]">
+          <Text className="block text-sm text-[#FF4757] text-center">{loginHint}</Text>
+        </View>
+      )}
 
       {/* 登录按钮区 */}
       <View className="px-8 mt-20">

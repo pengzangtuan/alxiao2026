@@ -8,7 +8,8 @@ import { Network } from '@/network'
 import { getNavSafeAreaTop } from '@/lib/utils'
 import { TILE_SKINS } from '@/lib/match-game/tiles'
 import { buildAssistH5Url, buildAssistPath, readCachedUserId, saveShareToken, getCachedShareToken } from '@/lib/match-game/share'
-import { requireGameLogin, isRealLoggedIn, currentUserId } from '@/lib/match-game/auth-guard'
+import { isLocalAuthed, requireLoginAuth, readLocalSession } from '@/lib/auth/session'
+import { goLoginPage } from '@/utils/login-redirect'
 
 interface MerchantItem {
   merchantId: number
@@ -79,14 +80,16 @@ export default function MatchGameLobbyPage() {
   const load = useCallback(async () => {
     let uid = ''
     // 未登录不能玩：不加载任何游戏数据，也不创建静默游客账号
-    if (!isRealLoggedIn()) {
+    if (!isLocalAuthed()) {
       console.log('[MatchGame] 未登录，跳过大厅加载')
       setNeedLogin(true)
       setLoading(false)
+      // 异步后端校验 + 跳转登录页（防抖）
+      requireLoginAuth({ redirectTo: '/pages/match-game/lobby/index' })
       return
     }
     try {
-      uid = currentUserId()
+      uid = readLocalSession().userId
       setMyId(uid)
       if (uid) myIdRef.current = uid
       const res = await Network.request({
@@ -140,7 +143,7 @@ export default function MatchGameLobbyPage() {
         return
       }
       try {
-        const uid = currentUserId()
+        const uid = readLocalSession().userId
         const res = await Network.request({
           url: `/api/match-game/assist/status?user_id=${encodeURIComponent(uid)}`,
         })
@@ -203,7 +206,7 @@ export default function MatchGameLobbyPage() {
 
   useLoad(() => {
     // 兜底：分包页面首次进入若 didShow 未触发，这里同样拦截
-    if (!isRealLoggedIn()) {
+    if (!isLocalAuthed()) {
       console.log('[MatchGame] useLoad 检测未登录，进入拦截态')
       setNeedLogin(true)
       setLoading(false)
@@ -212,9 +215,11 @@ export default function MatchGameLobbyPage() {
 
   useDidShow(() => {
     // 未登录不能玩：跳登录页，登录完成后自动回游戏大厅
-    if (!requireGameLogin('/pages/match-game/lobby/index')) {
+    if (!isLocalAuthed()) {
       setNeedLogin(true)
       setLoading(false)
+      // 异步后端校验 + 跳转登录页（防抖）
+      requireLoginAuth({ redirectTo: '/pages/match-game/lobby/index' })
       return
     }
     setNeedLogin(false)
@@ -222,7 +227,8 @@ export default function MatchGameLobbyPage() {
   })
 
   const goLoginNow = () => {
-    requireGameLogin('/pages/match-game/lobby/index')
+    // 用户已在拦截视图（判定未登录），直接跳登录页，不再二次检查
+    goLoginPage('/pages/match-game/lobby/index')
   }
 
   const env = Taro.getEnv()

@@ -114,6 +114,17 @@ export class UserController {
     return this.userService.listUsers(p, ps, keyword?.trim());
   }
 
+  /**
+   * 登录态校验（营销模块统一登录守卫使用）
+   * 注意：必须声明在 @Get(':userId') 之前，否则会被动态路由吞掉
+   */
+  @Get('session/check')
+  async checkSession(@Query('user_id') userId?: string) {
+    console.log('[UserController] checkSession:', userId);
+    const result = await this.userService.checkSession(userId);
+    return { code: 200, msg: 'success', data: result };
+  }
+
   /** 获取用户信息 */
   @Get(':userId')
   async getProfile(@Param('userId') userId: string) {
