@@ -7,7 +7,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Network } from '@/network'
 import { getNavSafeAreaTop } from '@/lib/utils'
 import { TILE_SKINS } from '@/lib/match-game/tiles'
-import { buildAssistH5Url, buildAssistPath, readCachedUserId, saveShareToken, getCachedShareToken } from '@/lib/match-game/share'
+import { buildAssistH5Url, buildAssistPath, readCachedUserId, saveShareToken, getCachedShareToken, getPendingShareParams } from '@/lib/match-game/share'
 import { isLocalAuthed, requireLoginAuth, readLocalSession } from '@/lib/auth/session'
 import { goLoginPage } from '@/utils/login-redirect'
 
@@ -175,10 +175,8 @@ export default function MatchGameLobbyPage() {
    * 从分享卡片进入大厅（带 token / sharer_id）时不再自动助力，
    * 统一跳到助力页，由用户检查登录后手动点击「为好友助力」完成。
    */
-  useEffect(() => {
-    const sharerId = String(shareParamsRef.current.sharerId || router.params.sharer_id || '')
-    const token = String(shareParamsRef.current.token || router.params.token || '')
-    if (inboundRef.current || (!token && !sharerId)) return
+  const gotoAssist = useCallback((token: string, sharerId: string) => {
+    if (inboundRef.current || (!token && !sharerId)) return false
     inboundRef.current = true
     const query = [
       token ? `token=${encodeURIComponent(token)}` : '',
@@ -188,7 +186,54 @@ export default function MatchGameLobbyPage() {
     Taro.redirectTo({ url: `/pages/match-game/assist/index?${query}` }).catch((error) => {
       console.error('[MatchGame] 跳转助力页失败:', error)
     })
-  }, [router.params.sharer_id, router.params.token])
+    return true
+  }, [])
+
+  /** 合并四处参数来源：onLoad options、getEnterOptionsSync（冷启动）、useRouter、页面实例 router */
+  const applyShareParams = useCallback(
+    (options?: Record<string, unknown>) => {
+      let enterQuery: Record<string, unknown> = {}
+      try {
+        const enter = (Taro as unknown as { getEnterOptionsSync?: () => { query?: Record<string, unknown> } })?.getEnterOptionsSync?.()
+        enterQuery = enter?.query || {}
+      } catch (error) {
+        console.warn('[MatchGame] 读取启动参数失败:', error)
+      }
+      let instanceQuery: Record<string, unknown> = {}
+      try {
+        const inst = Taro.getCurrentInstance()
+        instanceQuery = (inst?.router?.params || {}) as Record<string, unknown>
+      } catch (error) {
+        console.warn('[MatchGame] 读取页面实例参数失败:', error)
+      }
+      const merged = { ...enterQuery, ...instanceQuery, ...(router.params || {}), ...(options || {}) }
+      let token = String(merged.token || '')
+      let sharerId = String(merged.sharer_id || '')
+      // 最后兜底：app.tsx 在 onLaunch/onShow 暂存的分享参数（分包首次加载 query 易丢）
+      if (!token && !sharerId) {
+        const pending = getPendingShareParams()
+        token = pending.token
+        sharerId = pending.sharerId
+        if (token || sharerId) console.log('[MatchGame] 使用启动暂存参数兜底:', pending)
+      }
+      console.log('[MatchGame] 分享参数合并结果:', { token, sharerId, merged })
+      if (!token && !sharerId) return
+      shareParamsRef.current = { token, sharerId }
+      gotoAssist(token, sharerId)
+    },
+    [gotoAssist, router.params]
+  )
+
+  // 首次进入/分享卡片冷启动：onLoad 必然带 query，优先从这里取参数
+  useLoad((options) => applyShareParams(options as Record<string, unknown>))
+
+  // 兜底：冷启动时 onLoad 与进入参数可能不同步，等首帧渲染后再合并校验一次
+  // 用 setTimeout 延后，避免小程序页面栈尚未就绪时 redirectTo 被忽略
+  useEffect(() => {
+    applyShareParams()
+    const timer = setTimeout(() => applyShareParams(), 300)
+    return () => clearTimeout(timer)
+  }, [applyShareParams])
 
   useShareAppMessage(() => {
     // 分享即开始轮询：好友点开后本页次数与助力进度自动刷新
@@ -208,25 +253,8 @@ export default function MatchGameLobbyPage() {
     }
   })
 
-  useLoad((params) => {
-    // 微信冷启动时优先从 onLoad 参数读取分享 query，避免 useRouter 尚未完成同步
-    const nextToken = String(params?.token || '')
-    const nextSharerId = String(params?.sharer_id || '')
-    if (nextToken || nextSharerId) {
-      shareParamsRef.current = { token: nextToken, sharerId: nextSharerId }
-      console.log('[MatchGame] useLoad 收到分享参数:', shareParamsRef.current)
-      if (!inboundRef.current) {
-        inboundRef.current = true
-        const query = [
-          nextToken ? `token=${encodeURIComponent(nextToken)}` : '',
-          nextSharerId ? `sharer_id=${encodeURIComponent(nextSharerId)}` : '',
-        ].filter(Boolean).join('&')
-        Taro.redirectTo({ url: `/pages/match-game/assist/index?${query}` }).catch((error) => {
-          console.error('[MatchGame] 冷启动跳转助力页失败:', error)
-        })
-      }
-    }
-    // 兜底：分包页面首次进入若 didShow 未触发，这里同样拦截
+  useLoad(() => {
+    // 参数解析统一由 applyShareParams 处理（含冷启动兜底），这里只负责登录态兜底拦截
     if (!isLocalAuthed()) {
       console.log('[MatchGame] useLoad 检测未登录，进入拦截态')
       setNeedLogin(true)

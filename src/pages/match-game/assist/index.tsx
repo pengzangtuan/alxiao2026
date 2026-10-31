@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { View, Text } from '@tarojs/components'
-import Taro, { useRouter, useShareAppMessage } from '@tarojs/taro'
+import Taro, { useLoad, useRouter, useShareAppMessage } from '@tarojs/taro'
 import { HandHeart, PartyPopper, Sparkles, Gift, ChevronRight, Users, UserPlus } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Network } from '@/network'
 import { goLoginPage } from '@/utils/login-redirect'
 import { getNavSafeAreaTop } from '@/lib/utils'
-import { buildAssistPath, readCachedUserId } from '@/lib/match-game/share'
+import { buildAssistPath, clearPendingShareParams, getPendingShareParams, readCachedUserId } from '@/lib/match-game/share'
 import { isLocalAuthed } from '@/lib/auth/session'
 
 interface AssistResult {
@@ -28,8 +28,30 @@ const REASON_TITLE: Record<string, string> = {
 
 export default function MatchGameAssistPage() {
   const router = useRouter()
-  const token = String(router.params.token || '')
-  const sharerId = String(router.params.sharer_id || '')
+  const [token, setToken] = useState(String(router.params.token || ''))
+  const [sharerId, setSharerId] = useState(String(router.params.sharer_id || ''))
+
+  // 参数兜底：分享卡片冷启动时 useRouter 可能拿不到 query，从 onLoad / 启动缓存补齐
+  useLoad((options) => {
+    let enterQuery: Record<string, unknown> = {}
+    try {
+      const enter = (Taro as unknown as { getEnterOptionsSync?: () => { query?: Record<string, unknown> } })
+        .getEnterOptionsSync?.()
+      enterQuery = enter?.query || {}
+    } catch (error) {
+      console.warn('[Assist] 读取启动参数失败:', error)
+    }
+    const pending = getPendingShareParams()
+    const nextToken = String(options?.token || enterQuery.token || router.params.token || pending.token || '')
+    const nextSharerId = String(options?.sharer_id || enterQuery.sharer_id || router.params.sharer_id || pending.sharerId || '')
+    console.log('[Assist] 参数解析结果:', { nextToken, nextSharerId, pending, options })
+    if (nextToken || nextSharerId) {
+      setToken(nextToken)
+      setSharerId(nextSharerId)
+      // 已成功进入助力页，清理启动暂存，避免污染下次正常进入大厅
+      clearPendingShareParams()
+    }
+  })
   const [loginChecked, setLoginChecked] = useState(false)
   const [loggedIn, setLoggedIn] = useState(false)
   const [helperId, setHelperId] = useState('')

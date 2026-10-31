@@ -58,6 +58,42 @@ export function getCachedShareToken(): string {
   }
 }
 
+/**
+ * 启动参数缓存：app.tsx 在 onLaunch/onShow 阶段把分享 query 落到 storage，
+ * 分包页面首次加载拿不到 query 时从这里兜底读取。
+ */
+const PENDING_SHARE_KEY = 'match_game_pending_share'
+
+export interface PendingShareParams {
+  token: string
+  sharerId: string
+}
+
+/** 读取启动时暂存的助力参数（不清理，便于页面重试） */
+export function getPendingShareParams(): PendingShareParams {
+  try {
+    const raw = Taro.getStorageSync(PENDING_SHARE_KEY)
+    if (!raw) return { token: '', sharerId: '' }
+    const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
+    return {
+      token: String(parsed?.token || ''),
+      sharerId: String(parsed?.sharerId || ''),
+    }
+  } catch (error) {
+    console.error('[MatchGame] 读取暂存分享参数失败:', error)
+    return { token: '', sharerId: '' }
+  }
+}
+
+/** 助力页消费后清理，避免下次正常进入大厅被误跳转 */
+export function clearPendingShareParams(): void {
+  try {
+    Taro.removeStorageSync(PENDING_SHARE_KEY)
+  } catch (error) {
+    console.error('[MatchGame] 清理暂存分享参数失败:', error)
+  }
+}
+
 /** H5 复制链接用的 hash 路由地址（需要前导斜杠） */
 export function buildAssistH5Url(origin: string, opts: { uid: string; token?: string }): string {
   const uid = String(opts.uid || '').trim()
