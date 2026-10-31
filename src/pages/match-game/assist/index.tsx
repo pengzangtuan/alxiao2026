@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { View, Text } from '@tarojs/components'
 import Taro, { useLoad, useRouter, useShareAppMessage } from '@tarojs/taro'
 import { HandHeart, PartyPopper, Sparkles, Gift, ChevronRight, Users, UserPlus } from 'lucide-react-taro'
@@ -56,6 +56,7 @@ export default function MatchGameAssistPage() {
   const [loggedIn, setLoggedIn] = useState(false)
   const [helperId, setHelperId] = useState('')
   const [assisting, setAssisting] = useState(false)
+  const assistingRef = useRef(false)
   const [result, setResult] = useState<AssistResult | null>(null)
 
   // 第一步：检查是否已在登录页完成登录（静默游客账号不算）
@@ -98,6 +99,9 @@ export default function MatchGameAssistPage() {
       goLogin()
       return
     }
+    // 请求锁：useRef 是同步原子锁，防止同一帧内多次点击重复提交（比 setState 更可靠）
+    if (assistingRef.current) return
+    assistingRef.current = true
     setAssisting(true)
     try {
       console.log('[MatchGame] 发起助力', { token, sharerId, helperId: helperId || readCachedUserId() })
@@ -112,6 +116,7 @@ export default function MatchGameAssistPage() {
       console.error('[MatchGame] 助力失败:', error)
       setResult({ added: false, message: '助力失败，请稍后重试' })
     } finally {
+      assistingRef.current = false
       setAssisting(false)
     }
   }, [token, sharerId, helperId])

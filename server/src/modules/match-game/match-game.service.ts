@@ -427,77 +427,29 @@ export class MatchGameService {
     await this.assertLoggedUser(helperId);
     if (!token && !sharerParam) throw new BadRequestException('缺少助力参数');
 
-    let sharerId = '';
-    let merchantId: number | null = null;
-    if (token) {
-      const { data } = await this.supabase
-        .from('match_game_share_tokens')
-        .select('*')
-        .eq('token', token)
-        .limit(1);
-      const row = (data as any[])?.[0];
-      if (row && new Date(row.expires_at).getTime() >= Date.now()) {
-        sharerId = String(row.sharer_id);
-        merchantId = row.merchant_id ? Number(row.merchant_id) : null;
-      } else if (!sharerParam) {
-        // token 无效且没有 sharer_id 兜底，无法定位分享者
-        return row
-          ? { added: false, reason: 'expired', message: '这份分享已过期，请让好友重新分享' }
-          : { added: false, reason: 'invalid', message: '助力口令无效，请让好友重新分享' };
-      }
-    }
-    if (!sharerId) sharerId = sharerParam;
-
-    const { data: sharerUser } = await this.supabase
-      .from('users')
-      .select('user_id')
-      .eq('user_id', sharerId)
-      .limit(1);
-    if (!((sharerUser as any[]) || []).length) {
-      return { added: false, reason: 'invalid', message: '分享的好友不存在，请让他重新分享' };
-    }
-    if (sharerId === helperId) {
-      return { added: false, reason: 'self', message: '不能给自己助力，发给好友帮帮忙吧' };
-    }
     const dayKey = this.todayKey();
-    const { data: dup } = await this.supabase
-      .from('match_game_assists')
-      .select('id')
-      .eq('sharer_id', sharerId)
-      .eq('helper_id', helperId)
-      .eq('day_key', dayKey)
-      .limit(1);
-    if (((dup as any[]) || []).length > 0) {
-      return { added: false, reason: 'repeat', message: '今天已经帮这位好友助力过啦，明天再来' };
-    }
-    const current = await this.getShareBonus(sharerId);
-    if (current >= MAX_SHARE_BONUS) {
-      return { added: false, reason: 'full', message: '好友今日助力次数已满，明天再来帮他吧' };
-    }
-    const next = current + 1;
-    await this.supabase.from('match_game_assists').insert({
-      sharer_id: sharerId,
-      helper_id: helperId,
-      merchant_id: merchantId,
-      day_key: dayKey,
-      token: token || null,
+    // 数据库层原子助力：防重复、防自助力、防满、原子自增一次完成（并发安全）
+    // 后端强校验为权威防线，前端仅做体验拦截；唯一约束 + FOR UPDATE 锁彻底消除竞态
+    const { data, error } = await this.supabase.rpc('match_game_assist', {
+      p_token: token || null,
+      p_sharer_id: sharerParam || null,
+      p_helper_id: helperId,
+      p_day_key: dayKey,
     });
-    await this.supabase.from('match_game_share_bonus').upsert(
-      { user_id: sharerId, day_key: dayKey, bonus: next, updated_at: new Date().toISOString() },
-      { onConflict: 'user_id,day_key' },
-    );
-    const { data: users } = await this.supabase
-      .from('users')
-      .select('nick_name')
-      .eq('user_id', sharerId)
-      .limit(1);
-    const sharerName = String((users as any[])?.[0]?.nick_name || '好友');
+
+    if (error) {
+      this.logger.error('[助力] 数据库原子助力失败:', error);
+      throw new BadRequestException(`助力失败：${error.message}`);
+    }
+
+    const result = (data as any) || { added: false, reason: 'invalid', message: '助力失败' };
     return {
-      added: true,
-      bonus: next,
-      maxBonus: MAX_SHARE_BONUS,
-      sharerName,
-      message: `已为 ${sharerName} 助力，可玩次数 +1`,
+      added: Boolean(result.added),
+      reason: result.reason,
+      bonus: Number(result.bonus) || undefined,
+      maxBonus: Number(result.maxBonus) || MAX_SHARE_BONUS,
+      sharerName: result.sharerName,
+      message: result.message || (result.added ? '助力成功' : '助力失败'),
     };
   }
 
