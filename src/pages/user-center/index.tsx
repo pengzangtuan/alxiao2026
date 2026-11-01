@@ -518,6 +518,7 @@ const UserCenterPage = () => {
               cancelText: '再想想',
               onConfirm: () => {
                 Taro.removeStorageSync('user_id');
+                Taro.removeStorageSync('auth_token');
                 Taro.removeStorageSync('nick_name');
                 Taro.removeStorageSync('avatar_url');
                 Taro.removeStorageSync('is_logged_in');

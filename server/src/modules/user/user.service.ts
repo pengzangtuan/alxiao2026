@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, ForbiddenException, InternalServerErrorException, BadRequestException, Logger } from '@nestjs/common';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { getWechatCredentials, saveWechatCredentials, getWechatConfigForAdmin, saveWechatPayCredentials, WechatPayConfigInput } from './wechat-config';
+import { hashPassword, verifyPassword } from '@/auth/password.util';
 
 // 角色编码：0=普通消费者，1=商家用户，2=系统管理员
 export const ROLE_CONSUMER = 0;
@@ -207,12 +208,17 @@ export class UserService {
       if (!existing.password) {
         throw new BadRequestException('该手机号账号未设置密码，请使用微信授权登录');
       }
-      if (existing.password !== password) {
+      const verify = await verifyPassword(password, existing.password);
+      if (!verify.valid) {
         throw new NotFoundException('密码错误');
       }
       const updateData: Record<string, unknown> = {
         last_login_at: new Date().toISOString()
       };
+      // 历史明文密码：校验通过后立即改写为 bcrypt 哈希（渐进迁移）
+      if (verify.needsRehash) {
+        updateData.password = await hashPassword(password);
+      }
       const nick = this.pickNickName(nickName, existing.nick_name);
       if (nick) {
         updateData.nick_name = nick;
@@ -233,7 +239,7 @@ export class UserService {
       .insert({
         user_id: userId,
         phone: phone,
-        password: password,
+        password: await hashPassword(password),
         nick_name: nickName || null,
         login_type: 'password',
         last_login_at: new Date().toISOString()

@@ -16,10 +16,22 @@ export namespace Network {
         return `${PROJECT_DOMAIN}${url}`
     }
 
+    /** 读取本地登录 token，自动挂到 Authorization 头（无 token 时返回空对象） */
+    const getAuthHeader = (): Record<string, string> => {
+        try {
+            const token = Taro.getStorageSync('auth_token')
+            if (!token) return {}
+            return { Authorization: `Bearer ${token}` }
+        } catch (e) {
+            return {}
+        }
+    }
+
     export const request: typeof Taro.request = option => {
         return Taro.request({
             ...option,
             url: createUrl(option.url),
+            header: { ...(option.header || {}), ...getAuthHeader() },
         })
     }
 
@@ -27,6 +39,7 @@ export namespace Network {
         return Taro.uploadFile({
             ...option,
             url: createUrl(option.url),
+            header: { ...(option.header || {}), ...getAuthHeader() },
         })
     }
 
@@ -34,6 +47,7 @@ export namespace Network {
         return Taro.downloadFile({
             ...option,
             url: createUrl(option.url),
+            header: { ...(option.header || {}), ...getAuthHeader() },
         })
     }
 }

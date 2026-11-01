@@ -1,9 +1,24 @@
 import { Controller, Get, Post, Put, Param, Body, HttpCode, Query, BadRequestException } from '@nestjs/common';
 import { UserService, UpdateUserBody, roleToCode, sanitizeUser } from './user.service';
+import { AuthService } from '@/auth/auth.service';
+import { Authenticated, Roles } from '@/auth/decorators';
 
 @Controller('users')
 export class UserController {
-  constructor(private readonly userService: UserService) {}
+  constructor(
+    private readonly userService: UserService,
+    private readonly authService: AuthService,
+  ) {}
+
+  /** 登录成功后签发 JWT，载荷只含身份标识 */
+  private signToken(user: { user_id: string; role?: string | null; merchant_id?: number | null; phone?: string | null }): string {
+    return this.authService.sign({
+      user_id: user.user_id,
+      role: user.role,
+      merchant_id: user.merchant_id ?? null,
+      phone: user.phone ?? null,
+    });
+  }
 
   /** 获取或创建用户（登录时用） */
   @Post('login')
@@ -11,7 +26,7 @@ export class UserController {
   async login(@Body() body: { user_id: string; nick_name?: string; avatar_url?: string }) {
     console.log('[UserController] login:', body.user_id);
     const user = await this.userService.getOrCreate(body.user_id, body.nick_name, body.avatar_url);
-    return { code: 200, msg: 'success', data: sanitizeUser(user) };
+    return { code: 200, msg: 'success', data: { ...sanitizeUser(user), token: this.signToken(user) } };
   }
 
   /** 手机号+密码登录 */
@@ -20,7 +35,7 @@ export class UserController {
   async loginByPassword(@Body() body: { phone: string; password: string; nick_name?: string }) {
     console.log('[UserController] loginByPassword:', body.phone);
     const user = await this.userService.loginByPassword(body.phone, body.password, body.nick_name);
-    return { code: 200, msg: 'success', data: { ...sanitizeUser(user), role_code: roleToCode(user.role) } };
+    return { code: 200, msg: 'success', data: { ...sanitizeUser(user), role_code: roleToCode(user.role), token: this.signToken(user) } };
   }
 
   /** 手机验证码登录 */
@@ -29,10 +44,11 @@ export class UserController {
   async loginBySms(@Body() body: { phone: string; code: string; nick_name?: string }) {
     console.log('[UserController] loginBySms:', body.phone);
     const user = await this.userService.loginBySms(body.phone, body.code, body.nick_name);
-    return { code: 200, msg: 'success', data: { ...sanitizeUser(user), role_code: roleToCode(user.role) } };
+    return { code: 200, msg: 'success', data: { ...sanitizeUser(user), role_code: roleToCode(user.role), token: this.signToken(user) } };
   }
 
   /** 管理后台：查看微信配置（AppSecret 打码回显） */
+  @Roles('admin')
   @Get('admin/wechat-config')
   async getWechatConfig(@Query('admin_user_id') adminUserId: string) {
     const data = await this.userService.getWechatConfig(adminUserId || '');
@@ -40,6 +56,7 @@ export class UserController {
   }
 
   /** 管理后台：保存微信配置 */
+  @Roles('admin')
   @Post('admin/wechat-config')
   @HttpCode(200)
   async saveWechatConfig(@Body() body: { admin_user_id?: string; appid?: string; secret?: string }) {
@@ -52,6 +69,7 @@ export class UserController {
   }
 
   /** 管理后台：保存微信支付商户配置 */
+  @Roles('admin')
   @Post('admin/wechat-pay-config')
   @HttpCode(200)
   async saveWechatPayConfig(@Body() body: { admin_user_id?: string } & Record<string, string>) {
@@ -88,10 +106,11 @@ export class UserController {
     }
     console.log('[UserController] loginByWechat:', openId);
     const user = await this.userService.loginByWechat(openId, body.nick_name, body.avatar_url, phone || undefined);
-    return { code: 200, msg: 'success', data: { ...sanitizeUser(user), role_code: roleToCode(user.role) } };
+    return { code: 200, msg: 'success', data: { ...sanitizeUser(user), role_code: roleToCode(user.role), token: this.signToken(user) } };
   }
 
   /** 已登录账号绑定微信：小程序端传 code（Taro.login 获取），绑定后可发起微信支付 */
+  @Authenticated()
   @Post('bind-wechat')
   @HttpCode(200)
   async bindWechat(@Body() body: { user_id?: string; code?: string }) {
@@ -103,6 +122,7 @@ export class UserController {
   }
 
   /** 用户列表（管理后台，分页 + 关键词搜索） */
+  @Roles('admin')
   @Get()
   async listUsers(
     @Query('page') page?: string,
@@ -142,6 +162,7 @@ export class UserController {
   }
 
   /** 更新用户资料 */
+  @Authenticated()
   @Put(':userId')
   @HttpCode(200)
   async updateProfile(@Param('userId') userId: string, @Body() body: UpdateUserBody) {
@@ -151,6 +172,7 @@ export class UserController {
   }
 
   /** 绑定门店（商家用户） */
+  @Roles('admin')
   @Post(':userId/bind-merchant')
   @HttpCode(200)
   async bindMerchant(@Param('userId') userId: string, @Body() body: { merchant_id: number; admin_user_id?: string }) {
@@ -162,6 +184,7 @@ export class UserController {
   }
 
   /** 解绑门店（变回消费者） */
+  @Roles('admin')
   @Post(':userId/unbind-merchant')
   @HttpCode(200)
   async unbindMerchant(@Param('userId') userId: string, @Body() body: { admin_user_id?: string }) {
@@ -204,6 +227,7 @@ export class UserController {
   }
 
   /** 获取综合统计数据（支持时间筛选，仅系统管理员可见） */
+  @Roles('admin')
   @Get('stats/overview')
   async getOverviewStats(@Query() query: { start_date?: string; end_date?: string; user_id?: string }) {
     const data = await this.userService.getOverviewStats(query);

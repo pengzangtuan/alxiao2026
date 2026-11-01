@@ -1,9 +1,12 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { MulterModule } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { ScheduleModule } from '@nestjs/schedule';
 import { AppController } from '@/app.controller';
 import { AppService } from '@/app.service';
+import { AuthModule } from './auth/auth.module';
+import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import { PrizeModule } from './modules/prize/prize.module';
 import { OrderModule } from './modules/order/order.module';
 import { LotteryModule } from './modules/lottery/lottery.module';
@@ -27,6 +30,7 @@ import { MatchGameModule } from './modules/match-game/match-game.module';
 @Module({
   imports: [
     ScheduleModule.forRoot(),
+    AuthModule,
     MulterModule.register({
       storage: memoryStorage(),
       limits: { fileSize: 30 * 1024 * 1024 }, // 30MB，与环境图/资质证照大图上传保持一致
@@ -52,6 +56,6 @@ import { MatchGameModule } from './modules/match-game/match-game.module';
     QiniuModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, { provide: APP_GUARD, useClass: JwtAuthGuard }],
 })
 export class AppModule {}

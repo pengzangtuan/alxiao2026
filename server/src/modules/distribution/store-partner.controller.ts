@@ -3,10 +3,12 @@ import { StorePartnerService } from './store-partner.service';
 import { StorePartnerPayoutService } from './store-partner-payout.service';
 import { StorePartnerStatsService } from './store-partner-stats.service';
 import { ShareService } from '../share/share.service';
+import { Authenticated, Roles } from '@/auth/decorators';
 
 /**
  * 门店带货合伙人接口
- * 路由前缀 /api/distribution/store，与旧分销接口并存（旧数据只读保留）
+ * 路由前缀 /api/distribution/store，与二级种草官分销（/api/distribution）并存。
+ * 两者是独立业务：本模块走 distribution_store_* 账本，旧模块走 distribution_* 账本，结算互不重复。
  */
 @Controller('distribution/store')
 export class StorePartnerController {
@@ -25,6 +27,7 @@ export class StorePartnerController {
   }
 
   /** 门店带货配置：商家保存 */
+  @Roles('admin', 'merchant')
   @Put('config')
   async updateStoreConfig(@Body() body: Record<string, unknown>, @Query('merchant_id') merchantId?: string) {
     const id = merchantId || (body?.merchant_id as string);
@@ -33,6 +36,7 @@ export class StorePartnerController {
   }
 
   /** 绑定门店（扫码 / 推广码效果一致） */
+  @Authenticated()
   @Post('bind')
   @HttpCode(200)
   async bind(@Body() body: { user_id?: string; merchant_id?: number | string; invite_code?: string; inviter_user_id?: string }) {
@@ -46,6 +50,7 @@ export class StorePartnerController {
   }
 
   /** 按绑定码绑定门店（门店合伙人码 / 用户邀请码同一入口） */
+  @Authenticated()
   @Post('bind-by-code')
   @HttpCode(200)
   async bindByCode(@Body() body: { user_id?: string; code?: string }) {
@@ -137,6 +142,7 @@ export class StorePartnerController {
   }
 
   /** 收款方式：保存（微信收款二维码 / 银行卡） */
+  @Authenticated()
   @Post('my/:userId/payout-accounts')
   @HttpCode(200)
   async savePayoutAccount(
@@ -148,6 +154,7 @@ export class StorePartnerController {
   }
 
   /** 提现申请 */
+  @Authenticated()
   @Post('my/:userId/withdrawals')
   @HttpCode(200)
   async applyWithdrawal(
@@ -166,6 +173,7 @@ export class StorePartnerController {
   }
 
   /** 平台管理员：提现审核列表 */
+  @Roles('admin')
   @Get('admin/withdrawals')
   async adminWithdrawals(@Query('status') status?: string) {
     const data = await this.payoutService.adminWithdrawals(status);
@@ -173,6 +181,7 @@ export class StorePartnerController {
   }
 
   /** 平台管理员：审核提现（通过 → 进入财务打款队列；驳回 → 退回余额） */
+  @Roles('admin')
   @Post('admin/withdrawals/:id/review')
   @HttpCode(200)
   async reviewWithdrawal(
@@ -187,6 +196,7 @@ export class StorePartnerController {
   }
 
   /** 平台财务：上传打款凭证并完成提现单 */
+  @Roles('admin')
   @Post('admin/withdrawals/:id/voucher')
   @HttpCode(200)
   async uploadVoucher(
@@ -210,6 +220,7 @@ export class StorePartnerController {
   }
 
   /** 平台财务：提现看板 */
+  @Roles('admin')
   @Get('admin/funds')
   async adminFunds() {
     const data = await this.payoutService.adminFunds();
@@ -217,6 +228,7 @@ export class StorePartnerController {
   }
 
   /** 平台：解冻已过观察期的带货奖励（定时任务或管理端手动触发） */
+  @Roles('admin')
   @Post('admin/rewards/release')
   @HttpCode(200)
   async releaseRewards(@Body() body: { user_id?: string }) {
@@ -225,6 +237,7 @@ export class StorePartnerController {
   }
 
   /** 平台：按订单补发带货奖励（用于历史订单补录或异常重试） */
+  @Roles('admin')
   @Post('admin/rewards/grant')
   @HttpCode(200)
   async grantRewards(@Body() body: { order_no?: string }) {

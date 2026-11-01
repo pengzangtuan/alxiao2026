@@ -31,6 +31,7 @@ export async function ensureLogin(): Promise<string> {
     const user = res.data?.data
     if (res.data?.code === 200 && user?.user_id) {
       Taro.setStorageSync('user_id', user.user_id)
+      Taro.setStorageSync('auth_token', user.token || '')
       Taro.setStorageSync('is_logged_in', true)
       // 标记为静默游客账号：未在登录页完成账号登录，进入「我的」时仍需引导去登录页
       Taro.setStorageSync('login_via', 'silent')

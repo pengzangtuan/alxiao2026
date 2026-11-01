@@ -10,6 +10,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { MerchantService, CreateMerchantDto, UpdateMerchantDto, SaveQualificationDto } from './merchant.service';
+import { Authenticated, Roles } from '@/auth/decorators';
 
 @Controller('merchants')
 export class MerchantController {
@@ -50,6 +51,7 @@ export class MerchantController {
   }
 
   /** 商家资质与收款银行卡信息保存（覆盖更新） */
+  @Roles('admin', 'merchant')
   @Post(':id/qualification')
   @HttpCode(HttpStatus.OK)
   async saveQualification(@Param('id') id: string, @Body() body: SaveQualificationDto) {
@@ -66,6 +68,7 @@ export class MerchantController {
   }
 
   /** 管理端：更新门店 WiFi 信息 */
+  @Roles('admin', 'merchant')
   @Put(':id/wifi')
   @HttpCode(HttpStatus.OK)
   async updateWifi(
@@ -85,6 +88,7 @@ export class MerchantController {
   }
 
   /** 管理端：更新商家营销模块配置（仅系统管理员，门店端无权自行开启） */
+  @Roles('admin')
   @Put(':id/marketing-features')
   @HttpCode(HttpStatus.OK)
   async updateMarketingFeatures(
@@ -108,6 +112,7 @@ export class MerchantController {
   }
 
   /** 管理端：更新商家社群营销配置 */
+  @Roles('admin', 'merchant')
   @Put(':id/community-marketing')
   @HttpCode(HttpStatus.OK)
   async updateCommunityMarketing(
@@ -138,6 +143,7 @@ export class MerchantController {
     return { code: 200, msg: 'success', data };
   }
 
+  @Roles('admin')
   @Post()
   @HttpCode(HttpStatus.OK)
   async create(@Body() body: CreateMerchantDto) {
@@ -148,6 +154,7 @@ export class MerchantController {
     return { code: 200, msg: 'success', data };
   }
 
+  @Roles('admin')
   @Put(':id')
   @HttpCode(HttpStatus.OK)
   async update(@Param('id') id: string, @Body() body: UpdateMerchantDto) {
@@ -155,6 +162,7 @@ export class MerchantController {
     return { code: 200, msg: 'success', data };
   }
 
+  @Roles('admin', 'merchant')
   @Get(':id/admin')
   @HttpCode(HttpStatus.OK)
   async getAdmin(@Param('id') id: string) {
@@ -162,6 +170,7 @@ export class MerchantController {
     return { code: 200, msg: 'success', data };
   }
 
+  @Roles('admin')
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
   async delete(@Param('id') id: string) {

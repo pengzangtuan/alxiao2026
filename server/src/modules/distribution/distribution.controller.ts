@@ -1,5 +1,12 @@
 import { Controller, Get, Post, Put, Body, Param, Query, HttpCode, BadRequestException } from '@nestjs/common';
 import { DistributionService } from './distribution.service';
+import { Authenticated, Roles } from '@/auth/decorators';
+
+/**
+ * 二级种草官分销接口（独立业务，与门店带货 store-partner 并存）
+ * - 佣金：distribution_commissions，提现：distribution_withdraws
+ * - 与门店带货（distribution_store_*）是两套独立关系链与账本，结算互不重复
+ */
 
 @Controller('distribution')
 export class DistributionController {
@@ -13,6 +20,7 @@ export class DistributionController {
   }
 
   /** 商家更新自己门店的分销配置 */
+  @Roles('admin', 'merchant')
   @Put('config')
   async updateConfig(@Body() body: any, @Query('merchant_id') merchantId?: string) {
     const id = merchantId || body?.merchant_id;
@@ -21,6 +29,7 @@ export class DistributionController {
   }
 
   /** 绑定邀请人（需带门店 ID，按门店判断分销是否开启） */
+  @Authenticated()
   @Post('bind')
   @HttpCode(200)
   async bind(@Body() body: { user_id?: string; inviter_id?: string; merchant_id?: number | string }) {
@@ -29,7 +38,8 @@ export class DistributionController {
     return { code: 200, msg: 'success', data };
   }
 
-  /** 订单分佣（内部钩子：支付成功/核销后调用） */
+  /** 订单分佣（内部钩子：支付成功/核销后调用；对外仅管理员可手动补结算） */
+  @Roles('admin')
   @Post('settle')
   @HttpCode(200)
   async settle(@Body() body: { order_no?: string }) {
@@ -65,6 +75,7 @@ export class DistributionController {
   }
 
   /** 申请提现 */
+  @Authenticated()
   @Post('withdraw')
   @HttpCode(200)
   async withdraw(@Body() body: { user_id?: string; amount?: number }) {
@@ -81,6 +92,7 @@ export class DistributionController {
   }
 
   /** 管理员：提现审核列表 */
+  @Roles('admin')
   @Get('admin/withdraws')
   async adminWithdraws(@Query('status') status?: string) {
     const data = await this.distributionService.adminWithdraws(status);
@@ -88,6 +100,7 @@ export class DistributionController {
   }
 
   /** 管理员：资金看板（各状态佣金汇总 + 待入账明细） */
+  @Roles('admin')
   @Get('admin/funds')
   async adminFunds() {
     const data = await this.distributionService.adminFunds();
@@ -95,6 +108,7 @@ export class DistributionController {
   }
 
   /** 管理员：手动释放到期佣金（可选指定用户） */
+  @Roles('admin')
   @Post('admin/release')
   @HttpCode(200)
   async adminRelease(@Body() body: { user_id?: string }) {
@@ -103,6 +117,7 @@ export class DistributionController {
   }
 
   /** 管理员：审核提现 */
+  @Roles('admin')
   @Post('admin/withdraws/:id/audit')
   @HttpCode(200)
   async auditWithdraw(@Param('id') id: string, @Body() body: { action?: string; reject_reason?: string }) {

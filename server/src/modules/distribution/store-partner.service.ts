@@ -9,7 +9,8 @@ import { getSupabaseClient } from '@/storage/database/supabase-client';
  * - 关系链最多两层：门店 → L1（直接分享人）→ L2，L2 再向下不进入本店奖励关系
  * - 金额一律以「分」为最小单位的整数参与计算，落库前转元，禁止浮点数做账
  * - 绑定后同一门店不重复改绑（归因保护）
- * - 历史佣金（旧 distribution_members / distribution_commissions）只读保留
+ * - 与旧二级种草官分销（distribution_members / distribution_commissions）是两套独立业务：
+ *   关系链、账本、提现表均不同，同一订单在支付回调里分别结算各自的奖励，互不重复
  */
 @Injectable()
 export class StorePartnerService {

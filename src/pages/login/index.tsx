@@ -23,6 +23,7 @@ interface LoginUser {
   merchant_id: string | null;
   open_id?: string | null;
   avatar_url?: string | null;
+  token?: string;
 }
 
 interface ApiResponse<T> {
@@ -176,6 +177,7 @@ const LoginPage: React.FC = () => {
     }
     Taro.setStorageSync('is_logged_in', true);
     Taro.setStorageSync('user_id', userId);
+    Taro.setStorageSync('auth_token', user.token || '');
     Taro.setStorageSync('login_via', 'page');
     Taro.setStorageSync('user_role', user.role);
     Taro.setStorageSync('role_code', user.role_code);

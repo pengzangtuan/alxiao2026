@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { hashPassword } from '@/auth/password.util';
 
 /** 结算配置必填校验（系统管理员在商家编辑页配置，未填无法保存商家） */
 function validateSettlementConfig(body: { settlement_type?: number; commission_rate?: number; settlement_price?: number }) {
@@ -506,6 +507,7 @@ export class MerchantService {
     if (!body.admin_password) throw new BadRequestException('管理员登录密码不能为空');
     validateSettlementConfig(body);
 
+    const hashedAdminPassword = await hashPassword(body.admin_password);
     const merchantCode = await this.generateMerchantCode();
 
     const { data, error } = await this.client
@@ -547,7 +549,7 @@ export class MerchantService {
         const { error: updateError } = await this.client
           .from('users')
           .update({
-            password: body.admin_password,
+            password: hashedAdminPassword,
             role: 'merchant',
             merchant_id: merchant.id,
           })
@@ -562,7 +564,7 @@ export class MerchantService {
         if (existingUsers.some(u => u.role === 'admin')) {
           await this.client
             .from('users')
-            .update({ password: body.admin_password })
+            .update({ password: hashedAdminPassword })
             .eq('phone', body.admin_phone)
             .eq('role', 'admin');
         }
@@ -575,7 +577,7 @@ export class MerchantService {
             nick_name: body.name,
             avatar_url: null,
             phone: body.admin_phone,
-            password: body.admin_password,
+            password: hashedAdminPassword,
             role: 'merchant',
             merchant_id: merchant.id,
           });
@@ -633,7 +635,7 @@ export class MerchantService {
         if (adminUser) {
           // 更新现有管理员账号
           const updates: Record<string, string> = {};
-          if (admin_password) updates.password = admin_password;
+          if (admin_password) updates.password = await hashPassword(admin_password);
           if (admin_phone && admin_phone !== adminUser.phone) {
             // 手机号变更：检查新手机号是否已被占用
             const { data: existing } = await this.client
@@ -665,13 +667,13 @@ export class MerchantService {
           if (existing) {
             await this.client
               .from('users')
-              .update({ password: admin_password, role: 'merchant', merchant_id: id })
+              .update({ password: await hashPassword(admin_password), role: 'merchant', merchant_id: id })
               .eq('phone', admin_phone);
           } else {
             await this.client.from('users').insert({
               user_id: `admin_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
               phone: admin_phone,
-              password: admin_password,
+              password: await hashPassword(admin_password),
               role: 'merchant',
               merchant_id: id,
               login_type: 'password',
