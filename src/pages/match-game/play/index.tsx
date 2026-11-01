@@ -472,20 +472,30 @@ export default function MatchGamePlayPage() {
     }
   }
 
-  const quit = async () => {
-    if (sessionId) {
-      try {
-        const userId = readCachedUserId()
-        await Network.request({
-          url: `/api/match-game/sessions/${sessionId}/abandon`,
-          method: 'POST',
-          data: { user_id: userId },
-        })
-      } catch (error) {
-        console.error('[MatchGame] 放弃对局失败:', error)
-      }
+  const quit = () => {
+    if (leaving) return
+    setLeaving(true)
+
+    // 先离开页面，避免 abandon 请求因网络延迟让返回按钮看起来无响应。
+    const pages = Taro.getCurrentPages()
+    if (pages.length > 1) {
+      Taro.navigateBack({ delta: 1 })
+    } else {
+      Taro.redirectTo({ url: '/pages/match-game/lobby/index' }).catch(() => {
+        Taro.reLaunch({ url: '/pages/match-game/lobby/index' })
+      })
     }
-    Taro.navigateBack()
+
+    if (sessionId) {
+      const userId = readCachedUserId()
+      Network.request({
+        url: `/api/match-game/sessions/${sessionId}/abandon`,
+        method: 'POST',
+        data: { user_id: userId },
+      }).catch(error => {
+        console.error('[MatchGame] 放弃对局失败:', error)
+      })
+    }
   }
 
   return (
