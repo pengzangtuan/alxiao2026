@@ -392,14 +392,19 @@ export class LotteryService {
     }
 
     // 乐观锁：只在 stock 仍为当前值时更新
-    const { error: updateError } = await this.client
+    const { data: updatedRows, error: updateError } = await this.client
       .from('prizes')
       .update({ stock: currentStock - 1 })
       .eq('id', prizeId)
-      .eq('stock', currentStock);
+      .eq('stock', currentStock)
+      .select('id');
 
     if (updateError) {
       console.error('库存扣减失败:', updateError.message);
+      return -1;
+    }
+    // CAS 未命中（并发下 stock 已被他人改动）时 Supabase 不报错、只返回 0 行，必须按影响行数判定
+    if (!updatedRows || updatedRows.length === 0) {
       return -1;
     }
 

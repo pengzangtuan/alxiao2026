@@ -206,7 +206,8 @@ export default function MerchantAdmin() {
         setFormData((prev) => ({
           ...prev,
           admin_phone: adminData.phone || '',
-          admin_password: adminData.password || '',
+          // 后端不再下发明文密码；编辑时留空表示不修改密码
+          admin_password: '',
         }));
       }
     } catch (error) {
@@ -384,11 +385,11 @@ export default function MerchantAdmin() {
       Taro.showToast({ title: '请输入正确的11位管理员手机号', icon: 'none' });
       return;
     }
-    if (!formData.admin_password) {
+    if (!formData.admin_password && !editingMerchant) {
       Taro.showToast({ title: '请输入管理员登录密码', icon: 'none' });
       return;
     }
-    if (formData.admin_password.length < 6) {
+    if (formData.admin_password && formData.admin_password.length < 6) {
       Taro.showToast({ title: '密码长度至少6位', icon: 'none' });
       return;
     }
@@ -834,7 +835,7 @@ export default function MerchantAdmin() {
                 <Text className="block text-sm font-medium text-gray-800 mb-2">管理员登录密码</Text>
                 <Input
                   className="w-full"
-                  placeholder="请输入管理员登录密码（至少6位）"
+                  placeholder={editingMerchant ? '留空则不修改密码（如需重置请输入至少6位）' : '请输入管理员登录密码（至少6位）'}
                   value={formData.admin_password}
                   onInput={(e) => setFormData({ ...formData, admin_password: e.detail.value })}
                 />

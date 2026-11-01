@@ -13,6 +13,14 @@ export function roleToCode(role: string): number {
   return ROLE_CONSUMER;
 }
 
+/** 对外返回用户数据前去掉密码字段，避免任何接口回传明文密码 */
+export function sanitizeUser<T extends Record<string, any> | null | undefined>(user: T): T {
+  if (!user || typeof user !== 'object') return user;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { password, ...rest } = user as Record<string, any>;
+  return rest as T;
+}
+
 export interface UserPermissions {
   role_code: number;
   role: string;
@@ -195,15 +203,16 @@ export class UserService {
     const existing = this.pickAccountByPriority((existingList || []) as User[]);
 
     if (existing) {
-      if (existing.password && existing.password !== password) {
+      // 已有账号未设置密码（如微信注册/绑定手机号）时，禁止用本次传入的密码直接"认领"账号，防止凭手机号接管
+      if (!existing.password) {
+        throw new BadRequestException('该手机号账号未设置密码，请使用微信授权登录');
+      }
+      if (existing.password !== password) {
         throw new NotFoundException('密码错误');
       }
       const updateData: Record<string, unknown> = {
         last_login_at: new Date().toISOString()
       };
-      if (!existing.password) {
-        updateData.password = password;
-      }
       const nick = this.pickNickName(nickName, existing.nick_name);
       if (nick) {
         updateData.nick_name = nick;
@@ -237,7 +246,13 @@ export class UserService {
 
   /** 手机验证码登录（有记录直接登录，无记录自动注册） */
   async loginBySms(phone: string, code: string, nickName?: string): Promise<User> {
-    if (code !== '8888' && !/^\d{4,6}$/.test(code)) {
+    // 尚未接入短信服务：原逻辑任意 4-6 位数字即可登录任意手机号账号（含管理员）。
+    // 现仅在显式开启 SMS_LOGIN_DEV_ENABLED=true 的开发环境下允许固定测试码 8888。
+    const devEnabled = String(process.env.SMS_LOGIN_DEV_ENABLED || '').trim().toLowerCase() === 'true';
+    if (!devEnabled) {
+      throw new BadRequestException('短信验证码登录暂未开放，请使用微信授权或密码登录');
+    }
+    if (String(code || '') !== '8888') {
       throw new NotFoundException('验证码不正确');
     }
 
@@ -288,7 +303,7 @@ export class UserService {
    * 需在 server/.env 配置 WECHAT_APPID / WECHAT_SECRET
    */
   /** 超管权限校验 */
-  private async assertAdminUser(adminUserId: string) {
+  async assertAdminUser(adminUserId: string) {
     if (!adminUserId) throw new BadRequestException('缺少管理员身份');
     const supabase = getSupabaseClient();
     const { data: adminUser } = await supabase

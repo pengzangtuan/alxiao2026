@@ -1,5 +1,5 @@
 import { Controller, Get, Post, Put, Param, Body, HttpCode, Query, BadRequestException } from '@nestjs/common';
-import { UserService, UpdateUserBody, roleToCode } from './user.service';
+import { UserService, UpdateUserBody, roleToCode, sanitizeUser } from './user.service';
 
 @Controller('users')
 export class UserController {
@@ -11,7 +11,7 @@ export class UserController {
   async login(@Body() body: { user_id: string; nick_name?: string; avatar_url?: string }) {
     console.log('[UserController] login:', body.user_id);
     const user = await this.userService.getOrCreate(body.user_id, body.nick_name, body.avatar_url);
-    return { code: 200, msg: 'success', data: user };
+    return { code: 200, msg: 'success', data: sanitizeUser(user) };
   }
 
   /** 手机号+密码登录 */
@@ -20,7 +20,7 @@ export class UserController {
   async loginByPassword(@Body() body: { phone: string; password: string; nick_name?: string }) {
     console.log('[UserController] loginByPassword:', body.phone);
     const user = await this.userService.loginByPassword(body.phone, body.password, body.nick_name);
-    return { code: 200, msg: 'success', data: { ...user, role_code: roleToCode(user.role) } };
+    return { code: 200, msg: 'success', data: { ...sanitizeUser(user), role_code: roleToCode(user.role) } };
   }
 
   /** 手机验证码登录 */
@@ -29,7 +29,7 @@ export class UserController {
   async loginBySms(@Body() body: { phone: string; code: string; nick_name?: string }) {
     console.log('[UserController] loginBySms:', body.phone);
     const user = await this.userService.loginBySms(body.phone, body.code, body.nick_name);
-    return { code: 200, msg: 'success', data: { ...user, role_code: roleToCode(user.role) } };
+    return { code: 200, msg: 'success', data: { ...sanitizeUser(user), role_code: roleToCode(user.role) } };
   }
 
   /** 管理后台：查看微信配置（AppSecret 打码回显） */
@@ -88,7 +88,7 @@ export class UserController {
     }
     console.log('[UserController] loginByWechat:', openId);
     const user = await this.userService.loginByWechat(openId, body.nick_name, body.avatar_url, phone || undefined);
-    return { code: 200, msg: 'success', data: { ...user, role_code: roleToCode(user.role) } };
+    return { code: 200, msg: 'success', data: { ...sanitizeUser(user), role_code: roleToCode(user.role) } };
   }
 
   /** 已登录账号绑定微信：小程序端传 code（Taro.login 获取），绑定后可发起微信支付 */
@@ -99,7 +99,7 @@ export class UserController {
       throw new BadRequestException('参数不完整：需要 user_id 和 code');
     }
     const user = await this.userService.bindWechatToUser(body.user_id, body.code);
-    return { code: 200, msg: '绑定成功', data: { ...user, role_code: roleToCode(user.role) } };
+    return { code: 200, msg: '绑定成功', data: { ...sanitizeUser(user), role_code: roleToCode(user.role) } };
   }
 
   /** 用户列表（管理后台，分页 + 关键词搜索） */
@@ -130,7 +130,7 @@ export class UserController {
   async getProfile(@Param('userId') userId: string) {
     console.log('[UserController] getProfile:', userId);
     const user = await this.userService.findByUserId(userId);
-    return { code: 200, msg: 'success', data: user };
+    return { code: 200, msg: 'success', data: sanitizeUser(user) };
   }
 
   /** 获取用户统计 */
@@ -147,25 +147,28 @@ export class UserController {
   async updateProfile(@Param('userId') userId: string, @Body() body: UpdateUserBody) {
     console.log('[UserController] updateProfile:', userId, body);
     const user = await this.userService.update(userId, body);
-    return { code: 200, msg: 'success', data: user };
+    return { code: 200, msg: 'success', data: sanitizeUser(user) };
   }
 
   /** 绑定门店（商家用户） */
   @Post(':userId/bind-merchant')
   @HttpCode(200)
-  async bindMerchant(@Param('userId') userId: string, @Body() body: { merchant_id: number }) {
+  async bindMerchant(@Param('userId') userId: string, @Body() body: { merchant_id: number; admin_user_id?: string }) {
     console.log('[UserController] bindMerchant:', userId, body.merchant_id);
+    // 改角色属于提权操作，仅平台管理员可执行（原接口无任何校验，任何人可把自己改成商家）
+    await this.userService.assertAdminUser(body?.admin_user_id || '');
     const user = await this.userService.bindMerchant(userId, body.merchant_id);
-    return { code: 200, msg: 'success', data: user };
+    return { code: 200, msg: 'success', data: sanitizeUser(user) };
   }
 
   /** 解绑门店（变回消费者） */
   @Post(':userId/unbind-merchant')
   @HttpCode(200)
-  async unbindMerchant(@Param('userId') userId: string) {
+  async unbindMerchant(@Param('userId') userId: string, @Body() body: { admin_user_id?: string }) {
     console.log('[UserController] unbindMerchant:', userId);
+    await this.userService.assertAdminUser(body?.admin_user_id || '');
     const user = await this.userService.unbindMerchant(userId);
-    return { code: 200, msg: 'success', data: user };
+    return { code: 200, msg: 'success', data: sanitizeUser(user) };
   }
 
   /** 获取用户关联的门店信息 */

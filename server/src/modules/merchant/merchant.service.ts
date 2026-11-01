@@ -689,7 +689,8 @@ export class MerchantService {
     return data as Merchant;
   }
 
-  async getAdmin(id: number): Promise<{ phone: string; password: string } | null> {
+  /** 商家管理员账号回显：只返回手机号和是否已设密码，绝不下发明文密码 */
+  async getAdmin(id: number): Promise<{ phone: string; has_password: boolean } | null> {
     const { data, error } = await this.client
       .from('users')
       .select('phone, password')
@@ -701,7 +702,7 @@ export class MerchantService {
 
     if (error) throw new Error(`查询商家管理员失败：${error.message}`);
     if (!data) return null;
-    return { phone: data.phone, password: data.password };
+    return { phone: data.phone, has_password: !!data.password };
   }
 
   async delete(id: number): Promise<void> {
