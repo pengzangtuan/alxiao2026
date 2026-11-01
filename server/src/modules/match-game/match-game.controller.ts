@@ -131,7 +131,7 @@ export class MatchGameController {
     @Body()
     body: {
       user_id?: string;
-      moves?: { r1: number; c1: number; r2: number; c2: number }[];
+      moves?: ({ r1: number; c1: number; r2: number; c2: number } | { type: 'shuffle' })[];
       claimedScore?: number;
       claimedStatus?: string;
       durationMs?: number;
@@ -158,7 +158,7 @@ export class MatchGameController {
     return { code: 200, msg: 'success', data };
   }
 
-  /** 使用道具：额外步数，每天一次 */
+  /** 使用炸弹：每天一次 */
   @Post('sessions/:id/powerup')
   @HttpCode(HttpStatus.OK)
   async usePowerup(@Param('id') id: string, @Body() body: { user_id?: string }) {

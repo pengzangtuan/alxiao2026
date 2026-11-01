@@ -13,6 +13,7 @@
 export const ENGINE_VERSION = '1.0';
 
 export type Move = { r1: number; c1: number; r2: number; c2: number };
+export type GameAction = Move | { type: 'shuffle' };
 
 export type Target = { color: number; need: number; got: number };
 
@@ -28,7 +29,7 @@ export interface GameState {
   targets: Target[];
   board: number[][];
   status: GameStatus;
-  shufleCount: number;
+  shuffleCount: number;
 }
 
 export interface EngineConfig {
@@ -251,9 +252,6 @@ export function shuffleBoard(board: number[][], rows: number, cols: number, _col
 
 export const DEFAULT_CONFIG: EngineConfig = { rows: 7, cols: 7, colorCount: 4, moveLimit: 22 };
 
-/** 道具「加步卡」单次增加的步数（每日限 1 次，服务端强校验） */
-export const POWERUP_EXTRA_MOVES = 5;
-
 /** 由种子创建一局完整初始状态（客户端开局 / 服务端重放都用它） */
 export function createGame(seed: number, config: Partial<EngineConfig> = {}): GameState {
   const cfg: EngineConfig = { ...DEFAULT_CONFIG, ...config };
@@ -288,7 +286,7 @@ export function createGame(seed: number, config: Partial<EngineConfig> = {}): Ga
     targets: targetSpec.map(t => ({ color: t.color, need: t.need, got: 0 })),
     board,
     status: 'playing',
-    shufleCount: 0,
+    shuffleCount: 0,
   };
 }
 
@@ -404,7 +402,7 @@ export function applyMove(state: GameState, move: Move, rng: () => number): Move
       // 兜底：重排彻底失败时重建棋盘，避免玩家卡死
       fillNoMatch(next.board, rows, cols, next.colorCount, rng);
     }
-    next.shufleCount += 1;
+    next.shuffleCount += 1;
   }
 
   return { ok: true, state: next, cleared, combo, frames };
@@ -431,16 +429,14 @@ export class MatchGame {
     return res;
   }
 
-  /**
-   * 使用道具「加步卡」：额外步数。
-   * 确定性：只增加步数上限、不触碰棋盘、不消耗 rng 序列，因此可被服务端重放一致。
-   * 每日限 1 次由服务端强校验（前端仅做体验拦截）。
-   */
-  addMoves(extra: number): void {
-    if (this.state.status !== 'playing') return;
-    const n = Math.max(0, Math.floor(extra) || 0);
-    this.state.moveLimit += n;
-    this.state.movesLeft += n;
+  /** 炸弹道具：保持棋子颜色数量不变，按确定性 RNG 重新排列棋盘。 */
+  shuffle(): boolean {
+    if (this.state.status !== 'playing') return false;
+    const next = cloneState(this.state);
+    if (!shuffleBoard(next.board, next.rows, next.cols, next.colorCount, this.rng)) return false;
+    next.shuffleCount += 1;
+    this.state = next;
+    return true;
   }
 }
 
@@ -457,18 +453,25 @@ export interface ReplayResult {
  */
 export function replay(
   seed: number,
-  moves: Move[],
+  moves: GameAction[],
   config: Partial<EngineConfig> = {},
-  extraMoves = 0,
+  allowShuffle = false,
 ): ReplayResult {
   const game = new MatchGame(seed, config);
-  // 道具「加步卡」：结算重放时同样 +N 步，保证与客户端游玩结果一致
-  if (extraMoves > 0) game.addMoves(extraMoves);
-  if (moves.length > game.state.moveLimit) {
+  let shuffleCount = 0;
+  if (moves.length > game.state.moveLimit + (allowShuffle ? 1 : 0)) {
     return { ok: false, error: 'too_many_moves', state: game.state, engineVersion: ENGINE_VERSION };
   }
   for (let i = 0; i < moves.length; i++) {
-    const m = moves[i];
+    const action = moves[i];
+    if ('type' in action && action.type === 'shuffle') {
+      shuffleCount += 1;
+      if (!allowShuffle || shuffleCount > 1 || !game.shuffle()) {
+        return { ok: false, error: `illegal_shuffle_${i + 1}`, state: game.state, engineVersion: ENGINE_VERSION };
+      }
+      continue;
+    }
+    const m = action as Move;
     const res = game.move({ r1: m.r1, c1: m.c1, r2: m.r2, c2: m.c2 });
     if (!res.ok) {
       return { ok: false, error: `illegal_move_${i + 1}`, state: game.state, engineVersion: ENGINE_VERSION };

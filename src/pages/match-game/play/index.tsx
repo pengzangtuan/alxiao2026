@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Network } from '@/network'
 import { getNavSafeAreaTop } from '@/lib/utils'
-import { MatchGame, Move } from '@/lib/match-game/engine'
+import { MatchGame, Move, GameAction } from '@/lib/match-game/engine'
 import { getTileSkin } from '@/lib/match-game/tiles'
 import { buildAssistH5Url, buildAssistPath, readCachedUserId, saveShareToken, getCachedShareToken } from '@/lib/match-game/share'
 import { isLocalAuthed, requireLoginAuth } from '@/lib/auth/session'
@@ -27,7 +27,7 @@ export default function MatchGamePlayPage() {
   const requestLevel = Number(router.params.level || 0)
 
   const gameRef = useRef<MatchGame | null>(null)
-  const movesRef = useRef<Move[]>([])
+  const movesRef = useRef<GameAction[]>([])
   const startedAtRef = useRef(Date.now())
   const busyRef = useRef(false)
 
@@ -341,7 +341,7 @@ export default function MatchGamePlayPage() {
     })
   }
 
-  /** 每日一次道具：增加当前对局 5 步；服务端以用户+日期唯一约束防止重复领取 */
+  /** 每日一次炸弹：服务端授权后确定性洗牌，洗牌动作进入重放日志。 */
   const useDailyPowerup = async () => {
     if (powerupLockRef.current || powerupUsed || !sessionId || !ready || finishing || busyRef.current) return
     powerupLockRef.current = true
@@ -365,12 +365,17 @@ export default function MatchGamePlayPage() {
       }
       const game = gameRef.current
       if (!game) return
-      const addedMoves = Number(data.extraMoves) || 5
-      game.addMoves(addedMoves)
-      setMovesLeft(game.state.movesLeft)
-      setMoveLimit(game.state.moveLimit)
+      if (!game.shuffle()) {
+        Taro.showToast({ title: '棋盘暂时无法重排，请再试一次', icon: 'none' })
+        return
+      }
+      movesRef.current.push({ type: 'shuffle' })
+      setBoard(game.state.board.map(row => [...row]))
+      setDropMap({})
+      setRoundKey(k => k + 1)
+      setSelected(null)
       setPowerupUsed(true)
-      Taro.showToast({ title: `额外增加 ${addedMoves} 步`, icon: 'none' })
+      Taro.showToast({ title: '炸弹引爆，棋盘已重新排序', icon: 'none' })
     } catch (error) {
       console.error('[MatchGame] 使用道具失败:', error)
       Taro.showToast({ title: '道具使用失败，请稍后重试', icon: 'none' })
@@ -618,7 +623,7 @@ export default function MatchGamePlayPage() {
         </View>
       </View>
 
-      {/* 每日道具：加步数，服务端每日只允许使用一次 */}
+      {/* 每日炸弹：服务端每日只允许使用一次 */}
       <View className="px-4 mt-3">
         <Button
           variant="outline"
@@ -628,7 +633,7 @@ export default function MatchGamePlayPage() {
         >
           <Sparkles size={17} color="#D97706" />
           <Text className="block ml-2 font-semibold" style={{ fontSize: 13 }}>
-            {powerupLoading ? '道具使用中…' : powerupUsed ? '今日道具已使用' : '每日道具：额外增加 5 步'}
+            {powerupLoading ? '道具使用中…' : powerupUsed ? '今日道具已使用' : '每日道具：炸弹重排棋盘'}
           </Text>
         </Button>
       </View>

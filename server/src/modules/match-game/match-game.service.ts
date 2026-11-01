@@ -10,7 +10,7 @@ import {
   ENGINE_VERSION,
   GameState,
   Move,
-  POWERUP_EXTRA_MOVES,
+  GameAction,
   replay,
 } from './engine/match-game-engine';
 
@@ -848,12 +848,12 @@ export class MatchGameService {
       bonus,
       pausedLevel: 1,
       powerupRemainToday: powerupToday.remainToday,
-      powerupExtraMoves: POWERUP_EXTRA_MOVES,
+      powerupType: 'shuffle_bomb',
       powerupUsed: powerupToday.remainToday === 0,
     };
   }
 
-  /** 道具状态：今日是否还有使用机会 */
+  /** 炸弹状态：今日是否还有使用机会 */
   async getPowerupStatus(userId: string) {
     if (!userId) throw new BadRequestException('缺少用户标识');
     const { data, error } = await this.supabase
@@ -868,12 +868,12 @@ export class MatchGameService {
     }
     return {
       remainToday: data ? 0 : 1,
-      extraMoves: POWERUP_EXTRA_MOVES,
+      powerupType: 'shuffle_bomb',
       message: data ? '今日道具已用完，明天再来' : '今日还有 1 次道具机会',
     };
   }
 
-  /** 使用道具：额外步数，每天一次（数据库唯一约束 user_id+day_key 兜底防重复） */
+  /** 使用炸弹：每日一次（数据库唯一约束 user_id+day_key 防重复） */
   async usePowerup(sessionId: string, userId: string) {
     if (!userId) throw new BadRequestException('缺少用户标识');
     await this.assertLoggedUser(userId);
@@ -897,9 +897,9 @@ export class MatchGameService {
       if ((existingUsage as any).session_id === sessionId) {
         return {
           used: true,
-          extraMoves: POWERUP_EXTRA_MOVES,
+          powerupType: 'shuffle_bomb',
           remainToday: 0,
-          message: '道具已生效，额外 +5 步',
+          message: '炸弹已就绪',
         };
       }
       throw new BadRequestException('今天已经使用过道具，明天再来吧');
@@ -919,7 +919,7 @@ export class MatchGameService {
           .eq('day_key', dayKey)
           .maybeSingle();
         if ((racedUsage as any)?.session_id === sessionId) {
-          return { used: true, extraMoves: POWERUP_EXTRA_MOVES, remainToday: 0, message: '道具已生效，额外 +5 步' };
+          return { used: true, powerupType: 'shuffle_bomb', remainToday: 0, message: '炸弹已就绪' };
         }
         throw new BadRequestException('今天已经使用过道具，明天再来吧');
       }
@@ -929,16 +929,16 @@ export class MatchGameService {
 
     return {
       used: true,
-      extraMoves: POWERUP_EXTRA_MOVES,
+      powerupType: 'shuffle_bomb',
       remainToday: 0,
-      message: '道具生效，额外 +5 步',
+      message: '炸弹已就绪',
     };
   }
 
   /** C 端：结算（服务端用 seed + 操作序列重放，客户端上报值只作参考） */
   async settleSession(sessionId: string, body: {
     user_id: string;
-    moves: Move[];
+    moves: GameAction[];
     claimedScore?: number;
     claimedStatus?: string;
     durationMs?: number;
@@ -951,10 +951,10 @@ export class MatchGameService {
     if (body.user_id && row.user_id !== body.user_id) throw new BadRequestException('无权操作该对局');
     if (row.status !== 'playing') throw new BadRequestException('该对局已结算');
 
-    const moves: Move[] = Array.isArray(body.moves) ? body.moves.map(m => ({ r1: Number(m.r1), c1: Number(m.c1), r2: Number(m.r2), c2: Number(m.c2) })) : [];
+    const moves: GameAction[] = Array.isArray(body.moves) ? body.moves.map((action: any) => action?.type === 'shuffle' ? { type: 'shuffle' as const } : ({ r1: Number(action.r1), c1: Number(action.c1), r2: Number(action.r2), c2: Number(action.c2) })) : [];
     const cfg = row.engine_cfg || {};
 
-    // 仅按服务端对局记录决定额外步数，不信任客户端标记；跨日结束也保留本局已生效道具
+    // 仅按服务端本局道具记录授权一次炸弹洗牌，不信任客户端的 powerupUsed 标记。
     const { data: powerupRow, error: powerupLookupError } = await this.supabase
       .from('match_game_powerup_usage')
       .select('id')
@@ -965,7 +965,7 @@ export class MatchGameService {
       this.logger.error('查询对局道具记录失败:', powerupLookupError);
       throw new BadRequestException('对局校验失败，请稍后重试');
     }
-    const extraMoves = powerupRow ? POWERUP_EXTRA_MOVES : 0;
+    const allowShuffle = !!powerupRow;
 
     const result = replay(
       Number(row.seed),
@@ -977,7 +977,7 @@ export class MatchGameService {
         moveLimit: Number(cfg.moveLimit) || Number(row.move_limit),
         targetSpec: (Array.isArray(row.targets) ? row.targets : []).map((t: any) => ({ color: Number(t.color), need: Number(t.need) })),
       },
-      extraMoves,
+      allowShuffle,
     );
 
     if (!result.ok) {
