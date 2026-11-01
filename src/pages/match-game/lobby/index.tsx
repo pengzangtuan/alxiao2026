@@ -78,6 +78,19 @@ export default function MatchGameLobbyPage() {
   // 入站助力只发一次，避免重复请求
   const inboundRef = useRef(false)
 
+  /** 根据分享参数决定登录后的回跳目标：带助力参数回助力页，否则回大厅 */
+  const buildLoginRedirect = useCallback(() => {
+    const { token, sharerId } = shareParamsRef.current
+    if (token || sharerId) {
+      const query = [
+        token ? `token=${encodeURIComponent(token)}` : '',
+        sharerId ? `sharer_id=${encodeURIComponent(sharerId)}` : '',
+      ].filter(Boolean).join('&')
+      return `/pages/match-game/assist/index${query ? `?${query}` : ''}`
+    }
+    return '/pages/match-game/lobby/index'
+  }, [])
+
   const load = useCallback(async () => {
     let uid = ''
     // 未登录不能玩：不加载任何游戏数据，也不创建静默游客账号
@@ -85,8 +98,8 @@ export default function MatchGameLobbyPage() {
       console.log('[MatchGame] 未登录，跳过大厅加载')
       setNeedLogin(true)
       setLoading(false)
-      // 异步后端校验 + 跳转登录页（防抖）
-      requireLoginAuth({ redirectTo: '/pages/match-game/lobby/index' })
+      // 异步后端校验 + 跳转登录页（防抖），回跳目标随助力参数动态决定
+      requireLoginAuth({ redirectTo: buildLoginRedirect() })
       return
     }
     try {
@@ -130,7 +143,7 @@ export default function MatchGameLobbyPage() {
       }
       setLoading(false)
     }
-  }, [])
+  }, [buildLoginRedirect])
 
   /** 分享后轮询助力进度：好友点开卡片即刻到账，页面上的次数和助力进度同步刷新 */
   const pollAssist = useCallback((prevBonus: number) => {
@@ -219,9 +232,9 @@ export default function MatchGameLobbyPage() {
       console.log('[MatchGame] 分享参数合并结果:', { token, sharerId, merged })
       if (!token && !sharerId) return
       shareParamsRef.current = { token, sharerId }
-      gotoAssist(token, sharerId)
+      console.log('[MatchGame] 分享参数已记录，等待登录检查后跳转助力页')
     },
-    [gotoAssist, router.params]
+    [router.params]
   )
 
   // 首次进入/分享卡片冷启动：onLoad 必然带 query，优先从这里取参数
@@ -263,21 +276,28 @@ export default function MatchGameLobbyPage() {
   })
 
   useDidShow(() => {
-    // 未登录不能玩：跳登录页，登录完成后自动回游戏大厅
+    const { token, sharerId } = shareParamsRef.current
+    // 未登录不能玩：跳登录页，登录后回助力页（若带助力参数）或大厅
     if (!isLocalAuthed()) {
       setNeedLogin(true)
       setLoading(false)
-      // 异步后端校验 + 跳转登录页（防抖）
-      requireLoginAuth({ redirectTo: '/pages/match-game/lobby/index' })
+      // 异步后端校验 + 跳转登录页（防抖），回跳目标随助力参数动态决定
+      requireLoginAuth({ redirectTo: buildLoginRedirect() })
       return
     }
     setNeedLogin(false)
+    // 已登录：带助力参数则跳助力页，否则正常加载大厅
+    if (token || sharerId) {
+      gotoAssist(token, sharerId)
+      return
+    }
     load()
   })
 
   const goLoginNow = () => {
     // 用户已在拦截视图（判定未登录），直接跳登录页，不再二次检查
-    goLoginPage('/pages/match-game/lobby/index')
+    // 若带助力参数，登录后回助力页继续助力
+    goLoginPage(buildLoginRedirect())
   }
 
   /** 返回上一页；若当前是页面栈首层（分享/扫码直接打开），则回到首页 */
