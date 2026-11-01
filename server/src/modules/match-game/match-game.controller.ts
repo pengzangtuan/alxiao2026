@@ -9,7 +9,10 @@ import {
   Post,
   Put,
   Query,
+  Delete,
 } from '@nestjs/common';
+import { CurrentUser, Public, RequestUser, Roles } from '@/auth/decorators';
+import { MatchGameAdsService, MatchGameAdInput } from './match-game-ads.service';
 import { MatchGameService, MatchGameConfig } from './match-game.service';
 import {
   MatchGameMerchantService,
@@ -21,9 +24,46 @@ export class MatchGameController {
   constructor(
     private readonly game: MatchGameService,
     private readonly merchant: MatchGameMerchantService,
+    private readonly ads: MatchGameAdsService,
   ) {}
 
   /* ------------------------- C 端 ------------------------- */
+
+  @Public()
+  @Get('ads')
+  @HttpCode(HttpStatus.OK)
+  async getPublicAds(@Query('merchant_id') merchantId: string) {
+    const id = Number(merchantId);
+    if (!Number.isInteger(id) || id <= 0) throw new BadRequestException('缺少有效门店标识');
+    return { code: 200, msg: 'success', data: await this.ads.listPublic(id) };
+  }
+
+  @Roles('admin', 'merchant')
+  @Get('ads/manage')
+  async getManagedAds(@CurrentUser() user: RequestUser, @Query('merchant_id') merchantId?: string) {
+    return { code: 200, msg: 'success', data: await this.ads.listManage(user, Number(merchantId) || undefined) };
+  }
+
+  @Roles('admin', 'merchant')
+  @Post('ads/manage')
+  @HttpCode(HttpStatus.OK)
+  async createAd(@CurrentUser() user: RequestUser, @Body() body: MatchGameAdInput & { merchant_id?: number }) {
+    return { code: 200, msg: 'success', data: await this.ads.create(user, body) };
+  }
+
+  @Roles('admin', 'merchant')
+  @Put('ads/manage/:id')
+  @HttpCode(HttpStatus.OK)
+  async updateAd(@CurrentUser() user: RequestUser, @Param('id') id: string, @Body() body: MatchGameAdInput) {
+    return { code: 200, msg: 'success', data: await this.ads.update(user, id, body) };
+  }
+
+  @Roles('admin', 'merchant')
+  @Delete('ads/manage/:id')
+  @HttpCode(HttpStatus.OK)
+  async deleteAd(@CurrentUser() user: RequestUser, @Param('id') id: string) {
+    return { code: 200, msg: 'success', data: await this.ads.remove(user, id) };
+  }
 
   @Get('merchants')
   @HttpCode(HttpStatus.OK)

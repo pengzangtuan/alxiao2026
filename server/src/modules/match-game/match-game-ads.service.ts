@@ -1,0 +1,118 @@
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { getSupabaseClient } from '@/storage/database/supabase-client';
+import { RequestUser } from '@/auth/decorators';
+
+export interface MatchGameAdInput {
+  title?: string;
+  subtitle?: string;
+  image_url?: string | null;
+  target_url?: string;
+  accent_color?: string;
+  sort_order?: number;
+  is_active?: boolean;
+  starts_at?: string | null;
+  ends_at?: string | null;
+}
+
+@Injectable()
+export class MatchGameAdsService {
+  private readonly supabase = getSupabaseClient();
+
+  async listPublic(merchantId: number) {
+    const now = new Date().toISOString();
+    const { data, error } = await this.supabase
+      .from('match_game_ads')
+      .select('id, owner_type, merchant_id, title, subtitle, image_url, target_url, accent_color, sort_order')
+      .eq('is_active', true)
+      .or(`merchant_id.eq.${merchantId},owner_type.eq.platform`)
+      .or(`starts_at.is.null,starts_at.lte.${now}`)
+      .or(`ends_at.is.null,ends_at.gt.${now}`)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: false })
+      .limit(12);
+    if (error) throw new BadRequestException(`广告加载失败：${error.message}`);
+    const rows = (data || []) as any[];
+    return {
+      merchant: rows.filter((item) => item.owner_type === 'merchant' && Number(item.merchant_id) === merchantId),
+      platform: rows.filter((item) => item.owner_type === 'platform'),
+    };
+  }
+
+  async listManage(user: RequestUser, merchantId?: number) {
+    const ownerType = user.role === 'merchant' ? 'merchant' : 'platform';
+    let query = this.supabase.from('match_game_ads').select('*').eq('owner_type', ownerType);
+    if (ownerType === 'merchant') query = query.eq('merchant_id', this.assertMerchantScope(user, merchantId));
+    const { data, error } = await query.order('sort_order', { ascending: true }).order('created_at', { ascending: false }).limit(100);
+    if (error) throw new BadRequestException(`广告列表加载失败：${error.message}`);
+    return data || [];
+  }
+
+  async create(user: RequestUser, body: MatchGameAdInput & { merchant_id?: number }) {
+    const isMerchant = user.role === 'merchant';
+    const payload = {
+      owner_type: isMerchant ? 'merchant' : 'platform',
+      merchant_id: isMerchant ? this.assertMerchantScope(user, body.merchant_id) : null,
+      ...this.normalize(body),
+      updated_at: new Date().toISOString(),
+    };
+    const { data, error } = await this.supabase.from('match_game_ads').insert(payload).select().single();
+    if (error) throw new BadRequestException(`广告创建失败：${error.message}`);
+    return data;
+  }
+
+  async update(user: RequestUser, id: string, body: MatchGameAdInput) {
+    await this.assertAdScope(user, id);
+    const { data, error } = await this.supabase.from('match_game_ads').update({ ...this.normalize(body), updated_at: new Date().toISOString() }).eq('id', id).select().single();
+    if (error) throw new BadRequestException(`广告保存失败：${error.message}`);
+    return data;
+  }
+
+  async remove(user: RequestUser, id: string) {
+    await this.assertAdScope(user, id);
+    const { data, error } = await this.supabase.from('match_game_ads').delete().eq('id', id).select('id');
+    if (error) throw new BadRequestException(`广告删除失败：${error.message}`);
+    if (!data?.length) throw new BadRequestException('广告不存在或已删除');
+    return { id };
+  }
+
+  private normalize(body: MatchGameAdInput) {
+    const title = String(body.title || '').trim();
+    if (!title || title.length > 80) throw new BadRequestException('广告标题必填，且不能超过 80 个字');
+    const targetUrl = String(body.target_url || '').trim();
+    if (targetUrl && !/^\/pages\//.test(targetUrl) && !/^https:\/\//.test(targetUrl)) {
+      throw new BadRequestException('跳转仅支持站内 /pages/ 路径或 https 链接');
+    }
+    const imageUrl = String(body.image_url || '').trim();
+    if (imageUrl && !/^https:\/\//.test(imageUrl)) throw new BadRequestException('广告图片必须使用 https 地址');
+    const startsAt = body.starts_at ? new Date(body.starts_at).toISOString() : null;
+    const endsAt = body.ends_at ? new Date(body.ends_at).toISOString() : null;
+    if (startsAt && endsAt && startsAt >= endsAt) throw new BadRequestException('结束时间必须晚于开始时间');
+    return {
+      title,
+      subtitle: String(body.subtitle || '').trim().slice(0, 160),
+      image_url: imageUrl || null,
+      target_url: targetUrl,
+      accent_color: /^#[0-9a-fA-F]{6}$/.test(body.accent_color || '') ? body.accent_color : '#6D5CFF',
+      sort_order: Math.max(0, Math.floor(Number(body.sort_order) || 0)),
+      is_active: body.is_active !== false,
+      starts_at: startsAt,
+      ends_at: endsAt,
+    };
+  }
+
+  private assertMerchantScope(user: RequestUser, requestedId?: number) {
+    const merchantId = Number(user.merchantId);
+    if (!merchantId || (requestedId && Number(requestedId) !== merchantId)) {
+      throw new ForbiddenException('只能管理当前门店的广告');
+    }
+    return merchantId;
+  }
+
+  private async assertAdScope(user: RequestUser, id: string) {
+    const { data, error } = await this.supabase.from('match_game_ads').select('id, owner_type, merchant_id').eq('id', id).maybeSingle();
+    if (error) throw new BadRequestException(`广告校验失败：${error.message}`);
+    if (!data) throw new BadRequestException('广告不存在');
+    if (user.role === 'merchant') this.assertMerchantScope(user, Number((data as any).merchant_id));
+    else if ((data as any).owner_type !== 'platform') throw new ForbiddenException('平台管理员只能管理平台广告');
+  }
+}

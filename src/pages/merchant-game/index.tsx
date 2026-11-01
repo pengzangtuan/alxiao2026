@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { Network } from '@/network'
 import { ensureLogin } from '@/lib/silent-login'
 import { getNavSafeAreaTop } from '@/lib/utils'
+import { MatchGameAdManager } from '@/components/match-game/ad-manager'
 
 interface PrizeOption {
   id: string
@@ -389,6 +390,8 @@ export default function MerchantGamePage() {
                   )}
                 </View>
               </View>
+
+              <MatchGameAdManager merchantId={merchantId} />
 
               {!prizes.length ? (
                 <View className="px-4 py-4 mb-3" style={{ background: '#FFF7E6', borderRadius: 20 }}>

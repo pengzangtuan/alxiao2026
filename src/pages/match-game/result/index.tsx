@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { View, Text, Image, ScrollView } from '@tarojs/components'
+import { View, Text, Image, ScrollView, Swiper, SwiperItem } from '@tarojs/components'
 import Taro, { useRouter, useDidShow } from '@tarojs/taro'
-import { Gift, Sparkles, Ticket, Trophy, RotateCcw, ChevronRight, Store, PartyPopper } from 'lucide-react-taro'
+import { Gift, Sparkles, Ticket, Trophy, RotateCcw, ChevronRight, Store, PartyPopper, Zap, ArrowUpRight, Megaphone } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent } from '@/components/ui/card'
 import { Network } from '@/network'
 import { ensureLogin } from '@/lib/silent-login'
 import { getNavSafeAreaTop } from '@/lib/utils'
@@ -15,6 +17,15 @@ interface PrizeItem {
   product_name: string | null
   prize_type: string
   stock: number
+}
+
+interface MatchGameAd {
+  id: string
+  title: string
+  subtitle: string
+  image_url: string | null
+  target_url: string
+  accent_color: string
 }
 
 interface DrawResult {
@@ -53,6 +64,72 @@ export default function MatchGameResultPage() {
   /** 今日是否还有抽奖机会（抽完或从盲盒页返回后置为 false） */
   const [chanceOpen, setChanceOpen] = useState(true)
   const [result] = useState<DrawResult | null>(null)
+  const [ads, setAds] = useState<{ merchant: MatchGameAd[]; platform: MatchGameAd[] }>({ merchant: [], platform: [] })
+
+  const loadAds = useCallback(async () => {
+    try {
+      const res = await Network.request({ url: `/api/match-game/ads?merchant_id=${merchantId}` })
+      console.log('[MatchGame] 广告位响应:', res.data)
+      const data = res.data?.data
+      setAds({ merchant: data?.merchant || [], platform: data?.platform || [] })
+    } catch (error) {
+      console.error('[MatchGame] 广告位加载失败:', error)
+    }
+  }, [merchantId])
+
+  useEffect(() => {
+    if (merchantId) loadAds()
+  }, [loadAds, merchantId])
+
+  const openAd = (ad: MatchGameAd) => {
+    if (!ad.target_url) {
+      Taro.showToast({ title: '更多活动内容即将上线', icon: 'none' })
+      return
+    }
+    if (ad.target_url.startsWith('/pages/')) {
+      Taro.navigateTo({ url: ad.target_url }).catch(() => Taro.showToast({ title: '该内容暂不可用', icon: 'none' }))
+      return
+    }
+    Taro.setClipboardData({ data: ad.target_url }).then(() => Taro.showToast({ title: '链接已复制', icon: 'none' }))
+  }
+
+  const renderAdSection = (items: MatchGameAd[], type: 'merchant' | 'platform') => {
+    if (!items.length) return null
+    const isMerchant = type === 'merchant'
+    return (
+      <View className="mt-4">
+        <View className="flex flex-row items-center mb-2 px-1">
+          {isMerchant ? <Store size={15} color="#FF5A65" /> : <Zap size={15} color="#6D5CFF" />}
+          <Text className="block ml-1 font-bold text-[#302A38]" style={{ fontSize: 15 }}>{isMerchant ? '本店福利站' : '平台精选'}</Text>
+          <Text className="block ml-auto text-[#A79DAE]" style={{ fontSize: 10 }}>{isMerchant ? merchantName : '更多好玩福利'}</Text>
+        </View>
+        <Swiper className="w-full" style={{ height: isMerchant ? 112 : 94 }} autoplay={items.length > 1} circular={items.length > 1} interval={4500}>
+          {items.map(ad => (
+            <SwiperItem key={ad.id}>
+              <Card className="border-0 bg-white overflow-hidden" style={{ borderRadius: 18, boxShadow: '0 6px 20px rgba(56,35,72,0.08)' }}>
+                <CardContent className="p-0 relative" onClick={() => openAd(ad)}>
+                  {ad.image_url ? <Image src={ad.image_url} mode="aspectFill" className="w-full" style={{ height: isMerchant ? 112 : 94, opacity: 0.22 }} /> : null}
+                  <View className="absolute inset-0 flex flex-row items-center px-4" style={{ background: `linear-gradient(100deg,${ad.accent_color}18,transparent)` }}>
+                    <View className="flex items-center justify-center" style={{ width: isMerchant ? 62 : 46, height: isMerchant ? 62 : 46, borderRadius: 18, background: ad.accent_color }}>
+                      {isMerchant ? <Gift size={26} color="#FFFFFF" /> : <Megaphone size={22} color="#FFFFFF" />}
+                    </View>
+                    <View className="flex-1 ml-3">
+                      <Text className="block font-bold text-[#302A38]" style={{ fontSize: 16 }}>{ad.title}</Text>
+                      <Text className="block mt-1 text-[#817689]" style={{ fontSize: 11 }}>{ad.subtitle}</Text>
+                    </View>
+                    <ArrowUpRight size={20} color={ad.accent_color} />
+                  </View>
+                  <Badge className="absolute right-0 top-0 border-0 rounded-none px-2 py-1" style={{ background: ad.accent_color, borderBottomLeftRadius: 10 }}>
+                    <Text className="text-white" style={{ fontSize: 9 }}>广告</Text>
+                  </Badge>
+                </CardContent>
+              </Card>
+            </SwiperItem>
+          ))}
+        </Swiper>
+      </View>
+    )
+  }
 
   const loadPool = useCallback(async () => {
     try {
@@ -422,35 +499,30 @@ export default function MatchGameResultPage() {
             </View>
           ) : null}
 
-          {/* 两个并列操作：抽奖 / 继续闯关 */}
+          {/* 电光双操作：奖励按钮强化高光，闯关按钮强调继续向前的动感 */}
           <View className="mt-5 flex flex-row" style={{ gap: 10 }}>
-            <View style={{ flex: 1 }}>
+            <View style={{ flex: 1, borderRadius: 20, padding: 2, background: drawButtonEnabled ? 'linear-gradient(135deg,#FFD166,#FF477E)' : '#E9E1E5', boxShadow: drawButtonEnabled ? '0 8px 22px rgba(255,71,126,0.26)' : 'none' }}>
               <Button
-                className="w-full text-white"
-                style={{
-                  borderRadius: 999,
-                  background: drawButtonEnabled ? '#FF4757' : '#E8DCDC',
-                }}
+                className="w-full text-white border-0"
+                style={{ height: 52, borderRadius: 18, background: drawButtonEnabled ? 'linear-gradient(110deg,#FF9D2E,#FF477E)' : '#E9E1E5' }}
                 onClick={handleDrawTap}
               >
                 <View className="flex flex-row items-center justify-center">
-                  {drawButtonEnabled ? <Gift size={15} color="#FFFFFF" /> : null}
-                  <Text
-                    className="block ml-1 font-semibold"
-                    style={{ fontSize: 14, color: drawButtonEnabled ? '#FFFFFF' : '#9A8F8F' }}
-                  >
+                  <View className="flex items-center justify-center mr-1" style={{ width: 28, height: 28, borderRadius: 14, background: 'rgba(255,255,255,0.22)' }}>
+                    <Gift size={17} color="#FFFFFF" />
+                  </View>
+                  <Text className="block font-bold" style={{ fontSize: 14, color: drawButtonEnabled ? '#FFFFFF' : '#A598A2' }}>
                     {drawing ? '发放中…' : drawButtonText}
                   </Text>
                 </View>
               </Button>
             </View>
-            <View style={{ flex: 1 }}>
-              <Button className="w-full bg-white" style={{ borderRadius: 999, border: '1px solid #F3E7E7' }} onClick={playAgain}>
+            <View style={{ flex: 1, borderRadius: 20, padding: 2, background: 'linear-gradient(135deg,#7C5CFC,#30D5C8)', boxShadow: '0 8px 22px rgba(74,57,157,0.18)' }}>
+              <Button className="w-full border-0" style={{ height: 52, borderRadius: 18, background: '#29223E' }} onClick={playAgain}>
                 <View className="flex flex-row items-center justify-center">
-                  <RotateCcw size={14} color="#FF4757" />
-                  <Text className="block ml-1 font-semibold" style={{ fontSize: 14, color: '#FF4757' }}>
-                    {playAgainText}
-                  </Text>
+                  <Zap size={16} color="#65F4D6" />
+                  <Text className="block ml-1 font-bold text-white" style={{ fontSize: 14 }}>{playAgainText}</Text>
+                  <ChevronRight size={15} color="#B9A8FF" />
                 </View>
               </Button>
             </View>
@@ -465,6 +537,9 @@ export default function MatchGameResultPage() {
               换一家门店挑战
             </Text>
           </View>
+
+          {renderAdSection(ads.merchant, 'merchant')}
+          {renderAdSection(ads.platform, 'platform')}
         </View>
       </ScrollView>
     </View>

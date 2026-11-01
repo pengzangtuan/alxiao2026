@@ -8,6 +8,7 @@ import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { Network } from '@/network'
 import { ensureLogin } from '@/lib/silent-login'
+import { MatchGameAdManager } from '@/components/match-game/ad-manager'
 
 interface GameConfig {
   enabled: boolean
@@ -353,6 +354,8 @@ export default function PlatformMatchGamePage() {
               </View>
             ))}
           </View>
+
+          <MatchGameAdManager platform />
 
           {/* 说明 */}
           <View className="bg-white px-4 py-4" style={{ borderRadius: 20 }}>
