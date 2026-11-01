@@ -61,6 +61,9 @@ export default function MatchGamePlayPage() {
     canDraw: boolean
   } | null>(null)
   const [leaving, setLeaving] = useState(false)
+  const [powerupUsed, setPowerupUsed] = useState(false)
+  const [powerupLoading, setPowerupLoading] = useState(false)
+  const powerupLockRef = useRef(false)
   // 好友助力邀请 token：分享卡片带上它，好友打开后才会真正 +1 次
   const [shareToken, setShareToken] = useState('')
   const [uid, setUid] = useState('')
@@ -128,6 +131,7 @@ export default function MatchGamePlayPage() {
       setLevel(Number(data.level) || requestLevel || 1)
       setLevelName(String(data.levelName || ''))
       setRunContinued(!!data.runContinued)
+      setPowerupUsed(!!data.powerupUsed)
       setReady(true)
     } catch (error) {
       console.error('[MatchGame] 开局失败:', error)
@@ -291,6 +295,7 @@ export default function MatchGamePlayPage() {
             claimedScore: nextScore,
             claimedStatus: status,
             durationMs: Date.now() - startedAtRef.current,
+            powerupUsed,
           },
         })
         console.log('[MatchGame] 结算响应:', res.data)
@@ -324,7 +329,7 @@ export default function MatchGamePlayPage() {
         })
       }
     },
-    [level, merchantId, merchantName, sessionId],
+    [level, merchantId, merchantName, powerupUsed, sessionId],
   )
 
   /** 失败后继续玩这一关（消耗 1 次），直接重进本页由服务端续上同一关 */
@@ -334,6 +339,45 @@ export default function MatchGamePlayPage() {
     Taro.redirectTo({
       url: `/pages/match-game/play/index?merchantId=${merchantId}&merchantName=${encodeURIComponent(merchantName)}`,
     })
+  }
+
+  /** 每日一次道具：增加当前对局 5 步；服务端以用户+日期唯一约束防止重复领取 */
+  const useDailyPowerup = async () => {
+    if (powerupLockRef.current || powerupUsed || !sessionId || !ready || finishing || busyRef.current) return
+    powerupLockRef.current = true
+    setPowerupLoading(true)
+    try {
+      const auth = await requireLoginAuth({
+        redirectTo: `/pages/match-game/play/index?merchantId=${merchantId}&merchantName=${encodeURIComponent(merchantName)}`,
+      })
+      if (!auth.ok) return
+      const res = await Network.request({
+        url: `/api/match-game/sessions/${sessionId}/powerup`,
+        method: 'POST',
+        data: { user_id: auth.userId || readCachedUserId() },
+      })
+      console.log('[MatchGame] 道具响应:', res.data)
+      const data = res.data?.data
+      if (!data?.used) {
+        Taro.showToast({ title: res.data?.msg || '今日道具已使用', icon: 'none' })
+        setPowerupUsed(true)
+        return
+      }
+      const game = gameRef.current
+      if (!game) return
+      const addedMoves = Number(data.extraMoves) || 5
+      game.addMoves(addedMoves)
+      setMovesLeft(game.state.movesLeft)
+      setMoveLimit(game.state.moveLimit)
+      setPowerupUsed(true)
+      Taro.showToast({ title: `额外增加 ${addedMoves} 步`, icon: 'none' })
+    } catch (error) {
+      console.error('[MatchGame] 使用道具失败:', error)
+      Taro.showToast({ title: '道具使用失败，请稍后重试', icon: 'none' })
+    } finally {
+      powerupLockRef.current = false
+      setPowerupLoading(false)
+    }
   }
 
   /** 放弃闯关，去领奖页抽奖 */
@@ -562,6 +606,21 @@ export default function MatchGamePlayPage() {
             })}
           </View>
         </View>
+      </View>
+
+      {/* 每日道具：加步数，服务端每日只允许使用一次 */}
+      <View className="px-4 mt-3">
+        <Button
+          variant="outline"
+          disabled={!ready || powerupUsed || powerupLoading || finishing || busyRef.current}
+          onClick={useDailyPowerup}
+          className="w-full flex flex-row items-center justify-center bg-white border border-[#FFD6A5] rounded-xl py-3 text-[#D97706]"
+        >
+          <Sparkles size={17} color="#D97706" />
+          <Text className="block ml-2 font-semibold" style={{ fontSize: 13 }}>
+            {powerupLoading ? '道具使用中…' : powerupUsed ? '今日道具已使用' : '每日道具：额外增加 5 步'}
+          </Text>
+        </Button>
       </View>
 
       {/* 棋盘 */}

@@ -135,6 +135,7 @@ export class MatchGameController {
       claimedScore?: number;
       claimedStatus?: string;
       durationMs?: number;
+      powerupUsed?: boolean;
     },
   ) {
     const data = await this.game.settleSession(id, {
@@ -143,8 +144,27 @@ export class MatchGameController {
       claimedScore: body?.claimedScore,
       claimedStatus: body?.claimedStatus,
       durationMs: body?.durationMs,
+      powerupUsed: body?.powerupUsed,
     });
     return { code: 200, msg: 'success', data };
+  }
+
+  /** 道具状态：今日是否还有使用机会 */
+  @Get('powerup/status')
+  @HttpCode(HttpStatus.OK)
+  async getPowerupStatus(@Query('user_id') userId?: string) {
+    if (!userId) throw new BadRequestException('缺少用户标识');
+    const data = await this.game.getPowerupStatus(userId);
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 使用道具：额外步数，每天一次 */
+  @Post('sessions/:id/powerup')
+  @HttpCode(HttpStatus.OK)
+  async usePowerup(@Param('id') id: string, @Body() body: { user_id?: string }) {
+    if (!body?.user_id) throw new BadRequestException('缺少用户标识');
+    const data = await this.game.usePowerup(id, body.user_id);
+    return { code: 200, msg: data.message, data };
   }
 
   @Post('sessions/:id/draw')

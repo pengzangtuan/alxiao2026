@@ -251,6 +251,9 @@ export function shuffleBoard(board: number[][], rows: number, cols: number, _col
 
 export const DEFAULT_CONFIG: EngineConfig = { rows: 7, cols: 7, colorCount: 4, moveLimit: 22 };
 
+/** 道具「加步卡」单次增加的步数（每日限 1 次，服务端强校验） */
+export const POWERUP_EXTRA_MOVES = 5;
+
 /** 由种子创建一局完整初始状态（客户端开局 / 服务端重放都用它） */
 export function createGame(seed: number, config: Partial<EngineConfig> = {}): GameState {
   const cfg: EngineConfig = { ...DEFAULT_CONFIG, ...config };
@@ -427,6 +430,18 @@ export class MatchGame {
     if (res.ok) this.state = res.state;
     return res;
   }
+
+  /**
+   * 使用道具「加步卡」：额外步数。
+   * 确定性：只增加步数上限、不触碰棋盘、不消耗 rng 序列，因此可被服务端重放一致。
+   * 每日限 1 次由服务端强校验（前端仅做体验拦截）。
+   */
+  addMoves(extra: number): void {
+    if (this.state.status !== 'playing') return;
+    const n = Math.max(0, Math.floor(extra) || 0);
+    this.state.moveLimit += n;
+    this.state.movesLeft += n;
+  }
 }
 
 export interface ReplayResult {
@@ -444,8 +459,11 @@ export function replay(
   seed: number,
   moves: Move[],
   config: Partial<EngineConfig> = {},
+  extraMoves = 0,
 ): ReplayResult {
   const game = new MatchGame(seed, config);
+  // 道具「加步卡」：结算重放时同样 +N 步，保证与客户端游玩结果一致
+  if (extraMoves > 0) game.addMoves(extraMoves);
   if (moves.length > game.state.moveLimit) {
     return { ok: false, error: 'too_many_moves', state: game.state, engineVersion: ENGINE_VERSION };
   }

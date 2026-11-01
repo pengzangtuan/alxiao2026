@@ -10,6 +10,7 @@ import {
   ENGINE_VERSION,
   GameState,
   Move,
+  POWERUP_EXTRA_MOVES,
   replay,
 } from './engine/match-game-engine';
 
@@ -757,6 +758,7 @@ export class MatchGameService {
     const bonus = await this.getShareBonus(userId);
     const run = await this.getRun(userId, merchantId);
     const freePass = !!run && run.status === 'active' && (run as any).free_pass === true;
+    const powerupToday = await this.getPowerupStatus(userId);
     let levelNo: number;
     let runId = '';
     if (run && freePass) {
@@ -845,6 +847,91 @@ export class MatchGameService {
       runRetry: !!run && !freePass,
       bonus,
       pausedLevel: 1,
+      powerupRemainToday: powerupToday.remainToday,
+      powerupExtraMoves: POWERUP_EXTRA_MOVES,
+      powerupUsed: powerupToday.remainToday === 0,
+    };
+  }
+
+  /** 道具状态：今日是否还有使用机会 */
+  async getPowerupStatus(userId: string) {
+    if (!userId) throw new BadRequestException('缺少用户标识');
+    const { data, error } = await this.supabase
+      .from('match_game_powerup_usage')
+      .select('id')
+      .eq('user_id', userId)
+      .eq('day_key', this.todayKey())
+      .maybeSingle();
+    if (error) {
+      this.logger.error('查询道具状态失败:', error);
+      throw new BadRequestException('查询道具状态失败，请稍后再试');
+    }
+    return {
+      remainToday: data ? 0 : 1,
+      extraMoves: POWERUP_EXTRA_MOVES,
+      message: data ? '今日道具已用完，明天再来' : '今日还有 1 次道具机会',
+    };
+  }
+
+  /** 使用道具：额外步数，每天一次（数据库唯一约束 user_id+day_key 兜底防重复） */
+  async usePowerup(sessionId: string, userId: string) {
+    if (!userId) throw new BadRequestException('缺少用户标识');
+    await this.assertLoggedUser(userId);
+    if (!sessionId) throw new BadRequestException('缺少对局标识');
+
+    const { data: session } = await this.supabase.from('match_game_sessions').select('*').eq('id', sessionId).maybeSingle();
+    if (!session) throw new NotFoundException('对局不存在');
+    const row = session as any;
+    if (row.user_id !== userId) throw new BadRequestException('无权操作该对局');
+    if (row.status !== 'playing') throw new BadRequestException('该对局已结束');
+
+    const dayKey = this.todayKey();
+    const { data: existingUsage } = await this.supabase
+      .from('match_game_powerup_usage')
+      .select('id, day_key, session_id')
+      .eq('user_id', userId)
+      .eq('day_key', dayKey)
+      .maybeSingle();
+    if (existingUsage) {
+      // 同一对局重试时按幂等成功返回，避免网络响应丢失后玩家无法确认道具状态
+      if ((existingUsage as any).session_id === sessionId) {
+        return {
+          used: true,
+          extraMoves: POWERUP_EXTRA_MOVES,
+          remainToday: 0,
+          message: '道具已生效，额外 +5 步',
+        };
+      }
+      throw new BadRequestException('今天已经使用过道具，明天再来吧');
+    }
+
+    // 原子插入：靠唯一约束 (user_id, day_key) 兜底防重复使用
+    const { error } = await this.supabase
+      .from('match_game_powerup_usage')
+      .insert({ user_id: userId, day_key: dayKey, session_id: sessionId, merchant_id: row.merchant_id ?? null });
+
+    if (error) {
+      if (error.code === '23505') {
+        const { data: racedUsage } = await this.supabase
+          .from('match_game_powerup_usage')
+          .select('session_id')
+          .eq('user_id', userId)
+          .eq('day_key', dayKey)
+          .maybeSingle();
+        if ((racedUsage as any)?.session_id === sessionId) {
+          return { used: true, extraMoves: POWERUP_EXTRA_MOVES, remainToday: 0, message: '道具已生效，额外 +5 步' };
+        }
+        throw new BadRequestException('今天已经使用过道具，明天再来吧');
+      }
+      this.logger.error('道具使用失败:', error);
+      throw new BadRequestException('道具使用失败，请稍后再试');
+    }
+
+    return {
+      used: true,
+      extraMoves: POWERUP_EXTRA_MOVES,
+      remainToday: 0,
+      message: '道具生效，额外 +5 步',
     };
   }
 
@@ -855,6 +942,7 @@ export class MatchGameService {
     claimedScore?: number;
     claimedStatus?: string;
     durationMs?: number;
+    powerupUsed?: boolean;
   }) {
     await this.assertLoggedUser(body.user_id);
     const { data: session } = await this.supabase.from('match_game_sessions').select('*').eq('id', sessionId).maybeSingle();
@@ -865,6 +953,20 @@ export class MatchGameService {
 
     const moves: Move[] = Array.isArray(body.moves) ? body.moves.map(m => ({ r1: Number(m.r1), c1: Number(m.c1), r2: Number(m.r2), c2: Number(m.c2) })) : [];
     const cfg = row.engine_cfg || {};
+
+    // 仅按服务端对局记录决定额外步数，不信任客户端标记；跨日结束也保留本局已生效道具
+    const { data: powerupRow, error: powerupLookupError } = await this.supabase
+      .from('match_game_powerup_usage')
+      .select('id')
+      .eq('user_id', row.user_id)
+      .eq('session_id', sessionId)
+      .maybeSingle();
+    if (powerupLookupError) {
+      this.logger.error('查询对局道具记录失败:', powerupLookupError);
+      throw new BadRequestException('对局校验失败，请稍后重试');
+    }
+    const extraMoves = powerupRow ? POWERUP_EXTRA_MOVES : 0;
+
     const result = replay(
       Number(row.seed),
       moves,
@@ -875,6 +977,7 @@ export class MatchGameService {
         moveLimit: Number(cfg.moveLimit) || Number(row.move_limit),
         targetSpec: (Array.isArray(row.targets) ? row.targets : []).map((t: any) => ({ color: Number(t.color), need: Number(t.need) })),
       },
+      extraMoves,
     );
 
     if (!result.ok) {
