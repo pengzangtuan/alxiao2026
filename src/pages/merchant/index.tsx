@@ -23,6 +23,8 @@ import {
   Ticket,
   ChevronRight,
   Trophy,
+  Crown,
+  Flame,
   PartyPopper,
   ImagePlus,
   Wifi,
@@ -527,26 +529,27 @@ export default function MerchantPage() {
 
           {/* 商家奖品：横向滑动卡片（下单抽奖，置于团购套餐上方） */}
           <View className="mt-3 mx-5">
-            {/* 渐变背景容器 */}
+            {/* 深色霓虹渐变容器：红橙金促销夜店感，酷炫高级 */}
             <View
-              className="rounded-2xl pt-3 pb-3 px-3 shadow-md"
-              style={{ background: 'linear-gradient(135deg, #E8D5F2 0%, #D4B8E8 50%, #C9A8E8 100%)' }}
+              className="rounded-2xl pt-3 pb-4 px-3"
+              style={{ background: 'linear-gradient(135deg, #2B1B1B 0%, #5C1E1E 42%, #A82E24 72%, #FF7A3D 100%)', boxShadow: '0 12px 28px rgba(255,71,87,0.30)' }}
             >
-              {/* 标题行 */}
-              <View className="flex flex-row items-center justify-between mb-3">
+              {/* 标题行：金色皇冠 + 白/金双色标题 */}
+              <View className="flex flex-row items-center justify-between mb-3 px-1">
                 <View className="flex flex-row items-center gap-2">
-                  <Sparkles size={16} color="#5B3A8C" className="shrink-0" />
-                  <Text className="text-sm font-bold text-[#5B3A8C]">下单抽奖 · 100%有礼</Text>
+                  <Crown size={18} color="#FFD93D" className="shrink-0" />
+                  <Text className="text-base font-black" style={{ color: '#FFFFFF' }}>下单抽奖</Text>
+                  <Text className="text-base font-black" style={{ color: '#FFD93D' }}>· 100%有礼</Text>
                 </View>
-                <View className="bg-white bg-opacity-30 rounded-full px-2 py-0">
-                  <Text className="text-xs text-[#5B3A8C] font-medium">共 {prizes.length} 款</Text>
+                <View className="rounded-full px-3 py-1" style={{ background: 'rgba(255,255,255,0.16)' }}>
+                  <Text className="text-xs font-semibold" style={{ color: '#FFE9B8' }}>共 {prizes.length} 款</Text>
                 </View>
               </View>
 
               {prizes.length === 0 ? (
-                <View className="flex flex-col items-center py-6">
-                  <Gift size={32} color="rgba(255,255,255,0.6)" />
-                  <Text className="block text-sm text-gray-200 mt-2">商家正在筹备奖品，敬请期待</Text>
+                <View className="flex flex-col items-center py-8">
+                  <Gift size={36} color="rgba(255,217,61,0.8)" />
+                  <Text className="block text-sm mt-3" style={{ color: 'rgba(255,255,255,0.85)' }}>商家正在筹备奖品，敬请期待</Text>
                 </View>
               ) : (
                 <ScrollView
@@ -554,28 +557,45 @@ export default function MerchantPage() {
                   className="w-full whitespace-nowrap"
                   style={{ whiteSpace: 'nowrap' }}
                 >
-                  <View className="flex flex-row gap-1 px-0">
+                  <View className="flex flex-row gap-2 px-0">
                     {prizes.map((prize) => (
                       <View
                         key={prize.id}
-                        className="flex-1 bg-white rounded-lg overflow-hidden shadow-sm"
-                        style={{ minWidth: '32%', maxWidth: '34%' }}
+                        className="relative shrink-0 rounded-xl overflow-hidden"
+                        style={{ width: '42%', minWidth: '42%', boxShadow: '0 8px 18px rgba(0,0,0,0.28)' }}
                       >
-                        <View className="h-18 bg-gray-50 flex items-center justify-center relative">
+                        {/* 大图海报区：奖品图片占主导 */}
+                        <View className="relative h-36">
                           {prize.image_url ? (
                             <Image src={prize.image_url} className="w-full h-full" mode="aspectFill" />
                           ) : (
-                            <Gift size={24} color="#FF6B9D" />
-                          )}
-                          {prize.prize_type === 'free_meal' && (
-                            <View className="absolute top-1 left-1 bg-gradient-to-r from-orange-400 to-red-400 rounded-full px-1 py-0">
-                              <Text className="text-white text-xs font-bold">霸王餐</Text>
+                            <View className="w-full h-full flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #FFE5EC 0%, #FFF7E6 100%)' }}>
+                              <Gift size={36} color="#FF4757" />
                             </View>
                           )}
-                        </View>
-                        <View className="py-1 px-2">
-                          <Text className="block text-xs font-bold text-gray-800 text-center truncate">{prize.name}</Text>
-                          <Text className="block text-xs text-[#FF6B6B] text-center mt-1">中奖概率 {prize.probability}%</Text>
+
+                          {/* 顶部：类型角标（左）+ 概率徽章（右） */}
+                          <View className="absolute top-0 left-0 right-0 flex flex-row items-start justify-between p-2">
+                            {prize.prize_type === 'free_meal' ? (
+                              <View className="rounded-full px-2 py-1" style={{ background: 'linear-gradient(135deg, #FF4757 0%, #FF7A59 100%)' }}>
+                                <Text className="text-white text-xs font-bold">霸王餐</Text>
+                              </View>
+                            ) : (
+                              <View className="rounded-full px-2 py-1" style={{ background: 'rgba(0,0,0,0.38)' }}>
+                                <Text className="text-white text-xs font-bold">{prize.prize_type === 'coupon' ? '优惠券' : '实物'}</Text>
+                              </View>
+                            )}
+                            <View className="flex flex-row items-center gap-1 rounded-full px-2 py-1" style={{ background: 'linear-gradient(135deg, #FFD93D 0%, #FF8A3D 100%)', boxShadow: '0 2px 8px rgba(255,169,43,0.55)' }}>
+                              <Flame size={11} color="#7A2A00" strokeWidth={2.5} />
+                              <Text className="text-xs font-black" style={{ color: '#7A2A00' }}>{prize.probability}%</Text>
+                            </View>
+                          </View>
+
+                          {/* 底部：黑色渐变信息层 + 奖品名称 */}
+                          <View className="absolute bottom-0 left-0 right-0 px-2 pb-2 pt-6" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.72) 100%)' }}>
+                            <Text className="block text-sm font-bold text-white truncate">{prize.name}</Text>
+                            <Text className="block text-xs mt-1" style={{ color: '#FFD93D' }}>中奖概率 {prize.probability}%</Text>
+                          </View>
                         </View>
                       </View>
                     ))}
