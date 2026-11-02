@@ -10,18 +10,19 @@ import { Network } from '@/network'
 import { ensureLogin } from '@/lib/silent-login'
 import { MatchGameAdManager } from '@/components/match-game/ad-manager'
 
+type DifficultyValue = 'easy' | 'normal' | 'hard'
+
 interface GameConfig {
   enabled: boolean
-  boardRows: number
-  boardCols: number
-  colorCount: number
-  moveLimit: number
+  difficulty: DifficultyValue
   dailyPlayLimit: number
 }
 
 interface LevelItem {
   level: number
   name: string
+  boardRows: number
+  boardCols: number
   colorCount: number
   moveLimit: number
   targetCount: number
@@ -40,12 +41,15 @@ interface EnrollmentItem {
   rejectReason?: string
 }
 
+const DIFFICULTY_OPTIONS: { value: DifficultyValue; label: string; description: string }[] = [
+  { value: 'easy', label: '简单', description: '步数更充裕、目标更少，适合新手引流' },
+  { value: 'normal', label: '标准', description: '系统推荐，5 关难度均衡递增' },
+  { value: 'hard', label: '困难', description: '步数收紧、目标更多，适合进阶挑战' },
+]
+
 const DEFAULT_CONFIG: GameConfig = {
   enabled: true,
-  boardRows: 7,
-  boardCols: 7,
-  colorCount: 4,
-  moveLimit: 22,
+  difficulty: 'normal',
   dailyPlayLimit: 3,
 }
 
@@ -126,10 +130,7 @@ export default function PlatformMatchGamePage() {
         data: {
           operator_id: operatorId,
           enabled: config.enabled,
-          boardRows: Number(config.boardRows) || 7,
-          boardCols: Number(config.boardCols) || 7,
-          colorCount: Number(config.colorCount) || 4,
-          moveLimit: Number(config.moveLimit) || 22,
+          difficulty: config.difficulty,
           dailyPlayLimit: Number(config.dailyPlayLimit) || 3,
         },
       })
@@ -211,10 +212,40 @@ export default function PlatformMatchGamePage() {
             <Text className="block text-[#9A8F8F] mb-3" style={{ fontSize: 11 }}>
               {config.enabled ? '活动已开启，玩家可在游戏大厅进入' : '活动已关闭，全部接口返回「活动未开启」'}
             </Text>
-            {numberField('棋盘行数', 'boardRows', '建议 7 行，改小会更容易')}
-            {numberField('棋盘列数', 'boardCols', '建议 7 列')}
-            {numberField('棋子颜色数', 'colorCount', '4 色为标准难度，5 色更难')}
-            {numberField('单局步数', 'moveLimit', '越少越难，当前 22 步')}
+            {/* 难度等级（3 档，整体作用于下方 5 个关卡） */}
+            <View className="mb-3">
+              <Text className="block text-[#2B2B2B] mb-1" style={{ fontSize: 13 }}>
+                游戏难度等级
+              </Text>
+              <Text className="block text-[#B9AEAE] mb-2" style={{ fontSize: 10 }}>
+                3 个难度档位整体作用于下方 5 个关卡，5 个关卡参数由系统设计
+              </Text>
+              <View className="flex flex-row" style={{ gap: 8 }}>
+                {DIFFICULTY_OPTIONS.map((option) => {
+                  const active = config.difficulty === option.value
+                  return (
+                    <View
+                      key={option.value}
+                      onClick={() => setConfig((prev) => ({ ...prev, difficulty: option.value }))}
+                      className="flex-1 flex items-center justify-center"
+                      style={{
+                        height: 48,
+                        borderRadius: 12,
+                        border: active ? '2px solid #FF4757' : '1px solid #F0DCDC',
+                        background: active ? '#FFF1EC' : '#FFF9F7',
+                      }}
+                    >
+                      <Text className="block font-semibold" style={{ fontSize: 14, color: active ? '#FF4757' : '#2B2B2B' }}>
+                        {option.label}
+                      </Text>
+                    </View>
+                  )
+                })}
+              </View>
+              <Text className="block text-[#9A8F8F] mt-2" style={{ fontSize: 10 }}>
+                {DIFFICULTY_OPTIONS.find((option) => option.value === config.difficulty)?.description}
+              </Text>
+            </View>
             {numberField('全平台每日可玩次数', 'dailyPlayLimit', '每人在所有门店的每日总次数')}
             <Button
               className="w-full mt-1"
@@ -263,7 +294,7 @@ export default function PlatformMatchGamePage() {
                     </Text>
                   </View>
                   <Text className="block text-[#6B5B5B]" style={{ fontSize: 11 }}>
-                    {item.colorCount} 色 · {item.moveLimit} 步 · {item.targetCount} 目标
+                    {item.boardRows}×{item.boardCols} · {item.colorCount} 色 · {item.moveLimit} 步 · {item.targetCount} 目标
                   </Text>
                 </View>
               ))}

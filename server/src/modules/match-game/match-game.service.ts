@@ -28,15 +28,21 @@ export interface MatchGameLevel {
   rewardTag: string;
 }
 
+/** 全局难度档位：后台 3 档，整体作用于 5 个关卡（高于关卡默认难度） */
+export type MatchGameDifficulty = 'easy' | 'normal' | 'hard';
+
 export interface MatchGameConfig {
   enabled: boolean;
+  /** 后台选设的难度档位：简单 / 标准 / 困难 */
+  difficulty: MatchGameDifficulty;
+  dailyPlayLimit: number;
+  engineVer: string;
+  levels: MatchGameLevel[];
+  /** 衍生字段：应用难度后第 1 关参数，供前端颜色预览与兼容展示 */
   boardRows: number;
   boardCols: number;
   colorCount: number;
   moveLimit: number;
-  dailyPlayLimit: number;
-  engineVer: string;
-  levels: MatchGameLevel[];
 }
 
 export const MAX_MATCH_GAME_LEVEL = 5;
@@ -112,14 +118,52 @@ export const DEFAULT_MATCH_GAME_LEVELS: MatchGameLevel[] = [
 
 export const DEFAULT_MATCH_GAME_CONFIG: MatchGameConfig = {
   enabled: true,
-  boardRows: 7,
-  boardCols: 7,
-  colorCount: 4,
-  moveLimit: 22,
+  difficulty: 'normal',
   dailyPlayLimit: 3,
   engineVer: ENGINE_VERSION,
   levels: DEFAULT_MATCH_GAME_LEVELS,
+  boardRows: 7,
+  boardCols: 7,
+  colorCount: 4,
+  moveLimit: 30,
 };
+
+/** 后台难度档位选项（3 档） */
+export const MATCH_GAME_DIFFICULTY_OPTIONS: {
+  value: MatchGameDifficulty;
+  label: string;
+  description: string;
+}[] = [
+  { value: 'easy', label: '简单', description: '步数更充裕、目标更少，适合新手引流' },
+  { value: 'normal', label: '标准', description: '系统推荐，5 关难度均衡递增' },
+  { value: 'hard', label: '困难', description: '步数收紧、目标更多，适合进阶挑战' },
+];
+
+/** 难度档位整体作用于系统设计的 5 个关卡：简单档更宽松、困难档更严格 */
+export function applyMatchGameDifficulty(
+  levels: MatchGameLevel[],
+  difficulty: MatchGameDifficulty,
+): MatchGameLevel[] {
+  return levels.map((lv) => {
+    if (difficulty === 'normal') return { ...lv };
+    if (difficulty === 'easy') {
+      return {
+        ...lv,
+        moveLimit: lv.moveLimit + 4,
+        colorCount: Math.max(4, lv.colorCount - 1),
+        needBase: Math.round(lv.needBase * 0.8),
+        needRange: Math.round(lv.needRange * 0.8),
+      };
+    }
+    return {
+      ...lv,
+      moveLimit: Math.max(10, lv.moveLimit - 3),
+      colorCount: Math.min(5, lv.colorCount + 1),
+      needBase: Math.round(lv.needBase * 1.25),
+      needRange: Math.round(lv.needRange * 1.25),
+    };
+  });
+}
 
 /**
  * 默认色板：5 种互不相同的棋子（蓝/红/绿/紫/橙），与前端 src/lib/match-game/tiles.ts 严格对齐。
@@ -150,56 +194,46 @@ export class MatchGameService {
     const { data } = await this.supabase.from('match_game_config').select('config').eq('id', 1).maybeSingle();
     const raw = ((data as any)?.config || {}) as Partial<MatchGameConfig>;
     const merged = { ...DEFAULT_MATCH_GAME_CONFIG, ...raw };
-    // 归一化全局参数（与 updateConfig 保持一致）
-    merged.boardRows = Math.max(4, Math.min(10, Number(merged.boardRows) || 7));
-    merged.boardCols = Math.max(4, Math.min(10, Number(merged.boardCols) || 7));
-    merged.colorCount = Number(merged.colorCount) === 5 ? 5 : 4;
-    merged.moveLimit = Math.max(8, Math.min(60, Number(merged.moveLimit) || 22));
+    // 难度档位归一化（仅 3 档合法）
+    merged.difficulty = (['easy', 'normal', 'hard'].includes(merged.difficulty as string)
+      ? merged.difficulty
+      : 'normal') as MatchGameDifficulty;
     merged.dailyPlayLimit = Math.max(0, Math.min(20, Number(merged.dailyPlayLimit) ?? 3));
-    merged.levels = this.normalizeLevels(raw.levels);
-    // 后台全局参数（棋盘尺寸/颜色数/步数）统一覆盖所有关卡，保证后台展示与实际游戏一致
-    merged.levels = merged.levels.map((l) => ({
-      ...l,
-      boardRows: merged.boardRows,
-      boardCols: merged.boardCols,
-      colorCount: merged.colorCount,
-      moveLimit: merged.moveLimit,
-    }));
+    merged.enabled = !!merged.enabled;
+    // 关卡参数由系统设计的 5 关基准 + 难度档位推导，不读取历史手动 levels
+    merged.levels = applyMatchGameDifficulty(
+      DEFAULT_MATCH_GAME_LEVELS.map((l) => ({ ...l })),
+      merged.difficulty,
+    );
+    // 衍生字段：第 1 关参数，供前端颜色预览 / 兼容展示
+    const first = merged.levels[0];
+    merged.boardRows = first.boardRows;
+    merged.boardCols = first.boardCols;
+    merged.colorCount = first.colorCount;
+    merged.moveLimit = first.moveLimit;
     return merged;
   }
 
-  /** 关卡参数归一化：缺项用默认值补齐，始终保证 5 级且逐级递增 */
-  private normalizeLevels(input?: MatchGameLevel[]): MatchGameLevel[] {
-    const list = Array.isArray(input) ? input : [];
-    return DEFAULT_MATCH_GAME_LEVELS.map((base) => {
-      const hit = list.find((item) => Number(item?.level) === base.level) || ({} as Partial<MatchGameLevel>);
-      return {
-        level: base.level,
-        name: hit.name || base.name,
-        boardRows: Math.max(5, Math.min(10, Number(hit.boardRows) || base.boardRows)),
-        boardCols: Math.max(5, Math.min(10, Number(hit.boardCols) || base.boardCols)),
-        colorCount: Number(hit.colorCount || base.colorCount) === 5 ? 5 : 4,
-        moveLimit: Math.max(10, Math.min(60, Number(hit.moveLimit) || base.moveLimit)),
-        targetCount: Math.max(1, Math.min(4, Number(hit.targetCount) || base.targetCount)),
-        needBase: Math.max(5, Math.min(80, Number(hit.needBase) || base.needBase)),
-        needRange: Math.max(1, Math.min(30, Number(hit.needRange) || base.needRange)),
-        rewardTag: hit.rewardTag || base.rewardTag,
-      };
-    });
-  }
-
-  /** 平台端：更新全局参数 */
+  /** 平台端：更新全局参数（仅难度档位 + 每日次数，5 个关卡参数由系统设计） */
   async updateConfig(patch: Partial<MatchGameConfig>): Promise<MatchGameConfig> {
     const current = await this.getConfig();
     const next: MatchGameConfig = { ...current, ...patch };
-    next.boardRows = Math.max(4, Math.min(10, Number(next.boardRows) || 7));
-    next.boardCols = Math.max(4, Math.min(10, Number(next.boardCols) || 7));
-    // 规格书 11.4：6 色前置条件不满足（橙/红易混），后台只开放 4、5 两档
-    next.colorCount = Number(next.colorCount) === 5 ? 5 : 4;
-    next.moveLimit = Math.max(8, Math.min(60, Number(next.moveLimit) || 22));
+    next.difficulty = (['easy', 'normal', 'hard'].includes(next.difficulty as string)
+      ? next.difficulty
+      : current.difficulty) as MatchGameDifficulty;
     next.dailyPlayLimit = Math.max(0, Math.min(20, Number(next.dailyPlayLimit) ?? 3));
     next.enabled = !!next.enabled;
-    next.levels = this.normalizeLevels(next.levels);
+    // 关卡参数由系统设计的 5 关基准 + 难度档位推导，不接受前端传入的 levels
+    next.levels = applyMatchGameDifficulty(
+      DEFAULT_MATCH_GAME_LEVELS.map((l) => ({ ...l })),
+      next.difficulty,
+    );
+    // 衍生字段同步（第 1 关参数）
+    const first = next.levels[0];
+    next.boardRows = first.boardRows;
+    next.boardCols = first.boardCols;
+    next.colorCount = first.colorCount;
+    next.moveLimit = first.moveLimit;
     delete (next as any).engineVer;
     const { error } = await this.supabase
       .from('match_game_config')
@@ -821,24 +855,17 @@ export class MatchGameService {
     }
 
     // 无论续关还是新开，都必须从第 1 关开始逐级往上，客户端传的 level 不再直接生效
+    // levelInfo 已经由 getConfig 叠加后台难度档位，直接使用即可
     const levelInfo = config.levels.find((item) => item.level === levelNo) || config.levels[0];
-    // 后台「棋盘行数/列数/颜色数/单局步数」为全局参数，优先于关卡默认值，保证后台设置与游戏实际一致
-    const effectiveLevel: MatchGameLevel = {
-      ...levelInfo,
-      boardRows: Math.max(4, Math.min(10, Number(config.boardRows) || levelInfo.boardRows)),
-      boardCols: Math.max(4, Math.min(10, Number(config.boardCols) || levelInfo.boardCols)),
-      colorCount: Number(config.colorCount) === 5 ? 5 : 4,
-      moveLimit: Math.max(8, Math.min(60, Number(config.moveLimit) || levelInfo.moveLimit)),
-    };
     const progress = await this.getProgress(userId);
 
     const seed = crypto.randomInt(1, 2147483647);
-    const targets = this.buildTargets(effectiveLevel, seed);
+    const targets = this.buildTargets(levelInfo, seed);
     const engineCfg = {
-      rows: effectiveLevel.boardRows,
-      cols: effectiveLevel.boardCols,
-      colorCount: effectiveLevel.colorCount,
-      moveLimit: effectiveLevel.moveLimit,
+      rows: levelInfo.boardRows,
+      cols: levelInfo.boardCols,
+      colorCount: levelInfo.colorCount,
+      moveLimit: levelInfo.moveLimit,
       targetSpec: targets.map(t => ({ color: t.color, need: t.need })),
     };
 
@@ -850,9 +877,9 @@ export class MatchGameService {
         status: 'playing',
         seed,
         engine_ver: ENGINE_VERSION,
-        level: effectiveLevel.level,
-        move_limit: effectiveLevel.moveLimit,
-        moves_left: effectiveLevel.moveLimit,
+        level: levelInfo.level,
+        move_limit: levelInfo.moveLimit,
+        moves_left: levelInfo.moveLimit,
         score: 0,
         targets,
         move_log: [],
@@ -866,22 +893,22 @@ export class MatchGameService {
     return {
       sessionId: (session as any).id,
       seed,
-      rows: effectiveLevel.boardRows,
-      cols: effectiveLevel.boardCols,
-      colorCount: effectiveLevel.colorCount,
-      moveLimit: effectiveLevel.moveLimit,
+      rows: levelInfo.boardRows,
+      cols: levelInfo.boardCols,
+      colorCount: levelInfo.colorCount,
+      moveLimit: levelInfo.moveLimit,
       targets,
-      tiles: TILE_COLORS.slice(0, effectiveLevel.colorCount),
+      tiles: TILE_COLORS.slice(0, levelInfo.colorCount),
       engineVer: ENGINE_VERSION,
       merchantId,
-      level: effectiveLevel.level,
-      levelName: effectiveLevel.name,
-      rewardTag: effectiveLevel.rewardTag,
+      level: levelInfo.level,
+      levelName: levelInfo.name,
+      rewardTag: levelInfo.rewardTag,
       maxUnlocked: progress.maxUnlocked,
-      nextLevel: Math.min(MAX_MATCH_GAME_LEVEL, effectiveLevel.level + 1),
-      isMaxLevel: effectiveLevel.level >= MAX_MATCH_GAME_LEVEL,
+      nextLevel: Math.min(MAX_MATCH_GAME_LEVEL, levelInfo.level + 1),
+      isMaxLevel: levelInfo.level >= MAX_MATCH_GAME_LEVEL,
       runId,
-      runLevel: effectiveLevel.level,
+      runLevel: levelInfo.level,
       runContinued: freePass,
       runRetry: !!run && !freePass,
       bonus,
