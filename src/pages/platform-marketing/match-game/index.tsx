@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { View, Text } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { Settings2, ShieldCheck, Check, X, RefreshCw, Info, Users, TrendingUp } from 'lucide-react-taro'
@@ -53,6 +53,26 @@ const DEFAULT_CONFIG: GameConfig = {
   dailyPlayLimit: 3,
 }
 
+/** 系统设计的 5 个关卡基准参数（与后端 DEFAULT_MATCH_GAME_LEVELS 严格对齐） */
+const BASE_LEVELS: LevelItem[] = [
+  { level: 1, name: '轻松入门', boardRows: 7, boardCols: 7, colorCount: 4, moveLimit: 30, targetCount: 2, rewardTag: '热身局，熟悉棋盘基本都能过关' },
+  { level: 2, name: '小试身手', boardRows: 7, boardCols: 7, colorCount: 4, moveLimit: 28, targetCount: 3, rewardTag: '三个收集目标，开始要挑颜色' },
+  { level: 3, name: '渐入佳境', boardRows: 7, boardCols: 7, colorCount: 4, moveLimit: 24, targetCount: 3, rewardTag: '目标拉高，连锁才够用' },
+  { level: 4, name: '高手过招', boardRows: 7, boardCols: 7, colorCount: 4, moveLimit: 23, targetCount: 3, rewardTag: '步数收紧，每次交换都要算' },
+  { level: 5, name: '挑战极限', boardRows: 7, boardCols: 7, colorCount: 5, moveLimit: 26, targetCount: 2, rewardTag: '五色上阵，通关就是高手' },
+]
+
+/** 3 档难度整体作用于 5 个关卡（与后端 applyMatchGameDifficulty 严格对齐） */
+const applyDifficulty = (difficulty: DifficultyValue): LevelItem[] => {
+  return BASE_LEVELS.map((lv) => {
+    if (difficulty === 'normal') return { ...lv }
+    if (difficulty === 'easy') {
+      return { ...lv, moveLimit: lv.moveLimit + 4, colorCount: Math.max(4, lv.colorCount - 1) }
+    }
+    return { ...lv, moveLimit: Math.max(10, lv.moveLimit - 3), colorCount: Math.min(5, lv.colorCount + 1) }
+  })
+}
+
 const STATUS_TEXT: Record<string, string> = {
   none: '未报名',
   pending: '待审核',
@@ -75,7 +95,7 @@ export default function PlatformMatchGamePage() {
   const [loading, setLoading] = useState(false)
   const [list, setList] = useState<EnrollmentItem[]>([])
   const [processing, setProcessing] = useState('')
-  const [levels, setLevels] = useState<LevelItem[]>([])
+  const previewLevels = useMemo(() => applyDifficulty(config.difficulty), [config.difficulty])
 
   const loadConfig = useCallback(async (operator: string) => {
     if (!operator) return
@@ -85,7 +105,6 @@ export default function PlatformMatchGamePage() {
       const data = res.data?.data
       if (data) {
         setConfig({ ...DEFAULT_CONFIG, ...data })
-        setLevels(Array.isArray(data.levels) ? data.levels : [])
       }
     } catch (error) {
       console.error('[PlatformMatchGame] 加载全局配置失败:', error)
@@ -260,7 +279,7 @@ export default function PlatformMatchGamePage() {
           </View>
 
           {/* 难度梯度 */}
-          {levels.length ? (
+          {previewLevels.length ? (
             <View className="bg-white px-4 py-4 mb-3" style={{ borderRadius: 20 }}>
               <View className="flex flex-row items-center mb-1">
                 <TrendingUp size={15} color="#FF4757" />
@@ -271,7 +290,7 @@ export default function PlatformMatchGamePage() {
               <Text className="block text-[#9A8F8F] mb-2" style={{ fontSize: 11 }}>
                 每轮从第 1 关开始，过关直接进下一关（不消耗次数）；第 1-4 关通关得盲盒抽奖机会，第 5 关通关直领必得奖品
               </Text>
-              {levels.map(item => (
+              {previewLevels.map(item => (
                 <View
                   key={item.level}
                   className="flex flex-row items-center py-2"
