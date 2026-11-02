@@ -182,12 +182,13 @@ export default function PlatformMatchGamePage() {
           {hint}
         </Text>
       </View>
-      <View style={{ width: 92, background: '#F7F2F2', borderRadius: 12, paddingLeft: 10, paddingRight: 10 }}>
+      <View style={{ width: 96, borderRadius: 12, border: '1px solid #F0DCDC', background: '#FFF9F7', overflow: 'hidden' }}>
         <Input
           type="number"
           value={String(config[key] ?? '')}
           onInput={(event) => setConfig((prev) => ({ ...prev, [key]: Number(event.detail.value) || 0 }))}
-          style={{ width: '100%', fontSize: 13, textAlign: 'center', paddingTop: 8, paddingBottom: 8 }}
+          className="text-center font-bold text-[#FF4757]"
+          style={{ width: '100%', fontSize: 16, textAlign: 'center', paddingTop: 10, paddingBottom: 10, height: 'auto', border: 'none', background: 'transparent' }}
         />
       </View>
     </View>
