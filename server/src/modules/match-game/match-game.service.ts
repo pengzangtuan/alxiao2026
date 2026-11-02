@@ -150,7 +150,21 @@ export class MatchGameService {
     const { data } = await this.supabase.from('match_game_config').select('config').eq('id', 1).maybeSingle();
     const raw = ((data as any)?.config || {}) as Partial<MatchGameConfig>;
     const merged = { ...DEFAULT_MATCH_GAME_CONFIG, ...raw };
+    // 归一化全局参数（与 updateConfig 保持一致）
+    merged.boardRows = Math.max(4, Math.min(10, Number(merged.boardRows) || 7));
+    merged.boardCols = Math.max(4, Math.min(10, Number(merged.boardCols) || 7));
+    merged.colorCount = Number(merged.colorCount) === 5 ? 5 : 4;
+    merged.moveLimit = Math.max(8, Math.min(60, Number(merged.moveLimit) || 22));
+    merged.dailyPlayLimit = Math.max(0, Math.min(20, Number(merged.dailyPlayLimit) ?? 3));
     merged.levels = this.normalizeLevels(raw.levels);
+    // 后台全局参数（棋盘尺寸/颜色数/步数）统一覆盖所有关卡，保证后台展示与实际游戏一致
+    merged.levels = merged.levels.map((l) => ({
+      ...l,
+      boardRows: merged.boardRows,
+      boardCols: merged.boardCols,
+      colorCount: merged.colorCount,
+      moveLimit: merged.moveLimit,
+    }));
     return merged;
   }
 
@@ -808,15 +822,23 @@ export class MatchGameService {
 
     // 无论续关还是新开，都必须从第 1 关开始逐级往上，客户端传的 level 不再直接生效
     const levelInfo = config.levels.find((item) => item.level === levelNo) || config.levels[0];
+    // 后台「棋盘行数/列数/颜色数/单局步数」为全局参数，优先于关卡默认值，保证后台设置与游戏实际一致
+    const effectiveLevel: MatchGameLevel = {
+      ...levelInfo,
+      boardRows: Math.max(4, Math.min(10, Number(config.boardRows) || levelInfo.boardRows)),
+      boardCols: Math.max(4, Math.min(10, Number(config.boardCols) || levelInfo.boardCols)),
+      colorCount: Number(config.colorCount) === 5 ? 5 : 4,
+      moveLimit: Math.max(8, Math.min(60, Number(config.moveLimit) || levelInfo.moveLimit)),
+    };
     const progress = await this.getProgress(userId);
 
     const seed = crypto.randomInt(1, 2147483647);
-    const targets = this.buildTargets(levelInfo, seed);
+    const targets = this.buildTargets(effectiveLevel, seed);
     const engineCfg = {
-      rows: levelInfo.boardRows,
-      cols: levelInfo.boardCols,
-      colorCount: levelInfo.colorCount,
-      moveLimit: levelInfo.moveLimit,
+      rows: effectiveLevel.boardRows,
+      cols: effectiveLevel.boardCols,
+      colorCount: effectiveLevel.colorCount,
+      moveLimit: effectiveLevel.moveLimit,
       targetSpec: targets.map(t => ({ color: t.color, need: t.need })),
     };
 
@@ -828,9 +850,9 @@ export class MatchGameService {
         status: 'playing',
         seed,
         engine_ver: ENGINE_VERSION,
-        level: levelInfo.level,
-        move_limit: levelInfo.moveLimit,
-        moves_left: levelInfo.moveLimit,
+        level: effectiveLevel.level,
+        move_limit: effectiveLevel.moveLimit,
+        moves_left: effectiveLevel.moveLimit,
         score: 0,
         targets,
         move_log: [],
@@ -844,22 +866,22 @@ export class MatchGameService {
     return {
       sessionId: (session as any).id,
       seed,
-      rows: levelInfo.boardRows,
-      cols: levelInfo.boardCols,
-      colorCount: levelInfo.colorCount,
-      moveLimit: levelInfo.moveLimit,
+      rows: effectiveLevel.boardRows,
+      cols: effectiveLevel.boardCols,
+      colorCount: effectiveLevel.colorCount,
+      moveLimit: effectiveLevel.moveLimit,
       targets,
-      tiles: TILE_COLORS.slice(0, levelInfo.colorCount),
+      tiles: TILE_COLORS.slice(0, effectiveLevel.colorCount),
       engineVer: ENGINE_VERSION,
       merchantId,
-      level: levelInfo.level,
-      levelName: levelInfo.name,
-      rewardTag: levelInfo.rewardTag,
+      level: effectiveLevel.level,
+      levelName: effectiveLevel.name,
+      rewardTag: effectiveLevel.rewardTag,
       maxUnlocked: progress.maxUnlocked,
-      nextLevel: Math.min(MAX_MATCH_GAME_LEVEL, levelInfo.level + 1),
-      isMaxLevel: levelInfo.level >= MAX_MATCH_GAME_LEVEL,
+      nextLevel: Math.min(MAX_MATCH_GAME_LEVEL, effectiveLevel.level + 1),
+      isMaxLevel: effectiveLevel.level >= MAX_MATCH_GAME_LEVEL,
       runId,
-      runLevel: levelInfo.level,
+      runLevel: effectiveLevel.level,
       runContinued: freePass,
       runRetry: !!run && !freePass,
       bonus,
