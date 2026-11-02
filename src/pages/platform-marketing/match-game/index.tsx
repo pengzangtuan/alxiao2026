@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { View, Text, ScrollView } from '@tarojs/components'
+import { View, Text } from '@tarojs/components'
 import Taro from '@tarojs/taro'
 import { Settings2, ShieldCheck, Check, X, RefreshCw, Info, Users, TrendingUp } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
@@ -195,8 +195,7 @@ export default function PlatformMatchGamePage() {
 
   return (
     <View className="min-h-screen bg-[#F7F4F4]">
-      <ScrollView scrollY className="h-full">
-        <View className="px-4 pt-4 pb-8">
+      <View className="px-4 pt-4 pb-8">
           {/* 系统参数 */}
           <View className="bg-white px-4 py-4 mb-3" style={{ borderRadius: 20 }}>
             <View className="flex flex-row items-center mb-3">
@@ -369,8 +368,7 @@ export default function PlatformMatchGamePage() {
               商家提交报名后，系统会给平台管理员推送站内通知；如已在「消息模板」配置微信订阅消息模板，管理员授权后会同时收到微信提醒。
             </Text>
           </View>
-        </View>
-      </ScrollView>
+      </View>
     </View>
   )
 }
