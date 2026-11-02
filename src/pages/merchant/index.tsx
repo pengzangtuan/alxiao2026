@@ -532,7 +532,7 @@ export default function MerchantPage() {
             {/* 深色霓虹渐变容器：红橙金促销夜店感，酷炫高级 */}
             <View
               className="rounded-2xl pt-3 pb-4 px-3"
-              style={{ background: 'linear-gradient(135deg, #FFECE8 0%, #FFF4E0 55%, #FFE9D2 100%)', boxShadow: '0 8px 24px rgba(255,71,87,0.12)' }}
+              style={{ background: 'radial-gradient(circle at 88% 0%, rgba(255,169,43,0.26) 0%, rgba(255,169,43,0) 55%), radial-gradient(circle at 0% 100%, rgba(255,71,87,0.18) 0%, rgba(255,71,87,0) 52%), linear-gradient(135deg, #FFF6F2 0%, #FFF2E4 55%, #FFE9D8 100%)', boxShadow: '0 8px 24px rgba(255,71,87,0.12)' }}
             >
               {/* 标题行：金色皇冠 + 白/金双色标题 */}
               <View className="flex flex-row items-center justify-between mb-3 px-1">
