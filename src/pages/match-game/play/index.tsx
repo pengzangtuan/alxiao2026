@@ -9,7 +9,7 @@ import { Network } from '@/network'
 import { getNavSafeAreaTop } from '@/lib/utils'
 import { MatchGame, Move, GameAction } from '@/lib/match-game/engine'
 import { getTileSkin } from '@/lib/match-game/tiles'
-import { buildAssistH5Url, buildAssistPath, readCachedUserId, saveShareToken, getCachedShareToken } from '@/lib/match-game/share'
+import { buildAssistH5Url, buildAssistPath, readCachedUserId, saveShareToken, getCachedShareToken, clearShareToken } from '@/lib/match-game/share'
 import { isLocalAuthed, requireLoginAuth } from '@/lib/auth/session'
 
 interface TargetItem {
@@ -185,6 +185,10 @@ export default function MatchGamePlayPage() {
       path = buildAssistPath({ uid: shareUid, token: shareTok })
     }
     console.log('[MatchGame] 分享卡片 path:', path)
+    // 分享后清理 token 缓存：下次分享时强制拉新 token，避免旧 token 过期导致助力失败
+    clearShareToken()
+    shareTokenRef.current = ''
+    setShareToken('')
     return {
       title: `我在${merchantName}玩消消乐，帮我助力 +1 次`,
       path,

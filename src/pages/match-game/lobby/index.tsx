@@ -7,7 +7,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Network } from '@/network'
 import { getNavSafeAreaTop } from '@/lib/utils'
 import { TILE_SKINS } from '@/lib/match-game/tiles'
-import { buildAssistH5Url, buildAssistPath, readCachedUserId, saveShareToken, getCachedShareToken, getPendingShareParams } from '@/lib/match-game/share'
+import { buildAssistH5Url, buildAssistPath, readCachedUserId, saveShareToken, getCachedShareToken, getPendingShareParams, clearShareToken } from '@/lib/match-game/share'
 import { isLocalAuthed, requireLoginAuth, readLocalSession } from '@/lib/auth/session'
 import { goLoginPage } from '@/utils/login-redirect'
 
@@ -260,6 +260,10 @@ export default function MatchGameLobbyPage() {
       path = buildAssistPath({ uid, token })
     }
     console.log('[MatchGame] 分享卡片 path:', path)
+    // 分享后清理 token 缓存：下次分享时强制拉新 token，避免旧 token 过期导致助力失败
+    clearShareToken()
+    shareTokenRef.current = ''
+    setShareToken('')
     return {
       title: '帮我助力 +1 次游玩机会，一起挑战消消乐',
       path,

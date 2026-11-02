@@ -58,6 +58,15 @@ export function getCachedShareToken(): string {
   }
 }
 
+/** 清理缓存的分享 token（token 过期或助力成功后调用，避免下次分享带旧 token） */
+export function clearShareToken(): void {
+  try {
+    Taro.removeStorageSync(SHARE_TOKEN_KEY)
+  } catch (error) {
+    console.error('[MatchGame] 清理助力 token 失败:', error)
+  }
+}
+
 /**
  * 启动参数缓存：app.tsx 在 onLaunch/onShow 阶段把分享 query 落到 storage，
  * 分包页面首次加载拿不到 query 时从这里兜底读取。
