@@ -320,13 +320,30 @@ export class MatchGameService {
     };
   }
 
-  /** 放弃闯关：结束本轮，之后可去抽奖 */
+  /** 放弃闯关：结束本轮，之后可去抽奖。返回最近一局 sessionId 供结果页抽奖 */
   async abandonRun(userId: string, merchantId: number) {
     if (!userId) throw new BadRequestException('缺少用户标识');
     const run = await this.getRun(userId, merchantId);
     if (run) await this.updateRun(run.id, { status: 'abandoned' });
+    // 找到本门店今日最近一局（won/lost），作为「抽盲盒」的对局归属
+    let latestSessionId = '';
+    try {
+      const { data } = await this.supabase
+        .from('match_game_sessions')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('merchant_id', Number(merchantId))
+        .in('status', ['won', 'lost'])
+        .gte('created_at', this.todayStartIso())
+        .order('created_at', { ascending: false })
+        .limit(1);
+      const rows = (data as any[]) || [];
+      latestSessionId = rows.length ? String(rows[0].id) : '';
+    } catch (error) {
+      this.logger.warn(`[MatchGame] 放弃闯关取最近对局失败: ${(error as Error)?.message}`);
+    }
     const canDraw = await this.canDrawToday(userId);
-    return { abandoned: !!run, canDraw };
+    return { abandoned: !!run, canDraw, sessionId: latestSessionId };
   }
 
   /** 分享助力：每天最多额外 +3 次 */

@@ -59,6 +59,7 @@ export default function MatchGamePlayPage() {
     score: number
     remainPlay: number
     canDraw: boolean
+    sessionId?: string
   } | null>(null)
   const [leaving, setLeaving] = useState(false)
   const [powerupUsed, setPowerupUsed] = useState(false)
@@ -389,19 +390,24 @@ export default function MatchGamePlayPage() {
   const quitAndDraw = async () => {
     if (leaving) return
     setLeaving(true)
+    let abandonSessionId = ''
     try {
       const userId = readCachedUserId()
-      await Network.request({
+      const res = await Network.request({
         url: '/api/match-game/runs/abandon',
         method: 'POST',
         data: { user_id: userId, merchant_id: Number(merchantId) },
       })
+      console.log('[MatchGame] 放弃闯关响应:', res.data)
+      abandonSessionId = String(res.data?.data?.sessionId || '')
     } catch (error) {
       console.error('[MatchGame] 放弃闯关失败:', error)
     }
     const info = failInfo
+    // 优先用服务端返回的最近一局 sessionId；兜底用当前对局（结算后已落库为 lost）
+    const resultSessionId = abandonSessionId || sessionId
     Taro.redirectTo({
-      url: `/pages/match-game/result/index?status=lost&score=${info?.score || 0}&level=${info?.level || level}&merchantId=${merchantId}&merchantName=${encodeURIComponent(merchantName)}&canDraw=${
+      url: `/pages/match-game/result/index?sessionId=${resultSessionId}&status=lost&score=${info?.score || 0}&level=${info?.level || level}&merchantId=${merchantId}&merchantName=${encodeURIComponent(merchantName)}&canDraw=${
         info?.canDraw ? 1 : 0
       }`,
     })
