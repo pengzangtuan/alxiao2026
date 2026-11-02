@@ -3,6 +3,7 @@ import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { S3Storage } from 'coze-coding-dev-sdk';
 import { NotificationService } from '../notification/notification.service';
 import { WechatPayService } from '../payment/wechat-pay.service';
+import { QiniuService } from '../qiniu/qiniu.service';
 import * as crypto from 'crypto';
 import * as QRCode from 'qrcode';
 
@@ -88,6 +89,7 @@ export class LotteryService {
   constructor(
     private readonly notificationService: NotificationService,
     private readonly wechatPay: WechatPayService,
+    private readonly qiniuService: QiniuService,
   ) {}
   private storage = new S3Storage({
     endpointUrl: process.env.COZE_BUCKET_ENDPOINT_URL,
@@ -1059,18 +1061,21 @@ export class LotteryService {
       color: { dark: '#000000', light: '#ffffff' },
     });
 
-    // 上传到 TOS
-    const key = await this.storage.uploadFile({
-      fileContent: qrBuffer,
-      fileName: `lottery-qrcode-${r.redemption_code}.png`,
-      contentType: 'image/png',
-    });
+    const fileName = `lottery-qrcode-${r.redemption_code}.png`;
 
-    // 生成签名 URL（有效期 30 天）
-    const qrcodeUrl = await this.storage.generatePresignedUrl({
-      key,
-      expireTime: 2592000, // 30 天
-    });
+    // 上传二维码图片：优先七牛（小程序已配置其 CDN 域名白名单），失败回退 TOS
+    let qrcodeUrl: string;
+    if (await this.qiniuService.isConfigured()) {
+      try {
+        const uploaded = await this.qiniuService.uploadBuffer(qrBuffer, fileName, 'image/png');
+        qrcodeUrl = uploaded.url;
+      } catch (e) {
+        this.logger.warn(`[Lottery] 七牛上传二维码失败，回退平台对象存储: ${(e as Error)?.message || e}`);
+        qrcodeUrl = await this.uploadQrcodeToTos(qrBuffer, fileName);
+      }
+    } else {
+      qrcodeUrl = await this.uploadQrcodeToTos(qrBuffer, fileName);
+    }
 
     const prizeValidity = await this.getPrizeValidityHours(r.prize_id);
     const expiryHours = prizeValidity ?? await this.getRedemptionExpiryHours();
@@ -1087,6 +1092,19 @@ export class LotteryService {
       expiry_hours: expiryHours,
       created_at: r.created_at,
     };
+  }
+
+  /** 二维码兜底上传到平台对象存储（TOS），返回签名 URL（有效期 30 天） */
+  private async uploadQrcodeToTos(qrBuffer: Buffer, fileName: string): Promise<string> {
+    const key = await this.storage.uploadFile({
+      fileContent: qrBuffer,
+      fileName,
+      contentType: 'image/png',
+    });
+    return this.storage.generatePresignedUrl({
+      key,
+      expireTime: 2592000, // 30 天
+    });
   }
 
   // ========== 查询接口 ==========

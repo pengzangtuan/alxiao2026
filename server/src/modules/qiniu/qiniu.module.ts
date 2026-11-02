@@ -13,5 +13,6 @@ import { UploadModule } from '../upload/upload.module';
   imports: [UploadModule],
   controllers: [QiniuController],
   providers: [QiniuService],
+  exports: [QiniuService],
 })
 export class QiniuModule {}
