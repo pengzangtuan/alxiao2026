@@ -187,8 +187,8 @@ export default function PlatformMatchGamePage() {
           type="number"
           value={String(config[key] ?? '')}
           onInput={(event) => setConfig((prev) => ({ ...prev, [key]: Number(event.detail.value) || 0 }))}
-          className="text-center font-bold text-[#FF4757]"
-          style={{ width: '100%', fontSize: 16, textAlign: 'center', paddingTop: 10, paddingBottom: 10, height: 'auto', border: 'none', background: 'transparent' }}
+          className="h-11 border-0 bg-transparent px-0 py-0 items-center"
+          style={{ textAlign: 'center', fontSize: 16, fontWeight: 700, color: '#FF4757' }}
         />
       </View>
     </View>
