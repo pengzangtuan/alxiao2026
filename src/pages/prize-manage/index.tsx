@@ -200,10 +200,8 @@ export default function PrizeManagePage() {
         product_name: prizeForm.product_name, product_value: Number(prizeForm.product_value) || 0,
         image_url: prizeForm.image_url || null,
       };
-      // 商品/霸王餐：有效期（小时），留空表示使用全局默认
-      if (prizeForm.prize_type === 'product' || prizeForm.prize_type === 'free_meal') {
-        payload.validity_hours = prizeForm.validity_hours ? Number(prizeForm.validity_hours) : null;
-      }
+      // 所有类型（含优惠券/商品/霸王餐）：有效期（小时），留空表示使用全局默认
+      payload.validity_hours = prizeForm.validity_hours ? Number(prizeForm.validity_hours) : null;
       // 可用门店：null 表示全部门店通用；商家账号固定为本店
       payload.merchant_id = merchantId ?? formMerchantId;
       if (editingPrize) {
@@ -446,7 +444,7 @@ export default function PrizeManagePage() {
                       价值 <Text className="text-[#FF4757] font-semibold">¥{prize.product_value}</Text>
                     </Text>
                   )}
-                  {(prize.prize_type === 'product' || prize.prize_type === 'free_meal') && prize.validity_hours && (
+                  {prize.validity_hours && (
                     <Text className="block text-xs text-gray-400">
                       有效期 <Text className="text-gray-600 font-semibold">{prize.validity_hours}小时</Text>
                     </Text>
@@ -514,16 +512,14 @@ export default function PrizeManagePage() {
                     {prizeForm.is_fallback && <Check size={12} color="#ffffff" />}
                   </View>
                 </View>
-                {/* 商品/霸王餐：奖品有效期（小时），留空使用全局默认 */}
-                {(prizeForm.prize_type === 'product' || prizeForm.prize_type === 'free_meal') && (
-                  <View>
-                    <Text className="block text-sm text-gray-700 font-medium mb-1">奖品有效期（小时）</Text>
-                    <View className="bg-white rounded-xl px-3 py-2 border border-gray-200">
-                      <Input className="w-full" style={{ backgroundColor: 'transparent' }} value={prizeForm.validity_hours} placeholder="如 72，留空使用全局默认有效期" onInput={(e) => setPrizeForm({ ...prizeForm, validity_hours: e.detail.value })} />
-                    </View>
-                    <Text className="block text-xs text-gray-400 mt-1">中奖后需在有效期内核销，过期无法兑奖；留空则使用抽奖设置中的全局有效期</Text>
+                {/* 所有类型（含优惠券/商品/霸王餐）：奖品有效期（小时），留空使用全局默认 */}
+                <View>
+                  <Text className="block text-sm text-gray-700 font-medium mb-1">奖品有效期（小时）</Text>
+                  <View className="bg-white rounded-xl px-3 py-2 border border-gray-200">
+                    <Input className="w-full" style={{ backgroundColor: 'transparent' }} value={prizeForm.validity_hours} placeholder="如 72，留空使用全局默认有效期" onInput={(e) => setPrizeForm({ ...prizeForm, validity_hours: e.detail.value })} />
                   </View>
-                )}
+                  <Text className="block text-xs text-gray-400 mt-1">中奖后需在有效期内核销，过期无法兑奖；留空则使用抽奖设置中的全局有效期</Text>
+                </View>
                 {/* 奖品图片 */}
                 <View>
                   <Text className="block text-sm text-gray-700 font-medium mb-1">奖品图片（选填）</Text>
