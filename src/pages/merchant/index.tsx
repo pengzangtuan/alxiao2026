@@ -532,24 +532,24 @@ export default function MerchantPage() {
             {/* 深色霓虹渐变容器：红橙金促销夜店感，酷炫高级 */}
             <View
               className="rounded-2xl pt-3 pb-4 px-3"
-              style={{ background: 'linear-gradient(135deg, #2B1B1B 0%, #5C1E1E 42%, #A82E24 72%, #FF7A3D 100%)', boxShadow: '0 12px 28px rgba(255,71,87,0.30)' }}
+              style={{ background: 'linear-gradient(135deg, #FFECE8 0%, #FFF4E0 55%, #FFE9D2 100%)', boxShadow: '0 8px 24px rgba(255,71,87,0.12)' }}
             >
               {/* 标题行：金色皇冠 + 白/金双色标题 */}
               <View className="flex flex-row items-center justify-between mb-3 px-1">
                 <View className="flex flex-row items-center gap-2">
-                  <Crown size={18} color="#FFD93D" className="shrink-0" />
-                  <Text className="text-base font-black" style={{ color: '#FFFFFF' }}>下单抽奖</Text>
-                  <Text className="text-base font-black" style={{ color: '#FFD93D' }}>· 100%有礼</Text>
+                  <Crown size={18} color="#FFA502" className="shrink-0" />
+                  <Text className="text-base font-black" style={{ color: '#2F3542' }}>下单抽奖</Text>
+                  <Text className="text-base font-black" style={{ color: '#FF4757' }}>· 100%有礼</Text>
                 </View>
-                <View className="rounded-full px-3 py-1" style={{ background: 'rgba(255,255,255,0.16)' }}>
-                  <Text className="text-xs font-semibold" style={{ color: '#FFE9B8' }}>共 {prizes.length} 款</Text>
+                <View className="rounded-full px-3 py-1" style={{ background: 'rgba(255,71,87,0.10)' }}>
+                  <Text className="text-xs font-semibold" style={{ color: '#FF4757' }}>共 {prizes.length} 款</Text>
                 </View>
               </View>
 
               {prizes.length === 0 ? (
                 <View className="flex flex-col items-center py-8">
-                  <Gift size={36} color="rgba(255,217,61,0.8)" />
-                  <Text className="block text-sm mt-3" style={{ color: 'rgba(255,255,255,0.85)' }}>商家正在筹备奖品，敬请期待</Text>
+                  <Gift size={36} color="rgba(255,71,87,0.5)" />
+                  <Text className="block text-sm mt-3" style={{ color: '#9AA0A6' }}>商家正在筹备奖品，敬请期待</Text>
                 </View>
               ) : (
                 <ScrollView
@@ -562,7 +562,7 @@ export default function MerchantPage() {
                       <View
                         key={prize.id}
                         className="relative shrink-0 rounded-xl overflow-hidden"
-                        style={{ width: '42%', minWidth: '42%', boxShadow: '0 8px 18px rgba(0,0,0,0.28)' }}
+                        style={{ width: '42%', minWidth: '42%', boxShadow: '0 8px 20px rgba(255,71,87,0.14)' }}
                       >
                         {/* 大图海报区：奖品图片占主导 */}
                         <View className="relative h-36">
