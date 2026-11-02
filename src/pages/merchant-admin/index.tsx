@@ -657,19 +657,6 @@ export default function MerchantAdmin() {
                       </View>
                       <View
                         className="p-2 rounded-lg bg-red-50"
-                        onClick={() =>
-                          Taro.navigateTo({
-                            url: `/pages/merchant-activity/index?merchant_id=${merchant.id}`,
-                          }).catch((error) => {
-                            console.error('[MerchantAdmin] 打开平台活动报名失败', error)
-                            Taro.showToast({ title: '页面打开失败，请重试', icon: 'none' })
-                          })
-                        }
-                      >
-                        <Gamepad2 size={16} color="#FF4757" />
-                      </View>
-                      <View
-                        className="p-2 rounded-lg bg-red-50"
                         onClick={() => handleEdit(merchant)}
                       >
                         <Pencil size={16} color="#FF4757" />
