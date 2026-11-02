@@ -591,10 +591,9 @@ export default function MerchantPage() {
                             </View>
                           </View>
 
-                          {/* 底部：黑色渐变信息层 + 奖品名称 */}
+                          {/* 底部：黑色渐变信息层 + 奖品名称（概率已由右上角徽章展示，避免重复） */}
                           <View className="absolute bottom-0 left-0 right-0 px-2 pb-2 pt-6" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.72) 100%)' }}>
                             <Text className="block text-sm font-bold text-white truncate">{prize.name}</Text>
-                            <Text className="block text-xs mt-1" style={{ color: '#FFD93D' }}>中奖概率 {prize.probability}%</Text>
                           </View>
                         </View>
                       </View>
