@@ -465,7 +465,7 @@ export default function OrchardPage() {
                       opacity: reached || isNext ? 1 : 0.6,
                     }}
                   >
-                    <Text style={{ fontSize: 18, lineHeight: 26 }}>{STAGE_EMOJIS[i]}</Text>
+                    <Text className="leading-7" style={{ fontSize: 18 }}>{STAGE_EMOJIS[i]}</Text>
                   </View>
                   <Text className="text-xs font-black mt-1" style={{ color: reached ? '#FF4757' : isNext ? '#d97706' : '#a8a29e', fontSize: 10 }}>{th}g</Text>
                 </View>

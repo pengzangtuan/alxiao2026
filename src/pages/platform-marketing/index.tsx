@@ -129,13 +129,13 @@ export default function PlatformMarketingPage() {
                 配置说明
               </Text>
             </View>
-            <Text className="block text-[#9A8F8F]" style={{ fontSize: 11, lineHeight: 20 }}>
+            <Text className="block text-[#9A8F8F] leading-5" style={{ fontSize: 11 }}>
               1. 系统参数对所有商家生效，修改后新开局的玩家立即使用新参数，进行中的对局不受影响。
             </Text>
-            <Text className="block text-[#9A8F8F]" style={{ fontSize: 11, lineHeight: 20 }}>
+            <Text className="block text-[#9A8F8F] leading-5" style={{ fontSize: 11 }}>
               2. 商家报名后会给平台管理者推送站内通知与微信订阅消息，审核通过后该门店才会出现在游戏大厅。
             </Text>
-            <Text className="block text-[#9A8F8F]" style={{ fontSize: 11, lineHeight: 20 }}>
+            <Text className="block text-[#9A8F8F] leading-5" style={{ fontSize: 11 }}>
               3. 商家的奖品池与单店每日次数由商家在「商家管理后台 → 消消乐」自行维护。
             </Text>
           </View>

@@ -369,7 +369,7 @@ const UserCenterPage = () => {
                 backgroundColor: '#FFFFFF'
               }}
             >
-              <Text className="block font-bold" style={{ fontSize: 10, color: '#FF4757', lineHeight: 16 }}>
+              <Text className="block font-bold leading-4" style={{ fontSize: 10, color: '#FF4757' }}>
                 {unreadCount > 99 ? '99+' : unreadCount}
               </Text>
             </View>

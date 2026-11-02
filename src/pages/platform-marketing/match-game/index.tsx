@@ -364,7 +364,7 @@ export default function PlatformMatchGamePage() {
                 提醒说明
               </Text>
             </View>
-            <Text className="block text-[#9A8F8F]" style={{ fontSize: 11, lineHeight: 20 }}>
+            <Text className="block text-[#9A8F8F] leading-5" style={{ fontSize: 11 }}>
               商家提交报名后，系统会给平台管理员推送站内通知；如已在「消息模板」配置微信订阅消息模板，管理员授权后会同时收到微信提醒。
             </Text>
           </View>
