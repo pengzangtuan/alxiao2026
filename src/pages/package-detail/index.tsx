@@ -568,42 +568,48 @@ export default function PackageDetail() {
 
               <ScrollView
                 scrollX
+                enhanced
+                showScrollbar={false}
                 className="w-full whitespace-nowrap"
                 style={{ whiteSpace: 'nowrap' }}
               >
                 <View className="flex flex-row gap-2 px-0">
-                  {prizes.map((prize) => (
+                  {prizes.map((prize, idx) => (
                     <View
                       key={prize.id}
-                      className="relative shrink-0 rounded-xl overflow-hidden bg-white"
-                      style={{ width: '42%', minWidth: '42%', boxShadow: '0 4px 16px rgba(0,0,0,0.06)' }}
+                      className="relative shrink-0 rounded-xl overflow-hidden"
+                      style={{ width: '42%', minWidth: '42%', boxShadow: '0 8px 20px rgba(255,71,87,0.14)', animation: `prizeSlideIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) ${idx * 0.08}s both` }}
                     >
-                      {/* 奖品图：白底大图，商品主体居中展示（泡泡玛特式干净留白） */}
-                      <View className="w-full h-32 bg-white flex items-center justify-center overflow-hidden">
+                      {/* 奖品图：全框铺满展示，文案作为图层叠加在图上 */}
+                      <View className="relative h-40">
                         {prize.image_url ? (
-                          <Image src={prize.image_url} className="w-full h-full" mode="aspectFit" />
+                          <Image src={prize.image_url} className="w-full h-full" mode="aspectFill" />
                         ) : (
-                          <Gift size={40} color="#FF4757" />
+                          <View className="w-full h-full flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #FFE5EC 0%, #FFF7E6 100%)' }}>
+                            <Gift size={36} color="#FF4757" />
+                          </View>
                         )}
-                      </View>
 
-                      {/* 类型角标：左上悬浮（霸王餐红橙渐变，优惠券/实物浅灰胶囊） */}
-                      {prize.prize_type === 'free_meal' ? (
-                        <View className="absolute top-0 left-0 rounded-br-xl rounded-tl-xl px-2 py-1" style={{ background: 'linear-gradient(135deg, #FF4757 0%, #FF7A59 100%)' }}>
-                          <Text className="text-white text-xs font-bold">霸王餐</Text>
+                        {/* 顶部图层：类型角标（左）+ 金色概率徽章（右） */}
+                        <View className="absolute top-0 left-0 right-0 flex flex-row items-start justify-between p-2">
+                          {prize.prize_type === 'free_meal' ? (
+                            <View className="rounded-full px-2 py-1" style={{ background: 'linear-gradient(135deg, #FF4757 0%, #FF7A59 100%)' }}>
+                              <Text className="text-white text-xs font-bold">霸王餐</Text>
+                            </View>
+                          ) : (
+                            <View className="rounded-full px-2 py-1" style={{ background: 'rgba(0,0,0,0.38)' }}>
+                              <Text className="text-white text-xs font-bold">{prize.prize_type === 'coupon' ? '优惠券' : '实物'}</Text>
+                            </View>
+                          )}
+                          <View className="flex flex-row items-center gap-1 rounded-full px-2 py-1" style={{ background: 'linear-gradient(135deg, #FFD93D 0%, #FF8A3D 100%)', boxShadow: '0 2px 8px rgba(255,169,43,0.55)' }}>
+                            <Flame size={11} color="#7A2A00" strokeWidth={2.5} />
+                            <Text className="text-xs font-black" style={{ color: '#7A2A00' }}>{prize.probability ?? 0}%</Text>
+                          </View>
                         </View>
-                      ) : (
-                        <View className="absolute top-1 left-1 rounded-full px-2 py-1 bg-gray-100">
-                          <Text className="text-gray-500 text-xs font-medium">{prize.prize_type === 'coupon' ? '优惠券' : '实物'}</Text>
-                        </View>
-                      )}
 
-                      {/* 底部信息区：名称 + 概率胶囊（白底极简） */}
-                      <View className="px-2 pt-1 pb-2">
-                        <Text className="block text-sm font-bold text-gray-900 truncate">{prize.name}</Text>
-                        <View className="mt-1 self-start rounded-full px-2 py-1 flex flex-row items-center gap-1" style={{ background: 'linear-gradient(135deg, #FFD93D 0%, #FF8A3D 100%)' }}>
-                          <Flame size={10} color="#7A2A00" strokeWidth={2.5} />
-                          <Text className="text-xs font-black" style={{ color: '#7A2A00' }}>{prize.probability ?? 0}%</Text>
+                        {/* 底部图层：黑色渐变信息层 + 奖品名称（概率已由右上角徽章展示） */}
+                        <View className="absolute bottom-0 left-0 right-0 px-2 pb-2 pt-6" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.72) 100%)' }}>
+                          <Text className="block text-sm font-bold text-white truncate">{prize.name}</Text>
                         </View>
                       </View>
                     </View>
