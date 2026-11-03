@@ -543,10 +543,10 @@ export default function MerchantPage() {
                     <View className="absolute -top-2 left-4 w-1 h-2 rounded-full" style={{ background: '#FFC53D' }} />
                     <View className="absolute -top-1 right-1 w-1 h-2 rounded-full rotate-[25deg]" style={{ background: '#FFC53D' }} />
                   </View>
-                  <Text className="text-lg font-black" style={{ color: '#2F3542' }}>下单抽奖</Text>
+                  <Text className="text-base font-black" style={{ color: '#2F3542' }}>下单抽奖</Text>
                   <View className="h-4 mx-1" style={{ width: 1, background: '#D9D9D9' }} />
                   <Gift size={26} color="#FF4D67" strokeWidth={2.2} />
-                  <Text className="text-lg font-black" style={{ color: '#FF4757' }}>100%有礼</Text>
+                  <Text className="text-base font-black" style={{ color: '#FF4757' }}>100%有礼</Text>
                 </View>
                 <View className="flex flex-row items-center gap-1 rounded-full px-3 py-2" style={{ background: 'rgba(255,169,90,0.14)' }}>
                   <Text className="text-xs font-bold" style={{ color: '#D96B27' }}>共{prizes.length}款</Text>
@@ -581,41 +581,41 @@ export default function MerchantPage() {
                           className="relative shrink-0 rounded-xl overflow-hidden"
                           style={{ width: '42%', minWidth: '42%', boxShadow: '0 10px 20px rgba(255,128,60,0.12)', animation: `prizeSlideIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) ${idx * 0.08}s both` }}
                         >
-                          <View className="relative w-full" style={{ aspectRatio: 0.82, background: typeMeta.cardBg }}>
-                            {/* 顶部：类型 + 概率胶囊 */}
-                            <View className="absolute top-2 left-2 right-2 flex flex-row items-center justify-between">
-                              <View className="flex flex-row items-center gap-1 rounded-full pl-1 pr-2 py-1" style={{ background: typeMeta.badgeBg }}>
-                                {prize.prize_type === 'free_meal' ? (
-                                  <Crown size={15} color="#FFFFFF" strokeWidth={2.4} />
-                                ) : prize.prize_type === 'coupon' ? (
-                                  <Tag size={14} color="#FFFFFF" strokeWidth={2.4} />
-                                ) : (
-                                  <Gift size={14} color="#FFFFFF" strokeWidth={2.4} />
-                                )}
-                                <Text className="text-xs font-black" style={{ color: typeMeta.badgeColor }}>{typeMeta.label}</Text>
-                              </View>
-                              <View className="flex flex-row items-center gap-0.5 rounded-full px-2 py-1" style={{ background: 'rgba(255,250,224,0.92)' }}>
-                                <Text className="text-xs font-bold" style={{ color: '#3D3A35' }}>概率</Text>
-                                <Text className="text-base font-black" style={{ color: typeMeta.accent }}>{probability}%</Text>
-                              </View>
-                            </View>
-
-                            {/* 中央奖品图：大图主体，完整显示 */}
-                            <View className="absolute left-0 right-0 top-9 bottom-14 flex items-center justify-center px-3">
+                          <View className="relative w-full" style={{ aspectRatio: 0.82 }}>
+                            {/* 奖品图：全框铺满，不留边框 */}
+                            <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
                               {prize.image_url ? (
-                                <Image src={prize.image_url} className="w-full h-full" mode="aspectFit" />
+                                <Image src={prize.image_url} className="w-full h-full" mode="aspectFill" />
                               ) : (
-                                <View className="w-4/5 h-4/5 rounded-2xl flex items-center justify-center" style={{ background: 'rgba(255,255,255,0.18)' }}>
-                                  <Gift size={52} color="#FFFFFF" />
+                                <View className="w-full h-full flex items-center justify-center" style={{ background: typeMeta.cardBg }}>
+                                  <Gift size={48} color="rgba(255,255,255,0.9)" />
                                 </View>
                               )}
                             </View>
 
-                            {/* 底部名称栏：白色浮层 + 箭头 */}
-                            <View className="absolute left-2 right-2 bottom-2 flex flex-row items-center justify-between rounded-full bg-white pl-4 pr-2 py-2">
-                              <Text className="text-base font-black truncate" style={{ color: '#202124' }}>{prize.name}</Text>
-                              <View className="w-6 h-6 rounded-full flex items-center justify-center shrink-0" style={{ background: typeMeta.arrowBg }}>
-                                <ChevronRight size={13} color={typeMeta.arrowColor} strokeWidth={3} />
+                            {/* 顶部图层：类型 + 概率胶囊 */}
+                            <View className="absolute top-2 left-2 right-2 flex flex-row items-center justify-between">
+                              <View className="flex flex-row items-center gap-1 rounded-full pl-1 pr-2 py-1" style={{ background: typeMeta.badgeBg }}>
+                                {prize.prize_type === 'free_meal' ? (
+                                  <Crown size={13} color="#FFFFFF" strokeWidth={2.4} />
+                                ) : prize.prize_type === 'coupon' ? (
+                                  <Tag size={13} color="#FFFFFF" strokeWidth={2.4} />
+                                ) : (
+                                  <Gift size={13} color="#FFFFFF" strokeWidth={2.4} />
+                                )}
+                                <Text className="text-xs font-bold" style={{ color: typeMeta.badgeColor }}>{typeMeta.label}</Text>
+                              </View>
+                              <View className="flex flex-row items-center gap-0.5 rounded-full px-2 py-1" style={{ background: 'rgba(255,255,255,0.94)' }}>
+                                <Text className="text-xs font-medium" style={{ color: '#4A4A4A' }}>概率</Text>
+                                <Text className="text-sm font-black" style={{ color: typeMeta.accent }}>{probability}%</Text>
+                              </View>
+                            </View>
+
+                            {/* 底部图层：名称栏（半透明白浮层） */}
+                            <View className="absolute left-2 right-2 bottom-2 flex flex-row items-center justify-between rounded-full pl-3 pr-2 py-1" style={{ background: 'rgba(255,255,255,0.96)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)' }}>
+                              <Text className="text-sm font-bold truncate" style={{ color: '#202124' }}>{prize.name}</Text>
+                              <View className="w-5 h-5 rounded-full flex items-center justify-center shrink-0" style={{ background: typeMeta.arrowBg }}>
+                                <ChevronRight size={12} color={typeMeta.arrowColor} strokeWidth={3} />
                               </View>
                             </View>
                           </View>
