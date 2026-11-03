@@ -3,7 +3,8 @@ import { useState, useEffect } from 'react';
 import Taro from '@tarojs/taro';
 import { Network } from '@/network';
 import { PopAlert } from '@/components/pop-alert'
-import { uploadMiniAppImage, ensurePrivacyAuthorized } from '@/lib/upload-image';
+import { uploadMiniAppImage, ensurePrivacyAuthorized, uploadLocalImage, dataUrlToFile, isMiniAppEnv, chooseImageH5 } from '@/lib/upload-image';
+import { ImageCropper } from '@/components/image-cropper';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -64,6 +65,8 @@ export default function PrizeManagePage() {
   const [formMerchantId, setFormMerchantId] = useState<number | null>(null);
   const [showMerchantPicker, setShowMerchantPicker] = useState(false);
   const [searchText, setSearchText] = useState('');
+  // 奖品图片裁剪目标（与团购套餐首图同一套裁剪组件）
+  const [cropTarget, setCropTarget] = useState<{ imagePath: string; h5File?: File } | null>(null);
 
   useEffect(() => {
     initMerchantAndFetch();
@@ -221,12 +224,43 @@ export default function PrizeManagePage() {
   const handleUploadPrizeImage = async () => {
     try {
       await ensurePrivacyAuthorized()
-      const res = await Taro.chooseMedia({ count: 1, mediaType: ['image'], sizeType: ['compressed'], sourceType: ['album', 'camera'] });
-      const tempFilePath = res.tempFiles?.[0]?.tempFilePath;
-      if (!tempFilePath) return;
-      Taro.showLoading({ title: '上传中...' });
-      // 优先 uploadFile 直传，失败自动降级 base64 通道（绕开真机域名白名单限制）
-      const { url, errorMsg } = await uploadMiniAppImage(tempFilePath);
+      if (isMiniAppEnv()) {
+        const res = await Taro.chooseMedia({ count: 1, mediaType: ['image'], sizeType: ['compressed'], sourceType: ['album', 'camera'] });
+        const tempFilePath = res.tempFiles?.[0]?.tempFilePath;
+        if (!tempFilePath) return;
+        // 选图后进入裁剪（方形），与团购套餐首图同一套交互
+        setCropTarget({ imagePath: tempFilePath });
+        return;
+      }
+      // H5 端：选择文件后进入裁剪
+      const picked = chooseImageH5 ? await chooseImageH5() : null;
+      if (picked) {
+        setCropTarget({ imagePath: picked.localUrl, h5File: picked.file });
+      }
+    } catch (err: any) {
+      if (err?.errMsg?.includes('cancel')) return;
+      console.error('[PrizeManage] 选择图片失败:', err);
+      Taro.showToast({ title: '选择图片失败', icon: 'none' });
+    }
+  };
+
+  // 裁剪确认后上传奖品图片
+  const handleCropConfirm = async (croppedPath: string) => {
+    const target = cropTarget;
+    setCropTarget(null);
+    if (!target) return;
+    Taro.showLoading({ title: '上传中...' });
+    try {
+      let url: string | null = null;
+      let errorMsg: string | undefined;
+      if (isMiniAppEnv()) {
+        const r = await uploadMiniAppImage(croppedPath);
+        url = r.url; errorMsg = r.errorMsg;
+      } else {
+        // H5 裁剪结果为 dataURL，转 File 上传
+        const file = dataUrlToFile(croppedPath, target.h5File?.name || 'prize.png');
+        url = await uploadLocalImage(croppedPath, file);
+      }
       Taro.hideLoading();
       if (url) {
         setPrizeForm(prev => ({ ...prev, image_url: url }));
@@ -234,9 +268,8 @@ export default function PrizeManagePage() {
       } else {
         Taro.showToast({ title: errorMsg || '上传失败', icon: 'none' });
       }
-    } catch (err: any) {
+    } catch (err) {
       Taro.hideLoading();
-      if (err?.errMsg?.includes('cancel')) return;
       console.error('[PrizeManage] 上传图片失败:', err);
       Taro.showToast({ title: '上传失败', icon: 'none' });
     }
@@ -368,13 +401,15 @@ export default function PrizeManagePage() {
               <CardContent className="p-4">
                 {/* 左侧小缩略图 + 右侧名称/徽标两行布局（图片不再横贯顶部） */}
                 <View className="flex flex-row items-start gap-3">
-                  {prize.image_url ? (
-                    <Image src={prize.image_url} className="w-16 h-16 rounded-lg shrink-0" mode="aspectFill" />
-                  ) : (
-                    <View className="w-16 h-16 rounded-lg shrink-0 bg-gray-50 flex items-center justify-center">
-                      <Gift size={22} color="#D1D5DB" />
-                    </View>
-                  )}
+                  <View className="w-16 h-16 rounded-md overflow-hidden shrink-0 bg-gray-100">
+                    {prize.image_url ? (
+                      <Image src={prize.image_url} className="w-full h-full" mode="aspectFill" />
+                    ) : (
+                      <View className="w-full h-full flex items-center justify-center">
+                        <Gift size={22} color="#D1D5DB" />
+                      </View>
+                    )}
+                  </View>
                   <View className="flex-1 min-w-0">
                     {/* 第一行：奖品名称 + 操作按钮 */}
                     <View className="flex flex-row items-center justify-between gap-2">
@@ -531,7 +566,7 @@ export default function PrizeManagePage() {
                   <Text className="block text-sm text-gray-700 font-medium mb-1">奖品图片（选填）</Text>
                   <View className="flex flex-row gap-3 items-center">
                     <View
-                      className="w-20 h-20 bg-gray-50 rounded-xl border border-dashed border-gray-300 flex items-center justify-center overflow-hidden"
+                      className="w-20 h-20 bg-gray-100 rounded-lg flex items-center justify-center overflow-hidden"
                       onClick={handleUploadPrizeImage}
                     >
                       {prizeForm.image_url ? (
@@ -743,6 +778,16 @@ export default function PrizeManagePage() {
             </ScrollView>
           </View>
         </View>
+      )}
+
+      {cropTarget && (
+        <ImageCropper
+          visible={!!cropTarget}
+          imagePath={cropTarget.imagePath}
+          aspectRatio={1}
+          onConfirm={handleCropConfirm}
+          onCancel={() => setCropTarget(null)}
+        />
       )}
     </View>
   );
