@@ -102,6 +102,8 @@ interface Prize {
   probability?: number
 }
 
+const PRIZE_TITLE_IMG = 'https://pzt.pzt2026.top/qiniu/202611/14ff0d593ab531769232.png'
+
 export default function PackageDetail() {
   const router = useRouter()
   const { id } = router.params
@@ -556,18 +558,7 @@ export default function PackageDetail() {
             >
               {/* 标题行：金色皇冠 + 礼盒图标 + 双色标题 */}
               <View className="flex flex-row items-center justify-between mb-4 px-1">
-                <View className="flex flex-row items-center gap-2">
-                  <View className="relative mr-1">
-                    <Crown size={22} color="#FFC53D" strokeWidth={2.4} />
-                    <View className="absolute -top-1 left-1 w-1 h-2 rounded-full rotate-[-25deg]" style={{ background: '#FFC53D' }} />
-                    <View className="absolute -top-2 left-4 w-1 h-2 rounded-full" style={{ background: '#FFC53D' }} />
-                    <View className="absolute -top-1 right-1 w-1 h-2 rounded-full rotate-[25deg]" style={{ background: '#FFC53D' }} />
-                  </View>
-                  <Text className="text-sm font-black" style={{ color: '#2F3542' }}>下单抽奖</Text>
-                  <View className="h-3 mx-1" style={{ width: 1, background: '#D9D9D9' }} />
-                  <Gift size={18} color="#FF4D67" strokeWidth={2.2} />
-                  <Text className="text-sm font-black" style={{ color: '#FF4757' }}>100%有礼</Text>
-                </View>
+                <Image src={PRIZE_TITLE_IMG} mode="widthFix" style={{ width: '62%' }} />
                 <View className="flex flex-row items-center gap-1 rounded-full px-3 py-2" style={{ background: 'rgba(255,169,90,0.14)' }}>
                   <Text className="text-xs font-bold" style={{ color: '#D96B27' }}>共{prizes.length}款</Text>
                   <ChevronRight size={14} color="#D96B27" strokeWidth={2.5} />
