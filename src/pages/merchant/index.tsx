@@ -567,8 +567,8 @@ export default function MerchantPage() {
                         className="relative shrink-0 rounded-xl overflow-hidden"
                         style={{ width: '42%', minWidth: '42%', boxShadow: '0 8px 20px rgba(255,71,87,0.14)', animation: `prizeSlideIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) ${idx * 0.08}s both` }}
                       >
-                        {/* 奖品图：全框铺满展示，文案作为图层叠加在图上 */}
-                        <View className="relative h-40">
+                        {/* 奖品图：正方形（宽=高），全框铺满展示，文案作为图层叠加在图上 */}
+                        <View className="relative w-full" style={{ aspectRatio: 1 }}>
                           {prize.image_url ? (
                             <Image src={prize.image_url} className="w-full h-full" mode="aspectFill" />
                           ) : (
