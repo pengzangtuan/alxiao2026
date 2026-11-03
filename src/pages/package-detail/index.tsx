@@ -551,8 +551,7 @@ export default function PackageDetail() {
           <View className="mt-3 mx-5">
             {/* 暖色光晕渐变容器：金色光斑 + 红色光斑 + 浅暖底，融入品牌浅色主题 */}
             <View
-              className="rounded-2xl pt-3 pb-4 px-3"
-              style={{ background: 'radial-gradient(circle at 88% 0%, rgba(255,169,43,0.26) 0%, rgba(255,169,43,0) 55%), radial-gradient(circle at 0% 100%, rgba(255,71,87,0.18) 0%, rgba(255,71,87,0) 52%), linear-gradient(135deg, #FFF6F2 0%, #FFF2E4 55%, #FFE9D8 100%)', boxShadow: '0 8px 24px rgba(255,71,87,0.12)' }}
+              className="rounded-2xl pt-3 pb-4 px-3 bg-gray-50"
             >
               {/* 标题行：金色皇冠 + 深色/主色双色标题 */}
               <View className="flex flex-row items-center justify-between mb-3 px-1">
