@@ -366,44 +366,50 @@ export default function PrizeManagePage() {
               {group.items.map((prize) => (
             <Card key={prize.id} className="mb-3">
               <CardContent className="p-4">
-                {/* 奖品图片（有则展示） */}
-                {prize.image_url && (
-                  <View className="mb-3">
-                    <Image src={prize.image_url} className="w-full h-24 rounded-lg" mode="aspectFill" />
-                  </View>
-                )}
-                {/* 第一行：奖品名称 + 操作按钮 */}
-                <View className="flex flex-row items-center justify-between gap-2">
-                  <View className="flex-1 min-w-0">
-                    <Text className="block text-base font-semibold text-gray-800 truncate">{prize.name}</Text>
-                  </View>
-                  <View className="flex flex-row items-center gap-1 shrink-0">
-                    <Button variant="ghost" size="sm" onClick={() => openEditPrize(prize)}>
-                      <Pencil size={15} color="#6b7280" />
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => handleTogglePrize(prize)}>
-                      <Text className={`text-xs ${prize.is_active ? 'text-gray-500' : 'text-[#FF4757] font-semibold'}`}>
-                        {prize.is_active ? '停用' : '启用'}
-                      </Text>
-                    </Button>
-                    <Button variant="ghost" size="sm" onClick={() => handleDeletePrize(prize.id)}>
-                      <Trash2 size={15} color="#ef4444" />
-                    </Button>
-                  </View>
-                </View>
-
-                {/* 第二行：状态 / 类型 / 可用门店徽标（可整体换行） */}
-                <View className="flex flex-row flex-wrap items-center gap-1 mt-2">
-                  <Badge variant={prize.is_active ? 'default' : 'secondary'}>
-                    {prize.is_active ? '启用' : '停用'}
-                  </Badge>
-                  <Badge variant="outline">
-                    {prize.prize_type === 'coupon' ? '优惠券' : prize.prize_type === 'product' ? '商品' : '霸王餐'}
-                  </Badge>
-                  {prize.is_fallback && (
-                    <Badge variant="secondary">兜底奖</Badge>
+                {/* 左侧小缩略图 + 右侧名称/徽标两行布局（图片不再横贯顶部） */}
+                <View className="flex flex-row items-start gap-3">
+                  {prize.image_url ? (
+                    <Image src={prize.image_url} className="w-16 h-16 rounded-lg shrink-0" mode="aspectFill" />
+                  ) : (
+                    <View className="w-16 h-16 rounded-lg shrink-0 bg-gray-50 flex items-center justify-center">
+                      <Gift size={22} color="#D1D5DB" />
+                    </View>
                   )}
-                  <Badge variant="secondary">{getMerchantName(prize.merchant_id)}</Badge>
+                  <View className="flex-1 min-w-0">
+                    {/* 第一行：奖品名称 + 操作按钮 */}
+                    <View className="flex flex-row items-center justify-between gap-2">
+                      <View className="flex-1 min-w-0">
+                        <Text className="block text-base font-semibold text-gray-800 truncate">{prize.name}</Text>
+                      </View>
+                      <View className="flex flex-row items-center gap-1 shrink-0">
+                        <Button variant="ghost" size="sm" onClick={() => openEditPrize(prize)}>
+                          <Pencil size={15} color="#6b7280" />
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => handleTogglePrize(prize)}>
+                          <Text className={`text-xs ${prize.is_active ? 'text-gray-500' : 'text-[#FF4757] font-semibold'}`}>
+                            {prize.is_active ? '停用' : '启用'}
+                          </Text>
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => handleDeletePrize(prize.id)}>
+                          <Trash2 size={15} color="#ef4444" />
+                        </Button>
+                      </View>
+                    </View>
+
+                    {/* 第二行：状态 / 类型 / 可用门店徽标（可整体换行） */}
+                    <View className="flex flex-row flex-wrap items-center gap-1 mt-2">
+                      <Badge variant={prize.is_active ? 'default' : 'secondary'}>
+                        {prize.is_active ? '启用' : '停用'}
+                      </Badge>
+                      <Badge variant="outline">
+                        {prize.prize_type === 'coupon' ? '优惠券' : prize.prize_type === 'product' ? '商品' : '霸王餐'}
+                      </Badge>
+                      {prize.is_fallback && (
+                        <Badge variant="secondary">兜底奖</Badge>
+                      )}
+                      <Badge variant="secondary">{getMerchantName(prize.merchant_id)}</Badge>
+                    </View>
+                  </View>
                 </View>
 
                 {/* 奖品描述 */}
