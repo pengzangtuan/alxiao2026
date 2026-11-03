@@ -539,9 +539,9 @@ export default function MerchantPage() {
               {/* 标题行：金色皇冠 + 礼盒图标 + 双色标题 */}
               <View className="flex flex-row items-center justify-between mb-4 px-1">
                 <Image src={PRIZE_TITLE_IMG} mode="widthFix" style={{ width: '62%' }} />
-                <View className="flex flex-row items-center gap-1 rounded-full px-3 py-2" style={{ background: 'rgba(255,169,90,0.14)' }}>
-                  <Text className="text-xs font-bold" style={{ color: '#D96B27' }}>共{prizes.length}款</Text>
-                  <ChevronRight size={14} color="#D96B27" strokeWidth={2.5} />
+                <View className="flex flex-row items-center gap-1 rounded-full pl-3 pr-2 py-1" style={{ background: 'linear-gradient(135deg, #FFF3E8 0%, #FFE0C7 100%)' }}>
+                  <Text className="text-xs font-bold" style={{ color: '#D96B27' }}>共 {prizes.length} 款奖品</Text>
+                  <ChevronRight size={13} color="#D96B27" strokeWidth={2.5} />
                 </View>
               </View>
 
