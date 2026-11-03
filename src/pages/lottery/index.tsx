@@ -16,7 +16,6 @@ import {
   Share2,
   PartyPopper,
   Sparkles,
-  Crown,
 } from 'lucide-react-taro'
 import { formatDateTime } from '@/lib/utils'
 import { goLoginPage } from '@/utils/login-redirect'
@@ -731,7 +730,7 @@ export default function Lottery() {
         className="mx-4 mt-3 rounded-3xl overflow-hidden"
         style={{
           border: '4px solid #FFFFFF',
-          boxShadow: '0 10px 26px rgba(150, 20, 12, 0.35)',
+          boxShadow: '0 8px 20px rgba(220, 120, 30, 0.28)',
         }}
       >
         <Image src={TITLE_CARD_URL} className="w-full h-auto" style={{ display: 'block' }} mode="widthFix" />
@@ -775,7 +774,7 @@ export default function Lottery() {
 
   // ===== 盲盒玩法区：白卡 + 顶部胶囊标签 =====
   const renderBoxes = () => (
-    <View className="bbx-panel mx-4 mt-6 px-3 pt-5 pb-4" style={{ position: 'relative', zIndex: 2 }}>
+    <View className="clay-card mx-4 mt-6 px-3 pt-5 pb-4" style={{ position: 'relative', zIndex: 2 }}>
       {/* 玩法标签胶囊（压在卡片上边缘） */}
       <View
         style={{
@@ -790,17 +789,16 @@ export default function Lottery() {
         }}
       >
         <View
-          className="bbx-tag px-6 flex flex-row items-center"
+          className="clay-tag px-6 flex flex-row items-center"
           style={{ gap: '4px', paddingTop: '6px', paddingBottom: '6px' }}
         >
           <Sparkles size={14} color="#FFF3B0" />
-          <Text className="block text-white text-sm font-black" style={{ letterSpacing: '1px', textShadow: '0 1px 2px rgba(160, 10, 6, 0.35)' }}>
+          <Text className="block text-white text-sm font-black" style={{ letterSpacing: '1px', textShadow: '0 1px 2px rgba(160, 50, 5, 0.3)' }}>
             盲盒玩法
           </Text>
-          <Sparkles size={14} color="#FFF3B0" />
         </View>
       </View>
-      <View className="grid grid-cols-3 gap-x-3 gap-y-3 px-2 mt-2">
+      <View className="grid grid-cols-3 gap-x-1 gap-y-2 px-3 mt-1">
         {BOX_IMAGES.map((img, index) => {
           const isSelected = selectedBox === index
           const isOpening = stage === 'opening'
@@ -864,8 +862,8 @@ export default function Lottery() {
       </View>
       {/* 提示文字 */}
       <View className="flex flex-row justify-center items-center mt-2" style={{ gap: '4px' }}>
-        <Gift size={12} color="#FFFFFF" />
-        <Text className="block text-xs text-white font-bold" style={{ textShadow: '0 1px 2px rgba(150,20,10,0.35)' }}>点击盲盒，开启你的惊喜</Text>
+        <Gift size={12} color="#E8A33D" />
+        <Text className="block text-xs text-amber-500 font-bold">点击盲盒，开启你的惊喜</Text>
       </View>
     </View>
   )
@@ -890,14 +888,13 @@ export default function Lottery() {
           }}
         >
           <View
-            className="bbx-tag px-6 flex flex-row items-center"
+            className="clay-tag px-6 flex flex-row items-center"
             style={{ gap: '4px', paddingTop: '6px', paddingBottom: '6px' }}
           >
             <Sparkles size={14} color="#FFF3B0" />
-            <Text className="block text-white text-sm font-black" style={{ letterSpacing: '2px', textShadow: '0 1px 2px rgba(160, 10, 6, 0.35)' }}>
+            <Text className="block text-white text-sm font-black" style={{ letterSpacing: '2px', textShadow: '0 1px 2px rgba(160, 50, 5, 0.3)' }}>
               今日奖品
             </Text>
-            <Sparkles size={14} color="#FFF3B0" />
           </View>
         </View>
 
@@ -906,7 +903,11 @@ export default function Lottery() {
             item ? (
               <View key={item.id} className="flex flex-col items-center">
                 <View
-                  className="bbx-slot w-full aspect-square flex items-center justify-center overflow-hidden"
+                  className="w-full aspect-square rounded-2xl flex items-center justify-center overflow-hidden"
+                  style={{
+                    background: 'linear-gradient(160deg, #FFF6EE 0%, #FFE9DC 100%)',
+                    border: '1.5px solid #FFD98E',
+                  }}
                 >
                   {item.image_url ? (
                     <Image src={item.image_url} className="w-full h-full" mode="aspectFill" />
@@ -923,7 +924,11 @@ export default function Lottery() {
             ) : (
               <View key={`empty-${index}`} className="flex flex-col items-center">
                 <View
-                  className="bbx-slot-empty w-full aspect-square flex items-center justify-center"
+                  className="w-full aspect-square rounded-2xl flex items-center justify-center"
+                  style={{
+                    background: 'linear-gradient(160deg, #FFF8F0 0%, #FFEDE0 100%)',
+                    border: '1.5px dashed #FFD98E',
+                  }}
                 >
                   <Gift size={28} color="#E8B45A" />
                 </View>
@@ -1086,7 +1091,12 @@ export default function Lottery() {
   }
 
   return (
-    <View className="min-h-screen flex flex-col bbx-page">
+    <View
+      className="min-h-screen flex flex-col"
+      style={{
+        background: 'linear-gradient(180deg, #FF8A5C 0%, #FFB07C 26%, #FFF3E6 55%, #FFE9DC 100%)',
+      }}
+    >
       {renderTitleCard()}
 
       {/* 选盒 / 开盒阶段 */}
@@ -1094,16 +1104,13 @@ export default function Lottery() {
         <>
           {renderBoxes()}
           {stage === 'select' && (
-            <View className="bbx-share-card mx-4 mb-3 px-4 py-3 flex flex-row items-center gap-3">
+            <View className="clay-card mx-4 mb-3 px-4 py-3 flex flex-row items-center gap-3">
               <View style={{ flex: 1 }}>
-                <View className="flex flex-row items-center gap-1">
-                  <Crown size={15} color="#F5A623" />
-                  <Text className="block text-sm font-black text-amber-900">分享提升霸王餐中奖概率</Text>
-                </View>
+                <Text className="block text-sm font-black text-amber-900">分享提升霸王餐中奖概率</Text>
                 <Text className="block text-xs text-amber-700 mt-1">分享一位好友，霸王餐权重 +0.5，最高可分享 10 位</Text>
               </View>
               {/* openType=share 直接拉起转发面板（useShareAppMessage 回调走 boost 助力场景文案） */}
-              <Button className="border-none bbx-share-btn h-10 px-5" openType="share" onClick={() => setSharePending(true)}>
+              <Button className="border-none clay-btn h-10 px-5" openType="share" onClick={() => setSharePending(true)}>
                 <Text className="text-sm font-black text-white">去分享</Text>
               </Button>
             </View>
