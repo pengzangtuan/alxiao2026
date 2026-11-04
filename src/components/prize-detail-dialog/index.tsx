@@ -82,7 +82,7 @@ const PrizeDetailDialog = ({ prize, open, onOpenChange }: PrizeDetailDialogProps
               style={{ background: 'linear-gradient(160deg, #FFF3E8 0%, #FFE3CC 100%)' }}
             >
               {prize.image_url ? (
-                <Image src={prize.image_url} className="w-full h-full" mode="aspectFill" />
+                <Image src={prize.image_url} className="w-full h-full" mode="aspectFit" />
               ) : (
                 <View className="w-full h-full flex items-center justify-center">
                   <Gift size={64} color="rgba(255,140,90,0.65)" />
