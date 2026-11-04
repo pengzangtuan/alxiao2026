@@ -57,9 +57,8 @@ interface PrizePoolItem {
 const LOGO_URL =
   'https://coze-coding-project.tos.coze.site/coze_storage_7666397081875218472/lottery/popup_mascot_box_v3_7348436c_cd186a3a.png?sign=2102468949-167c99c778-0-ee299d9fb5b1b984bc8995b3ca408bb0555e8af4bc2e341103b3fcf05a721952'
 
-// 顶部标题区卡片图（膨胀盲盒大标题 + 副标题 + 装饰，按参考设计稿切图）
-const TITLE_CARD_URL =
-  'https://coze-coding-project.tos.coze.site/coze_storage_7666397081875218472/lottery/title_card_f19ec67b_601edd75.jpg?sign=2102468949-55992ef630-0-ac6068e09be5e3bcc8ed58325ab12f03126ea1d7bf0493fecafe3d9db0dc9e0d'
+// 顶部标题区横幅图（膨胀团 + 膨胀盲盒 + 下单获得一次盲盒机会，按设计稿整图还原）
+const TITLE_CARD_URL = 'https://pzt.pzt2026.top/qiniu/202611/f11c7d35f3af4ff8e839.png'
 
 // 9 个盲盒图片（用户提供的 3D 黏土风 07/08/09，不裁切原始比例，七牛云存储）
 const BOX_IMAGES = [
@@ -723,16 +722,10 @@ export default function Lottery() {
     return null
   }
 
-  // ===== 顶部标题区：白框圆角卡片 + 设计稿标题图 =====
+  // ===== 顶部标题区：设计稿横幅图整图还原（无白边框） =====
   const renderTitleCard = () => (
     <View style={{ position: 'relative', zIndex: 2 }}>
-      <View
-        className="mx-4 mt-3 rounded-3xl overflow-hidden"
-        style={{
-          border: '4px solid #FFFFFF',
-          boxShadow: '0 8px 20px rgba(220, 120, 30, 0.28)',
-        }}
-      >
+      <View className="mx-4 mt-3 rounded-2xl overflow-hidden">
         <Image src={TITLE_CARD_URL} className="w-full h-auto" style={{ display: 'block' }} mode="widthFix" />
       </View>
       {/* 游戏抽奖（消消乐等）来源提示：统一复用本页盲盒引擎，仅补充来源信息 */}
