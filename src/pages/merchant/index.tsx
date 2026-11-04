@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
 import AppTabBar from '@/components/app-tab-bar'
 import SharePosterModal from '@/components/share-poster-modal'
+import { PrizeDetailDialog } from '@/components/prize-detail-dialog'
 import { buildMerchantShare, trackShare } from '@/lib/share'
 import {
   Share2,
@@ -102,6 +103,7 @@ export default function MerchantPage() {
   const merchantId = Number(router.params.id || 2)
   const [merchant, setMerchant] = useState<Merchant | null>(null)
   const [prizes, setPrizes] = useState<Prize[]>([])
+  const [detailPrize, setDetailPrize] = useState<Prize | null>(null)
   const [packages, setPackages] = useState<Package[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -571,6 +573,7 @@ export default function MerchantPage() {
                           key={prize.id}
                           className="relative shrink-0 rounded-xl overflow-hidden"
                           style={{ width: '42%', minWidth: '42%', boxShadow: '0 10px 20px rgba(255,128,60,0.12)', animation: `prizeSlideIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) ${idx * 0.08}s both` }}
+                          onClick={() => setDetailPrize(prize)}
                         >
                           <View className="relative w-full" style={{ aspectRatio: 0.82 }}>
                             {/* 奖品图：全框铺满，不留边框 */}
@@ -731,6 +734,13 @@ export default function MerchantPage() {
             subtitle={merchant?.address || ''}
             pageParams={{ id: String(merchantId), inviter: Taro.getStorageSync('user_id') || '' }}
             page="pages/merchant/index"
+          />
+
+          {/* 奖品详情弹窗 */}
+          <PrizeDetailDialog
+            prize={detailPrize}
+            open={!!detailPrize}
+            onOpenChange={(open) => { if (!open) setDetailPrize(null) }}
           />
 
           {/* 底部文案 */}

@@ -8,6 +8,7 @@ import { formatPrice, calcDistanceMeters, formatDistanceText } from '@/lib/utils
 import { goLoginPage } from '@/utils/login-redirect'
 import { buildPackageShare, buildBrandShare, trackShare } from '@/lib/share'
 import { withTimeout } from '@/lib/with-timeout'
+import { PrizeDetailDialog } from '@/components/prize-detail-dialog'
 import {
   Phone,
   Clock,
@@ -110,6 +111,7 @@ export default function PackageDetail() {
   const [pkg, setPkg] = useState<Package | null>(null)
   const [merchant, setMerchant] = useState<Merchant | null>(null)
   const [prizes, setPrizes] = useState<Prize[]>([])
+  const [detailPrize, setDetailPrize] = useState<Prize | null>(null)
   const [loading, setLoading] = useState(true)
   const [distanceText, setDistanceText] = useState('')
   const [locationDenied, setLocationDenied] = useState(false)
@@ -585,6 +587,7 @@ export default function PackageDetail() {
                           key={prize.id}
                           className="relative shrink-0 rounded-xl overflow-hidden"
                           style={{ width: '42%', minWidth: '42%', boxShadow: '0 10px 20px rgba(255,128,60,0.12)', animation: `prizeSlideIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) ${idx * 0.08}s both` }}
+                          onClick={() => setDetailPrize(prize)}
                         >
                           <View className="relative w-full" style={{ aspectRatio: 0.82 }}>
                             {/* 奖品图：全框铺满，不留边框 */}
@@ -1133,6 +1136,12 @@ export default function PackageDetail() {
         </View>
       )}
 
+      {/* 奖品详情弹窗 */}
+      <PrizeDetailDialog
+        prize={detailPrize}
+        open={!!detailPrize}
+        onOpenChange={(open) => { if (!open) setDetailPrize(null) }}
+      />
     </View>
   )
 }

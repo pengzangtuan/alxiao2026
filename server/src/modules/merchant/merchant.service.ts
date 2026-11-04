@@ -364,7 +364,7 @@ export class MerchantService {
 
     const { data: prizes, error: prizeError } = await this.client
       .from('prizes')
-      .select('id, name, prize_type, image_url, coupon_amount, product_name, validity_hours, stock, probability')
+      .select('id, name, description, prize_type, image_url, coupon_amount, coupon_min_spend, product_name, validity_hours, stock, probability, discount_rate, discount_cap')
       .eq('merchant_id', id)
       .eq('is_active', true)
       .eq('is_fallback', false)
