@@ -49,15 +49,38 @@ export class MatchGameAdsService {
       .limit(8);
     if (pkgError) throw new BadRequestException(`团购套餐加载失败：${pkgError.message}`);
 
+    // 批量计算实时销量：累计成功支付份数（已支付/已核销/已退款均计入，与套餐列表口径一致）
+    const pkgIds = ((pkgRows || []) as any[]).map((p) => p.id);
+    const salesMap = new Map<string, number>();
+    if (pkgIds.length > 0) {
+      const { data: orderRows } = await this.supabase
+        .from('orders')
+        .select('package_id, quantity')
+        .in('package_id', pkgIds)
+        .in('status', ['paid', 'used', 'refunded']);
+      (orderRows || []).forEach((o: { package_id: string | number; quantity: number }) => {
+        const key = String(o.package_id);
+        salesMap.set(key, (salesMap.get(key) || 0) + (Number(o.quantity) || 1));
+      });
+    }
+
+    const formatYuan = (n: number) => (n % 1 === 0 ? `${n}` : n.toFixed(2));
     const merchant = ((pkgRows || []) as any[]).map((pkg) => {
       const price = Number(pkg.price) || 0;
       const originalPrice = Number(pkg.original_price) || 0;
-      const priceYuan = price > 0 ? `¥${(price / 100).toFixed(price % 100 === 0 ? 0 : 2)}` : '';
+      const salesCount = salesMap.get(String(pkg.id)) || 0;
+      const priceYuan = price > 0 ? `¥${formatYuan(price)}` : '';
+      const subtitleParts: string[] = [];
+      if (priceYuan) subtitleParts.push(priceYuan);
+      if (originalPrice > price && price > 0) subtitleParts.push(`¥${formatYuan(originalPrice)}`);
       return {
         id: `pkg_${pkg.id}`,
         package_id: pkg.id,
         title: pkg.name,
-        subtitle: originalPrice > 0 && price > 0 ? `${priceYuan} · 已优惠` : (priceYuan ? `${priceYuan}` : '查看团购详情'),
+        subtitle: subtitleParts.length > 0 ? subtitleParts.join(' ') : '查看团购详情',
+        price: priceYuan,
+        original_price: originalPrice > price ? `¥${formatYuan(originalPrice)}` : '',
+        sales_count: salesCount,
         image_url: pkg.cover_image || null,
         target_url: `/pages/package-detail/index?id=${pkg.id}`,
         accent_color: '#FF5A65',

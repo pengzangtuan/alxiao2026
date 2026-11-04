@@ -26,6 +26,9 @@ interface MatchGameAd {
   image_url: string | null
   target_url: string
   accent_color: string
+  price?: string
+  original_price?: string
+  sales_count?: number
 }
 
 interface DrawResult {
@@ -117,8 +120,18 @@ export default function MatchGameResultPage() {
                           : <Gift size={30} color="#FF5A65" />}
                       </View>
                       <View className="flex-1 ml-3">
-                        <Text className="block font-bold text-[#302A38]" style={{ fontSize: 15 }}>{ad.title}</Text>
-                        <Text className="block mt-1 text-[#FF5A65]" style={{ fontSize: 12 }}>{ad.subtitle}</Text>
+                        <Text className="block font-bold text-[#302A38]" style={{ fontSize: 15, lineHeight: '20px', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{ad.title}</Text>
+                        <View className="flex flex-row items-end mt-2">
+                          {ad.price ? (
+                            <Text className="block font-bold text-[#FF5A65]" style={{ fontSize: 18 }}>{ad.price}</Text>
+                          ) : (
+                            <Text className="block text-[#FF5A65]" style={{ fontSize: 12 }}>{ad.subtitle}</Text>
+                          )}
+                          {ad.original_price ? (
+                            <Text className="block ml-2 text-[#A79DAE]" style={{ fontSize: 11, textDecoration: 'line-through' }}>{ad.original_price}</Text>
+                          ) : null}
+                          <Text className="block ml-auto text-[#A79DAE]" style={{ fontSize: 11 }}>已售 {ad.sales_count ?? 0}</Text>
+                        </View>
                       </View>
                       <ArrowUpRight size={20} color="#FF5A65" />
                     </View>
