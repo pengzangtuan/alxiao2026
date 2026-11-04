@@ -470,6 +470,7 @@ export class MatchGameService {
       .select('helper_id, created_at')
       .eq('sharer_id', userId)
       .eq('day_key', dayKey)
+      .not('helper_id', 'like', 'share_self_%')
       .order('created_at', { ascending: false });
     const helpers = ((data as any[]) || []).map(r => String(r.helper_id));
     return {
@@ -529,21 +530,84 @@ export class MatchGameService {
     if (!uid) throw new BadRequestException('缺少用户标识');
     await this.assertLoggedUser(uid);
     const dayKey = this.todayKey();
-    const { data, error } = await this.supabase.rpc('match_game_share_reward', {
-      p_user_id: uid,
-      p_day_key: dayKey,
+    const fullResult = (bonus: number) => ({
+      added: false,
+      reason: 'full',
+      bonus,
+      maxBonus: MAX_SHARE_BONUS,
+      message: '今日分享奖励已领满，明天再来',
     });
-    if (error) {
-      this.logger.error('[分享奖励] 数据库原子处理失败:', error);
-      throw new BadRequestException(`领取分享奖励失败：${error.message}`);
+
+    const current = await this.getShareBonus(uid);
+    if (current >= MAX_SHARE_BONUS) return fullResult(current);
+
+    // 不依赖数据库函数（线上库无法建函数）：用 match_game_assists 的唯一约束
+    // (sharer_id, helper_id, day_key) 把「第 n 次分享」当作 n 号名额，并发请求只有一个能抢到同一名额
+    const { count, error: countError } = await this.supabase
+      .from('match_game_assists')
+      .select('id', { count: 'exact', head: true })
+      .eq('sharer_id', uid)
+      .eq('day_key', dayKey)
+      .like('helper_id', 'share_self_%');
+    if (countError) {
+      this.logger.error('[分享奖励] 查询已领次数失败:', countError);
+      throw new BadRequestException(`领取分享奖励失败：${countError.message}`);
     }
-    const result = (data as any) || { added: false, reason: 'invalid', message: '领取失败' };
+    const slot = (count || 0) + 1;
+    if (slot > MAX_SHARE_BONUS) return fullResult(current);
+
+    const { error: slotError } = await this.supabase.from('match_game_assists').insert({
+      sharer_id: uid,
+      helper_id: `share_self_${slot}`,
+      merchant_id: null,
+      day_key: dayKey,
+      token: null,
+    });
+    if (slotError) {
+      // 23505：同一名额被并发请求抢先占用，本次视为重复触发
+      if ((slotError as { code?: string }).code === '23505') {
+        return {
+          added: false,
+          reason: 'repeat',
+          bonus: current,
+          maxBonus: MAX_SHARE_BONUS,
+          message: '操作太快了，请稍后再分享',
+        };
+      }
+      this.logger.error('[分享奖励] 写入分享名额失败:', slotError);
+      throw new BadRequestException(`领取分享奖励失败：${slotError.message}`);
+    }
+
+    const next = Math.min(MAX_SHARE_BONUS, current + 1);
+    const { data: bonusRow, error: bonusReadError } = await this.supabase
+      .from('match_game_share_bonus')
+      .select('id')
+      .eq('user_id', uid)
+      .eq('day_key', dayKey)
+      .maybeSingle();
+    if (bonusReadError) {
+      this.logger.error('[分享奖励] 查询助力次数失败:', bonusReadError);
+      throw new BadRequestException(`领取分享奖励失败：${bonusReadError.message}`);
+    }
+    const bonusWrite = bonusRow
+      ? await this.supabase
+          .from('match_game_share_bonus')
+          .update({ bonus: next, updated_at: new Date().toISOString() })
+          .eq('id', (bonusRow as { id: string }).id)
+      : await this.supabase
+          .from('match_game_share_bonus')
+          .insert({ user_id: uid, day_key: dayKey, bonus: next, updated_at: new Date().toISOString() });
+    if (bonusWrite.error) {
+      this.logger.error('[分享奖励] 写入助力次数失败:', bonusWrite.error);
+      throw new BadRequestException(`领取分享奖励失败：${bonusWrite.error.message}`);
+    }
+
     return {
-      added: Boolean(result.added),
-      reason: result.reason,
-      bonus: Number(result.bonus) || undefined,
-      maxBonus: Number(result.maxBonus) || MAX_SHARE_BONUS,
-      message: result.message || (result.added ? '分享成功，可玩次数 +1' : '今日分享奖励已领取'),
+      added: true,
+      reason: undefined,
+      bonus: next,
+      maxBonus: MAX_SHARE_BONUS,
+      message: '分享成功，可玩次数 +1',
     };
   }
 

@@ -143,7 +143,7 @@ export default function MatchGameLobbyPage() {
     }
   }, [buildLoginRedirect])
 
-  /** 分享成功后领取奖励：好友无需点进，仅校验真的分享了出去（每天上限 3 次、每天仅可领取 1 次） */
+  /** 分享成功后领取奖励：好友无需点进，仅校验真的分享了出去（每次分享 +1，每天上限 3 次） */
   const claimShareReward = useCallback(async () => {
     const uid = myIdRef.current || readCachedUserId()
     if (!uid) return
@@ -160,11 +160,12 @@ export default function MatchGameLobbyPage() {
       } else if (rewardData?.reason === 'full') {
         Taro.showToast({ title: '今日分享奖励已领满', icon: 'none' })
       } else if (rewardData?.reason === 'repeat') {
-        Taro.showToast({ title: '今天已经领取过分享奖励啦', icon: 'none' })
+        Taro.showToast({ title: rewardData?.message || '操作太快了，请稍后再分享', icon: 'none' })
       }
       load()
     } catch (error) {
       console.error('[MatchGame] 分享奖励领取失败:', error)
+      Taro.showToast({ title: '分享次数领取失败，请稍后重试', icon: 'none' })
     }
   }, [load])
 
