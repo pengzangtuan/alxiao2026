@@ -69,7 +69,6 @@ export default function MatchGameLobbyPage() {
   const [shareReady, setShareReady] = useState(false)
   /** 预生成的分享路径，回调里直接取用，杜绝分享时参数还没准备好的情况 */
   const sharePathRef = useRef('')
-  const bonusRef = useRef(0)
   const shareParamsRef = useRef<{ token: string; sharerId: string }>({ token: '', sharerId: '' })
   // 分享回调在页面挂载时就已注册（旧闭包读不到 state），因此用 ref 暴露最新值
   const myIdRef = useRef(readCachedUserId())
@@ -112,7 +111,6 @@ export default function MatchGameLobbyPage() {
       console.log('[MatchGame] 门店列表响应:', res.data)
       const next = res.data?.data || null
       setData(next)
-      bonusRef.current = Number(next?.balance?.bonus) || 0
       // 预取助力邀请：分享卡片需要带上 token，好友打开才能帮他 +1
       try {
         const tokenRes = await Network.request({
@@ -145,35 +143,29 @@ export default function MatchGameLobbyPage() {
     }
   }, [buildLoginRedirect])
 
-  /** 分享后轮询助力进度：好友点开卡片即刻到账，页面上的次数和助力进度同步刷新 */
-  const pollAssist = useCallback((prevBonus: number) => {
-    if (assistTimerRef.current) clearInterval(assistTimerRef.current)
-    let tries = 0
-    assistTimerRef.current = setInterval(async () => {
-      tries += 1
-      if (tries > 20) {
-        if (assistTimerRef.current) clearInterval(assistTimerRef.current)
-        assistTimerRef.current = null
-        return
+  /** 分享成功后领取奖励：好友无需点进，仅校验真的分享了出去（每天上限 3 次、每天仅可领取 1 次） */
+  const claimShareReward = useCallback(async () => {
+    const uid = myIdRef.current || readCachedUserId()
+    if (!uid) return
+    try {
+      const res = await Network.request({
+        url: '/api/match-game/share-reward',
+        method: 'POST',
+        data: { user_id: uid },
+      })
+      console.log('[MatchGame] 分享奖励响应:', res.data)
+      const rewardData = res.data?.data
+      if (rewardData?.added) {
+        Taro.showToast({ title: '分享成功，可玩次数 +1', icon: 'none' })
+      } else if (rewardData?.reason === 'full') {
+        Taro.showToast({ title: '今日分享奖励已领满', icon: 'none' })
+      } else if (rewardData?.reason === 'repeat') {
+        Taro.showToast({ title: '今天已经领取过分享奖励啦', icon: 'none' })
       }
-      try {
-        const uid = readLocalSession().userId
-        const res = await Network.request({
-          url: `/api/match-game/assist/status?user_id=${encodeURIComponent(uid)}`,
-        })
-        const bonus = Number(res.data?.data?.bonus) || 0
-        console.log('[MatchGame] 助力进度:', res.data?.data)
-        if (bonus > prevBonus) {
-          if (assistTimerRef.current) clearInterval(assistTimerRef.current)
-          assistTimerRef.current = null
-          bonusRef.current = bonus
-          Taro.showToast({ title: `好友已助力，可玩次数 +${bonus - prevBonus}`, icon: 'none' })
-          load()
-        }
-      } catch (error) {
-        console.error('[MatchGame] 助力进度查询失败:', error)
-      }
-    }, 3000)
+      load()
+    } catch (error) {
+      console.error('[MatchGame] 分享奖励领取失败:', error)
+    }
   }, [load])
 
   useEffect(
@@ -249,8 +241,8 @@ export default function MatchGameLobbyPage() {
   }, [applyShareParams])
 
   useShareAppMessage(() => {
-    // 分享即开始轮询：好友点开后本页次数与助力进度自动刷新
-    pollAssist(bonusRef.current)
+    // 分享成功即 +1：好友无需点进，仅校验真的分享了出去（后端原子防重复、防满）
+    claimShareReward()
     // 优先用预生成的路径（进入页面时就已算好），保证卡片 100% 带 token / sharer_id
     let path = sharePathRef.current
     if (!path) {
@@ -320,7 +312,7 @@ export default function MatchGameLobbyPage() {
   const env = Taro.getEnv()
   const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
 
-  /** H5 无法唤起小程序分享面板，降级为复制助力链接发给好友 */
+  /** H5 无法唤起小程序分享面板，降级为复制助力链接发给好友；复制成功即视为分享出去，领取奖励 */
   const copyAssistLink = () => {
     const token = shareToken || getCachedShareToken()
     const uid = myId || readCachedUserId()
@@ -331,7 +323,10 @@ export default function MatchGameLobbyPage() {
     const origin = typeof window !== 'undefined' ? window.location.origin : ''
     const url = buildAssistH5Url(origin, { uid, token })
     console.log('[MatchGame] 复制助力链接:', url)
-    Taro.setClipboardData({ data: url })
+    Taro.setClipboardData({
+      data: url,
+      success: () => { void claimShareReward() },
+    })
   }
 
   const startGame = (merchant: MerchantItem) => {
@@ -827,7 +822,7 @@ export default function MatchGameLobbyPage() {
               '达成收集目标即通关，过关直接进入下一关、不消耗次数',
               '某一关失败可以继续挑战这一关，也可以结束本轮去抽盲盒',
               '每天最多领 1 次奖：前 4 关通关抽盲盒，第 5 关通关直领必得奖品',
-              '次数用完后点「邀请好友助力」，好友打开分享卡片即为你 +1 次，每天最多 +3 次',
+              '次数用完后点「邀请好友助力」，分享成功即为你 +1 次，每天最多 +3 次',
               '奖品需到店出示券码核销，优惠券自动进入券包'
             ].map(text => (
               <View key={text} className="flex flex-row items-start mb-2">

@@ -520,6 +520,34 @@ export class MatchGameService {
   }
 
   /**
+   * 分享成功即领取奖励（好友无需点进，仅校验真的分享了出去）。
+   * 由前端在分享成功回调（小程序 button onShareAppMessage / H5 复制链接成功）后调用。
+   * 数据库层原子处理：每天上限 3 次、同一天同用户只能领取一次（重复分享不再叠加）。
+   */
+  async shareReward(userId: string) {
+    const uid = String(userId || '').trim();
+    if (!uid) throw new BadRequestException('缺少用户标识');
+    await this.assertLoggedUser(uid);
+    const dayKey = this.todayKey();
+    const { data, error } = await this.supabase.rpc('match_game_share_reward', {
+      p_user_id: uid,
+      p_day_key: dayKey,
+    });
+    if (error) {
+      this.logger.error('[分享奖励] 数据库原子处理失败:', error);
+      throw new BadRequestException(`领取分享奖励失败：${error.message}`);
+    }
+    const result = (data as any) || { added: false, reason: 'invalid', message: '领取失败' };
+    return {
+      added: Boolean(result.added),
+      reason: result.reason,
+      bonus: Number(result.bonus) || undefined,
+      maxBonus: Number(result.maxBonus) || MAX_SHARE_BONUS,
+      message: result.message || (result.added ? '分享成功，可玩次数 +1' : '今日分享奖励已领取'),
+    };
+  }
+
+  /**
    * 当前可继续的闯关轮次：active（刚过关，下一关免费续）
    * 或 stopped（本关失败，继续玩需再消耗 1 次，仍在失败这一关）
    */

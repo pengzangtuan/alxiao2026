@@ -128,6 +128,15 @@ export class MatchGameController {
     return { code: 200, msg: 'success', data };
   }
 
+  /** 分享成功即领取奖励（好友无需点进，每天上限 3 次、同一用户每天仅可领取 1 次） */
+  @Post('share-reward')
+  @HttpCode(HttpStatus.OK)
+  async shareReward(@Body() body: { user_id?: string }) {
+    if (!body?.user_id) throw new BadRequestException('缺少用户标识');
+    const data = await this.game.shareReward(body.user_id);
+    return { code: 200, msg: data.message, data };
+  }
+
   /** 失败后放弃闯关，本轮结束，可直接去抽奖 */
   @Post('runs/abandon')
   @HttpCode(HttpStatus.OK)
