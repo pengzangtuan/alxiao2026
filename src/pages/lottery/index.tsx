@@ -722,10 +722,10 @@ export default function Lottery() {
     return null
   }
 
-  // ===== 顶部标题区：设计稿横幅图整图还原（无白边框） =====
+  // ===== 顶部标题区：设计稿横幅图整图铺满，融合页面背景 =====
   const renderTitleCard = () => (
     <View style={{ position: 'relative', zIndex: 2 }}>
-      <View className="mx-4 mt-3 rounded-2xl overflow-hidden">
+      <View className="w-full">
         <Image src={TITLE_CARD_URL} className="w-full h-auto" style={{ display: 'block' }} mode="widthFix" />
       </View>
       {/* 游戏抽奖（消消乐等）来源提示：统一复用本页盲盒引擎，仅补充来源信息 */}
@@ -767,7 +767,7 @@ export default function Lottery() {
 
   // ===== 盲盒玩法区：白卡 + 顶部胶囊标签 =====
   const renderBoxes = () => (
-    <View className="clay-card mx-4 mt-6 px-3 pt-5 pb-4" style={{ position: 'relative', zIndex: 2 }}>
+    <View className="clay-card mx-4 mt-12 px-3 pt-5 pb-4" style={{ position: 'relative', zIndex: 2 }}>
       {/* 玩法标签胶囊（压在卡片上边缘） */}
       <View
         style={{
