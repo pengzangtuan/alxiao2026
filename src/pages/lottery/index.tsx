@@ -58,7 +58,7 @@ const LOGO_URL =
   'https://coze-coding-project.tos.coze.site/coze_storage_7666397081875218472/lottery/popup_mascot_box_v3_7348436c_cd186a3a.png?sign=2102468949-167c99c778-0-ee299d9fb5b1b984bc8995b3ca408bb0555e8af4bc2e341103b3fcf05a721952'
 
 // 顶部标题区横幅图（膨胀团 + 膨胀盲盒 + 下单获得一次盲盒机会，按设计稿整图还原）
-const TITLE_CARD_URL = 'https://pzt.pzt2026.top/qiniu/202611/f11c7d35f3af4ff8e839.png'
+const TITLE_CARD_URL = 'https://pzt.pzt2026.top/qiniu/202611/787f98dc42823edccd50.png'
 
 // 9 个盲盒图片（用户提供的 3D 黏土风 07/08/09，不裁切原始比例，七牛云存储）
 const BOX_IMAGES = [
@@ -1087,7 +1087,7 @@ export default function Lottery() {
     <View
       className="min-h-screen flex flex-col"
       style={{
-        background: 'linear-gradient(180deg, #FF8A5C 0%, #FFB07C 26%, #FFF3E6 55%, #FFE9DC 100%)',
+        background: 'linear-gradient(180deg, #FDCD96 0%, #FDCE9B 17%, #FFB07C 34%, #FFF3E6 56%, #FFE9DC 100%)',
       }}
     >
       {renderTitleCard()}
