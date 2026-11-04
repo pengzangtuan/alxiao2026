@@ -103,30 +103,49 @@ export default function MatchGameResultPage() {
           <Text className="block ml-1 font-bold text-[#302A38]" style={{ fontSize: 15 }}>{isMerchant ? '本店福利站' : '平台精选'}</Text>
           <Text className="block ml-auto text-[#A79DAE]" style={{ fontSize: 10 }}>{isMerchant ? merchantName : '更多好玩福利'}</Text>
         </View>
-        <Swiper className="w-full" style={{ height: isMerchant ? 112 : 94 }} autoplay={items.length > 1} circular={items.length > 1} interval={4500}>
-          {items.map(ad => (
-            <SwiperItem key={ad.id}>
-              <Card className="border-0 bg-white overflow-hidden" style={{ borderRadius: 18, boxShadow: '0 6px 20px rgba(56,35,72,0.08)' }}>
-                <CardContent className="p-0 relative" onClick={() => openAd(ad)}>
-                  {ad.image_url ? <Image src={ad.image_url} mode="aspectFill" className="w-full" style={{ height: isMerchant ? 112 : 94, opacity: 0.22 }} /> : null}
-                  <View className="absolute inset-0 flex flex-row items-center px-4" style={{ background: `linear-gradient(100deg,${ad.accent_color}18,transparent)` }}>
-                    <View className="flex items-center justify-center" style={{ width: isMerchant ? 62 : 46, height: isMerchant ? 62 : 46, borderRadius: 18, background: ad.accent_color }}>
-                      {isMerchant ? <Gift size={26} color="#FFFFFF" /> : <Megaphone size={22} color="#FFFFFF" />}
+        {isMerchant ? (
+          /* 商家团购套餐卡片：图片 + 名称 + 价格 + 箭头 */
+          <Swiper className="w-full" style={{ height: 112 }} autoplay={items.length > 1} circular={items.length > 1} interval={4500}>
+            {items.map(ad => (
+              <SwiperItem key={ad.id}>
+                <Card className="border-0 bg-white overflow-hidden" style={{ borderRadius: 18, boxShadow: '0 6px 20px rgba(56,35,72,0.08)' }}>
+                  <CardContent className="p-0 relative" onClick={() => openAd(ad)}>
+                    <View className="flex flex-row items-center px-3" style={{ height: 112 }}>
+                      <View className="overflow-hidden flex items-center justify-center bg-[#FFF1F2]" style={{ width: 86, height: 86, borderRadius: 14 }}>
+                        {ad.image_url
+                          ? <Image src={ad.image_url} mode="aspectFill" style={{ width: 86, height: 86 }} />
+                          : <Gift size={30} color="#FF5A65" />}
+                      </View>
+                      <View className="flex-1 ml-3">
+                        <Text className="block font-bold text-[#302A38]" style={{ fontSize: 15 }}>{ad.title}</Text>
+                        <Text className="block mt-1 text-[#FF5A65]" style={{ fontSize: 12 }}>{ad.subtitle}</Text>
+                      </View>
+                      <ArrowUpRight size={20} color="#FF5A65" />
                     </View>
-                    <View className="flex-1 ml-3">
-                      <Text className="block font-bold text-[#302A38]" style={{ fontSize: 16 }}>{ad.title}</Text>
-                      <Text className="block mt-1 text-[#817689]" style={{ fontSize: 11 }}>{ad.subtitle}</Text>
-                    </View>
-                    <ArrowUpRight size={20} color={ad.accent_color} />
-                  </View>
-                  <Badge className="absolute right-0 top-0 border-0 rounded-none px-2 py-1" style={{ background: ad.accent_color, borderBottomLeftRadius: 10 }}>
-                    <Text className="text-white" style={{ fontSize: 9 }}>广告</Text>
-                  </Badge>
-                </CardContent>
-              </Card>
-            </SwiperItem>
-          ))}
-        </Swiper>
+                  </CardContent>
+                </Card>
+              </SwiperItem>
+            ))}
+          </Swiper>
+        ) : (
+          /* 平台（系统）广告：仅显示图片，不显示主副标题 */
+          <Swiper className="w-full" style={{ height: 94 }} autoplay={items.length > 1} circular={items.length > 1} interval={4500}>
+            {items.map(ad => (
+              <SwiperItem key={ad.id}>
+                <Card className="border-0 bg-white overflow-hidden" style={{ borderRadius: 18, boxShadow: '0 6px 20px rgba(56,35,72,0.08)' }}>
+                  <CardContent className="p-0 relative" onClick={() => openAd(ad)}>
+                    {ad.image_url
+                      ? <Image src={ad.image_url} mode="aspectFill" className="w-full" style={{ height: 94 }} />
+                      : <View className="w-full flex items-center justify-center" style={{ height: 94, background: `linear-gradient(100deg,${ad.accent_color}26,${ad.accent_color}0d)` }}><Megaphone size={24} color={ad.accent_color} /></View>}
+                    <Badge className="absolute right-0 top-0 border-0 rounded-none px-2 py-1" style={{ background: ad.accent_color, borderBottomLeftRadius: 10 }}>
+                      <Text className="text-white" style={{ fontSize: 9 }}>广告</Text>
+                    </Badge>
+                  </CardContent>
+                </Card>
+              </SwiperItem>
+            ))}
+          </Swiper>
+        )}
       </View>
     )
   }

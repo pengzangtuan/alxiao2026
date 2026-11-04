@@ -7,7 +7,6 @@ import { Input } from '@/components/ui/input'
 import { Network } from '@/network'
 import { ensureLogin } from '@/lib/silent-login'
 import { getNavSafeAreaTop } from '@/lib/utils'
-import { MatchGameAdManager } from '@/components/match-game/ad-manager'
 
 interface PrizeOption {
   id: string
@@ -391,7 +390,14 @@ export default function MerchantGamePage() {
                 </View>
               </View>
 
-              <MatchGameAdManager merchantId={merchantId} />
+              <View className="px-4 py-3 mb-3" style={{ background: '#FFF1F2', borderRadius: 20 }}>
+                <Text className="block text-[#E04555] font-semibold" style={{ fontSize: 12 }}>
+                  本店福利站广告位已自动展示你的在售团购套餐
+                </Text>
+                <Text className="block text-[#B0767B] mt-1" style={{ fontSize: 11 }}>
+                  无需单独配置广告，上架团购套餐后会自动出现在消消乐结果页的本店福利站
+                </Text>
+              </View>
 
               {!prizes.length ? (
                 <View className="px-4 py-4 mb-3" style={{ background: '#FFF7E6', borderRadius: 20 }}>

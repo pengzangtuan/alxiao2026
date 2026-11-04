@@ -18,23 +18,55 @@ export interface MatchGameAdInput {
 export class MatchGameAdsService {
   private readonly supabase = getSupabaseClient();
 
+  /**
+   * 结果页广告位数据源：
+   * - merchant：当前门店在售团购套餐（点击跳套餐详情，无需商家维护广告）
+   * - platform：平台自定义广告（match_game_ads 中 owner_type=platform）
+   */
   async listPublic(merchantId: number) {
     const now = new Date().toISOString();
-    const { data, error } = await this.supabase
+
+    // 平台广告：沿用原自定义广告逻辑
+    const { data: adRows, error: adError } = await this.supabase
       .from('match_game_ads')
       .select('id, owner_type, merchant_id, title, subtitle, image_url, target_url, accent_color, sort_order')
       .eq('is_active', true)
-      .or(`merchant_id.eq.${merchantId},owner_type.eq.platform`)
+      .eq('owner_type', 'platform')
       .or(`starts_at.is.null,starts_at.lte.${now}`)
       .or(`ends_at.is.null,ends_at.gt.${now}`)
       .order('sort_order', { ascending: true })
       .order('created_at', { ascending: false })
       .limit(12);
-    if (error) throw new BadRequestException(`广告加载失败：${error.message}`);
-    const rows = (data || []) as any[];
+    if (adError) throw new BadRequestException(`广告加载失败：${adError.message}`);
+
+    // 商家团购套餐：当前门店在售套餐（未下架）
+    const { data: pkgRows, error: pkgError } = await this.supabase
+      .from('packages')
+      .select('id, name, price, original_price, cover_image')
+      .eq('merchant_id', String(merchantId))
+      .eq('is_active', true)
+      .order('created_at', { ascending: false })
+      .limit(8);
+    if (pkgError) throw new BadRequestException(`团购套餐加载失败：${pkgError.message}`);
+
+    const merchant = ((pkgRows || []) as any[]).map((pkg) => {
+      const price = Number(pkg.price) || 0;
+      const originalPrice = Number(pkg.original_price) || 0;
+      const priceYuan = price > 0 ? `¥${(price / 100).toFixed(price % 100 === 0 ? 0 : 2)}` : '';
+      return {
+        id: `pkg_${pkg.id}`,
+        package_id: pkg.id,
+        title: pkg.name,
+        subtitle: originalPrice > 0 && price > 0 ? `${priceYuan} · 已优惠` : (priceYuan ? `${priceYuan}` : '查看团购详情'),
+        image_url: pkg.cover_image || null,
+        target_url: `/pages/package-detail/index?id=${pkg.id}`,
+        accent_color: '#FF5A65',
+      };
+    });
+
     return {
-      merchant: rows.filter((item) => item.owner_type === 'merchant' && Number(item.merchant_id) === merchantId),
-      platform: rows.filter((item) => item.owner_type === 'platform'),
+      merchant,
+      platform: (adRows || []) as any[],
     };
   }
 

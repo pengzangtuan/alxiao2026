@@ -10,6 +10,8 @@ import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Network } from '@/network'
+import { ImageCropper } from '@/components/image-cropper'
+import { dataUrlToFile, uploadMiniAppImage, showUploadFailModal, ensurePrivacyAuthorized, uploadLocalImage } from '@/lib/upload-image'
 
 interface AdItem {
   id: string
@@ -32,6 +34,8 @@ export function MatchGameAdManager({ merchantId, platform = false }: { merchantI
   const [editing, setEditing] = useState<AdItem | null>(null)
   const [form, setForm] = useState(emptyForm)
   const [saving, setSaving] = useState(false)
+  const [uploadingImage, setUploadingImage] = useState(false)
+  const [cropTarget, setCropTarget] = useState<{ imagePath: string; h5File?: File } | null>(null)
 
   const load = useCallback(async () => {
     if (!platform && !merchantId) return
@@ -48,22 +52,70 @@ export function MatchGameAdManager({ merchantId, platform = false }: { merchantI
     setOpen(true)
   }
 
+  const isMiniApp = [Taro.ENV_TYPE.WEAPP, Taro.ENV_TYPE.TT].includes(Taro.getEnv() as any)
+
   const upload = async () => {
+    if (uploadingImage) return
+    if (isMiniApp) {
+      try {
+        await ensurePrivacyAuthorized()
+        const res = await Taro.chooseMedia({ count: 1, mediaType: ['image'], sizeType: ['compressed'], sourceType: ['album', 'camera'] })
+        const tempFile = res.tempFiles?.[0]
+        if (!tempFile) return
+        setCropTarget({ imagePath: tempFile.tempFilePath })
+      } catch (error: any) {
+        const errMsg = error?.errMsg || ''
+        if (String(errMsg).includes('cancel')) return
+        console.error('[MatchGameAds] 选图失败', error)
+        showUploadFailModal(`选图阶段异常:${errMsg || String(error)}`, '广告图上传失败')
+      }
+      return
+    }
+    // H5：系统文件选择
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = 'image/*'
+    input.style.display = 'none'
+    document.body.appendChild(input)
+    input.onchange = (e: any) => {
+      const file = e.target.files?.[0]
+      input.remove()
+      if (!file) return
+      setCropTarget({ imagePath: URL.createObjectURL(file), h5File: file })
+    }
+    input.click()
+  }
+
+  const handleCropConfirm = async (croppedPath: string) => {
+    const target = cropTarget
+    setCropTarget(null)
+    if (!target) return
+    setUploadingImage(true)
     try {
-      const res = await Taro.chooseImage({ count: 1, sizeType: ['compressed'], sourceType: ['album', 'camera'] })
-      const uploadRes = await Network.uploadFile({ url: '/api/upload', filePath: res.tempFilePaths[0], name: 'file' })
-      const body = typeof uploadRes.data === 'string' ? JSON.parse(uploadRes.data) : uploadRes.data
-      const url = body?.data?.url || body?.data?.data?.url
-      if (!url) throw new Error('上传结果缺少图片地址')
-      setForm(prev => ({ ...prev, image_url: url }))
+      let url: string | null = null
+      if (isMiniApp) {
+        const result = await uploadMiniAppImage(croppedPath)
+        url = result.url
+        if (!url) showUploadFailModal(result.errorMsg || '未知原因', '广告图上传失败')
+      } else {
+        const file = dataUrlToFile(croppedPath, target.h5File?.name || 'ad.png')
+        url = await uploadLocalImage(croppedPath, file)
+      }
+      if (url) {
+        setForm(prev => ({ ...prev, image_url: url! }))
+        Taro.showToast({ title: '上传成功', icon: 'success' })
+      }
     } catch (error) {
       console.error('[MatchGameAds] 图片上传失败', error)
       Taro.showToast({ title: '图片上传失败，请重试', icon: 'none' })
+    } finally {
+      setUploadingImage(false)
     }
   }
 
   const save = async () => {
-    if (!form.title.trim()) return Taro.showToast({ title: '请输入广告标题', icon: 'none' })
+    if (!form.title.trim()) return Taro.showToast({ title: '请输入广告标题（仅用于后台识别）', icon: 'none' })
+    if (platform && !form.image_url) return Taro.showToast({ title: '请上传广告图片', icon: 'none' })
     setSaving(true)
     try {
       await Network.request({ url: editing ? `/api/match-game/ads/manage/${editing.id}` : '/api/match-game/ads/manage', method: editing ? 'PUT' : 'POST', data: { ...form, merchant_id: Number(merchantId), sort_order: Number(form.sort_order) } })
@@ -115,8 +167,12 @@ export function MatchGameAdManager({ merchantId, platform = false }: { merchantI
             <Input className="w-full bg-[#F8F5FA] border-0 rounded-xl px-3 py-2 mt-1 mb-3" value={form.title} onInput={e => setForm({ ...form, title: e.detail.value })} placeholder="例如：本周会员福利" />
             <Label>副标题</Label>
             <Input className="w-full bg-[#F8F5FA] border-0 rounded-xl px-3 py-2 mt-1 mb-3" value={form.subtitle} onInput={e => setForm({ ...form, subtitle: e.detail.value })} placeholder="一句话吸引点击" />
-            <Label>图片（可选）</Label>
-            <Button variant="outline" className="w-full mt-1 mb-3 rounded-xl" onClick={upload}><Upload size={15} color="#6D5CFF" /><Text className="ml-2" style={{ fontSize: 12 }}>{form.image_url ? '重新上传图片' : '上传广告图片'}</Text></Button>
+            <View className="flex flex-row items-center">
+              <Label>广告图片{platform ? '（必传）' : '（可选）'}</Label>
+              <Text className="block ml-auto text-[#A79DAE]" style={{ fontSize: 10 }}>最佳尺寸 1200×300（4:1 横条）</Text>
+            </View>
+            <Button variant="outline" className="w-full mt-1 mb-1 rounded-xl" disabled={uploadingImage} onClick={upload}><Upload size={15} color="#6D5CFF" /><Text className="ml-2" style={{ fontSize: 12 }}>{uploadingImage ? '上传中…' : form.image_url ? '重新上传图片' : '上传广告图片'}</Text></Button>
+            {platform ? <Text className="block text-[#A79DAE] mb-2" style={{ fontSize: 10 }}>广告栏只展示图片，主/副标题仅用于后台识别，不会显示在广告位上</Text> : null}
             {form.image_url ? <Image src={form.image_url} mode="aspectFill" className="w-full rounded-xl mb-3" style={{ height: 100 }} /> : null}
             <Label>跳转路径（可选）</Label>
             <Input className="w-full bg-[#F8F5FA] border-0 rounded-xl px-3 py-2 mt-1 mb-3" value={form.target_url} onInput={e => setForm({ ...form, target_url: e.detail.value })} placeholder="/pages/... 或 https://..." />
@@ -127,6 +183,16 @@ export function MatchGameAdManager({ merchantId, platform = false }: { merchantI
           </ScrollView>
         </DialogContent>
       </Dialog>
+      {cropTarget ? (
+        <ImageCropper
+          visible
+          imagePath={cropTarget.imagePath}
+          aspectRatio={4 / 1}
+          title="裁剪广告图片（4:1）"
+          onConfirm={handleCropConfirm}
+          onCancel={() => setCropTarget(null)}
+        />
+      ) : null}
     </Card>
   )
 }
