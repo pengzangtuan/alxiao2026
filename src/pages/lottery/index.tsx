@@ -725,8 +725,32 @@ export default function Lottery() {
   // ===== 顶部标题区：设计稿横幅图整图铺满，融合页面背景 =====
   const renderTitleCard = () => (
     <View style={{ position: 'relative', zIndex: 2 }}>
-      <View className="w-full">
+      <View className="w-full" style={{ position: 'relative' }}>
         <Image src={TITLE_CARD_URL} className="w-full h-auto" style={{ display: 'block' }} mode="widthFix" />
+        {/* 顶边渐隐：让横幅顶边融入页面背景，消除横向分界线 */}
+        <View
+          style={{
+            position: 'absolute',
+            top: 0,
+            left: 0,
+            right: 0,
+            height: '26px',
+            background: 'linear-gradient(180deg, #FDCF96 0%, rgba(253,207,150,0) 100%)',
+            pointerEvents: 'none',
+          }}
+        />
+        {/* 底边渐隐：让横幅底边融入下方背景，消除横向分界线 */}
+        <View
+          style={{
+            position: 'absolute',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            height: '64px',
+            background: 'linear-gradient(0deg, #FECB9E 0%, rgba(254,203,158,0) 100%)',
+            pointerEvents: 'none',
+          }}
+        />
       </View>
       {/* 游戏抽奖（消消乐等）来源提示：统一复用本页盲盒引擎，仅补充来源信息 */}
       {stage === 'select' && isGameDraw && (
@@ -1087,7 +1111,7 @@ export default function Lottery() {
     <View
       className="min-h-screen flex flex-col"
       style={{
-        background: 'linear-gradient(180deg, #FDCD96 0%, #FDCE9B 17%, #FFB07C 34%, #FFF3E6 56%, #FFE9DC 100%)',
+        background: 'linear-gradient(180deg, #FDCF96 0%, #FED2A0 9%, #FECB9E 15%, #FEC69B 22%, #FFC49A 32%, #FFD6B4 52%, #FFF3E6 72%, #FFE9DC 100%)',
       }}
     >
       {renderTitleCard()}
