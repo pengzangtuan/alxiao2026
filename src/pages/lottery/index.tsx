@@ -57,8 +57,31 @@ interface PrizePoolItem {
 const LOGO_URL =
   'https://coze-coding-project.tos.coze.site/coze_storage_7666397081875218472/lottery/popup_mascot_box_v3_7348436c_cd186a3a.png?sign=2102468949-167c99c778-0-ee299d9fb5b1b984bc8995b3ca408bb0555e8af4bc2e341103b3fcf05a721952'
 
-// 顶部标题区横幅图（膨胀团 + 膨胀盲盒 + 下单获得一次盲盒机会，按设计稿整图还原）
-const TITLE_CARD_URL = 'https://pzt.pzt2026.top/qiniu/202611/787f98dc42823edccd50.png'
+// 顶部标题区右侧 3D 礼盒插画（从设计稿中单独裁出，边缘做了羽化，可直接融进页面暖色背景）
+const GIFT_BOX_URL = 'https://pzt.pzt2026.top/qiniu/202611/82986a359667bba394a0.png'
+
+// 主标题「膨胀盲盒」逐字拆开做潮玩贴纸效果：每个字的旋转角度与下沉量
+const HERO_TITLE_CHARS = [
+  { ch: '膨', rotate: '-6deg', translateY: '2px' },
+  { ch: '胀', rotate: '4deg', translateY: '-1px' },
+  { ch: '盲', rotate: '-4deg', translateY: '1px' },
+  { ch: '盒', rotate: '5deg', translateY: '-2px' },
+]
+
+// 白字 + 橙色描边 + 底部立体投影，模拟潮玩贴纸的厚重质感（小程序端靠多层 text-shadow 实现描边）
+const HERO_TITLE_SHADOW = [
+  '3px 0 0 #FF7A33',
+  '-3px 0 0 #FF7A33',
+  '0 3px 0 #FF7A33',
+  '0 -3px 0 #FF7A33',
+  '2px 2px 0 #FF7A33',
+  '-2px 2px 0 #FF7A33',
+  '2px -2px 0 #FF7A33',
+  '-2px -2px 0 #FF7A33',
+  '0 6px 0 #F26522',
+  '0 8px 0 #E4551A',
+  '0 12px 14px rgba(196, 74, 12, 0.35)',
+].join(', ')
 
 // 9 个盲盒图片（用户提供的 3D 黏土风 07/08/09，不裁切原始比例，七牛云存储）
 const BOX_IMAGES = [
@@ -722,35 +745,173 @@ export default function Lottery() {
     return null
   }
 
-  // ===== 顶部标题区：设计稿横幅图整图铺满，融合页面背景 =====
+  // ===== 顶部标题区：真实文本重排版（潮玩贴纸风），暖色背景直接透出 =====
   const renderTitleCard = () => (
     <View style={{ position: 'relative', zIndex: 2 }}>
-      <View className="w-full" style={{ position: 'relative' }}>
-        <Image src={TITLE_CARD_URL} className="w-full h-auto" style={{ display: 'block' }} mode="widthFix" />
-        {/* 顶边渐隐：让横幅顶边融入页面背景，消除横向分界线 */}
+      <View
+        className="w-full"
+        style={{
+          position: 'relative',
+          display: 'flex',
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingTop: '6px',
+          paddingBottom: '10px',
+          paddingLeft: '20px',
+          minHeight: '150px',
+          overflow: 'hidden',
+        }}
+      >
+        {/* 右侧柔光：提升画面质感，让礼盒与背景之间形成体积感 */}
         <View
           style={{
             position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            height: '26px',
-            background: 'linear-gradient(180deg, #FDCF96 0%, rgba(253,207,150,0) 100%)',
+            right: '-20px',
+            top: '50%',
+            width: '230px',
+            height: '150px',
+            marginTop: '-75px',
+            borderRadius: '999px',
+            background: 'radial-gradient(circle at 50% 50%, rgba(255, 238, 200, 0.85) 0%, rgba(255, 214, 150, 0.35) 55%, rgba(255, 200, 130, 0) 100%)',
             pointerEvents: 'none',
           }}
         />
-        {/* 底边渐隐：让横幅底边融入下方背景，消除横向分界线 */}
+
+        {/* 右侧 3D 礼盒插画 */}
+        <Image
+          src={GIFT_BOX_URL}
+          mode="aspectFit"
+          style={{
+            position: 'absolute',
+            right: '-6px',
+            top: '50%',
+            width: '52%',
+            height: '132px',
+            marginTop: '-66px',
+          }}
+        />
+
+        {/* 点缀星点：潮玩贴纸常见的细碎亮点 */}
         <View
           style={{
             position: 'absolute',
-            bottom: 0,
-            left: 0,
-            right: 0,
-            height: '64px',
-            background: 'linear-gradient(0deg, #FECB9E 0%, rgba(254,203,158,0) 100%)',
+            left: '47%',
+            top: '18px',
+            width: '8px',
+            height: '8px',
+            borderRadius: '999px',
+            backgroundColor: 'rgba(255, 255, 255, 0.95)',
             pointerEvents: 'none',
           }}
         />
+        <View
+          style={{
+            position: 'absolute',
+            left: '58%',
+            bottom: '30px',
+            width: '6px',
+            height: '6px',
+            borderRadius: '999px',
+            backgroundColor: 'rgba(255, 246, 210, 0.95)',
+            pointerEvents: 'none',
+          }}
+        />
+        <View
+          style={{
+            position: 'absolute',
+            left: '5%',
+            bottom: '14px',
+            width: '5px',
+            height: '5px',
+            borderRadius: '999px',
+            backgroundColor: 'rgba(255, 255, 255, 0.7)',
+            pointerEvents: 'none',
+          }}
+        />
+
+        {/* 左侧文字区 */}
+        <View style={{ position: 'relative', zIndex: 2, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+          {/* 品牌标签：糖果渐变胶囊 + 轻微倾斜，营造贴纸感 */}
+          <View
+            style={{
+              display: 'flex',
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: '#FF5A3C',
+              borderRadius: '999px',
+              paddingTop: '3px',
+              paddingBottom: '3px',
+              paddingLeft: '14px',
+              paddingRight: '14px',
+              transform: 'rotate(-3deg)',
+              boxShadow: '0 4px 8px rgba(255, 90, 60, 0.32)',
+              border: '2px solid #FFFFFF',
+            }}
+          >
+            <Text style={{ color: '#FFFFFF', fontSize: '15px', fontWeight: '900', letterSpacing: '1px' }}>
+              膨胀团
+            </Text>
+          </View>
+
+          {/* 主标题：逐字旋转 + 描边 + 立体投影 */}
+          <View
+            style={{
+              display: 'flex',
+              flexDirection: 'row',
+              alignItems: 'flex-end',
+              marginTop: '4px',
+              marginLeft: '-2px',
+            }}
+          >
+            {HERO_TITLE_CHARS.map((item) => (
+              <Text
+                key={item.ch}
+                style={{
+                  display: 'block',
+                  fontSize: '38px',
+                  lineHeight: '46px',
+                  fontWeight: '900',
+                  color: '#FFFFFF',
+                  textShadow: HERO_TITLE_SHADOW,
+                  transform: `rotate(${item.rotate}) translateY(${item.translateY})`,
+                  marginRight: '2px',
+                }}
+              >
+                {item.ch}
+              </Text>
+            ))}
+          </View>
+
+          {/* 利益点：奶白胶囊 + 橙色字，收口更精致 */}
+          <View
+            style={{
+              display: 'flex',
+              flexDirection: 'row',
+              alignItems: 'center',
+              marginTop: '8px',
+              backgroundColor: 'rgba(255, 252, 246, 0.96)',
+              borderRadius: '999px',
+              paddingTop: '5px',
+              paddingBottom: '5px',
+              paddingLeft: '12px',
+              paddingRight: '12px',
+              boxShadow: '0 3px 8px rgba(214, 112, 40, 0.16)',
+            }}
+          >
+            <View
+              style={{
+                width: '6px',
+                height: '6px',
+                borderRadius: '999px',
+                backgroundColor: '#FF6B35',
+                marginRight: '6px',
+              }}
+            />
+            <Text style={{ color: '#E9581F', fontSize: '13px', fontWeight: '800', letterSpacing: '0.5px' }}>
+              下单获得一次盲盒机会
+            </Text>
+          </View>
+        </View>
       </View>
       {/* 游戏抽奖（消消乐等）来源提示：统一复用本页盲盒引擎，仅补充来源信息 */}
       {stage === 'select' && isGameDraw && (
