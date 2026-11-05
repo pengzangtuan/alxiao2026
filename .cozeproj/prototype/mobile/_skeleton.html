@@ -5,82 +5,58 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
+  <!-- 字体（圆润无衬线，童趣风） -->
+  <link href="https://lf-code-agent.coze.cn/obj/x-ai-cn/fonts/google/google-all-fonts.css" rel="stylesheet" />
+
   <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
   <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
   <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
 
   <style type="text/tailwindcss">
     @theme {
-      /* === 品牌色（延续小程序红粉主色调） === */
-      --color-primary:              #FF3D5C;
-      --color-primary-container:    #FFE3E7;
+      /* === 品牌色（童趣风） === */
+      --color-primary:              #5DB7FF;
+      --color-primary-container:    #DBF0FF;
       --color-on-primary:           #ffffff;
-      /* === 背景 / 表面（M3 色调系统 + Apple HIG 呼吸感） === */
-      --color-background:                 #FAF6F5;
-      --color-surface-container-lowest:   #FFFFFF;
-      --color-surface:                    #FFFFFF;
-      --color-surface-container:          #F4EEED;
-      --color-surface-container-high:     #ECE4E2;
-      --color-surface-container-highest:  #E3D9D7;
+      --color-secondary:            #FF8FB3;
+      --color-accent:               #FFD447;
+      /* === 背景 / 表面（暖黄中性色阶） === */
+      --color-background:                 #FFF7D6;
+      --color-surface-container-lowest:   #FFFCF0;
+      --color-surface:                    #FFF9E3;
+      --color-surface-container:          #FFF1BE;
+      --color-surface-container-high:     #FFEBA9;
+      --color-surface-container-highest:  #FFE393;
       /* === 文字 === */
-      --color-on-surface:           #23181A;
-      --color-on-surface-variant:   #7A6A6C;
+      --color-on-surface:           #2C2C34;
+      --color-on-surface-variant:   #7A7361;
       /* === 功能色 === */
-      --color-success:  #22C55E;
-      --color-error:    #EF4444;
-      --color-warning:  #F59E0B;
-      /* === 玩法糖果色（棋盘方块 / 奖励标签专用） === */
-      --color-candy-yellow: #FFC93C;
-      --color-candy-mint:   #35D0A5;
-      --color-candy-grape:  #A855F7;
-      --color-candy-peach:  #FF8A5B;
-      --color-candy-sky:    #4CA8FF;
+      --color-success:  #77D982;
+      --color-error:    #FF6B6B;
+      --color-warning:  #FFB340;
       /* === 边框 === */
-      --color-outline:          #CBB9BB;
-      --color-outline-variant:  #EADCDD;
-      /* === 圆角 === */
-      --radius-sm:   0.5rem;
-      --radius-md:   0.75rem;
-      --radius-lg:   1rem;
-      --radius-xl:   1.25rem;
+      --color-outline:          #E8DCA9;
+      --color-outline-variant:  #EFE3B6;
+      /* === 圆角（大圆角） === */
+      --radius-sm:   0.75rem;
+      --radius-md:   1rem;
+      --radius-lg:   1.25rem;
+      --radius-xl:   1.5rem;
       --radius-2xl:  1.75rem;
       --radius-full: 9999px;
-      /* === 阴影 === */
-      --shadow-card:   0 4px 12px rgba(35,24,26,0.06);
-      --shadow-float:  0 10px 25px rgba(255,61,92,0.18);
-      --shadow-dialog: 0 25px 50px rgba(35,24,26,0.22);
-      /* === 字体 === */
-      --font-sans: system-ui, -apple-system, "PingFang SC", "Noto Sans SC", sans-serif;
+      /* === 阴影（柔和彩色） === */
+      --shadow-card:   0 4px 14px rgba(255, 179, 71, 0.12);
+      --shadow-float:  0 10px 26px rgba(255, 179, 71, 0.20);
+      --shadow-dialog: 0 24px 48px rgba(44, 44, 52, 0.18);
+      /* === 字体（圆润无衬线） === */
+      --font-sans: "Nunito", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
     }
   </style>
 
   <style>
     body {
       min-height: max(812px, 100dvh);
-      font-family: system-ui, sans-serif;
-      -webkit-font-smoothing: antialiased;
-    }
-    /* 游戏棋盘消除动效（通用） */
-    @keyframes pop-in {
-      0%   { transform: scale(0.6); opacity: 0; }
-      70%  { transform: scale(1.06); opacity: 1; }
-      100% { transform: scale(1); opacity: 1; }
-    }
-    @keyframes float-y {
-      0%, 100% { transform: translateY(0); }
-      50%      { transform: translateY(-6px); }
-    }
-    @keyframes shine {
-      0%   { transform: translateX(-120%); }
-      100% { transform: translateX(220%); }
-    }
-    .anim-pop   { animation: pop-in .38s cubic-bezier(.34,1.56,.64,1) both; }
-    .anim-float { animation: float-y 2.6s ease-in-out infinite; }
-    .anim-shine::after {
-      content: '';
-      position: absolute; inset: 0;
-      background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.55) 50%, transparent 80%);
-      animation: shine 2.8s ease-in-out infinite;
+      font-family: "Nunito", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
     }
   </style>
 
@@ -106,20 +82,18 @@
 <body class="bg-background text-on-surface font-sans">
 
   <!-- @nav:start 导航组件，不需要的页面则不要复制此段（从 @nav:start 到 @nav:end） -->
-  <header class="bg-background sticky top-0 z-40 h-14 flex items-center justify-between px-3">
-    <button class="w-10 h-10 flex items-center justify-center text-on-surface-variant rounded-full
-                   hover:bg-surface-container active:bg-surface-container-high transition-colors">
-      <i data-lucide="chevron-left" class="w-5 h-5"></i>
+  <header class="bg-background sticky top-0 z-40 h-14 flex items-center justify-between px-4">
+    <button class="w-10 h-10 flex items-center justify-center text-on-surface-variant rounded-full hover:bg-surface-container active:bg-surface-container-high transition-colors">
+      <i data-lucide="arrow-left" class="w-5 h-5"></i>
     </button>
-    <h1 class="text-base font-semibold text-on-surface">页面标题</h1>
-    <button class="w-10 h-10 flex items-center justify-center text-on-surface-variant rounded-full
-                   hover:bg-surface-container transition-colors">
-      <i data-lucide="ellipsis" class="w-5 h-5"></i>
+    <h1 class="text-base font-semibold text-on-surface">解救团团</h1>
+    <button class="w-10 h-10 flex items-center justify-center text-on-surface-variant rounded-full hover:bg-surface-container transition-colors">
+      <i data-lucide="heart" class="w-5 h-5"></i>
     </button>
   </header>
-  <!-- @nav:end 导航组件，不需要的页面则不要复制此段（从 @nav:start 到 @nav:end） -->
+  <!-- @nav:end 导航组件，不需要的页面则不要复制此段 -->
 
-  <main class="overflow-y-auto pb-[calc(1rem+env(safe-area-inset-bottom))]">
+  <main class="flex-1 overflow-y-auto">
     <!-- @main-content:start -->
     <!-- @main-content:end -->
   </main>
