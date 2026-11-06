@@ -1530,6 +1530,14 @@ export class MatchGameService {
     const rng = createRng(seed);
     const state = createRescueState(cfg, rng);
 
+    // 兜底：清掉该用户残留的 playing 对局，避免唯一索引 match_game_sessions_playing_uidx 冲突
+    // （每用户同时只能有一局进行中；上次未结算/中途退出会被标记为 abandoned）
+    await this.supabase
+      .from('match_game_sessions')
+      .update({ status: 'abandoned', finished_at: new Date().toISOString() })
+      .eq('user_id', userId)
+      .eq('status', 'playing');
+
     const { data: session, error } = await this.supabase
       .from('match_game_sessions')
       .insert({

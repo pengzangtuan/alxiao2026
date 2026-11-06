@@ -5,6 +5,7 @@ import { ChevronLeft, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Shield, Zap, Ci
 import { Network } from '@/network'
 import { getNavSafeAreaTop } from '@/lib/utils'
 import { readLocalSession } from '@/lib/auth/session'
+import { ensureLogin } from '@/lib/silent-login'
 import {
   createRng,
   createRescueState,
@@ -46,6 +47,8 @@ export default function RescuePlay() {
   const levelRef = useRef(1)
   const startAtRef = useRef(0)
   const tapsRef = useRef<TapAction[]>([])
+  const adUnlockedRef = useRef(false)
+  const startedRef = useRef(false)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   useLoad((opts) => {
@@ -67,7 +70,7 @@ export default function RescuePlay() {
         const res = await Network.request({
           url: '/api/match-game/rescue/settle',
           method: 'POST',
-          data: { sessionId: sessionRef.current, taps: tapsRef.current, adUnlocked },
+          data: { sessionId: sessionRef.current, taps: tapsRef.current, adUnlocked: adUnlockedRef.current },
         })
         console.log('[Rescue] settle 响应:', res.data)
         const reward = res.data?.data?.reward
@@ -77,22 +80,31 @@ export default function RescuePlay() {
         Taro.redirectTo({ url: base })
       }
     },
-    [adUnlocked],
+    [],
   )
 
   const startGame = useCallback(async () => {
     setLoading(true)
     const lv = levelRef.current
-    const uid = readLocalSession()?.userId
     try {
+      // 本地可能还没有账号，先静默登录拿到 userId（与游戏大厅保持一致）
+      let uid = readLocalSession()?.userId
+      if (!uid) {
+        uid = await ensureLogin()
+        console.log('[Rescue] 静默登录取得 userId:', uid)
+      }
+      if (!uid) throw new Error('未获取到用户标识')
       const res = await Network.request({
         url: '/api/match-game/rescue/start',
         method: 'POST',
         data: { userId: uid, level: lv },
       })
       console.log('[Rescue] start 响应:', res.data)
+      if (res.data?.code !== 200) {
+        throw new Error(res.data?.msg || '服务端开局失败')
+      }
       const d = res.data?.data
-      if (!d?.seed || !d?.cfg || !d?.sessionId) throw new Error('start 数据缺失')
+      if (!d?.cfg || !d?.sessionId || typeof d?.seed !== 'number') throw new Error('start 数据缺失')
       const rng = createRng(d.seed)
       const state = createRescueState(d.cfg, rng)
       engineRef.current = state
@@ -114,12 +126,15 @@ export default function RescuePlay() {
       }, 100)
     } catch (e) {
       console.error('[Rescue] start 失败:', e)
-      Taro.showToast({ title: '开局失败，请重试', icon: 'none' })
-      setTimeout(() => Taro.navigateBack(), 1200)
+      const msg = e instanceof Error ? e.message : '网络异常'
+      Taro.showToast({ title: `开局失败：${msg}`, icon: 'none', duration: 2000 })
+      setTimeout(() => Taro.navigateBack(), 1500)
     }
   }, [settle])
 
   useEffect(() => {
+    if (startedRef.current) return
+    startedRef.current = true
     startGame()
     return () => {
       if (timerRef.current) clearInterval(timerRef.current)
@@ -275,7 +290,8 @@ export default function RescuePlay() {
             boxShadow: '0 6px 16px rgba(255, 90, 122, 0.35)',
           }}
           onClick={() => {
-            if (adUnlocked) return
+            if (adUnlockedRef.current) return
+            adUnlockedRef.current = true
             setAdUnlocked(true)
             Taro.showToast({ title: '火力全开！', icon: 'none' })
           }}

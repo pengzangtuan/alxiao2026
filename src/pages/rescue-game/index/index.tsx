@@ -2,7 +2,7 @@ import Taro from '@tarojs/taro'
 import { View, Text } from '@tarojs/components'
 import { ChevronLeft, ChevronRight, Lock, Check, Star } from 'lucide-react-taro'
 import { getNavSafeAreaTop } from '@/lib/utils'
-import { isLocalAuthed, requireLoginAuth } from '@/lib/auth/session'
+import { ensureLogin } from '@/lib/silent-login'
 
 interface LevelMeta {
   level: number
@@ -38,10 +38,8 @@ export default function RescueIndex() {
       Taro.showToast({ title: '先通关上一关哦', icon: 'none' })
       return
     }
-    if (!isLocalAuthed()) {
-      requireLoginAuth({ redirectTo: '/pages/rescue-game/index/index' })
-      return
-    }
+    // 对局页需要 userId 开局：这里先静默登录兜底，避免进入后 401
+    ensureLogin().catch((e) => console.warn('[Rescue] 静默登录失败，交由对局页重试:', e))
     Taro.navigateTo({ url: `/pages/rescue-game/play/index?level=${level}` })
   }
 
