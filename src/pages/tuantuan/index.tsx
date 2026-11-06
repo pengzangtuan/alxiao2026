@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { View, Text, ScrollView, Image } from '@tarojs/components'
 import Taro, { useDidShow, useShareAppMessage } from '@tarojs/taro'
-import { Sprout, Puzzle, Sparkles, ChevronRight, Trophy, Flame, Crown, Medal, Info, Gift, Ticket, CircleDot } from 'lucide-react-taro'
+import { Sprout, Puzzle, Sparkles, ChevronRight, Trophy, Flame, Crown, Medal, Info, Gift, Ticket, CircleDot, Shield } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
 import AppTabBar from '@/components/app-tab-bar'
@@ -100,6 +100,31 @@ const GAMES: GameItem[] = [
         '每人每天可玩次数由平台统一设置，单店次数由商家配置',
         '奖品到店出示券码核销，优惠券直接进入券包',
         '商家可在「消消乐活动配置」里报名并设置自己的奖品池'
+      ]
+    }
+  },
+  {
+    id: 'rescue',
+    name: '解救团团',
+    tagline: '开走小车补弹，炮台自动开火击退巨龙',
+    reward: '通关积分 · 抽奖机会',
+    status: 'open',
+    gradient: 'linear-gradient(135deg,#4CA8FF 0%,#2E90FA 100%)',
+    softColor: '#EAF4FF',
+    mainColor: '#2E90FA',
+    url: '/pages/rescue-game/index/index',
+    rules: {
+      steps: [
+        '进入关卡后炮台自动开火，击退一步步逼近的巨龙',
+        '点击带箭头的小车开走补弹，同色优先补满对应炮台',
+        '龙血打空即胜利；巨龙爬到团团面前则失败',
+        '共 5 关越来越难，通关可领积分与抽奖机会'
+      ],
+      rewards: ['通关积分 +50', '抽奖机会 +1'],
+      notes: [
+        '无步数限制，看谁守得最久',
+        '看广告可解锁全炮台火力',
+        '失败可随时重试，不消耗额外次数'
       ]
     }
   }
@@ -467,7 +492,7 @@ export default function GameHallPage() {
                 className="rounded-2xl flex items-center justify-center"
                 style={{ width: 54, height: 54, background: game.gradient }}
               >
-                <Puzzle size={26} color="#fff" />
+                {game.id === 'rescue' ? <Shield size={26} color="#fff" /> : <Puzzle size={26} color="#fff" />}
               </View>
               <View className="flex-1 ml-3">
                 <View className="flex flex-row items-center">
@@ -589,7 +614,7 @@ export default function GameHallPage() {
                     className="rounded-xl flex items-center justify-center"
                     style={{ width: 36, height: 36, backgroundColor: 'rgba(255,255,255,0.25)' }}
                   >
-                    {rulesGame.id === 'match3' ? <Puzzle size={19} color="#fff" /> : <Sprout size={19} color="#fff" />}
+                    {rulesGame.id === 'match3' ? <Puzzle size={19} color="#fff" /> : rulesGame.id === 'rescue' ? <Shield size={19} color="#fff" /> : <Sprout size={19} color="#fff" />}
                   </View>
                   <View className="flex-1 ml-2">
                     <Text className="block text-base font-black" style={{ color: '#fff' }}>
