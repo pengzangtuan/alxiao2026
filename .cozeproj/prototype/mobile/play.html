@@ -13,8 +13,8 @@
 
   <style type="text/tailwindcss">
     @theme {
-      --color-primary:              #5DB7FF;
-      --color-primary-container:    #DBF0FF;
+      --color-primary:              #4A90E2;
+      --color-primary-container:    #DBECFF;
       --color-on-primary:           #ffffff;
       --color-secondary:            #FF8FB3;
       --color-accent:               #FFD447;
@@ -27,7 +27,7 @@
       --color-on-surface:           #2C2C34;
       --color-on-surface-variant:   #7A7361;
       --color-success:  #77D982;
-      --color-error:    #FF6B6B;
+      --color-error:    #E8443A;
       --color-warning:  #FFB340;
       --color-outline:          #E8DCA9;
       --color-outline-variant:  #EFE3B6;
@@ -49,6 +49,89 @@
       min-height: max(812px, 100dvh);
       font-family: "Nunito", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
     }
+
+    /* ===== 弱3D Q版形象（参考截图画风：圆角 + 薄立体 + 高光） ===== */
+
+    /* 战场石砖场景 */
+    .battle-field {
+      background:
+        radial-gradient(circle at 20% 20%, rgba(255,255,255,0.5), transparent 45%),
+        linear-gradient(180deg, #DDE7F4 0%, #C9D8EB 100%);
+      box-shadow: inset 0 2px 8px rgba(80, 100, 130, 0.25);
+    }
+
+    /* 团团：明黄立体圆球 */
+    .tuan {
+      position: relative;
+      background: radial-gradient(circle at 32% 26%, #FFF6B8 0%, #FFD447 48%, #EFAF1F 100%);
+      box-shadow: inset 0 -6px 10px rgba(200, 130, 10, 0.32), 0 6px 14px rgba(255, 170, 40, 0.40);
+    }
+    .tuan::after {
+      content: '';
+      position: absolute;
+      left: 16%;
+      top: 8%;
+      width: 26%;
+      height: 14%;
+      background: rgba(255, 255, 255, 0.85);
+      border-radius: 9999px;
+      transform: rotate(-22deg);
+    }
+
+    /* 龙头：正红 Q版 */
+    .dragon-head {
+      position: relative;
+      background: radial-gradient(circle at 35% 28%, #FF8170 0%, #E8443A 55%, #B82B23 100%);
+      box-shadow: inset 0 -4px 8px rgba(110, 15, 8, 0.45), 0 4px 10px rgba(180, 40, 30, 0.35);
+    }
+    .dragon-horn {
+      background: linear-gradient(180deg, #FF9A4D 0%, #EF5F1F 100%);
+      clip-path: polygon(0 100%, 50% 0, 100% 100%);
+    }
+    .dragon-seg {
+      position: relative;
+      background: linear-gradient(180deg, var(--seg-light), var(--seg-base));
+      box-shadow: inset 0 -4px 6px rgba(0, 0, 0, 0.22);
+    }
+    .dragon-seg::before {
+      content: '';
+      position: absolute;
+      top: -5px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 62%;
+      height: 9px;
+      background: var(--seg-base);
+      clip-path: polygon(0 100%, 50% 0, 100% 100%);
+    }
+    .flame-glow {
+      background: radial-gradient(circle, #FFE08A 0%, #FFB340 55%, transparent 100%);
+      border-radius: 9999px;
+    }
+
+    /* 炮台：圆筒 + 炮口环 + 底座 */
+    .cannon-base {
+      background: linear-gradient(180deg, #F4F3EF 0%, #CFCCC3 100%);
+      box-shadow: 0 3px 5px rgba(0, 0, 0, 0.22);
+    }
+    .cannon-tube {
+      background: linear-gradient(180deg, var(--cannon-light), var(--cannon-base));
+      box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.55), inset 0 -4px 6px rgba(0, 0, 0, 0.25);
+    }
+    .cannon-ring {
+      background: #ffffff;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.18);
+    }
+
+    /* 小车：圆角方盒 + 凸起边框 + 弱3D */
+    .car-box {
+      background: linear-gradient(145deg, var(--car-light), var(--car-base));
+      box-shadow:
+        inset 0 2px 3px rgba(255, 255, 255, 0.6),
+        inset 0 -4px 6px rgba(0, 0, 0, 0.20),
+        0 3px 5px rgba(0, 0, 0, 0.16);
+      border: 1px solid rgba(0, 0, 0, 0.07);
+    }
   </style>
 </head>
 
@@ -66,115 +149,98 @@
 
   <main class="flex-1 overflow-y-auto px-4 pb-8">
 
-    <section class="mt-4 rounded-2xl bg-surface-container-lowest p-4 shadow-card">
-      <div class="flex items-center gap-2">
-        <div class="w-10 h-10 rounded-full bg-error flex items-center justify-center shrink-0">
-          <i data-lucide="flame" class="w-5 h-5 text-white"></i>
+    <section class="mt-4 battle-field rounded-2xl p-4 shadow-card">
+      <div class="relative h-20">
+        <div class="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
+          <div class="dragon-seg w-9 h-7 rounded-full" style="--seg-light:#C58CF0;--seg-base:#8B4FC4"></div>
+          <div class="dragon-seg w-9 h-7 rounded-full" style="--seg-light:#FFE38A;--seg-base:#EFB71E"></div>
+          <div class="dragon-seg w-9 h-7 rounded-full" style="--seg-light:#9BE878;--seg-base:#57A63C"></div>
+          <div class="dragon-seg w-9 h-7 rounded-full" style="--seg-light:#F7A55F;--seg-base:#C96F2E"></div>
         </div>
-        <div class="flex-1 h-6 bg-gradient-to-r from-error to-secondary rounded-full"></div>
+        <div class="absolute left-1 top-1/2 -translate-y-1/2 dragon-head w-20 h-16 rounded-2xl">
+          <div class="absolute -top-2 left-4 dragon-horn w-3.5 h-5"></div>
+          <div class="absolute -top-2 left-8 dragon-horn w-3.5 h-5"></div>
+          <div class="absolute top-2 left-2 w-3.5 h-3.5 bg-white rounded-full flex items-center justify-center">
+            <div class="w-2 h-2 bg-black rounded-full"></div>
+          </div>
+          <div class="absolute bottom-1 left-0 right-2 h-5 bg-yellow-300 rounded-md flex items-center px-1 gap-0.5">
+            <div class="w-1.5 h-3 bg-white rounded-sm"></div>
+            <div class="w-1.5 h-3 bg-white rounded-sm"></div>
+            <div class="ml-auto mr-1 w-3 h-4 flame-glow"></div>
+          </div>
+        </div>
       </div>
 
-      <div class="mt-3">
+      <div class="mt-2">
         <div class="flex items-center justify-between mb-1">
-          <span class="text-xs font-semibold">巨龙血量</span>
+          <span class="text-xs font-bold text-on-surface">巨龙血量</span>
           <span class="text-xs text-on-surface-variant">72%</span>
         </div>
-        <div class="h-3 bg-surface-container rounded-full overflow-hidden">
-          <div class="h-full bg-gradient-to-r from-error to-secondary rounded-full" style="width: 72%"></div>
+        <div class="h-3 bg-white/60 rounded-full overflow-hidden shadow-inner">
+          <div class="h-full bg-gradient-to-r from-error to-[#FF7A6B] rounded-full" style="width: 72%"></div>
         </div>
       </div>
 
-      <div class="mt-4 flex items-center gap-3 bg-background rounded-xl p-3">
-        <div class="w-12 h-12 rounded-full bg-accent flex items-center justify-center shrink-0 relative">
-          <div class="absolute top-3 left-3 w-2 h-2.5 rounded-full bg-on-surface"></div>
-          <div class="absolute top-3 right-3 w-2 h-2.5 rounded-full bg-on-surface"></div>
-          <div class="absolute top-5 left-1/2 -translate-x-1/2 w-5 h-3 border-b-2 border-on-surface rounded-b-full"></div>
+      <div class="mt-4 flex items-center gap-3 bg-white/70 rounded-xl p-3">
+        <div class="w-14 h-14 tuan rounded-full flex items-center justify-center shrink-0">
+          <div class="relative flex flex-col items-center mt-1">
+            <div class="flex gap-2.5">
+              <div class="w-2.5 h-3 bg-on-surface rounded-full relative"><div class="absolute top-0.5 left-0.5 w-1 h-1 bg-white rounded-full"></div></div>
+              <div class="w-2.5 h-3 bg-on-surface rounded-full relative"><div class="absolute top-0.5 left-0.5 w-1 h-1 bg-white rounded-full"></div></div>
+            </div>
+            <div class="w-5 h-2.5 border-b-2 border-on-surface rounded-b-full mt-1"></div>
+            <div class="flex gap-2 mt-0.5">
+              <div class="w-2 h-1 bg-secondary rounded-full opacity-80"></div>
+              <div class="w-2 h-1 bg-secondary rounded-full opacity-80"></div>
+            </div>
+          </div>
         </div>
         <div class="flex-1">
-          <p class="text-sm font-semibold">团团 · 安全区</p>
+          <p class="text-sm font-bold">团团 · 安全区</p>
           <p class="text-xs text-on-surface-variant mt-0.5">巨龙爬到这里就失败</p>
         </div>
         <i data-lucide="shield" class="w-6 h-6 text-success"></i>
       </div>
     </section>
 
-    <!-- @cannon-board:start -->
     <section class="mt-4">
       <p class="text-xs text-on-surface-variant mb-2">炮台自动开火 · 点击可移动的小车补弹</p>
-      <div class="flex gap-3">
-        <div class="flex-1 bg-primary/15 rounded-xl p-3 flex flex-col items-center">
-          <i data-lucide="crosshair" class="w-6 h-6 text-primary"></i>
-          <span class="text-xs font-semibold mt-1">弹药</span>
-          <span class="text-lg font-bold text-primary">12</span>
+      <div class="grid grid-cols-4 gap-3">
+        <div class="flex flex-col items-center bg-surface-container-lowest rounded-xl py-3 shadow-card">
+          <div class="cannon-tube w-8 h-7 rounded-full flex items-center justify-center" style="--cannon-light:#6FB0F5;--cannon-base:#3B7DD8">
+            <div class="cannon-ring w-4 h-4 rounded-full"></div>
+          </div>
+          <div class="cannon-base w-9 h-2.5 rounded-full mt-1"></div>
+          <span class="text-lg font-extrabold text-primary mt-1.5">12</span>
         </div>
-        <div class="flex-1 bg-secondary/15 rounded-xl p-3 flex flex-col items-center">
-          <i data-lucide="crosshair" class="w-6 h-6 text-secondary"></i>
-          <span class="text-xs font-semibold mt-1">弹药</span>
-          <span class="text-lg font-bold text-secondary">8</span>
+        <div class="flex flex-col items-center bg-surface-container-lowest rounded-xl py-3 shadow-card">
+          <div class="cannon-tube w-8 h-7 rounded-full flex items-center justify-center" style="--cannon-light:#FFA9C8;--cannon-base:#E96A99">
+            <div class="cannon-ring w-4 h-4 rounded-full"></div>
+          </div>
+          <div class="cannon-base w-9 h-2.5 rounded-full mt-1"></div>
+          <span class="text-lg font-extrabold text-secondary mt-1.5">8</span>
         </div>
-        <div class="flex-1 bg-accent/25 rounded-xl p-3 flex flex-col items-center">
-          <i data-lucide="crosshair" class="w-6 h-6 text-warning"></i>
-          <span class="text-xs font-semibold mt-1">弹药</span>
-          <span class="text-lg font-bold text-warning">10</span>
+        <div class="flex flex-col items-center bg-surface-container-lowest rounded-xl py-3 shadow-card">
+          <div class="cannon-tube w-8 h-7 rounded-full flex items-center justify-center" style="--cannon-light:#FFE08A;--cannon-base:#E7AC1F">
+            <div class="cannon-ring w-4 h-4 rounded-full"></div>
+          </div>
+          <div class="cannon-base w-9 h-2.5 rounded-full mt-1"></div>
+          <span class="text-lg font-extrabold text-warning mt-1.5">10</span>
         </div>
-        <div class="flex-1 bg-success/15 rounded-xl p-3 flex flex-col items-center">
-          <i data-lucide="crosshair" class="w-6 h-6 text-success"></i>
-          <span class="text-xs font-semibold mt-1">弹药</span>
-          <span class="text-lg font-bold text-success">15</span>
+        <div class="flex flex-col items-center bg-surface-container-lowest rounded-xl py-3 shadow-card">
+          <div class="cannon-tube w-8 h-7 rounded-full flex items-center justify-center" style="--cannon-light:#9BE878;--cannon-base:#57A63C">
+            <div class="cannon-ring w-4 h-4 rounded-full"></div>
+          </div>
+          <div class="cannon-base w-9 h-2.5 rounded-full mt-1"></div>
+          <span class="text-lg font-extrabold text-success mt-1.5">15</span>
         </div>
       </div>
     </section>
 
     <section class="mt-4 bg-surface-container-lowest rounded-2xl p-3 shadow-card">
-      <div class="grid grid-cols-6 gap-1.5">
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-up" class="w-4 h-4 text-primary"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-right" class="w-4 h-4 text-secondary"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-down" class="w-4 h-4 text-warning"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-left" class="w-4 h-4 text-success"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-up" class="w-4 h-4 text-primary"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-right" class="w-4 h-4 text-secondary"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-down" class="w-4 h-4 text-success"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-left" class="w-4 h-4 text-primary"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-up" class="w-4 h-4 text-secondary"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-right" class="w-4 h-4 text-warning"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-down" class="w-4 h-4 text-success"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-left" class="w-4 h-4 text-primary"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-right" class="w-4 h-4 text-warning"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-up" class="w-4 h-4 text-success"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-left" class="w-4 h-4 text-primary"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-down" class="w-4 h-4 text-secondary"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-right" class="w-4 h-4 text-warning"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-up" class="w-4 h-4 text-success"></i></div>
-        <!-- @board-rest:start -->
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-left" class="w-4 h-4 text-secondary"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-down" class="w-4 h-4 text-warning"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-right" class="w-4 h-4 text-success"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-up" class="w-4 h-4 text-primary"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-left" class="w-4 h-4 text-secondary"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-down" class="w-4 h-4 text-warning"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-up" class="w-4 h-4 text-primary"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-right" class="w-4 h-4 text-success"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-left" class="w-4 h-4 text-secondary"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-down" class="w-4 h-4 text-warning"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-up" class="w-4 h-4 text-primary"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-right" class="w-4 h-4 text-success"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-down" class="w-4 h-4 text-secondary"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-left" class="w-4 h-4 text-warning"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-up" class="w-4 h-4 text-success"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-right" class="w-4 h-4 text-primary"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-down" class="w-4 h-4 text-secondary"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-left" class="w-4 h-4 text-warning"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-right" class="w-4 h-4 text-success"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-up" class="w-4 h-4 text-primary"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-left" class="w-4 h-4 text-secondary"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-down" class="w-4 h-4 text-warning"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-right" class="w-4 h-4 text-success"></i></div>
-        <div class="aspect-square rounded-lg bg-white flex items-center justify-center shadow-sm"><i data-lucide="arrow-up" class="w-4 h-4 text-primary"></i></div>
-        <!-- @board-rest:end -->
-      </div>
+      <div id="car-board" class="grid grid-cols-6 gap-1.5"></div>
     </section>
 
-    <!-- @hud-ad:start -->
     <section class="mt-4">
       <div class="flex items-center justify-between mb-1">
         <span class="text-xs font-semibold">巨龙逼近团团</span>
@@ -190,8 +256,6 @@
       看广告，火力全开
     </a>
     <p class="text-center text-xs text-on-surface-variant mt-2">观看激励视频，本局额外获得 1 个强化炮台</p>
-    <!-- @hud-ad:end -->
-    <!-- @cannon-board:end -->
 
   </main>
 
@@ -212,6 +276,21 @@
       console.log(`[原型演示] BACK 返回上一页`);
       if (window.history.length > 1) window.history.back();
     }
+
+    const colors = [
+      { light: '#FFE58A', base: '#EFB71E' },
+      { light: '#6FB0F5', base: '#3B7DD8' },
+      { light: '#FFA9C8', base: '#E96A99' },
+      { light: '#9BE878', base: '#57A63C' }
+    ];
+    const dirs = ['arrow-up', 'arrow-right', 'arrow-down', 'arrow-left'];
+    let boardHtml = '';
+    for (let i = 0; i < 42; i++) {
+      const c = colors[i % 4];
+      const d = dirs[i % 4];
+      boardHtml += `<div class="aspect-square car-box rounded-lg flex items-center justify-center" style="--car-light:${c.light};--car-base:${c.base}"><i data-lucide="${d}" class="w-4 h-4 text-white"></i></div>`;
+    }
+    document.getElementById('car-board').innerHTML = boardHtml;
     lucide.createIcons();
   </script>
 </body>

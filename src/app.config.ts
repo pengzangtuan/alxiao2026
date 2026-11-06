@@ -33,6 +33,8 @@ export default defineAppConfig({
       pages: ['lobby/index', 'play/index', 'result/index', 'records/index', 'assist/index'],
     },
     { root: 'pages/merchant-game', pages: ['index'] },
+    // ===== 分包：解救团团实时防守游戏 =====
+    { root: 'pages/rescue-game', pages: ['index/index', 'play/index', 'result/index'] },
     // ===== 分包：后台管理页 =====
     { root: 'pages/admin', pages: ['index'] },
     { root: 'pages/package-admin', pages: ['index'] },

@@ -13,6 +13,14 @@ import {
   GameAction,
   replay,
 } from './engine/match-game-engine';
+import {
+  RESCUE_ENGINE_VERSION,
+  createRng,
+  createRescueState,
+  normalizeRescueConfig,
+  replayRescue,
+  DEFAULT_RESCUE_LEVELS,
+} from './engine/rescue-engine';
 
 /** 关卡难度：步数收紧、目标变多/变高、后期加色，一关比一关难 */
 export interface MatchGameLevel {
@@ -1505,6 +1513,112 @@ export class MatchGameService {
         '每天通过游戏最多领 1 次奖：第 1-4 关通关抽盲盒，第 5 关通关直领必得奖品',
         '次数用完后点「邀请好友助力」，好友打开分享卡片即为你 +1 次，每人每天限 1 次',
         '奖品到账后凭核销码到店核销，优惠券自动进券包',
+      ],
+    };
+  }
+
+  /* ------------------------- 解救团团（Rescue） ------------------------- */
+
+  /** 解救团团：开局，生成种子与初始棋盘 */
+  async rescueStart(userId: string, level: number) {
+    if (!userId) throw new BadRequestException('缺少用户标识');
+    await this.assertLoggedUser(userId);
+
+    const lv = Math.min(Math.max(Number(level) || 1, 1), DEFAULT_RESCUE_LEVELS.length);
+    const cfg = normalizeRescueConfig(DEFAULT_RESCUE_LEVELS[lv - 1]);
+    const seed = crypto.randomInt(1, 2147483647);
+    const rng = createRng(seed);
+    const state = createRescueState(cfg, rng);
+
+    const { data: session, error } = await this.supabase
+      .from('match_game_sessions')
+      .insert({
+        user_id: userId,
+        merchant_id: 1,
+        status: 'playing',
+        seed,
+        engine_ver: `${RESCUE_ENGINE_VERSION}-rescue`,
+        level: cfg.level,
+        move_limit: 0,
+        moves_left: 0,
+        score: cfg.dragonHp,
+        targets: [],
+        move_log: [],
+        engine_cfg: cfg,
+        date_key: this.todayKey(),
+      })
+      .select('id')
+      .maybeSingle();
+    if (error) throw new Error(`创建对局失败: ${error.message}`);
+
+    return {
+      sessionId: (session as any).id,
+      seed,
+      cfg,
+      board: state.board,
+      dragonHp: cfg.dragonHp,
+      reachMs: cfg.reachMs,
+      cannons: state.cannons,
+      serverTime: Date.now(),
+    };
+  }
+
+  /** 解救团团：结算，服务端完整重放点击序列，校验胜负并发放奖励 */
+  async rescueSettle(sessionId: string, taps: any[], adUnlocked?: boolean) {
+    if (!sessionId) throw new BadRequestException('缺少对局标识');
+    const list = Array.isArray(taps) ? taps : [];
+
+    const { data: session } = await this.supabase
+      .from('match_game_sessions')
+      .select('*')
+      .eq('id', sessionId)
+      .maybeSingle();
+    if (!session) throw new NotFoundException('对局不存在');
+    const row = session as any;
+    if (!String(row.engine_ver || '').includes('rescue')) throw new BadRequestException('对局类型不符');
+
+    // 幂等：已结算直接返回
+    if (row.status !== 'playing') {
+      return {
+        win: row.status === 'won',
+        dragonHpLeft: Number(row.score) || 0,
+        durationMs: 0,
+        reward: row.status === 'won' ? this.buildRescueReward() : null,
+        idempotent: true,
+      };
+    }
+
+    const cfg = normalizeRescueConfig(row.engine_cfg);
+    const { state, error } = replayRescue(row.seed, cfg, list as any, { minTapGapMs: 120 });
+
+    // 重放失败（非法点击/时间倒流等）判失败，不计奖励
+    if (error) {
+      await this.supabase
+        .from('match_game_sessions')
+        .update({ status: 'lost', score: 0, move_log: list })
+        .eq('id', sessionId);
+      return { win: false, dragonHpLeft: 0, durationMs: 0, reward: null, reason: error };
+    }
+
+    const win = state.status === 'won';
+    const dragonHpLeft = Math.max(0, state.dragon.hp);
+    const durationMs = Math.round(state.tMs);
+
+    await this.supabase
+      .from('match_game_sessions')
+      .update({ status: win ? 'won' : 'lost', score: dragonHpLeft, move_log: list })
+      .eq('id', sessionId);
+
+    const reward = win ? this.buildRescueReward() : null;
+    return { win, dragonHpLeft, durationMs, reward, adUnlocked: !!adUnlocked };
+  }
+
+  /** 解救团团通关奖励（演示发放，可对接 prize-grant 实体奖励） */
+  private buildRescueReward() {
+    return {
+      items: [
+        { label: '游戏积分', value: '+50' },
+        { label: '抽奖机会', value: '+1' },
       ],
     };
   }

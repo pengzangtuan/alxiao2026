@@ -234,6 +234,28 @@ export class MatchGameController {
     return { code: 200, msg: 'success', data };
   }
 
+  /* ------------------------- 解救团团（Rescue） ------------------------- */
+
+  /** 解救团团：开局，返回种子与初始棋盘 */
+  @Post('rescue/start')
+  @HttpCode(HttpStatus.OK)
+  async rescueStart(@Body() body: { user_id?: string; userId?: string; level?: number }) {
+    const uid = body?.user_id || body?.userId;
+    if (!uid) throw new BadRequestException('缺少用户标识');
+    const data = await this.game.rescueStart(String(uid), Number(body?.level) || 1);
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 解救团团：结算，服务端重放校验胜负 */
+  @Post('rescue/settle')
+  @HttpCode(HttpStatus.OK)
+  async rescueSettle(@Body() body: { sessionId?: string; session_id?: string; taps?: any[]; adUnlocked?: boolean }) {
+    const sid = body?.sessionId || body?.session_id;
+    if (!sid) throw new BadRequestException('缺少对局标识');
+    const data = await this.game.rescueSettle(String(sid), body?.taps || [], !!body?.adUnlocked);
+    return { code: 200, msg: 'success', data };
+  }
+
   /* ------------------------- 商家端 ------------------------- */
 
   @Get('merchant/config/:merchantId')
