@@ -1,8 +1,9 @@
 import Taro from '@tarojs/taro'
-import { View, Text } from '@tarojs/components'
+import { View, Text, Image } from '@tarojs/components'
 import { ChevronLeft, ChevronRight, Lock, Check, Star } from 'lucide-react-taro'
 import { getNavSafeAreaTop } from '@/lib/utils'
 import { ensureLogin } from '@/lib/silent-login'
+import { PRINCESS } from '@/lib/rescue-game/assets'
 
 interface LevelMeta {
   level: number
@@ -20,12 +21,6 @@ const LEVEL_META: LevelMeta[] = [
   { level: 4, name: '五色围城', rows: 7, cols: 7, colors: 5, stars: 4 },
   { level: 5, name: '团团危在旦夕', rows: 7, cols: 7, colors: 5, stars: 5 },
 ]
-
-// 团团立体圆球：径向渐变 + 内阴影，Tailwind 无法表达，用少量内联样式
-const TUAN_BALL = {
-  background: 'radial-gradient(circle at 35% 30%, #FFF6C8 0%, #FFD447 45%, #F0A51A 100%)',
-  boxShadow: 'inset -4px -6px 10px rgba(190, 110, 10, 0.35), 0 8px 18px rgba(245, 166, 35, 0.38)',
-}
 
 export default function RescueIndex() {
   const progress = (() => {
@@ -54,25 +49,9 @@ export default function RescueIndex() {
         <View className="w-9 h-9" />
       </View>
 
-      {/* 团团形象 + 标题 */}
+      {/* 团团形象（公主） + 标题 */}
       <View className="flex flex-col items-center px-6 pt-4">
-        <View className="w-28 h-28 rounded-full flex items-center justify-center" style={TUAN_BALL}>
-          <View className="flex flex-col items-center">
-            <View className="flex flex-row" style={{ gap: '14px' }}>
-              <View className="w-4 h-5 bg-[#3D2E1B] rounded-full relative">
-                <View className="absolute top-1 left-1 w-2 h-2 bg-white rounded-full" />
-              </View>
-              <View className="w-4 h-5 bg-[#3D2E1B] rounded-full relative">
-                <View className="absolute top-1 left-1 w-2 h-2 bg-white rounded-full" />
-              </View>
-            </View>
-            <View className="w-9 h-4 border-b-2 border-[#3D2E1B] rounded-b-full mt-2" />
-            <View className="flex flex-row mt-1" style={{ gap: '12px' }}>
-              <View className="w-3 h-2 bg-[#FF8FB3] rounded-full opacity-80" />
-              <View className="w-3 h-2 bg-[#FF8FB3] rounded-full opacity-80" />
-            </View>
-          </View>
-        </View>
+        <Image src={PRINCESS} className="w-28 h-28" mode="aspectFit" />
         <Text className="block text-2xl font-extrabold text-[#5A4632] mt-3">解救团团</Text>
         <Text className="block text-sm text-[#8A7552] mt-2 text-center">开走小车给炮台补弹，挡住巨龙救出团团！</Text>
       </View>

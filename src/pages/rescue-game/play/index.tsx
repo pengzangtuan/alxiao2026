@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import Taro, { useLoad } from '@tarojs/taro'
-import { View, Text } from '@tarojs/components'
-import { ChevronLeft, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Shield, Zap, CirclePlay } from 'lucide-react-taro'
+import { View, Text, Image } from '@tarojs/components'
+import { ChevronLeft, CirclePlay } from 'lucide-react-taro'
 import { Network } from '@/network'
 import { getNavSafeAreaTop } from '@/lib/utils'
 import { readLocalSession } from '@/lib/auth/session'
@@ -14,24 +14,11 @@ import {
   checkRescueStatus,
   canMove,
   type RescueState,
-  type Direction,
   type TapAction,
 } from '@/lib/rescue-game/engine'
+import { CAR_IMGS, DRAGON_HEAD, DRAGON_BODY, CANNON, CANNON2, PRINCESS } from '@/lib/rescue-game/assets'
 
 const CAR_COLORS = ['#4CA8FF', '#FF8A5B', '#FFC93C', '#35D0A5', '#A855F7']
-const CAR_BG = ['#DFF1FF', '#FFE8DB', '#FFF3C4', '#DDF6EC', '#F0E2FF']
-
-const DIR_ICONS: Record<Direction, typeof ArrowUp> = {
-  up: ArrowUp,
-  down: ArrowDown,
-  left: ArrowLeft,
-  right: ArrowRight,
-}
-
-const TUAN_BALL = {
-  background: 'radial-gradient(circle at 35% 30%, #FFF6C8 0%, #FFD447 45%, #F0A51A 100%)',
-  boxShadow: 'inset -4px -6px 10px rgba(190, 110, 10, 0.35), 0 8px 18px rgba(245, 166, 35, 0.38)',
-}
 
 const LEVEL_NAMES = ['', '初次营救', '龙影逼近', '火线告急', '五色围城', '团团危在旦夕']
 
@@ -182,22 +169,10 @@ export default function RescuePlay() {
       {/* 战场区 */}
       <View className="px-4 pt-1">
         {/* 龙 */}
-        <View className="flex flex-row items-end" style={{ height: 52 }}>
-          <View className="flex-1 flex flex-row items-center">
-            <View
-              className="h-10 w-16 rounded-xl relative shrink-0"
-              style={{ background: 'radial-gradient(circle at 30% 30%, #FF7A6B 0%, #E8443A 60%, #C0392B 100%)', boxShadow: 'inset -3px -4px 6px rgba(120, 20, 10, 0.4)' }}
-            >
-              <View className="absolute top-2 left-2 w-2 h-2 bg-white rounded-full" />
-              <View className="absolute bottom-0 left-2 w-6 h-3 bg-white rounded-t-sm" />
-            </View>
-            {[0, 1, 2, 3].map((i) => (
-              <View
-                key={i}
-                className="h-8 flex-1 rounded-md ml-1"
-                style={{ background: ['#F08A24', '#35D0A5', '#FFC93C', '#A855F7'][i % 4], opacity: 0.95 }}
-              />
-            ))}
+        <View className="flex flex-row items-end" style={{ height: 56 }}>
+          <View className="flex-1 flex flex-row items-center" style={{ gap: '2px' }}>
+            <Image src={DRAGON_BODY} className="h-9 flex-1" mode="aspectFill" />
+            <Image src={DRAGON_HEAD} className="h-12 w-16 shrink-0" mode="aspectFit" />
           </View>
         </View>
         {/* 龙血条 */}
@@ -215,16 +190,7 @@ export default function RescuePlay() {
             <View className="h-2 rounded-full" style={{ width: `${progressRatio * 100}%`, background: 'linear-gradient(90deg, #FF8FB3, #FF5A7A)' }} />
           </View>
           <View className="flex flex-row items-center shrink-0" style={{ gap: '6px' }}>
-            <View className="w-10 h-10 rounded-full flex items-center justify-center" style={TUAN_BALL}>
-              <View className="flex flex-col items-center">
-                <View className="flex flex-row" style={{ gap: '5px' }}>
-                  <View className="w-2 h-2 bg-[#3D2E1B] rounded-full" />
-                  <View className="w-2 h-2 bg-[#3D2E1B] rounded-full" />
-                </View>
-                <View className="w-3 h-2 border-b-2 border-[#3D2E1B] rounded-b-full mt-1" />
-              </View>
-            </View>
-            <Shield size={18} color="#35D0A5" />
+            <Image src={PRINCESS} className="w-11 h-11" mode="aspectFit" />
           </View>
         </View>
       </View>
@@ -233,16 +199,10 @@ export default function RescuePlay() {
       <View className="flex flex-row justify-around px-4 mt-3" style={{ gap: '8px' }}>
         {st.cannons.map((cannon, i) => (
           <View key={i} className="flex flex-col items-center" style={{ gap: '3px' }}>
-            <View
-              className="w-8 h-8 rounded-md flex items-center justify-center"
-              style={{
-                background: `radial-gradient(circle at 35% 30%, #FFFFFF 0%, ${CAR_COLORS[cannon.color]} 55%, ${CAR_COLORS[cannon.color]} 100%)`,
-                boxShadow: 'inset -2px -3px 5px rgba(0,0,0,0.18), 0 3px 8px rgba(0,0,0,0.12)',
-              }}
-            >
-              <Zap size={14} color="#FFFFFF" />
+            <View className="relative">
+              <Image src={i % 2 === 0 ? CANNON : CANNON2} className="w-10 h-10" mode="aspectFit" />
+              <View className="absolute -top-1 -right-1 w-3 h-3 rounded-full" style={{ background: CAR_COLORS[cannon.color], border: '2px solid #FFFFFF' }} />
             </View>
-            <View className="w-4 h-1 rounded-full" style={{ background: '#D8CDB4' }} />
             <Text className="block text-xs font-bold text-[#5A4632]">{cannon.ammo}</Text>
           </View>
         ))}
@@ -261,18 +221,15 @@ export default function RescuePlay() {
                   return <View key={c} className="w-8 h-8" />
                 }
                 const movable = canMove(st.board, r, c)
-                const DirIcon = DIR_ICONS[cell.dir]
+                const img = CAR_IMGS[cell.color]?.[cell.dir] || CAR_IMGS[0].right
                 return (
                   <View
                     key={c}
-                    className="w-8 h-8 rounded-md flex items-center justify-center"
-                    style={{
-                      background: movable ? CAR_COLORS[cell.color] : CAR_BG[cell.color],
-                      boxShadow: movable ? '0 3px 8px rgba(0,0,0,0.22)' : 'inset 0 0 0 1px #E4D8BE',
-                    }}
+                    className="w-8 h-8"
+                    style={{ opacity: movable ? 1 : 0.45 }}
                     onClick={() => handleTapCell(r, c)}
                   >
-                    <DirIcon size={16} color={movable ? '#FFFFFF' : CAR_COLORS[cell.color]} />
+                    <Image src={img} className="w-8 h-8" mode="aspectFit" />
                   </View>
                 )
               })}

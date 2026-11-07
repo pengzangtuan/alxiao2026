@@ -1,13 +1,9 @@
 import { useState } from 'react'
 import Taro, { useLoad } from '@tarojs/taro'
-import { View, Text } from '@tarojs/components'
+import { View, Text, Image } from '@tarojs/components'
 import { ChevronLeft, RotateCcw, House, Gift, PartyPopper, CircleAlert } from 'lucide-react-taro'
 import { getNavSafeAreaTop } from '@/lib/utils'
-
-const TUAN_BALL = {
-  background: 'radial-gradient(circle at 35% 30%, #FFF6C8 0%, #FFD447 45%, #F0A51A 100%)',
-  boxShadow: 'inset -4px -6px 10px rgba(190, 110, 10, 0.35), 0 8px 18px rgba(245, 166, 35, 0.38)',
-}
+import { PRINCESS } from '@/lib/rescue-game/assets'
 
 const LEVEL_NAMES = ['', '初次营救', '龙影逼近', '火线告急', '五色围城', '团团危在旦夕']
 
@@ -54,47 +50,15 @@ export default function RescueResult() {
         <View className="w-9 h-9" />
       </View>
 
-      {/* 团团形象 */}
+      {/* 团团形象（公主） */}
       <View className="flex flex-col items-center pt-6">
         <View className="relative">
-          <View
-            className="w-32 h-32 rounded-full flex items-center justify-center"
-            style={won ? TUAN_BALL : { ...TUAN_BALL, filter: 'saturate(0.5) brightness(0.82)' }}
-          >
-            {won ? (
-              <View className="flex flex-col items-center mt-1">
-                <View className="flex flex-row" style={{ gap: '12px' }}>
-                  <View className="w-4 h-5 bg-[#3D2E1B] rounded-full relative">
-                    <View className="absolute top-1 left-1 w-2 h-2 bg-white rounded-full" />
-                  </View>
-                  <View className="w-4 h-5 bg-[#3D2E1B] rounded-full relative">
-                    <View className="absolute top-1 left-1 w-2 h-2 bg-white rounded-full" />
-                  </View>
-                </View>
-                <View className="w-10 h-4 border-b-2 border-[#3D2E1B] rounded-b-full mt-2" />
-                <View className="flex flex-row mt-1" style={{ gap: '12px' }}>
-                  <View className="w-3 h-2 bg-[#FF8FB3] rounded-full opacity-80" />
-                  <View className="w-3 h-2 bg-[#FF8FB3] rounded-full opacity-80" />
-                </View>
-              </View>
-            ) : (
-              <View className="flex flex-col items-center mt-1">
-                <View className="flex flex-row" style={{ gap: '14px' }}>
-                  <View className="w-4 h-4 bg-[#3D2E1B] rounded-full relative">
-                    <View className="absolute top-1 left-1 w-1 h-1 bg-white rounded-full" />
-                  </View>
-                  <View className="w-4 h-4 bg-[#3D2E1B] rounded-full relative">
-                    <View className="absolute top-1 left-1 w-1 h-1 bg-white rounded-full" />
-                  </View>
-                </View>
-                <View className="w-6 h-6 bg-[#3D2E1B] rounded-full mt-2" />
-                <View className="flex flex-row mt-1" style={{ gap: '12px' }}>
-                  <View className="w-3 h-2 bg-[#FF8FB3] rounded-full opacity-40" />
-                  <View className="w-3 h-2 bg-[#FF8FB3] rounded-full opacity-40" />
-                </View>
-              </View>
-            )}
-          </View>
+          <Image
+            src={PRINCESS}
+            className="w-32 h-32"
+            mode="aspectFit"
+            style={won ? undefined : { filter: 'saturate(0.3) brightness(0.7)' }}
+          />
           <View className="absolute -top-2 -right-3">
             {won ? <PartyPopper size={34} color="#FF8FB3" /> : <CircleAlert size={34} color="#E8A93A" />}
           </View>
