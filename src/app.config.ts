@@ -54,7 +54,7 @@ export default defineAppConfig({
     { root: 'pages/wechat-config', pages: ['index'] },
     { root: 'pages/platform-commission', pages: ['index'] },
     { root: 'pages/merchant-activity', pages: ['index'] },
-    { root: 'pages/platform-marketing', pages: ['index', 'match-game/index'] },
+    { root: 'pages/platform-marketing', pages: ['index', 'match-game/index', 'rescue/index'] },
     { root: 'pages/customer-service-admin', pages: ['index'] },
     { root: 'pages/merchant-marketing', pages: ['index'] },
     { root: 'pages/marketing-config', pages: ['index'] },

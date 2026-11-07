@@ -8,7 +8,7 @@ import AppTabBar from '@/components/app-tab-bar'
 import { Network } from '@/network'
 import { ensureLogin } from '@/lib/silent-login'
 
-type GameStatus = 'open' | 'soon'
+type GameStatus = 'open' | 'soon' | 'closed'
 
 interface GameRules {
   steps: string[]
@@ -145,6 +145,7 @@ export default function GameHallPage() {
   const [board, setBoard] = useState<LeaderboardData | null>(null)
   const [boardOpen, setBoardOpen] = useState(false)
   const [userId, setUserId] = useState('')
+  const [rescueEnabled, setRescueEnabled] = useState(true)
 
   const statusBarHeight = getStatusBarHeight()
   const heroGame = GAMES[0]
@@ -159,6 +160,14 @@ export default function GameHallPage() {
       if (boardData) setBoard(boardData)
     } catch (error) {
       console.error('[GameHall] load data failed:', error)
+    }
+    // 解救团团开关状态（复用消消乐公开规则接口返回的全局配置）
+    try {
+      const rulesRes = await Network.request({ url: '/api/match-game/rules' })
+      const config = (rulesRes.data as any)?.data?.config
+      if (config) setRescueEnabled(config.rescueEnabled !== false)
+    } catch (error) {
+      console.error('[GameHall] load rescue config failed:', error)
     }
   }, [])
 
@@ -183,10 +192,20 @@ export default function GameHallPage() {
     path: '/pages/tuantuan/index'
   }))
 
+  const effectiveStatus = (game: GameItem): GameStatus => {
+    if (game.id === 'rescue') return rescueEnabled ? 'open' : 'closed'
+    return game.status
+  }
+
   const openGame = (game: GameItem, fromRules = false) => {
-    if (game.status === 'soon') {
+    const status = effectiveStatus(game)
+    if (status === 'soon') {
       if (!fromRules) setRulesGame(game)
       Taro.showToast({ title: '正在开发中，先看看玩法', icon: 'none' })
+      return
+    }
+    if (status === 'closed') {
+      Taro.showToast({ title: '解救团团活动暂未开启', icon: 'none' })
       return
     }
     if (!game.url) return
@@ -504,7 +523,11 @@ export default function GameHallPage() {
                     style={{ backgroundColor: game.softColor, paddingTop: 2, paddingBottom: 2 }}
                   >
                     <Text className="block text-xs font-bold" style={{ color: game.mainColor }}>
-                      {game.status === 'open' ? '进行中' : '即将上线'}
+                      {effectiveStatus(game) === 'open'
+                        ? '进行中'
+                        : effectiveStatus(game) === 'closed'
+                          ? '已关闭'
+                          : '即将上线'}
                     </Text>
                   </View>
                 </View>
@@ -543,16 +566,22 @@ export default function GameHallPage() {
               style={{
                 height: 38,
                 background:
-                  game.status === 'open' ? 'linear-gradient(135deg,#FF9A6B 0%,#FF4757 100%)' : '#F6F2F3',
+                  effectiveStatus(game) === 'open'
+                    ? 'linear-gradient(135deg,#FF9A6B 0%,#FF4757 100%)'
+                    : '#F6F2F3',
               }}
             >
               <Text
                 className="block text-sm font-bold"
-                style={{ color: game.status === 'open' ? '#FFFFFF' : '#A39699' }}
+                style={{ color: effectiveStatus(game) === 'open' ? '#FFFFFF' : '#A39699' }}
               >
-                {game.status === 'open' ? '立即去玩' : '查看玩法'}
+                {effectiveStatus(game) === 'open'
+                  ? '立即去玩'
+                  : effectiveStatus(game) === 'closed'
+                    ? '暂未开启'
+                    : '查看玩法'}
               </Text>
-              <ChevronRight size={15} color={game.status === 'open' ? '#FFFFFF' : '#A39699'} />
+              <ChevronRight size={15} color={effectiveStatus(game) === 'open' ? '#FFFFFF' : '#A39699'} />
             </View>
           </View>
         ))}

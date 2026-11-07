@@ -41,6 +41,8 @@ export type MatchGameDifficulty = 'easy' | 'normal' | 'hard';
 
 export interface MatchGameConfig {
   enabled: boolean;
+  /** 解救团团实时防守游戏活动开关 */
+  rescueEnabled: boolean;
   /** 后台选设的难度档位：简单 / 标准 / 困难 */
   difficulty: MatchGameDifficulty;
   dailyPlayLimit: number;
@@ -126,6 +128,7 @@ export const DEFAULT_MATCH_GAME_LEVELS: MatchGameLevel[] = [
 
 export const DEFAULT_MATCH_GAME_CONFIG: MatchGameConfig = {
   enabled: true,
+  rescueEnabled: true,
   difficulty: 'normal',
   dailyPlayLimit: 3,
   engineVer: ENGINE_VERSION,
@@ -208,6 +211,7 @@ export class MatchGameService {
       : 'normal') as MatchGameDifficulty;
     merged.dailyPlayLimit = Math.max(0, Math.min(20, Number(merged.dailyPlayLimit) ?? 3));
     merged.enabled = !!merged.enabled;
+    merged.rescueEnabled = !!merged.rescueEnabled;
     // 关卡参数由系统设计的 5 关基准 + 难度档位推导，不读取历史手动 levels
     merged.levels = applyMatchGameDifficulty(
       DEFAULT_MATCH_GAME_LEVELS.map((l) => ({ ...l })),
@@ -231,6 +235,7 @@ export class MatchGameService {
       : current.difficulty) as MatchGameDifficulty;
     next.dailyPlayLimit = Math.max(0, Math.min(20, Number(next.dailyPlayLimit) ?? 3));
     next.enabled = !!next.enabled;
+    next.rescueEnabled = !!next.rescueEnabled;
     // 关卡参数由系统设计的 5 关基准 + 难度档位推导，不接受前端传入的 levels
     next.levels = applyMatchGameDifficulty(
       DEFAULT_MATCH_GAME_LEVELS.map((l) => ({ ...l })),
@@ -1523,6 +1528,9 @@ export class MatchGameService {
   async rescueStart(userId: string, level: number) {
     if (!userId) throw new BadRequestException('缺少用户标识');
     await this.assertLoggedUser(userId);
+
+    const globalConfig = await this.getConfig();
+    if (!globalConfig.rescueEnabled) throw new BadRequestException('解救团团活动暂未开启');
 
     const lv = Math.min(Math.max(Number(level) || 1, 1), DEFAULT_RESCUE_LEVELS.length);
     const cfg = normalizeRescueConfig(DEFAULT_RESCUE_LEVELS[lv - 1]);

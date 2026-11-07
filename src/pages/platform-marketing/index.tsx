@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { View, Text, ScrollView } from '@tarojs/components'
 import Taro from '@tarojs/taro'
-import { ChevronRight, Sprout, Gamepad2, Sparkles, Info } from 'lucide-react-taro'
+import { ChevronRight, Sprout, Gamepad2, Shield, Sparkles, Info } from 'lucide-react-taro'
 import { Badge } from '@/components/ui/badge'
 
 interface ActivityModule {
@@ -33,6 +33,15 @@ const MODULES: ActivityModule[] = [
     url: '/pages/platform-marketing/match-game/index',
     color: '#FF4757',
     soft: '#FFF1F2',
+  },
+  {
+    key: 'rescue',
+    name: '解救团团',
+    desc: '解救团团防守游戏活动开关（开启 / 关闭）',
+    tag: '商家活动',
+    url: '/pages/platform-marketing/rescue/index',
+    color: '#2E90FA',
+    soft: '#EAF4FF',
   },
 ]
 
@@ -88,6 +97,8 @@ export default function PlatformMarketingPage() {
                 >
                   {item.key === 'orchard' ? (
                     <Sprout size={22} color={item.color} />
+                  ) : item.key === 'rescue' ? (
+                    <Shield size={22} color={item.color} />
                   ) : (
                     <Gamepad2 size={22} color={item.color} />
                   )}
