@@ -76,6 +76,9 @@ export default function MatchGameLobbyPage() {
   const assistTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   // 入站助力只发一次，避免重复请求
   const inboundRef = useRef(false)
+  // 分享待领取标记：微信 onShareAppMessage 在点击转发按钮时就触发（不代表已转发成功），
+  // 因此这里只打标记，等分享面板关闭、页面重新可见（useDidShow）后再发放奖励
+  const pendingShareRewardRef = useRef(false)
 
   /** 根据分享参数决定登录后的回跳目标：带助力参数回助力页，否则回大厅 */
   const buildLoginRedirect = useCallback(() => {
@@ -242,8 +245,9 @@ export default function MatchGameLobbyPage() {
   }, [applyShareParams])
 
   useShareAppMessage(() => {
-    // 分享成功即 +1：好友无需点进，仅校验真的分享了出去（后端原子防重复、防满）
-    claimShareReward()
+    // 注意：微信 onShareAppMessage 在用户点击转发按钮时触发（不代表已转发成功），
+    // 因此这里只打标记，等分享面板关闭、页面重新可见（useDidShow）后再发放奖励
+    pendingShareRewardRef.current = true
     // 优先用预生成的路径（进入页面时就已算好），保证卡片 100% 带 token / sharer_id
     let path = sharePathRef.current
     if (!path) {
@@ -283,6 +287,12 @@ export default function MatchGameLobbyPage() {
       return
     }
     setNeedLogin(false)
+    // 刚发起过分享、分享面板已关闭：发放分享奖励（好友无需点进，每天最多 +3 次）
+    if (pendingShareRewardRef.current) {
+      pendingShareRewardRef.current = false
+      void claimShareReward()
+      return
+    }
     // 已登录：带助力参数则跳助力页，否则正常加载大厅
     if (token || sharerId) {
       gotoAssist(token, sharerId)

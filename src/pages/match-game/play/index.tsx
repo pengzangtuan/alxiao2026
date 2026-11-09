@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { View, Text, Image } from '@tarojs/components'
-import Taro, { useReady, useRouter, useShareAppMessage, useLoad } from '@tarojs/taro'
+import Taro, { useReady, useRouter, useShareAppMessage, useLoad, useDidShow } from '@tarojs/taro'
 import { ChevronLeft, Info, Flame, Timer, Sparkles, Hand, Gift } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -76,7 +76,9 @@ export default function MatchGamePlayPage() {
   // 分享回调在页面挂载时就已注册（旧闭包读不到 state），因此用 ref 暴露最新值
   const uidRef = useRef(readCachedUserId())
   const shareTokenRef = useRef(getCachedShareToken())
-  const assistTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  // 分享待领取标记：微信 onShareAppMessage 在点击转发按钮时就触发（不代表已转发成功），
+  // 因此这里只打标记，等分享面板关闭、页面重新可见（useDidShow）后再发放奖励
+  const pendingShareRewardRef = useRef(false)
   const env = Taro.getEnv()
   const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
 
@@ -141,41 +143,37 @@ export default function MatchGamePlayPage() {
     }
   }, [merchantId, requestLevel])
 
-  /** 好友打开分享卡片后轮询助力结果，助力到账就补一次次数 */
-  const pollAssist = useCallback((prevBonus: number) => {
-    let tries = 0
-    if (assistTimerRef.current) clearInterval(assistTimerRef.current)
-    assistTimerRef.current = setInterval(async () => {
-      tries += 1
-      if (tries > 20) {
-        if (assistTimerRef.current) clearInterval(assistTimerRef.current)
-        assistTimerRef.current = null
-        return
+  /** 分享成功后领取奖励：好友无需点进，每次分享 +1，每天上限 3 次 */
+  const claimShareReward = useCallback(async () => {
+    const userId = uidRef.current || readCachedUserId()
+    if (!userId) return
+    try {
+      const res = await Network.request({
+        url: '/api/match-game/share-reward',
+        method: 'POST',
+        data: { user_id: userId },
+      })
+      console.log('[MatchGame] 分享奖励响应:', res.data)
+      const rewardData = res.data?.data
+      if (rewardData?.added) {
+        bonusTodayRef.current = Number(rewardData.bonus) || bonusTodayRef.current
+        setFailInfo(prev => (prev ? { ...prev, remainPlay: prev.remainPlay + 1 } : prev))
+        Taro.showToast({ title: '分享成功，可玩次数 +1', icon: 'none' })
+      } else if (rewardData?.reason === 'full') {
+        Taro.showToast({ title: '今日分享奖励已领满', icon: 'none' })
+      } else if (rewardData?.reason === 'repeat') {
+        Taro.showToast({ title: rewardData?.message || '操作太快了，请稍后再分享', icon: 'none' })
       }
-      try {
-        const userId = readCachedUserId()
-        const res = await Network.request({
-          url: `/api/match-game/assist/status?user_id=${encodeURIComponent(userId)}`,
-        })
-        const bonus = Number(res.data?.data?.bonus) || 0
-        console.log('[MatchGame] 助力状态:', res.data?.data)
-        if (bonus > prevBonus) {
-          if (assistTimerRef.current) clearInterval(assistTimerRef.current)
-          assistTimerRef.current = null
-          bonusTodayRef.current = bonus
-          const gained = bonus - prevBonus
-          setFailInfo(prev => (prev ? { ...prev, remainPlay: prev.remainPlay + gained } : prev))
-          Taro.showToast({ title: `好友已助力，可玩次数 +${gained}`, icon: 'none' })
-        }
-      } catch (error) {
-        console.error('[MatchGame] 助力状态轮询失败:', error)
-      }
-    }, 3000)
+    } catch (error) {
+      console.error('[MatchGame] 分享奖励领取失败:', error)
+      Taro.showToast({ title: '分享次数领取失败，请稍后重试', icon: 'none' })
+    }
   }, [])
 
   useShareAppMessage(() => {
-    // 分享给好友（助力邀请）：好友打开卡片后会为该用户 +1 次游玩机会
-    pollAssist(bonusTodayRef.current)
+    // 注意：微信 onShareAppMessage 在点击转发按钮时触发（不代表已转发成功），
+    // 因此这里只打标记，等分享面板关闭、页面重新可见（useDidShow）后再发放奖励
+    pendingShareRewardRef.current = true
     // 优先用预生成的路径（进入页面时就已算好），保证卡片 100% 带 token / sharer_id
     let path = sharePathRef.current
     if (!path) {
@@ -221,6 +219,14 @@ export default function MatchGamePlayPage() {
       requireLoginAuth({
         redirectTo: `/pages/match-game/play/index?merchantId=${merchantId}&merchantName=${encodeURIComponent(merchantName)}`,
       })
+    }
+  })
+
+  // 分享面板关闭回到页面：若刚才发起过分享，则发放分享奖励
+  useDidShow(() => {
+    if (pendingShareRewardRef.current) {
+      pendingShareRewardRef.current = false
+      void claimShareReward()
     }
   })
 
@@ -270,15 +276,6 @@ export default function MatchGamePlayPage() {
       alive = false
     }
   }, [merchantId])
-
-  // 离开页面时清掉助力轮询
-  useEffect(
-    () => () => {
-      if (assistTimerRef.current) clearInterval(assistTimerRef.current)
-      assistTimerRef.current = null
-    },
-    [],
-  )
 
   useEffect(() => {
     if (!ready || finishing) return
@@ -850,7 +847,7 @@ export default function MatchGamePlayPage() {
                 </View>
               )}
               <Text className="block text-[#9A8F8F] text-center mt-2" style={{ fontSize: 11 }}>
-                好友打开你分享的卡片后，可玩次数 +1（每天最多 +3 次）
+                分享给好友后，可玩次数 +1（每天最多 +3 次）
               </Text>
             </View>
           )}
