@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { View, Text, Image } from '@tarojs/components';
+import { View, Text } from '@tarojs/components';
 import Taro from '@tarojs/taro';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -12,7 +12,8 @@ import { PopAlert } from '@/components/pop-alert'
 import { Plus, Pencil, Trash2, X, Store, ChevronLeft, ChevronRight, Image as ImageIcon, Percent, Coins, ShieldCheck, Rocket, Gamepad2 } from 'lucide-react-taro';
 import { DOUYIN_CATEGORIES } from '@/data/categories';
 import { ImageCropper } from '@/components/image-cropper';
-import { isMiniAppEnv, chooseImageH5, uploadLocalImage, ensurePrivacyAuthorized } from '@/lib/upload-image';
+import { SmartImage } from '@/components/smart-image';
+import { isMiniAppEnv, chooseImageH5, uploadLocalImage, ensurePrivacyAuthorized, dataUrlToFile, blobUrlToFile } from '@/lib/upload-image';
 
 interface Merchant {
   id: number;
@@ -268,11 +269,27 @@ export default function MerchantAdmin() {
   // 裁剪确认：上传裁剪后的图片并写入表单
   const handleCropConfirm = async (croppedPath: string) => {
     if (!cropTarget) return;
-    const { target } = cropTarget;
+    const { target, h5File } = cropTarget;
     setCropTarget(null);
     if (target === 'logo') setUploadingLogo(true);
     else setUploadingImages(true);
-    const url = await uploadLocalImage(croppedPath, undefined);
+
+    let url: string | null = null;
+    if (isMiniAppEnv()) {
+      // 小程序端：直接上传裁剪后的本地临时路径
+      url = await uploadLocalImage(croppedPath);
+    } else {
+      // H5 端：裁剪结果可能是 dataURL 或 blob URL，统一转成 File 再上传；
+      // 转换失败（如 Canvas 导出异常）时回退到原始 File，保证上传一定可用。
+      let croppedFile: File | undefined;
+      if (croppedPath.startsWith('data:')) {
+        croppedFile = dataUrlToFile(croppedPath);
+      } else if (croppedPath.startsWith('blob:')) {
+        croppedFile = (await blobUrlToFile(croppedPath)) || undefined;
+      }
+      url = await uploadLocalImage(croppedPath, croppedFile || h5File);
+    }
+
     if (url) {
       if (target === 'logo') {
         setFormData((prev) => ({ ...prev, logo: url }));
@@ -840,14 +857,12 @@ export default function MerchantAdmin() {
                 <Text className="block text-sm font-medium text-gray-800 mb-2">商家首图 *</Text>
                 {formData.logo ? (
                   <View className="relative">
-                    <View className="w-full aspect-[3/2] rounded-lg overflow-hidden bg-gray-100">
-                      <Image
-                        src={formData.logo}
-                        className="w-full h-full"
-                        mode="aspectFill"
-                        onClick={() => Taro.previewImage({ current: formData.logo, urls: [formData.logo] })}
-                      />
-                    </View>
+                    <SmartImage
+                      src={formData.logo}
+                      className="w-full aspect-[3/2] rounded-lg"
+                      mode="aspectFill"
+                      onPreview={(url) => Taro.previewImage({ current: url, urls: [url] })}
+                    />
                     <Button
                       className="absolute top-2 right-2 w-8 h-8 bg-black bg-opacity-50 rounded-full flex items-center justify-center p-0"
                       onClick={() => handleRemoveImage('logo')}
@@ -876,14 +891,12 @@ export default function MerchantAdmin() {
                 <View className="grid grid-cols-3 gap-2">
                   {formData.images.map((img, index) => (
                     <View key={index} className="relative">
-                      <View className="w-full aspect-[3/2] rounded-lg overflow-hidden bg-gray-100">
-                        <Image
-                          src={img}
-                          className="w-full h-full"
-                          mode="aspectFill"
-                          onClick={() => Taro.previewImage({ current: img, urls: formData.images })}
-                        />
-                      </View>
+                      <SmartImage
+                        src={img}
+                        className="w-full aspect-[3/2] rounded-lg"
+                        mode="aspectFill"
+                        onPreview={(url) => Taro.previewImage({ current: url, urls: formData.images })}
+                      />
                       <Button
                         className="absolute top-1 right-1 w-6 h-6 bg-black bg-opacity-50 rounded-full flex items-center justify-center p-0"
                         onClick={() => handleRemoveImage('env', index)}

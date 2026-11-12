@@ -90,6 +90,20 @@ export function dataUrlToFile(dataUrl: string, filename = 'crop.jpg'): File {
   return new File([u8arr], filename, { type: mime })
 }
 
+/** blob URL 转 File（部分 H5 端 canvasToTempFilePath 可能返回 blob URL） */
+export async function blobUrlToFile(blobUrl: string, filename = 'crop.jpg'): Promise<File | null> {
+  try {
+    const res = await fetch(blobUrl)
+    if (!res.ok) return null
+    const blob = await res.blob()
+    if (!blob || blob.size === 0) return null
+    return new File([blob], filename, { type: blob.type || 'image/jpeg' })
+  } catch (e) {
+    console.warn('[Upload] blob URL 转 File 失败:', e)
+    return null
+  }
+}
+
 /** 把上传失败的原始错误转成用户可读提示（便于真机定位问题） */
 export function getUploadFailTip(error: any): string {
   const msg = String(error?.errMsg || error?.message || error || '').toLowerCase()

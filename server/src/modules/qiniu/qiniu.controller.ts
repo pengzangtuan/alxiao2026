@@ -4,8 +4,11 @@ import {
   Controller,
   Get,
   HttpCode,
+  Param,
   Post,
   Query,
+  Req,
+  Res,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -77,6 +80,25 @@ export class QiniuController {
         url: key ? await this.qiniuService.buildUrl(key) : null,
       },
     };
+  }
+
+  /**
+   * 图片代理（客户端兜底通道）
+   * CDN 自定义域名在部分网络环境解析不稳定时，前端可改走本接口中转读取图片，
+   * 服务端与七牛机房连通性远好于客户端直连。
+   * 用法：GET /api/qiniu/proxy/:key，key 为存储对象路径（qiniu/202611/xxx.jpg）
+   */
+  @Get('proxy/*')
+  @HttpCode(200)
+  async proxyImage(@Req() req: any, @Res() res: any) {
+    // Nest 通配符路由下动态参数名不稳定，直接从原始 url 解析出对象 key
+    const raw = decodeURIComponent(req.url || '');
+    const prefix = '/api/qiniu/proxy/';
+    const key = raw.startsWith(prefix) ? raw.slice(prefix.length).split('?')[0] : '';
+    const result = await this.qiniuService.proxyImage(key);
+    res.set('Content-Type', result.contentType);
+    res.set('Cache-Control', result.cacheControl);
+    res.send(result.buffer);
   }
 
   /**

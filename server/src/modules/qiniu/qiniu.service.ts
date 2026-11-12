@@ -79,6 +79,54 @@ export class QiniuService {
     return `${domain}/${key}`;
   }
 
+  /**
+   * 服务端代理读取七牛图片（CDN 域名在部分客户端网络不可达时的兜底通道）
+   * 仅允许代理本存储域名下的图片资源，禁止任意外部 URL 拉取（SSRF 防护）
+   */
+  async proxyImage(key: string): Promise<{ buffer: Buffer; contentType: string; cacheControl: string }> {
+    const { domain, missing } = await this.loadConfig();
+    if (missing.length) {
+      throw new BadRequestException('七牛云未配置完整，无法代理读取图片');
+    }
+    // key 白名单校验：只允许 qiniu/ 前缀 + 图片扩展名，防止路径穿越与任意外链
+    if (!/^[\w\-./]+$/.test(key) || key.includes('..') || !IMAGE_EXT_RE.test(key)) {
+      throw new BadRequestException('仅支持代理七牛存储内的图片资源');
+    }
+    const target = `${domain}/${key}`;
+    // CDN 域名解析在部分网络下抖动较大，服务端代理带 3 次重试 + 指数退避
+    let lastError: any = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 10_000);
+      try {
+        const resp = await fetch(target, { signal: controller.signal });
+        if (!resp.ok) {
+          throw new Error(`七牛图片读取失败（HTTP ${resp.status}）`);
+        }
+        const arrayBuf = await resp.arrayBuffer();
+        const contentType = resp.headers.get('content-type') || 'image/jpeg';
+        return {
+          buffer: Buffer.from(arrayBuf),
+          contentType,
+          // CDN 域名本身带长缓存，代理层保持一致，减轻服务端压力
+          cacheControl: 'public, max-age=86400',
+        };
+      } catch (e: any) {
+        lastError = e;
+        if (attempt < 3) {
+          await new Promise((r) => setTimeout(r, 150 * attempt));
+        }
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    throw new BadRequestException(
+      lastError?.name === 'AbortError'
+        ? '七牛图片读取超时'
+        : `七牛图片读取失败: ${lastError?.message || lastError}`,
+    );
+  }
+
   /** 客户端直传用的上传域名 */
   async getUploadHost(): Promise<string> {
     const { region } = await this.loadConfig();

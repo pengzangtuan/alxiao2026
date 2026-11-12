@@ -6,6 +6,21 @@ export interface QiniuUploadResult {
     url: string
 }
 
+/**
+ * 直连 CDN 失败时的兜底代理 URL（服务端中转读取七牛图片）
+ * CDN 自定义域名部分网络解析不稳定时，改走后端代理可稳定取图
+ */
+export function buildQiniuProxyUrl(url: string): string | null {
+    try {
+        const u = new URL(url)
+        const m = u.pathname.match(/^\/(qiniu\/[\w\-./]+\.\w+)$/)
+        if (!m) return null
+        return `/api/qiniu/proxy/${m[1]}`
+    } catch {
+        return null
+    }
+}
+
 /** 直传凭证 */
 export interface QiniuUpToken {
     uptoken: string

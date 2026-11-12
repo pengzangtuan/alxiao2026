@@ -211,8 +211,12 @@ export function ImageCropper({ visible, imagePath, aspectRatio, title, onConfirm
       </View>
 
       {/* 离屏 Canvas 用于裁剪导出 */}
+      {/* 注意：必须显式传入 width/height 属性，H5 端才会把 canvas 缓冲区设为 1200×outH，
+          否则 Taro 会回退用 getComputedStyle 的 100% 尺寸（屏幕宽高），导致 drawImage 目标区域被裁切、导出空白/错图 */}
       <Canvas
         canvasId={CANVAS_ID}
+        width={String(OUT_WIDTH)}
+        height={String(outH)}
         style={{ position: 'fixed', left: '-9999px', top: '-9999px', width: `${OUT_WIDTH}px`, height: `${outH}px` }}
       />
     </View>
