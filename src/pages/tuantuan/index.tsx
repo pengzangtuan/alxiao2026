@@ -149,7 +149,9 @@ export default function GameHallPage() {
 
   const statusBarHeight = getStatusBarHeight()
   const heroGame = GAMES[0]
-  const restGames = GAMES.slice(1)
+  /** 解救团团被后台关闭时整个卡片隐藏，开启才显示 */
+  const visibleGames = rescueEnabled ? GAMES : GAMES.filter((game) => game.id !== 'rescue')
+  const restGames = visibleGames.slice(1)
 
   const loadData = useCallback(async (uid: string) => {
     if (!uid) return
@@ -495,7 +497,7 @@ export default function GameHallPage() {
             </Text>
           </View>
           <Text className="block text-xs" style={{ color: '#A39699' }}>
-            共 {GAMES.length} 款
+            共 {visibleGames.length} 款
           </Text>
         </View>
 
