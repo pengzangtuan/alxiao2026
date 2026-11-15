@@ -1,10 +1,11 @@
-import { View, Text, Image, ScrollView, Swiper, SwiperItem } from '@tarojs/components';
+import { View, Text, ScrollView, Swiper, SwiperItem } from '@tarojs/components';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import Taro, { useShareAppMessage, useShareTimeline, useDidShow, useLoad } from '@tarojs/taro';
 import { Network } from '@/network';
 import { formatPrice, getNavSafeAreaTop } from '@/lib/utils';
 import { buildBrandShare, trackShare } from '@/lib/share';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { SmartImage } from '@/components/smart-image';
 import AppTabBar from '@/components/app-tab-bar';
 import { TuantuanLoader, TuantuanEmpty } from '@/components/tuantuan-loader';
 import {
@@ -385,11 +386,10 @@ const IndexPage = () => {
                 </View>
                 <View className="relative flex-shrink-0">
                   {rankShops[0].logo ? (
-                    <Image 
+                    <SmartImage 
                       src={rankShops[0].logo} 
                       className="w-14 h-14 rounded-2xl" 
                       mode="aspectFill" 
-                      onError={() => console.log('[首页] 霸王餐人气榜冠军 logo 加载失败:', rankShops[0].logo)}
                     />
                   ) : (
                     <View className="w-14 h-14 rounded-2xl bg-pink-50 flex items-center justify-center">
@@ -428,11 +428,10 @@ const IndexPage = () => {
                         >
                           <View className="relative flex-shrink-0">
                             {shop.logo ? (
-                              <Image 
+                              <SmartImage 
                                 src={shop.logo} 
                                 className="w-10 h-10 rounded-xl" 
                                 mode="aspectFill"
-                                onError={() => console.log('[首页] 霸王餐人气榜 logo 加载失败:', shop.logo)}
                               />
                             ) : (
                               <View className="w-10 h-10 rounded-xl bg-pink-50 flex items-center justify-center">
@@ -518,7 +517,7 @@ const IndexPage = () => {
                   <View className="flex flex-row">
                     {/* 封面图 */}
                     <View className="w-28 h-28 flex-shrink-0 relative">
-                      <Image
+                      <SmartImage
                         src={pkg.cover_image || DEFAULT_COVER}
                         className="w-full h-full"
                         mode="aspectFill"

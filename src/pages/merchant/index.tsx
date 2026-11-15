@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import Taro, { useRouter, useShareAppMessage, useShareTimeline } from '@tarojs/taro'
-import { View, Text, Image, Swiper, SwiperItem, ScrollView } from '@tarojs/components'
+import { View, Text, Swiper, SwiperItem, ScrollView } from '@tarojs/components'
 import { Network } from '@/network'
 import { formatPrice, calcDistanceMeters, formatDistanceText } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -10,6 +10,7 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
 import AppTabBar from '@/components/app-tab-bar'
 import SharePosterModal from '@/components/share-poster-modal'
 import { PrizeDetailDialog } from '@/components/prize-detail-dialog'
+import { SmartImage } from '@/components/smart-image'
 import { buildMerchantShare, trackShare } from '@/lib/share'
 import {
   Share2,
@@ -336,11 +337,11 @@ export default function MerchantPage() {
               >
                 {gallery.map((url, i) => (
                   <SwiperItem key={i}>
-                    <Image
+                    <SmartImage
                       src={url}
                       className="w-full h-64"
                       mode="aspectFill"
-                      onClick={() => Taro.previewImage({ current: url, urls: gallery })}
+                      onPreview={() => Taro.previewImage({ current: url, urls: gallery })}
                     />
                   </SwiperItem>
                 ))}
@@ -540,7 +541,7 @@ export default function MerchantPage() {
             >
               {/* 标题行：金色皇冠 + 礼盒图标 + 双色标题 */}
               <View className="flex flex-row items-center justify-between mb-4 px-1">
-                <Image src={PRIZE_TITLE_IMG} mode="widthFix" style={{ width: '62%' }} />
+                <SmartImage src={PRIZE_TITLE_IMG} mode="widthFix" imgClass="block w-full" style={{ width: '62%' }} placeholderClass="bg-transparent" />
                 <View className="flex flex-row items-center gap-1 rounded-full pl-3 pr-2 py-1" style={{ background: 'linear-gradient(135deg, #FFF3E8 0%, #FFE0C7 100%)' }}>
                   <Text className="text-xs font-bold" style={{ color: '#D96B27' }}>共 {prizes.length} 款奖品</Text>
                   <ChevronRight size={13} color="#D96B27" strokeWidth={2.5} />
@@ -579,7 +580,7 @@ export default function MerchantPage() {
                             {/* 奖品图：全框铺满，不留边框 */}
                             <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
                               {prize.image_url ? (
-                                <Image src={prize.image_url} className="w-full h-full" mode="aspectFill" />
+                                <SmartImage src={prize.image_url} className="w-full h-full" mode="aspectFill" placeholderClass="bg-transparent" />
                               ) : (
                                 <View className="w-full h-full flex items-center justify-center" style={{ background: typeMeta.cardBg }}>
                                   <Gift size={48} color="rgba(255,255,255,0.9)" />
@@ -647,7 +648,7 @@ export default function MerchantPage() {
                       onClick={() => handleGoPackage(pkg.id)}
                     >
                       {pkg.cover_image ? (
-                        <Image src={pkg.cover_image} className="w-28 h-28 shrink-0 bg-white" mode="aspectFill" />
+                        <SmartImage src={pkg.cover_image} className="w-28 h-28 shrink-0 bg-white" mode="aspectFill" />
                       ) : (
                         <View className="w-28 h-28 shrink-0 bg-gradient-to-br from-red-100 to-orange-100 flex items-center justify-center">
                           <Ticket size={30} color="#FF4757" />

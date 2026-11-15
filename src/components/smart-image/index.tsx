@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Image, View } from '@tarojs/components'
+import type { CSSProperties } from 'react'
 import { buildQiniuProxyUrl } from '@/lib/qiniu'
 
 interface SmartImageProps {
   /** 图片地址（七牛 CDN URL 或其他 http(s) URL） */
   src: string
-  /** 容器样式类（替代 className，作用于外层 View 与内部 Image） */
+  /** 容器样式类（同时作用于外层 View 与内部 Image） */
   className?: string
+  /** 内部 Image 单独样式类（不传则跟随 className，用于 widthFix 等高度自适应场景） */
+  imgClass?: string
+  /** 容器内联样式（用于百分比宽度等布局诉求） */
+  style?: CSSProperties
   /** 裁剪显示模式 */
   mode?: 'aspectFill' | 'aspectFit' | 'widthFix' | 'scaleToFill'
   /** 点击预览大图（可选） */
@@ -22,6 +27,8 @@ interface SmartImageProps {
 export function SmartImage({
   src,
   className = '',
+  imgClass,
+  style,
   mode = 'aspectFill',
   onPreview,
   placeholderClass = 'bg-gray-100',
@@ -55,11 +62,12 @@ export function SmartImage({
   return (
     <View
       className={`relative overflow-hidden ${placeholderClass} ${className}`}
+      style={style}
       onClick={onPreview ? () => onPreview(src) : undefined}
     >
       <Image
         src={currentSrc}
-        className={`w-full h-full ${className}`}
+        className={imgClass ?? `w-full h-full ${className}`}
         mode={mode}
         onError={handleError}
       />

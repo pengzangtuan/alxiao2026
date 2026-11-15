@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import Taro, { useRouter, useDidShow, useShareAppMessage, useShareTimeline } from '@tarojs/taro'
-import { View, Text, Image, ScrollView } from '@tarojs/components'
+import { View, Text, ScrollView } from '@tarojs/components'
 import { Network } from '@/network'
 import { PopAlert } from '@/components/pop-alert'
 import { TuantuanLoader, TuantuanEmpty } from '@/components/tuantuan-loader'
@@ -9,6 +9,7 @@ import { goLoginPage } from '@/utils/login-redirect'
 import { buildPackageShare, buildBrandShare, trackShare } from '@/lib/share'
 import { withTimeout } from '@/lib/with-timeout'
 import { PrizeDetailDialog } from '@/components/prize-detail-dialog'
+import { SmartImage } from '@/components/smart-image'
 import {
   Phone,
   Clock,
@@ -451,11 +452,12 @@ export default function PackageDetail() {
         {/* 头图：点击可放大预览 */}
         <View className="w-full h-72 bg-gray-100 relative">
           {allImages.length > 0 ? (
-            <Image
+            <SmartImage
               src={allImages[0]}
               className="w-full h-full"
               mode="aspectFill"
-              onClick={() => Taro.previewImage({ current: allImages[0], urls: allImages })}
+              placeholderClass="bg-gray-100"
+              onPreview={() => Taro.previewImage({ current: allImages[0], urls: allImages })}
             />
           ) : (
             <View className="flex items-center justify-center h-full">
@@ -560,7 +562,13 @@ export default function PackageDetail() {
             >
               {/* 标题行：金色皇冠 + 礼盒图标 + 双色标题 */}
               <View className="flex flex-row items-center justify-between mb-4 px-1">
-                <Image src={PRIZE_TITLE_IMG} mode="widthFix" style={{ width: '62%' }} />
+                <SmartImage
+                  src={PRIZE_TITLE_IMG}
+                  mode="widthFix"
+                  imgClass="block w-full"
+                  style={{ width: '62%' }}
+                  placeholderClass="bg-transparent"
+                />
                 <View className="flex flex-row items-center gap-1 rounded-full pl-3 pr-2 py-1" style={{ background: 'linear-gradient(135deg, #FFF3E8 0%, #FFE0C7 100%)' }}>
                   <Text className="text-xs font-bold" style={{ color: '#D96B27' }}>共 {prizes.length} 款奖品</Text>
                   <ChevronRight size={13} color="#D96B27" strokeWidth={2.5} />
@@ -593,7 +601,7 @@ export default function PackageDetail() {
                             {/* 奖品图：全框铺满，不留边框 */}
                             <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}>
                               {prize.image_url ? (
-                                <Image src={prize.image_url} className="w-full h-full" mode="aspectFill" />
+                                <SmartImage src={prize.image_url} className="w-full h-full" mode="aspectFill" placeholderClass="bg-transparent" />
                               ) : (
                                 <View className="w-full h-full flex items-center justify-center" style={{ background: typeMeta.cardBg }}>
                                   <Gift size={48} color="rgba(255,255,255,0.9)" />
@@ -684,13 +692,13 @@ export default function PackageDetail() {
                   key={`${idx}-${img}`}
                   className="pkg-detail-card w-full rounded-2xl overflow-hidden bg-gray-50"
                 >
-                  <Image
+                  <SmartImage
                     src={img}
                     mode="widthFix"
-                    lazyLoad
-                    className="pkg-detail-img block w-full"
-                    style={{ width: '100%' }}
-                    onClick={() => Taro.previewImage({ current: img, urls: detailImages })}
+                    imgClass="pkg-detail-img block w-full"
+                    className="w-full"
+                    placeholderClass="bg-gray-50"
+                    onPreview={() => Taro.previewImage({ current: img, urls: detailImages })}
                   />
                 </View>
               ))}
@@ -981,7 +989,7 @@ export default function PackageDetail() {
             >
               <View className="w-16 h-16 bg-gray-200 rounded-lg overflow-hidden flex-shrink-0">
                 {(merchant.logo || merchant.images?.[0]) && (
-                  <Image src={merchant.logo || merchant.images?.[0] || ''} className="w-full h-full" mode="aspectFill" />
+                  <SmartImage src={merchant.logo || merchant.images?.[0] || ''} className="w-full h-full" mode="aspectFill" placeholderClass="bg-gray-200" />
                 )}
               </View>
               <View className="flex-1">
@@ -1056,7 +1064,7 @@ export default function PackageDetail() {
             {/* 套餐信息 */}
             <View className="flex flex-row gap-3 mb-5">
               {pkg.cover_image && (
-                <Image src={pkg.cover_image} className="w-16 h-16 rounded-lg" mode="aspectFill" />
+                <SmartImage src={pkg.cover_image} className="w-16 h-16 rounded-lg" mode="aspectFill" />
               )}
               <View className="flex-1">
                 <Text className="block text-sm font-semibold text-gray-900 leading-5">{pkg.name}</Text>
