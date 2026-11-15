@@ -1167,26 +1167,37 @@ export default function TeamLotteryPage() {
               <Sparkles size={18} color="#FF4757" />
               <Text className="pop-section-title">顺手看看这个套餐</Text>
             </View>
-            <View className="flex items-start gap-3">
-              <View className="w-20 h-20 rounded-2xl bg-rose-50 overflow-hidden shrink-0 flex items-center justify-center">
-                {packageInfo.cover_image ? (
-                  <Image src={packageInfo.cover_image} className="w-full h-full" mode="aspectFill" />
-                ) : (
-                  <Gift size={28} color="#FF4757" />
-                )}
-              </View>
-              <View className="flex-1 min-w-0">
-                <Text className="block text-base font-black text-[#2b1417] mb-1">{packageInfo.name}</Text>
-                {packageInfo.description && (
-                  <Text className="block text-xs text-[#8a6a6e] leading-5 mb-2">{packageInfo.description}</Text>
-                )}
-                <View className="flex items-baseline gap-2">
-                  <Text className="block text-lg font-black text-[#FF4757]">¥{Number(packageInfo.price || 0).toFixed(2)}</Text>
-                  {packageInfo.original_price && Number(packageInfo.original_price) > 0 && (
-                    <Text className="block text-xs text-gray-400 line-through">¥{Number(packageInfo.original_price).toFixed(2)}</Text>
+            <View className="flex items-center gap-3">
+              <View
+                className="flex items-center gap-3 flex-1 min-w-0"
+                onClick={() => Taro.navigateTo({ url: `/pages/package-detail/index?id=${packageInfo.id}` })}
+              >
+                <View className="w-20 h-20 rounded-2xl bg-rose-50 overflow-hidden shrink-0 flex items-center justify-center">
+                  {packageInfo.cover_image ? (
+                    <Image src={packageInfo.cover_image} className="w-full h-full" mode="aspectFill" />
+                  ) : (
+                    <Gift size={28} color="#FF4757" />
                   )}
                 </View>
+                <View className="flex-1 min-w-0">
+                  <Text className="block text-base font-black text-[#2b1417] mb-1">{packageInfo.name}</Text>
+                  {packageInfo.description && (
+                    <Text className="block text-xs text-[#8a6a6e] leading-5 mb-2">{packageInfo.description}</Text>
+                  )}
+                  <View className="flex items-baseline gap-2">
+                    <Text className="block text-lg font-black text-[#FF4757]">¥{Number(packageInfo.price || 0).toFixed(2)}</Text>
+                    {packageInfo.original_price && Number(packageInfo.original_price) > 0 && (
+                      <Text className="block text-xs text-gray-400 line-through">¥{Number(packageInfo.original_price).toFixed(2)}</Text>
+                    )}
+                  </View>
+                </View>
               </View>
+              <Button
+                onClick={() => Taro.navigateTo({ url: `/pages/package-detail/index?id=${packageInfo.id}` })}
+                className="pop-btn shrink-0 h-9 px-4 text-sm rounded-full border-0"
+              >
+                下单
+              </Button>
             </View>
           </View>
         </View>
