@@ -193,7 +193,7 @@ export default function PackageAdmin() {
     name: '',
     description: '',
     price: '0',
-    original_price: '0',
+    original_price: '',
     badge: '',
     features: '',
     category: '',
@@ -1218,7 +1218,7 @@ export default function PackageAdmin() {
             name: '',
             description: '',
             price: '0',
-            original_price: '0',
+            original_price: '',
             badge: '',
             features: '',
             category: '',
@@ -1673,6 +1673,31 @@ export default function PackageAdmin() {
                       <Text className="block text-sm text-gray-800 ml-2">元</Text>
                     </View>
                   </View>
+                </View>
+
+                {/* 原价（划线价） */}
+                <View className="mb-4">
+                  <View className="flex items-center gap-2 mb-2">
+                    <Text className="block text-sm text-gray-600">原价（划线价）</Text>
+                    <Text className="block text-xs text-gray-400">选填</Text>
+                  </View>
+                  <View className="bg-gray-50 rounded-lg px-4 py-3">
+                    <View className="flex items-center">
+                      <Text className="block text-sm text-gray-800 mr-2">原价</Text>
+                      <View className="flex-1">
+                        <Input
+                          className="w-full"
+                          style={{ backgroundColor: 'transparent', textAlign: 'right' }}
+                          type="digit"
+                          placeholder="0"
+                          value={formData.original_price}
+                          onInput={(e) => updateFormData('original_price', e.detail.value)}
+                        />
+                      </View>
+                      <Text className="block text-sm text-gray-800 ml-2">元</Text>
+                    </View>
+                  </View>
+                  <Text className="block text-xs text-gray-400 mt-2">需高于售价才生效，首页与详情页会展示划线原价</Text>
                 </View>
 
                 {/* 商品头图 */}
