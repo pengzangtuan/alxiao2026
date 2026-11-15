@@ -23,6 +23,30 @@
       },
       "title": "方案C·券式市集",
       "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/plan-d.html"
+      },
+      "title": "方案D·票根粗野",
+      "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/plan-e.html"
+      },
+      "title": "方案E·潮玩盲盒",
+      "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/plan-f.html"
+      },
+      "title": "方案F·限时闪购",
+      "size": "mobile"
     }
   ]
 }

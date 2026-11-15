@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 方案 D · 票根粗野：品牌红保持主色 === */
+      --color-primary:              #FF4757;
+      --color-primary-container:    #FFE1E4;
+      --color-on-primary:           #ffffff;
+      --color-accent:               #FFD84D;
+      /* === 背景 / 表面 === */
+      --color-background:                 #FAF6F0;
+      --color-surface-container-lowest:   #FFFFFF;
+      --color-surface:                    #FFFFFF;
+      --color-surface-container:          #F0E9E1;
+      --color-surface-container-high:     #E5DCD2;
+      --color-surface-container-highest:  #D9CFC3;
+      /* === 文字 === */
+      --color-on-surface:           #17110F;
+      --color-on-surface-variant:   #6B5B54;
+      /* === 功能色 === */
+      --color-success:  #22c55e;
+      --color-error:    #ef4444;
+      --color-warning:  #f59e0b;
+      /* === 边框 === */
+      --color-outline:          #2B1417;
+      --color-outline-variant:  #D9CFC3;
+      /* === 圆角 === */
+      --radius-sm:   0.25rem;
+      --radius-md:   0.375rem;
+      --radius-lg:   0.5rem;
+      --radius-xl:   0.75rem;
+      --radius-2xl:  1rem;
+      --radius-full: 9999px;
+      /* === 阴影（硬阴影，粗野主义特征） === */
+      --shadow-card:   4px 4px 0 rgba(43,20,23,0.85);
+      --shadow-float:  6px 6px 0 rgba(43,20,23,0.9);
+      --shadow-dialog: 8px 8px 0 rgba(43,20,23,0.92);
+      /* === 字体 === */
+      --font-sans: "Noto Sans SC", system-ui, sans-serif;
+    }
+  </style>
+
+  <style>
+    body { min-height: max(812px, 100dvh); font-family: system-ui, sans-serif; }
+  </style>
+
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="50%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239ca3af" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans">
+
+  <header class="bg-background sticky top-0 z-40 h-14 flex items-center justify-between px-4">
+    <h1 class="text-xl font-black tracking-tight text-on-surface">团购套餐</h1>
+    <span class="text-xs font-black text-primary bg-primary-container border-2 border-outline/80 rounded-md px-2.5 py-1">方案 D · 票根粗野</span>
+  </header>
+
+  <main class="flex-1">
+    <div class="px-3 py-4 flex flex-col gap-4">
+
+      <!-- 顶部促销横幅 -->
+      <div class="bg-accent text-outline border-2 border-outline rounded-lg shadow-card px-3 py-2.5 flex items-center gap-2">
+        <i data-lucide="gift" class="w-5 h-5 shrink-0"></i>
+        <p class="text-sm font-black leading-tight">下单抽「霸王餐」· 100% 有奖</p>
+        <span class="ml-auto shrink-0 text-[10px] font-black text-on-primary bg-primary border-2 border-outline rounded px-1.5 py-0.5">GO</span>
+      </div>
+
+      <!-- 列表-票根1 -->
+      <div class="bg-surface border-2 border-outline rounded-lg shadow-card relative">
+        <!-- 票头 -->
+        <div class="bg-outline rounded-t-md text-white flex items-center justify-between gap-2 px-3 py-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <i data-lucide="party-popper" class="w-4 h-4 text-accent shrink-0"></i>
+            <span class="text-xs font-black tracking-wider uppercase truncate">抽奖套餐 PRIZE DEAL</span>
+          </div>
+          <span class="shrink-0 text-[10px] font-black text-outline bg-accent border-2 border-outline rounded px-1.5 py-0.5">有奖销售</span>
+        </div>
+        <!-- 主体：左图右文 -->
+        <div class="flex gap-3 p-3">
+          <div class="relative shrink-0">
+            <img src="https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80" alt="酸汤肥牛火锅套餐" data-category="食物" class="w-24 h-24 rounded-md border-2 border-outline object-cover" />
+          </div>
+          <div class="flex-1 min-w-0 flex flex-col">
+            <h3 class="text-base font-black text-on-surface line-clamp-2 leading-snug">酸汤肥牛火锅 2-3 人套餐（含锅底与肥牛）</h3>
+            <div class="mt-auto pt-2 flex items-end justify-between gap-2">
+              <div class="flex items-baseline gap-1.5">
+                <span class="text-3xl font-black text-primary leading-none">¥5</span>
+                <span class="text-xs font-bold text-on-surface-variant line-through">¥100</span>
+              </div>
+              <span class="bg-accent text-outline border-2 border-outline rounded-md px-1.5 py-0.5 text-xs font-black rotate-6 shadow-card">省 ¥95</span>
+            </div>
+          </div>
+        </div>
+        <!-- 撕裂线 + 左右打孔 -->
+        <div class="relative h-6">
+          <div class="absolute inset-x-0 top-1/2 -translate-y-1/2 border-t-2 border-dashed border-outline-variant"></div>
+          <div class="absolute -left-2.5 top-1/2 -translate-y-1/2 w-5 h-5 bg-background rounded-full border-2 border-outline"></div>
+          <div class="absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 bg-background rounded-full border-2 border-outline"></div>
+        </div>
+        <!-- 副券：限量抢购 + 底部行 -->
+        <div class="px-3 pb-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="flame" class="w-4 h-4 text-primary shrink-0"></i>
+            <div class="flex-1 h-3 rounded-sm border-2 border-outline bg-surface-container overflow-hidden">
+              <div class="h-full bg-primary" style="width:100%"></div>
+            </div>
+            <span class="text-xs font-black text-on-surface shrink-0">已售 105</span>
+          </div>
+          <div class="flex items-center justify-between mt-3">
+            <span class="flex items-center gap-1 text-xs font-bold text-on-surface-variant">
+              <i data-lucide="clock" class="w-3.5 h-3.5"></i>长期有效
+            </span>
+            <button id="btn-buy-1" class="btn-buy bg-primary text-on-primary border-2 border-outline rounded-md shadow-card font-black text-sm px-5 h-12 inline-flex items-center justify-center active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all" data-name="酸汤肥牛火锅 2-3 人套餐">立即抢购</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 列表-票根2 -->
+      <div class="bg-surface border-2 border-outline rounded-lg shadow-card relative">
+        <div class="bg-outline rounded-t-md text-white flex items-center justify-between gap-2 px-3 py-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <i data-lucide="party-popper" class="w-4 h-4 text-accent shrink-0"></i>
+            <span class="text-xs font-black tracking-wider uppercase truncate">抽奖套餐 PRIZE DEAL</span>
+          </div>
+          <span class="shrink-0 text-[10px] font-black text-outline bg-accent border-2 border-outline rounded px-1.5 py-0.5">有奖销售</span>
+        </div>
+        <div class="flex gap-3 p-3">
+          <div class="relative shrink-0">
+            <img src="https://images.unsplash.com/photo-1523362628745-0c100150b504?auto=format&fit=crop&w=800&q=80" alt="农夫山泉饮用水" data-category="食物" class="w-24 h-24 rounded-md border-2 border-outline object-cover" />
+          </div>
+          <div class="flex-1 min-w-0 flex flex-col">
+            <h3 class="text-base font-black text-on-surface line-clamp-2 leading-snug">农夫山泉500ml（一瓶）</h3>
+            <p class="text-xs text-on-surface-variant line-clamp-2 leading-relaxed mt-1">到店自提：农夫山泉饮用天然水 550ml × 1 瓶，凭核销码到店自提，当日有效。</p>
+            <div class="mt-auto pt-2 flex items-end justify-between gap-2">
+              <div class="flex items-baseline gap-1.5">
+                <span class="text-3xl font-black text-primary leading-none">¥0.6</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="relative h-6">
+          <div class="absolute inset-x-0 top-1/2 -translate-y-1/2 border-t-2 border-dashed border-outline-variant"></div>
+          <div class="absolute -left-2.5 top-1/2 -translate-y-1/2 w-5 h-5 bg-background rounded-full border-2 border-outline"></div>
+          <div class="absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 bg-background rounded-full border-2 border-outline"></div>
+        </div>
+        <div class="px-3 pb-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="flame" class="w-4 h-4 text-primary shrink-0"></i>
+            <div class="flex-1 h-3 rounded-sm border-2 border-outline bg-surface-container overflow-hidden">
+              <div class="h-full bg-primary" style="width:57%"></div>
+            </div>
+            <span class="text-xs font-black text-on-surface shrink-0">已售 60</span>
+          </div>
+          <div class="flex items-center justify-between mt-3">
+            <span class="flex items-center gap-1 text-xs font-bold text-on-surface-variant">
+              <i data-lucide="clock" class="w-3.5 h-3.5"></i>长期有效
+            </span>
+            <button id="btn-buy-2" class="btn-buy bg-primary text-on-primary border-2 border-outline rounded-md shadow-card font-black text-sm px-5 h-12 inline-flex items-center justify-center active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all" data-name="农夫山泉500ml（一瓶）">立即抢购</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 列表-票根3 -->
+      <div class="bg-surface border-2 border-outline rounded-lg shadow-card relative">
+        <div class="bg-outline rounded-t-md text-white flex items-center justify-between gap-2 px-3 py-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <i data-lucide="party-popper" class="w-4 h-4 text-accent shrink-0"></i>
+            <span class="text-xs font-black tracking-wider uppercase truncate">抽奖套餐 PRIZE DEAL</span>
+          </div>
+          <span class="shrink-0 text-[10px] font-black text-outline bg-accent border-2 border-outline rounded px-1.5 py-0.5">有奖销售</span>
+        </div>
+        <div class="flex gap-3 p-3">
+          <div class="relative shrink-0">
+            <img src="https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?auto=format&fit=crop&w=800&q=80" alt="江河里烤鱼门店" data-category="食物" class="w-24 h-24 rounded-md border-2 border-outline object-cover" />
+          </div>
+          <div class="flex-1 min-w-0 flex flex-col">
+            <h3 class="text-base font-black text-on-surface line-clamp-2 leading-snug">江河里烤鱼 · 50 元到店抵扣券</h3>
+            <p class="text-xs text-on-surface-variant line-clamp-2 leading-relaxed mt-1">到店使用：全场烤鱼及配菜可用，消费满 100 元可用 1 张，不找零、不兑现。凭核销码到店核销。</p>
+            <div class="mt-auto pt-2 flex items-end justify-between gap-2">
+              <div class="flex items-baseline gap-1.5">
+                <span class="text-3xl font-black text-primary leading-none">¥25</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="relative h-6">
+          <div class="absolute inset-x-0 top-1/2 -translate-y-1/2 border-t-2 border-dashed border-outline-variant"></div>
+          <div class="absolute -left-2.5 top-1/2 -translate-y-1/2 w-5 h-5 bg-background rounded-full border-2 border-outline"></div>
+          <div class="absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 bg-background rounded-full border-2 border-outline"></div>
+        </div>
+        <div class="px-3 pb-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="flame" class="w-4 h-4 text-primary shrink-0"></i>
+            <div class="flex-1 h-3 rounded-sm border-2 border-outline bg-surface-container overflow-hidden">
+              <div class="h-full bg-primary" style="width:35%"></div>
+            </div>
+            <span class="text-xs font-black text-on-surface shrink-0">已售 37</span>
+          </div>
+          <div class="flex items-center justify-between mt-3">
+            <span class="flex items-center gap-1 text-xs font-bold text-on-surface-variant">
+              <i data-lucide="clock" class="w-3.5 h-3.5"></i>长期有效
+            </span>
+            <button id="btn-buy-3" class="btn-buy bg-primary text-on-primary border-2 border-outline rounded-md shadow-card font-black text-sm px-5 h-12 inline-flex items-center justify-center active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all" data-name="江河里烤鱼 · 50 元到店抵扣券">立即抢购</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 列表-票根4 -->
+      <div class="bg-surface border-2 border-outline rounded-lg shadow-card relative">
+        <div class="bg-outline rounded-t-md text-white flex items-center justify-between gap-2 px-3 py-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <i data-lucide="party-popper" class="w-4 h-4 text-accent shrink-0"></i>
+            <span class="text-xs font-black tracking-wider uppercase truncate">抽奖套餐 PRIZE DEAL</span>
+          </div>
+          <span class="shrink-0 text-[10px] font-black text-outline bg-accent border-2 border-outline rounded px-1.5 py-0.5">有奖销售</span>
+        </div>
+        <div class="flex gap-3 p-3">
+          <div class="relative shrink-0">
+            <img src="https://images.unsplash.com/photo-1541658016709-82535e94bc69?auto=format&fit=crop&w=800&q=80" alt="招牌奶茶饮品" data-category="食物" class="w-24 h-24 rounded-md border-2 border-outline object-cover" />
+          </div>
+          <div class="flex-1 min-w-0 flex flex-col">
+            <h3 class="text-base font-black text-on-surface line-clamp-2 leading-snug">霸王茶姬 · 招牌奶茶任选 1 杯</h3>
+            <p class="text-xs text-on-surface-variant line-clamp-2 leading-relaxed mt-1">到店使用：伯牙绝弦 / 花田乌龙 / 桂馥兰香任选 1 杯（中杯，可改甜度冰量）。凭核销码到店核销，当日有效。</p>
+            <div class="mt-auto pt-2 flex items-end justify-between gap-2">
+              <div class="flex items-baseline gap-1.5">
+                <span class="text-3xl font-black text-primary leading-none">¥18</span>
+                <span class="text-xs font-bold text-on-surface-variant line-through">¥20</span>
+              </div>
+              <span class="bg-accent text-outline border-2 border-outline rounded-md px-1.5 py-0.5 text-xs font-black rotate-6 shadow-card">省 ¥2</span>
+            </div>
+          </div>
+        </div>
+        <div class="relative h-6">
+          <div class="absolute inset-x-0 top-1/2 -translate-y-1/2 border-t-2 border-dashed border-outline-variant"></div>
+          <div class="absolute -left-2.5 top-1/2 -translate-y-1/2 w-5 h-5 bg-background rounded-full border-2 border-outline"></div>
+          <div class="absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 bg-background rounded-full border-2 border-outline"></div>
+        </div>
+        <div class="px-3 pb-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="flame" class="w-4 h-4 text-primary shrink-0"></i>
+            <div class="flex-1 h-3 rounded-sm border-2 border-outline bg-surface-container overflow-hidden">
+              <div class="h-full bg-primary" style="width:31%"></div>
+            </div>
+            <span class="text-xs font-black text-on-surface shrink-0">已售 33</span>
+          </div>
+          <div class="flex items-center justify-between mt-3">
+            <span class="flex items-center gap-1 text-xs font-bold text-on-surface-variant">
+              <i data-lucide="clock" class="w-3.5 h-3.5"></i>长期有效
+            </span>
+            <button id="btn-buy-4" class="btn-buy bg-primary text-on-primary border-2 border-outline rounded-md shadow-card font-black text-sm px-5 h-12 inline-flex items-center justify-center active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all" data-name="霸王茶姬 · 招牌奶茶任选 1 杯">立即抢购</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 列表-票根5 -->
+      <div class="bg-surface border-2 border-outline rounded-lg shadow-card relative">
+        <div class="bg-outline rounded-t-md text-white flex items-center justify-between gap-2 px-3 py-2">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <i data-lucide="party-popper" class="w-4 h-4 text-accent shrink-0"></i>
+            <span class="text-xs font-black tracking-wider uppercase truncate">抽奖套餐 PRIZE DEAL</span>
+          </div>
+          <span class="shrink-0 text-[10px] font-black text-outline bg-accent border-2 border-outline rounded px-1.5 py-0.5">有奖销售</span>
+        </div>
+        <div class="flex gap-3 p-3">
+          <div class="relative shrink-0">
+            <img src="https://images.unsplash.com/photo-1568702846914-96b305d2aaeb?auto=format&fit=crop&w=800&q=80" alt="果园新鲜水果" data-category="食物" class="w-24 h-24 rounded-md border-2 border-outline object-cover" />
+            <span class="absolute -top-2 -left-2 bg-accent text-outline border-2 border-outline rounded-sm px-1.5 py-0.5 text-[10px] font-black -rotate-6 shadow-card">预售</span>
+          </div>
+          <div class="flex-1 min-w-0 flex flex-col">
+            <h3 class="text-base font-black text-on-surface line-clamp-2 leading-snug">测试果园抵扣套餐</h3>
+            <div class="mt-auto pt-2 flex items-end justify-between gap-2">
+              <div class="flex items-baseline gap-1.5">
+                <span class="text-3xl font-black text-primary leading-none">¥100</span>
+                <span class="text-xs font-bold text-on-surface-variant line-through">¥120</span>
+              </div>
+              <span class="bg-accent text-outline border-2 border-outline rounded-md px-1.5 py-0.5 text-xs font-black rotate-6 shadow-card">省 ¥20</span>
+            </div>
+          </div>
+        </div>
+        <div class="relative h-6">
+          <div class="absolute inset-x-0 top-1/2 -translate-y-1/2 border-t-2 border-dashed border-outline-variant"></div>
+          <div class="absolute -left-2.5 top-1/2 -translate-y-1/2 w-5 h-5 bg-background rounded-full border-2 border-outline"></div>
+          <div class="absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-5 bg-background rounded-full border-2 border-outline"></div>
+        </div>
+        <div class="px-3 pb-3">
+          <div class="flex items-center gap-2">
+            <i data-lucide="flame" class="w-4 h-4 text-primary shrink-0"></i>
+            <div class="flex-1 h-3 rounded-sm border-2 border-outline bg-surface-container overflow-hidden">
+              <div class="h-full bg-primary" style="width:1%"></div>
+            </div>
+            <span class="text-xs font-black text-on-surface shrink-0">已售 1</span>
+          </div>
+          <div class="flex items-center justify-between mt-3">
+            <span class="flex items-center gap-1 text-xs font-bold text-on-surface-variant">
+              <i data-lucide="clock" class="w-3.5 h-3.5"></i>长期有效
+            </span>
+            <button id="btn-buy-5" class="btn-buy bg-primary text-on-primary border-2 border-outline rounded-md shadow-card font-black text-sm px-5 h-12 inline-flex items-center justify-center active:translate-x-0.5 active:translate-y-0.5 active:shadow-none transition-all" data-name="测试果园抵扣套餐">立即抢购</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    function navPush(route) {
+      console.log(`[原型演示] PUSH 到: ${route}`);
+      window.location.href = route;
+    }
+
+    function navReplace(route) {
+      console.log(`[原型演示] REPLACE 为: ${route}`);
+      window.location.replace(route);
+    }
+
+    function navReset(route) {
+      console.log(`[原型演示] RESET 到: ${route}`);
+      window.location.href = route;
+    }
+
+    function navBack() {
+      console.log(`[原型演示] BACK 返回上一页`);
+      if (window.history.length > 1) window.history.back();
+    }
+
+    $(function () {
+      // 立即抢购 - 点击后按钮态切换为「已抢购」（简单交互）
+      // 后续真实流程：跳转抢购确认页并锁定名额，成功后进入订单核销页
+      $('.btn-buy').on('click', function () {
+        const $btn = $(this);
+        const name = $btn.data('name');
+        $btn.text('已抢购');
+        $btn.removeClass('bg-primary').addClass('bg-success');
+        $btn.prop('disabled', true);
+        console.log('抢购套餐：' + name);
+      });
+    });
+  </script>
+
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>
