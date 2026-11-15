@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 方案 E4 · 杂志画册：品牌红主色 === */
+      --color-primary:              #FF4757;
+      --color-primary-container:    #FFE1E4;
+      --color-on-primary:           #ffffff;
+      --color-accent:               #E8615E;
+      /* === 背景 / 表面 === */
+      --color-background:                 #F8F6F3;
+      --color-surface-container-lowest:   #FFFFFF;
+      --color-surface:                    #FFFFFF;
+      --color-surface-container:          #EDEAE5;
+      --color-surface-container-high:     #E3DFD9;
+      --color-surface-container-highest:  #D8D3CC;
+      /* === 文字 === */
+      --color-on-surface:           #22201E;
+      --color-on-surface-variant:   #7A746B;
+      /* === 功能色 === */
+      --color-success:  #22c55e;
+      --color-error:    #ef4444;
+      --color-warning:  #f59e0b;
+      /* === 边框 === */
+      --color-outline:          #22201E;
+      --color-outline-variant:  #D8D3CC;
+      /* === 圆角 === */
+      --radius-sm:   0.25rem;
+      --radius-md:   0.375rem;
+      --radius-lg:   0.5rem;
+      --radius-xl:   0.75rem;
+      --radius-2xl:  1rem;
+      --radius-full: 9999px;
+      /* === 阴影 === */
+      --shadow-card:   0 2px 10px rgba(34,32,30,0.06);
+      --shadow-float:  0 8px 22px rgba(34,32,30,0.10);
+      --shadow-dialog: 0 28px 56px rgba(29,27,38,0.24);
+      /* === 字体 === */
+      --font-sans: "Noto Sans SC", system-ui, sans-serif;
+    }
+  </style>
+
+  <style>
+    body { min-height: max(812px, 100dvh); font-family: system-ui, sans-serif; }
+  </style>
+
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="50%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239ca3af" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans">
+
+  <!-- @nav:start 导航组件，不需要的页面则不要复制此段（从 @nav:start 到 @nav:end） -->
+  <header class="bg-background sticky top-0 z-40 h-14 flex items-center justify-between px-4">
+    <h1 class="text-xl font-black tracking-tight text-on-surface">团购套餐</h1>
+    <span class="text-xs font-bold text-primary bg-primary-container rounded-full px-3 py-1.5">方案 E4 · 杂志画册</span>
+  </header>
+  <!-- @nav:end 导航组件，不需要的页面则不要复制此段 -->
+
+  <main class="flex-1">
+    <!-- @main-content:start -->
+    <div class="px-4 pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
+
+      <!-- 章节头 01 -->
+      <div class="flex items-center gap-3 pt-6">
+        <span class="text-3xl font-black text-on-surface-variant/25">01</span>
+        <span class="flex-1 border-t border-outline-variant/50"></span>
+      </div>
+
+      <!-- 列表-套餐1 -->
+      <div class="deal-card mt-3 bg-surface rounded-lg shadow-card">
+        <div class="relative">
+          <img src="https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80" alt="酸汤肥牛火锅套餐" data-category="食物" class="w-full aspect-[16/10] object-cover rounded-t-lg">
+        </div>
+        <div class="p-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1 text-primary">
+              <i data-lucide="gift" class="w-3.5 h-3.5"></i>
+              <span class="text-[10px] font-bold tracking-[0.3em]">PRIZE DEAL · 下单抽霸王餐</span>
+            </div>
+            <div class="flex items-center gap-1 text-on-surface-variant">
+              <i data-lucide="flame" class="w-3.5 h-3.5"></i>
+              <span class="text-[10px] font-medium">已售 105</span>
+            </div>
+          </div>
+          <h3 class="deal-title mt-2 text-xl font-black leading-snug text-on-surface line-clamp-2">酸汤肥牛火锅 2-3 人套餐（含锅底与肥牛）</h3>
+          <div class="mt-3 flex items-end gap-2">
+            <span class="text-2xl font-black text-primary">¥5</span>
+            <span class="text-xs line-through text-on-surface-variant">¥100</span>
+          </div>
+          <p class="mt-1 text-[11px] tracking-wide text-on-surface-variant">剩 26 份 · 限量</p>
+          <div class="mt-3 flex items-center gap-2">
+            <div class="flex-1 h-1 bg-surface-container rounded-full overflow-hidden">
+              <div class="h-1 bg-primary rounded-full" style="width:100%"></div>
+            </div>
+            <span class="text-[10px] text-on-surface-variant whitespace-nowrap">本期奖池 已抢 100%</span>
+          </div>
+          <div class="mt-4 flex items-center justify-between">
+            <div class="flex items-center gap-1 text-on-surface-variant">
+              <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+              <span class="text-[11px]">长期有效</span>
+            </div>
+            <button id="btn-buy-1" class="btn-buy border border-primary/40 text-primary rounded-sm px-4 h-11 text-sm font-bold tracking-widest active:scale-[0.98] transition-all">立即抢购</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 章节头 02 -->
+      <div class="flex items-center gap-3 pt-8">
+        <span class="text-3xl font-black text-on-surface-variant/25">02</span>
+        <span class="flex-1 border-t border-outline-variant/50"></span>
+      </div>
+
+      <!-- 列表-套餐2 -->
+      <div class="deal-card mt-3 bg-surface rounded-lg shadow-card">
+        <div class="relative">
+          <img src="https://images.unsplash.com/photo-1523362628745-0c100150b504?auto=format&fit=crop&w=800&q=80" alt="农夫山泉矿泉水一瓶" data-category="食物" class="w-full aspect-[16/10] object-cover rounded-t-lg">
+        </div>
+        <div class="p-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1 text-primary">
+              <i data-lucide="gift" class="w-3.5 h-3.5"></i>
+              <span class="text-[10px] font-bold tracking-[0.3em]">PRIZE DEAL · 下单抽霸王餐</span>
+            </div>
+            <div class="flex items-center gap-1 text-on-surface-variant">
+              <i data-lucide="flame" class="w-3.5 h-3.5"></i>
+              <span class="text-[10px] font-medium">已售 60</span>
+            </div>
+          </div>
+          <h3 class="deal-title mt-2 text-xl font-black leading-snug text-on-surface line-clamp-2">农夫山泉500ml（一瓶）</h3>
+          <p class="mt-1.5 text-xs text-on-surface-variant line-clamp-2">到店自提：农夫山泉饮用天然水 550ml × 1 瓶，凭核销码到店自提，当日有效。</p>
+          <div class="mt-3 flex items-end gap-2">
+            <span class="text-2xl font-black text-primary">¥0.6</span>
+          </div>
+          <p class="mt-1 text-[11px] tracking-wide text-on-surface-variant">剩 144 份 · 限量</p>
+          <div class="mt-3 flex items-center gap-2">
+            <div class="flex-1 h-1 bg-surface-container rounded-full overflow-hidden">
+              <div class="h-1 bg-primary rounded-full" style="width:57%"></div>
+            </div>
+            <span class="text-[10px] text-on-surface-variant whitespace-nowrap">本期奖池 已抢 57%</span>
+          </div>
+          <div class="mt-4 flex items-center justify-between">
+            <div class="flex items-center gap-1 text-on-surface-variant">
+              <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+              <span class="text-[11px]">长期有效</span>
+            </div>
+            <button id="btn-buy-2" class="btn-buy border border-primary/40 text-primary rounded-sm px-4 h-11 text-sm font-bold tracking-widest active:scale-[0.98] transition-all">立即抢购</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 章节头 03 -->
+      <div class="flex items-center gap-3 pt-8">
+        <span class="text-3xl font-black text-on-surface-variant/25">03</span>
+        <span class="flex-1 border-t border-outline-variant/50"></span>
+      </div>
+
+      <!-- 列表-套餐3 -->
+      <div class="deal-card mt-3 bg-surface rounded-lg shadow-card">
+        <div class="relative">
+          <img src="https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?auto=format&fit=crop&w=800&q=80" alt="江河里烤鱼到店抵扣券" data-category="食物" class="w-full aspect-[16/10] object-cover rounded-t-lg">
+        </div>
+        <div class="p-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1 text-primary">
+              <i data-lucide="gift" class="w-3.5 h-3.5"></i>
+              <span class="text-[10px] font-bold tracking-[0.3em]">PRIZE DEAL · 下单抽霸王餐</span>
+            </div>
+            <div class="flex items-center gap-1 text-on-surface-variant">
+              <i data-lucide="flame" class="w-3.5 h-3.5"></i>
+              <span class="text-[10px] font-medium">已售 37</span>
+            </div>
+          </div>
+          <h3 class="deal-title mt-2 text-xl font-black leading-snug text-on-surface line-clamp-2">江河里烤鱼 · 50 元到店抵扣券</h3>
+          <p class="mt-1.5 text-xs text-on-surface-variant line-clamp-2">到店使用：全场烤鱼及配菜可用，消费满 100 元可用 1 张，不找零、不兑现。凭核销码到店核销。</p>
+          <div class="mt-3 flex items-end gap-2">
+            <span class="text-2xl font-black text-primary">¥25</span>
+          </div>
+          <p class="mt-1 text-[11px] tracking-wide text-on-surface-variant">剩 50 份 · 限量</p>
+          <div class="mt-3 flex items-center gap-2">
+            <div class="flex-1 h-1 bg-surface-container rounded-full overflow-hidden">
+              <div class="h-1 bg-primary rounded-full" style="width:35%"></div>
+            </div>
+            <span class="text-[10px] text-on-surface-variant whitespace-nowrap">本期奖池 已抢 35%</span>
+          </div>
+          <div class="mt-4 flex items-center justify-between">
+            <div class="flex items-center gap-1 text-on-surface-variant">
+              <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+              <span class="text-[11px]">长期有效</span>
+            </div>
+            <button id="btn-buy-3" class="btn-buy border border-primary/40 text-primary rounded-sm px-4 h-11 text-sm font-bold tracking-widest active:scale-[0.98] transition-all">立即抢购</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 章节头 04 -->
+      <div class="flex items-center gap-3 pt-8">
+        <span class="text-3xl font-black text-on-surface-variant/25">04</span>
+        <span class="flex-1 border-t border-outline-variant/50"></span>
+      </div>
+
+      <!-- 列表-套餐4 -->
+      <div class="deal-card mt-3 bg-surface rounded-lg shadow-card">
+        <div class="relative">
+          <img src="https://images.unsplash.com/photo-1541658016709-82535e94bc69?auto=format&fit=crop&w=800&q=80" alt="霸王茶姬招牌奶茶任选" data-category="食物" class="w-full aspect-[16/10] object-cover rounded-t-lg">
+        </div>
+        <div class="p-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1 text-primary">
+              <i data-lucide="gift" class="w-3.5 h-3.5"></i>
+              <span class="text-[10px] font-bold tracking-[0.3em]">PRIZE DEAL · 下单抽霸王餐</span>
+            </div>
+            <div class="flex items-center gap-1 text-on-surface-variant">
+              <i data-lucide="flame" class="w-3.5 h-3.5"></i>
+              <span class="text-[10px] font-medium">已售 33</span>
+            </div>
+          </div>
+          <h3 class="deal-title mt-2 text-xl font-black leading-snug text-on-surface line-clamp-2">霸王茶姬 · 招牌奶茶任选 1 杯</h3>
+          <p class="mt-1.5 text-xs text-on-surface-variant line-clamp-2">到店使用：伯牙绝弦 / 花田乌龙 / 桂馥兰香任选 1 杯（中杯，可改甜度冰量）。凭核销码到店核销，当日有效。</p>
+          <div class="mt-3 flex items-end gap-2">
+            <span class="text-2xl font-black text-primary">¥18</span>
+            <span class="text-xs line-through text-on-surface-variant">¥20</span>
+          </div>
+          <p class="mt-1 text-[11px] tracking-wide text-on-surface-variant">剩 80 份 · 限量</p>
+          <div class="mt-3 flex items-center gap-2">
+            <div class="flex-1 h-1 bg-surface-container rounded-full overflow-hidden">
+              <div class="h-1 bg-primary rounded-full" style="width:31%"></div>
+            </div>
+            <span class="text-[10px] text-on-surface-variant whitespace-nowrap">本期奖池 已抢 31%</span>
+          </div>
+          <div class="mt-4 flex items-center justify-between">
+            <div class="flex items-center gap-1 text-on-surface-variant">
+              <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+              <span class="text-[11px]">长期有效</span>
+            </div>
+            <button id="btn-buy-4" class="btn-buy border border-primary/40 text-primary rounded-sm px-4 h-11 text-sm font-bold tracking-widest active:scale-[0.98] transition-all">立即抢购</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 章节头 05 -->
+      <div class="flex items-center gap-3 pt-8">
+        <span class="text-3xl font-black text-on-surface-variant/25">05</span>
+        <span class="flex-1 border-t border-outline-variant/50"></span>
+      </div>
+
+      <!-- 列表-套餐5（预售） -->
+      <div class="deal-card mt-3 bg-surface rounded-lg shadow-card">
+        <div class="relative">
+          <img src="https://images.unsplash.com/photo-1568702846914-96b305d2aaeb?auto=format&fit=crop&w=800&q=80" alt="测试果园抵扣套餐" data-category="食物" class="w-full aspect-[16/10] object-cover rounded-t-lg">
+          <span class="absolute top-2 left-2 bg-accent text-white text-[10px] px-2 py-1 tracking-widest rounded-sm">预售</span>
+        </div>
+        <div class="p-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-1 text-primary">
+              <i data-lucide="gift" class="w-3.5 h-3.5"></i>
+              <span class="text-[10px] font-bold tracking-[0.3em]">PRIZE DEAL · 下单抽霸王餐</span>
+            </div>
+            <div class="flex items-center gap-1 text-on-surface-variant">
+              <i data-lucide="flame" class="w-3.5 h-3.5"></i>
+              <span class="text-[10px] font-medium">已售 1</span>
+            </div>
+          </div>
+          <h3 class="deal-title mt-2 text-xl font-black leading-snug text-on-surface line-clamp-2">测试果园抵扣套餐</h3>
+          <div class="mt-3 flex items-end gap-2">
+            <span class="text-2xl font-black text-primary">¥100</span>
+            <span class="text-xs line-through text-on-surface-variant">¥120</span>
+          </div>
+          <p class="mt-1 text-[11px] tracking-wide text-on-surface-variant">剩 20 份 · 限量</p>
+          <div class="mt-3 flex items-center gap-2">
+            <div class="flex-1 h-1 bg-surface-container rounded-full overflow-hidden">
+              <div class="h-1 bg-primary rounded-full" style="width:1%"></div>
+            </div>
+            <span class="text-[10px] text-on-surface-variant whitespace-nowrap">本期奖池 已抢 1%</span>
+          </div>
+          <div class="mt-4 flex items-center justify-between">
+            <div class="flex items-center gap-1 text-on-surface-variant">
+              <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+              <span class="text-[11px]">长期有效</span>
+            </div>
+            <button id="btn-buy-5" class="btn-buy border border-primary/40 text-primary rounded-sm px-4 h-11 text-sm font-bold tracking-widest active:scale-[0.98] transition-all">立即抢购</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+    <!-- @main-content:end -->
+  </main>
+
+  <script>
+    function navPush(route) {
+      console.log(`[原型演示] PUSH 到: ${route}`);
+      window.location.href = route;
+    }
+
+    function navReplace(route) {
+      console.log(`[原型演示] REPLACE 为: ${route}`);
+      window.location.replace(route);
+    }
+
+    function navReset(route) {
+      console.log(`[原型演示] RESET 到: ${route}`);
+      window.location.href = route;
+    }
+
+    function navBack() {
+      console.log(`[原型演示] BACK 返回上一页`);
+      if (window.history.length > 1) window.history.back();
+    }
+
+    $(function () {
+      // 立即抢购按钮 - 原型演示：后续应跳转到商品购买/核销详情页
+      $('.btn-buy').on('click', function () {
+        const name = $(this).closest('.deal-card').find('.deal-title').text();
+        console.log('[原型演示] 立即抢购：' + name);
+      });
+    });
+  </script>
+
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>
