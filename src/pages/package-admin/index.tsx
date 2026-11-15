@@ -98,6 +98,21 @@ interface ProductCombination {
   select_count: number
 }
 
+/** 商品组合计价合计：全选时累加全部商品，几选几时取价值最高的前 N 个商品 */
+const calcCombinationsTotal = (combos: ProductCombination[]): number => {
+  return (combos || []).reduce((total, combo) => {
+    const items = Array.isArray(combo?.items) ? combo.items : []
+    if (items.length === 0) return total
+    const itemTotal = (item: ProductItem) => (parseFloat(item.price) || 0) * (Number(item.quantity) || 1)
+    const selectCount = Number(combo.select_count) || items.length
+    if (selectCount >= items.length) {
+      return total + items.reduce((sum, item) => sum + itemTotal(item), 0)
+    }
+    const sorted = [...items].sort((a, b) => itemTotal(b) - itemTotal(a))
+    return total + sorted.slice(0, selectCount).reduce((sum, item) => sum + itemTotal(item), 0)
+  }, 0)
+}
+
 export default function PackageAdmin() {
   const router = Taro.useRouter()
   const { id } = router.params
@@ -134,6 +149,8 @@ export default function PackageAdmin() {
 
   // 商品搭配
   const [combinations, setCombinations] = useState<ProductCombination[]>([])
+  // 原价 = 商品组合计价合计（自动合算，无需手动填写）
+  const combinationsTotal = calcCombinationsTotal(combinations)
 
   // 规格选择
   const [showSpecPicker, setShowSpecPicker] = useState(false)
@@ -1099,7 +1116,7 @@ export default function PackageAdmin() {
         name: formData.name,
         description: formData.description,
         price: formData.price,
-        original_price: formData.original_price || null,
+        original_price: combinationsTotal > 0 ? combinationsTotal.toFixed(2) : null,
         badge: formData.badge,
         features: featuresJson,
         cover_image: formData.cover_image,
@@ -1675,29 +1692,16 @@ export default function PackageAdmin() {
                   </View>
                 </View>
 
-                {/* 原价（划线价） */}
+                {/* 原价（划线价）= 商品组合计价自动合算 */}
                 <View className="mb-4">
                   <View className="flex items-center gap-2 mb-2">
                     <Text className="block text-sm text-gray-600">原价（划线价）</Text>
-                    <Text className="block text-xs text-gray-400">选填</Text>
+                    <Text className="block text-xs text-gray-400">自动合算</Text>
                   </View>
-                  <View className="bg-gray-50 rounded-lg px-4 py-3">
-                    <View className="flex items-center">
-                      <Text className="block text-sm text-gray-800 mr-2">原价</Text>
-                      <View className="flex-1">
-                        <Input
-                          className="w-full"
-                          style={{ backgroundColor: 'transparent', textAlign: 'right' }}
-                          type="digit"
-                          placeholder="0"
-                          value={formData.original_price}
-                          onInput={(e) => updateFormData('original_price', e.detail.value)}
-                        />
-                      </View>
-                      <Text className="block text-sm text-gray-800 ml-2">元</Text>
-                    </View>
+                  <View className="bg-gray-50 rounded-lg px-4 py-3 flex items-center justify-between">
+                    <Text className="block text-sm text-gray-800">¥{formatPrice(combinationsTotal)}</Text>
+                    <Text className="block text-xs text-gray-400">由上方商品组合计价自动算出，需高于售价才展示划线价</Text>
                   </View>
-                  <Text className="block text-xs text-gray-400 mt-2">需高于售价才生效，首页与详情页会展示划线原价</Text>
                 </View>
 
                 {/* 商品头图 */}
