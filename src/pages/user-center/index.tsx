@@ -1,4 +1,5 @@
 import { View, Text, Image, ScrollView } from '@tarojs/components';
+import { SmartImage } from '@/components/smart-image';
 import { useState, useCallback } from 'react';
 import Taro, { useDidShow } from '@tarojs/taro';
 import { Network } from '@/network';
@@ -383,9 +384,10 @@ const UserCenterPage = () => {
           {/* 头像 */}
           <View className="mr-4" onClick={avatarUrl ? goToProfileEdit : handleLogin}>
             {avatarUrl ? (
-              <Image
+              <SmartImage
                 src={avatarUrl}
                 className="w-16 h-16 rounded-full border-2 border-white"
+                imgClass="w-full h-full"
                 mode="aspectFill"
               />
             ) : (

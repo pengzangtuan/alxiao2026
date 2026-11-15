@@ -1,4 +1,5 @@
-import { View, Text, Image, ScrollView } from '@tarojs/components';
+import { View, Text, ScrollView } from '@tarojs/components';
+import { SmartImage } from '@/components/smart-image';
 import { useState, useEffect } from 'react';
 import Taro from '@tarojs/taro';
 import { Network } from '@/network';
@@ -263,9 +264,10 @@ const ProfileEditPage = () => {
       <View className="bg-white px-4 py-8 flex flex-col items-center">
         <View className="relative" onClick={handleChooseAvatar}>
           {avatarUrl ? (
-            <Image
+            <SmartImage
               src={avatarUrl}
               className="w-24 h-24 rounded-full"
+              imgClass="w-full h-full"
               mode="aspectFill"
             />
           ) : (

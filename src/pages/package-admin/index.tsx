@@ -14,6 +14,7 @@ import { Calendar } from '@/components/ui/calendar'
 import { Plus, X, ChevronRight, Check, Trash2 } from 'lucide-react-taro'
 import { DOUYIN_CATEGORIES, getCategoryPath } from '@/data/categories'
 import { ImageCropper } from '@/components/image-cropper'
+import { SmartImage } from '@/components/smart-image'
 import { dataUrlToFile, uploadMiniAppImage, showUploadFailModal, ensurePrivacyAuthorized } from '@/lib/upload-image'
 import { format } from 'date-fns'
 
@@ -1688,7 +1689,7 @@ export default function PackageAdmin() {
                     <View>
                       {/* 上传后预览：4:3 框与裁剪比例一致，填满展示即详情页实际效果 */}
                       <View className="relative w-full aspect-[4/3] rounded-lg overflow-hidden bg-gray-100">
-                        <Image src={formData.cover_image} className="w-full h-full" mode="aspectFill" />
+                        <SmartImage src={formData.cover_image} className="w-full h-full" mode="aspectFill" />
                         <View
                           className="absolute top-2 right-2 bg-black bg-opacity-50 rounded-full p-1"
                           onClick={() => updateFormData('cover_image', '')}
@@ -1727,11 +1728,11 @@ export default function PackageAdmin() {
                   <View className="flex flex-wrap gap-2">
                     {Array.isArray(formData.environment_images) && formData.environment_images.map((url, index) => (
                       <View key={index} className="relative w-20 h-20 rounded-lg overflow-hidden">
-                        <Image
+                        <SmartImage
                           src={url}
                           className="w-full h-full"
                           mode="aspectFill"
-                          onClick={() => Taro.previewImage({ current: url, urls: formData.environment_images })}
+                          onPreview={() => Taro.previewImage({ current: url, urls: formData.environment_images })}
                         />
                         <View
                           className="absolute top-0 right-0 bg-black bg-opacity-50 rounded-bl-lg p-1"
