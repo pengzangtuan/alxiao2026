@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 方案 A · 沉浸大卡：品牌色（保持现有红色不变） === */
+      --color-primary:              #FF4757;
+      --color-primary-container:    #FFE4E7;
+      --color-on-primary:           #ffffff;
+      /* === 背景 / 表面 === */
+      --color-background:                 #FAF7F5;
+      --color-surface-container-lowest:   #FFFFFF;
+      --color-surface:                    #FFFFFF;
+      --color-surface-container:          #F3EDEB;
+      --color-surface-container-high:     #EBE3E0;
+      --color-surface-container-highest:  #E2D8D5;
+      /* === 文字 === */
+      --color-on-surface:           #2B1417;
+      --color-on-surface-variant:   #8A6A6E;
+      /* === 功能色 === */
+      --color-success:  #22c55e;
+      --color-error:    #ef4444;
+      --color-warning:  #f59e0b;
+      /* === 边框 === */
+      --color-outline:          #D8CFCB;
+      --color-outline-variant:  #E7DEDA;
+      /* === 圆角 === */
+      --radius-sm:   0.5rem;
+      --radius-md:   0.75rem;
+      --radius-lg:   1rem;
+      --radius-xl:   1.25rem;
+      --radius-2xl:  1.5rem;
+      --radius-full: 9999px;
+      /* === 阴影 === */
+      --shadow-card:   0 6px 20px rgba(0,0,0,0.06);
+      --shadow-float:  0 12px 28px rgba(0,0,0,0.10);
+      --shadow-dialog: 0 25px 50px rgba(0,0,0,0.18);
+      /* === 字体 === */
+      --font-sans: "Noto Sans SC", system-ui, sans-serif;
+    }
+  </style>
+
+  <style>
+    body { min-height: max(812px, 100dvh); font-family: system-ui, sans-serif; }
+  </style>
+
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="50%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239ca3af" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans">
+
+  <!-- @nav:start 导航组件，不需要的页面则不要复制此段（从 @nav:start 到 @nav:end） -->
+  <header class="bg-background sticky top-0 z-40 h-14 flex items-center justify-between px-4">
+    <h1 class="text-xl font-bold text-on-surface">团购套餐</h1>
+    <span class="text-xs font-semibold text-primary bg-primary-container px-3 py-1.5 rounded-full">方案 A · 沉浸大卡</span>
+  </header>
+  <!-- @nav:end 导航组件，不需要的页面则不要复制此段 -->
+
+  <main class="flex-1">
+    <!-- @main-content:start -->
+    <div id="plan-list" class="px-4 pt-2 pb-6 flex flex-col gap-4">
+
+      <!-- 列表-套餐1：酸汤肥牛火锅 2-3 人套餐 -->
+      <article id="card-plan-1" class="bg-surface rounded-2xl shadow-card overflow-hidden" data-id="plan-1">
+        <div class="relative w-full aspect-[16/10]">
+          <img src="https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80"
+               alt="酸汤肥牛火锅套餐" data-category="食物"
+               class="w-full h-full object-cover" />
+        </div>
+        <div class="p-4">
+          <h2 class="text-base font-semibold text-on-surface leading-snug line-clamp-2">酸汤肥牛火锅 2-3 人套餐（含锅底与肥牛）</h2>
+          <div class="mt-2">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-primary-container text-primary">下单抽霸王餐</span>
+          </div>
+          <div class="mt-3 flex items-end justify-between">
+            <div class="flex items-baseline gap-2">
+              <span class="text-primary font-bold">
+                <span class="text-base">¥</span><span class="text-2xl">5</span>
+              </span>
+              <span class="text-xs line-through text-on-surface-variant/60">¥100</span>
+            </div>
+            <div class="flex items-center gap-1 text-on-surface-variant">
+              <i data-lucide="flame" class="w-3.5 h-3.5 text-primary"></i>
+              <span class="text-xs">已售 105</span>
+            </div>
+          </div>
+          <div class="mt-4 flex items-center justify-between">
+            <div class="flex items-center gap-1.5 text-on-surface-variant">
+              <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+              <span class="text-xs">长期有效</span>
+            </div>
+            <button id="btn-buy-1" data-id="plan-1"
+                    class="bg-primary text-on-primary rounded-full font-bold text-sm px-6 min-h-[44px] inline-flex items-center justify-center active:scale-[0.97] transition-transform">
+              立即抢购
+            </button>
+          </div>
+        </div>
+      </article>
+
+      <!-- 列表-套餐2：农夫山泉500ml -->
+      <article id="card-plan-2" class="bg-surface rounded-2xl shadow-card overflow-hidden" data-id="plan-2">
+        <div class="relative w-full aspect-[16/10]">
+          <img src="https://images.unsplash.com/photo-1523362628745-0c100150b504?auto=format&fit=crop&w=800&q=80"
+               alt="农夫山泉饮用水" data-category="食物"
+               class="w-full h-full object-cover" />
+        </div>
+        <div class="p-4">
+          <h2 class="text-base font-semibold text-on-surface leading-snug line-clamp-2">农夫山泉500ml（一瓶）</h2>
+          <p class="mt-1.5 text-xs text-on-surface-variant leading-relaxed line-clamp-2">到店自提：农夫山泉饮用天然水 550ml × 1 瓶，凭核销码到店自提，当日有效。</p>
+          <div class="mt-2">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-primary-container text-primary">下单抽霸王餐</span>
+          </div>
+          <div class="mt-3 flex items-end justify-between">
+            <div class="flex items-baseline gap-2">
+              <span class="text-primary font-bold">
+                <span class="text-base">¥</span><span class="text-2xl">0.6</span>
+              </span>
+            </div>
+            <div class="flex items-center gap-1 text-on-surface-variant">
+              <i data-lucide="flame" class="w-3.5 h-3.5 text-primary"></i>
+              <span class="text-xs">已售 60</span>
+            </div>
+          </div>
+          <div class="mt-4 flex items-center justify-between">
+            <div class="flex items-center gap-1.5 text-on-surface-variant">
+              <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+              <span class="text-xs">长期有效</span>
+            </div>
+            <button id="btn-buy-2" data-id="plan-2"
+                    class="bg-primary text-on-primary rounded-full font-bold text-sm px-6 min-h-[44px] inline-flex items-center justify-center active:scale-[0.97] transition-transform">
+              立即抢购
+            </button>
+          </div>
+        </div>
+      </article>
+
+      <!-- 列表-套餐3：江河里烤鱼 · 50 元到店抵扣券 -->
+      <article id="card-plan-3" class="bg-surface rounded-2xl shadow-card overflow-hidden" data-id="plan-3">
+        <div class="relative w-full aspect-[16/10]">
+          <img src="https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2?auto=format&fit=crop&w=800&q=80"
+               alt="江河里烤鱼门店" data-category="食物"
+               class="w-full h-full object-cover" />
+        </div>
+        <div class="p-4">
+          <h2 class="text-base font-semibold text-on-surface leading-snug line-clamp-2">江河里烤鱼 · 50 元到店抵扣券</h2>
+          <p class="mt-1.5 text-xs text-on-surface-variant leading-relaxed line-clamp-2">到店使用：全场烤鱼及配菜可用，消费满 100 元可用 1 张，不找零、不兑现。凭核销码到店核销。</p>
+          <div class="mt-2">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-primary-container text-primary">下单抽霸王餐</span>
+          </div>
+          <div class="mt-3 flex items-end justify-between">
+            <div class="flex items-baseline gap-2">
+              <span class="text-primary font-bold">
+                <span class="text-base">¥</span><span class="text-2xl">25</span>
+              </span>
+            </div>
+            <div class="flex items-center gap-1 text-on-surface-variant">
+              <i data-lucide="flame" class="w-3.5 h-3.5 text-primary"></i>
+              <span class="text-xs">已售 37</span>
+            </div>
+          </div>
+          <div class="mt-4 flex items-center justify-between">
+            <div class="flex items-center gap-1.5 text-on-surface-variant">
+              <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+              <span class="text-xs">长期有效</span>
+            </div>
+            <button id="btn-buy-3" data-id="plan-3"
+                    class="bg-primary text-on-primary rounded-full font-bold text-sm px-6 min-h-[44px] inline-flex items-center justify-center active:scale-[0.97] transition-transform">
+              立即抢购
+            </button>
+          </div>
+        </div>
+      </article>
+
+      <!-- 列表-套餐4：霸王茶姬 · 招牌奶茶任选 1 杯 -->
+      <article id="card-plan-4" class="bg-surface rounded-2xl shadow-card overflow-hidden" data-id="plan-4">
+        <div class="relative w-full aspect-[16/10]">
+          <img src="https://images.unsplash.com/photo-1541658016709-82535e94bc69?auto=format&fit=crop&w=800&q=80"
+               alt="招牌奶茶饮品" data-category="食物"
+               class="w-full h-full object-cover" />
+        </div>
+        <div class="p-4">
+          <h2 class="text-base font-semibold text-on-surface leading-snug line-clamp-2">霸王茶姬 · 招牌奶茶任选 1 杯</h2>
+          <p class="mt-1.5 text-xs text-on-surface-variant leading-relaxed line-clamp-2">到店使用：伯牙绝弦 / 花田乌龙 / 桂馥兰香任选 1 杯（中杯，可改甜度冰量）。凭核销码到店核销，当日有效。</p>
+          <div class="mt-2">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-primary-container text-primary">下单抽霸王餐</span>
+          </div>
+          <div class="mt-3 flex items-end justify-between">
+            <div class="flex items-baseline gap-2">
+              <span class="text-primary font-bold">
+                <span class="text-base">¥</span><span class="text-2xl">18</span>
+              </span>
+              <span class="text-xs line-through text-on-surface-variant/60">¥20</span>
+            </div>
+            <div class="flex items-center gap-1 text-on-surface-variant">
+              <i data-lucide="flame" class="w-3.5 h-3.5 text-primary"></i>
+              <span class="text-xs">已售 33</span>
+            </div>
+          </div>
+          <div class="mt-4 flex items-center justify-between">
+            <div class="flex items-center gap-1.5 text-on-surface-variant">
+              <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+              <span class="text-xs">长期有效</span>
+            </div>
+            <button id="btn-buy-4" data-id="plan-4"
+                    class="bg-primary text-on-primary rounded-full font-bold text-sm px-6 min-h-[44px] inline-flex items-center justify-center active:scale-[0.97] transition-transform">
+              立即抢购
+            </button>
+          </div>
+        </div>
+      </article>
+
+      <!-- 列表-套餐5：测试果园抵扣套餐（带预售角标） -->
+      <article id="card-plan-5" class="bg-surface rounded-2xl shadow-card overflow-hidden" data-id="plan-5">
+        <div class="relative w-full aspect-[16/10]">
+          <img src="https://images.unsplash.com/photo-1568702846914-96b305d2aaeb?auto=format&fit=crop&w=800&q=80"
+               alt="果园新鲜水果" data-category="食物"
+               class="w-full h-full object-cover" />
+          <span class="absolute top-3 left-3 bg-primary text-on-primary text-xs font-bold px-2.5 py-1 rounded-md shadow-sm">预售</span>
+        </div>
+        <div class="p-4">
+          <h2 class="text-base font-semibold text-on-surface leading-snug line-clamp-2">测试果园抵扣套餐</h2>
+          <div class="mt-2">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-primary-container text-primary">下单抽霸王餐</span>
+          </div>
+          <div class="mt-3 flex items-end justify-between">
+            <div class="flex items-baseline gap-2">
+              <span class="text-primary font-bold">
+                <span class="text-base">¥</span><span class="text-2xl">100</span>
+              </span>
+              <span class="text-xs line-through text-on-surface-variant/60">¥120</span>
+            </div>
+            <div class="flex items-center gap-1 text-on-surface-variant">
+              <i data-lucide="flame" class="w-3.5 h-3.5 text-primary"></i>
+              <span class="text-xs">已售 1</span>
+            </div>
+          </div>
+          <div class="mt-4 flex items-center justify-between">
+            <div class="flex items-center gap-1.5 text-on-surface-variant">
+              <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+              <span class="text-xs">长期有效</span>
+            </div>
+            <button id="btn-buy-5" data-id="plan-5"
+                    class="bg-primary text-on-primary rounded-full font-bold text-sm px-6 min-h-[44px] inline-flex items-center justify-center active:scale-[0.97] transition-transform">
+              立即抢购
+            </button>
+          </div>
+        </div>
+      </article>
+
+    </div>
+    <!-- @main-content:end -->
+  </main>
+
+  <script>
+    function navPush(route) {
+      console.log(`[原型演示] PUSH 到: ${route}`);
+      window.location.href = route;
+    }
+    function navReplace(route) {
+      console.log(`[原型演示] REPLACE 为: ${route}`);
+      window.location.replace(route);
+    }
+    function navReset(route) {
+      console.log(`[原型演示] RESET 到: ${route}`);
+      window.location.href = route;
+    }
+    function navBack() {
+      console.log(`[原型演示] BACK 返回上一页`);
+      if (window.history.length > 1) window.history.back();
+    }
+
+    $(function () {
+      // 立即抢购按钮：原型仅演示点击反馈与日志。
+      // 后续完整行为：
+      // 1. 读取按钮 data-id 获取套餐 ID
+      // 2. 若用户未登录，先跳转登录页，登录成功后回跳并继续下单流程
+      // 3. 调起下单确认弹层（选择数量、展示优惠明细）
+      // 4. 确认后调用创建订单接口，跳转收银台
+      $('#plan-list').on('click', 'button[id^="btn-buy-"]', function (e) {
+        e.stopPropagation();
+        const planId = $(this).data('id');
+        console.log('[原型演示] 点击立即抢购，套餐ID:', planId);
+      });
+
+      // 卡片主体点击：进入套餐详情（本画板仅做列表风格对比，详情页未在 URL 列表中，仅打印日志）
+      $('#plan-list').on('click', 'article', function () {
+        const planId = $(this).data('id');
+        console.log('[原型演示] 点击套餐卡片，套餐ID:', planId);
+      });
+    });
+  </script>
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>

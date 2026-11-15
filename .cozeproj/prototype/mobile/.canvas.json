@@ -3,25 +3,25 @@
     {
       "type": "html",
       "options": {
-        "path": ".cozeproj/prototype/mobile/index.html"
+        "path": ".cozeproj/prototype/mobile/plan-a.html"
       },
-      "title": "关卡选择",
+      "title": "方案A·沉浸大卡",
       "size": "mobile"
     },
     {
       "type": "html",
       "options": {
-        "path": ".cozeproj/prototype/mobile/play.html"
+        "path": ".cozeproj/prototype/mobile/plan-b.html"
       },
-      "title": "对局主页面",
+      "title": "方案B·清单效率",
       "size": "mobile"
     },
     {
       "type": "html",
       "options": {
-        "path": ".cozeproj/prototype/mobile/result.html"
+        "path": ".cozeproj/prototype/mobile/plan-c.html"
       },
-      "title": "结算页",
+      "title": "方案C·券式市集",
       "size": "mobile"
     }
   ]
