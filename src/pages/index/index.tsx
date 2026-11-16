@@ -46,6 +46,7 @@ interface Package {
   auto_renew: boolean;
   cover_image: string | null;
   sales_count: number;
+  prize_pool_percent?: number;
   category: string | null;
 }
 
@@ -348,9 +349,6 @@ const IndexPage = () => {
     ? packages
     : packages.filter(p => p.category?.startsWith(activeIndustry));
 
-  // 奖池已抢比例：按已售量相对最热套餐归一化（E3 果冻充能条）
-  const maxSales = Math.max(...packages.map(p => p.sales_count || 0), 1);
-
   return (
   <>
     <View className="min-h-screen bg-gray-50">
@@ -509,8 +507,8 @@ const IndexPage = () => {
               today.setHours(0, 0, 0, 0);
               const startDate = pkg.sale_start_date ? new Date(pkg.sale_start_date) : null;
               const isPresale = startDate && startDate > today;
-              // 奖池已抢比例（E3 果冻充能条）
-              const poolPercent = Math.min(100, Math.round(((pkg.sales_count || 0) / maxSales) * 100));
+              // 奖池已抢比例（E3 果冻充能条）：后端按门店奖品「已发放 ÷（剩余库存 + 已发放）」计算
+              const poolPercent = Math.min(100, Math.max(0, Math.round(pkg.prize_pool_percent || 0)));
               // 稀有度贴纸：预售→R 预售款；折扣力度 ≥90% → SSR 超级稀有；其余 → SR 超值
               const orig = Number(pkg.original_price);
               const cur = Number(pkg.price);

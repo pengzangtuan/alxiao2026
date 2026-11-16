@@ -140,7 +140,60 @@ export class PackageService {
       });
     }
 
+    // 奖池进度：按门店「已发放奖品 ÷（剩余库存 + 已发放）」自动计算，随后台奖品库存与抽奖发放实时变化
+    await this.attachPrizePoolPercent(activePackages);
+
     return activePackages;
+  }
+
+  /** 计算每个套餐所属门店的奖池进度（0-100），写入 pkg.prize_pool_percent */
+  private async attachPrizePoolPercent(packages: Package[]) {
+    if (packages.length === 0) return;
+
+    const merchantIds = Array.from(new Set(packages.map((p) => (p as any).merchant_id ?? null)));
+    // 拉取涉及门店（含未归属 null）的活跃非兜底奖品
+    const prizeRows: any[] = [];
+    for (const mid of merchantIds) {
+      let q = this.client.from('prizes').select('id, merchant_id, stock').eq('is_active', true).eq('is_fallback', false);
+      q = mid === null ? q.is('merchant_id', null) : q.eq('merchant_id', Number(mid));
+      const { data } = await q;
+      if (data) prizeRows.push(...data);
+    }
+
+    // 剩余库存按门店聚合
+    const stockByMerchant = new Map<string, number>();
+    const prizeToMerchant = new Map<string, string>();
+    for (const r of prizeRows) {
+      const key = r.merchant_id === null || r.merchant_id === undefined ? '__null__' : String(r.merchant_id);
+      stockByMerchant.set(key, (stockByMerchant.get(key) || 0) + (Number(r.stock) || 0));
+      prizeToMerchant.set(String(r.id), key);
+    }
+
+    // 已发放奖品数（中奖记录）按门店聚合
+    const grantedByMerchant = new Map<string, number>();
+    const prizeIds = Array.from(prizeToMerchant.keys());
+    if (prizeIds.length > 0) {
+      const { data: winRows } = await this.client
+        .from('lottery_records')
+        .select('prize_id')
+        .in('prize_id', prizeIds)
+        .eq('is_winner', true);
+      for (const w of (winRows || [])) {
+        const key = prizeToMerchant.get(String(w.prize_id));
+        if (key) grantedByMerchant.set(key, (grantedByMerchant.get(key) || 0) + 1);
+      }
+    }
+
+    packages.forEach((pkg) => {
+      const key = (pkg as any).merchant_id === null || (pkg as any).merchant_id === undefined
+        ? '__null__'
+        : String((pkg as any).merchant_id);
+      const remaining = stockByMerchant.get(key) || 0;
+      const granted = grantedByMerchant.get(key) || 0;
+      const total = remaining + granted;
+      const percent = total > 0 ? Math.round((granted / total) * 100) : 0;
+      (pkg as any).prize_pool_percent = percent;
+    });
   }
 
   async findOne(id: string): Promise<Package> {
