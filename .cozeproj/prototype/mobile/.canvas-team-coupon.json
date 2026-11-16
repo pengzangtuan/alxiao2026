@@ -39,6 +39,14 @@
       },
       "title": "C4·街角好运券亭",
       "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/k3-task-doc.html"
+      },
+      "title": "K3开发任务书",
+      "size": "mobile"
     }
   ]
 }
