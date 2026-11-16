@@ -9,7 +9,7 @@ import { SmartImage } from '@/components/smart-image';
 import AppTabBar from '@/components/app-tab-bar';
 import { TuantuanLoader, TuantuanEmpty } from '@/components/tuantuan-loader';
 import {
-  ChevronRight, Clock, Flame, Trophy, Store
+  ChevronRight, Clock, Dices, Flame, Gift, Trophy, Store
 } from 'lucide-react-taro';
 import LotteryAnimation from './components/lottery-animation';
 import './index.css';
@@ -348,6 +348,9 @@ const IndexPage = () => {
     ? packages
     : packages.filter(p => p.category?.startsWith(activeIndustry));
 
+  // 奖池已抢比例：按已售量相对最热套餐归一化（E3 果冻充能条）
+  const maxSales = Math.max(...packages.map(p => p.sales_count || 0), 1);
+
   return (
   <>
     <View className="min-h-screen bg-gray-50">
@@ -506,88 +509,115 @@ const IndexPage = () => {
               today.setHours(0, 0, 0, 0);
               const startDate = pkg.sale_start_date ? new Date(pkg.sale_start_date) : null;
               const isPresale = startDate && startDate > today;
+              // 奖池已抢比例（E3 果冻充能条）
+              const poolPercent = Math.min(100, Math.round(((pkg.sales_count || 0) / maxSales) * 100));
+              // 稀有度贴纸：预售→R 预售款；折扣力度 ≥90% → SSR 超级稀有；其余 → SR 超值
+              const orig = Number(pkg.original_price);
+              const cur = Number(pkg.price);
+              const isSsr = orig > cur && (orig - cur) / orig >= 0.9;
+              const stickerCls = isPresale
+                ? 'bg-surface-container-highest text-muted-foreground'
+                : isSsr ? 'bg-primary text-white' : 'bg-secondary text-secondary-foreground';
+              const stickerText = isPresale ? 'R 预售款' : isSsr ? 'SSR 超级稀有' : 'SR 超值';
 
               return (
                 <View
                   key={pkg.id}
-                  className="bg-white rounded-2xl mb-3 overflow-hidden shadow-sm"
+                  className="bg-card rounded-3xl mb-4 overflow-hidden shadow-card ring-1 ring-white p-3"
                   onClick={() => Taro.navigateTo({ url: `/pages/package-detail/index?id=${pkg.id}` })}
                 >
-                  {/* 上半部分：封面图 + 信息 */}
-                  <View className="flex flex-row">
-                    {/* 封面图 */}
-                    <View className="w-28 h-28 flex-shrink-0 relative">
-                      <SmartImage
-                        src={pkg.cover_image || DEFAULT_COVER}
-                        className="w-full h-full"
-                        mode="aspectFill"
-                      />
-                      {isPresale && (
-                        <View className="absolute top-0 left-0 bg-[#FF4757] rounded-br-lg px-2 py-1">
-                          <Text className="block text-xs text-white font-medium">预售</Text>
+                  {/* 果冻内框：白色渐变到淡粉 */}
+                  <View className="rounded-2xl bg-gradient-to-b from-white to-primary-container p-2">
+                    {/* 封面图 + 贴纸 + 果冻抽徽章 */}
+                    <View className="relative">
+                      <View className="w-full aspect-[4/3] rounded-xl overflow-hidden ring-[3px] ring-white">
+                        <SmartImage
+                          src={pkg.cover_image || DEFAULT_COVER}
+                          className="w-full h-full"
+                          mode="aspectFill"
+                        />
+                      </View>
+                      {/* 稀有度糖果贴纸 */}
+                      <View className={`absolute top-2 left-2 z-20 -rotate-6 rounded-full ring-2 ring-white px-3 py-1 ${stickerCls}`}>
+                        <Text className="block text-xs font-bold">{stickerText}</Text>
+                      </View>
+                      {/* 预售 / 徽章贴纸（右上角） */}
+                      {(isPresale || pkg.badge) && (
+                        <View className="absolute top-2 right-2 z-20 rounded-full bg-primary px-3 py-1">
+                          <Text className="block text-xs text-white font-bold">{isPresale ? '预售' : pkg.badge}</Text>
                         </View>
                       )}
-                      {pkg.badge && (
-                        <View className="absolute top-0 left-0 bg-[#FF4757] rounded-br-lg px-2 py-1">
-                          <Text className="block text-xs text-white font-medium">{pkg.badge}</Text>
+                      {/* 「抽」果冻球徽章（跨图片与信息区交界） */}
+                      <View className="absolute -bottom-6 right-3 z-20 flex flex-col items-center">
+                        <View className="relative w-14 h-14 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center shadow-[0_6px_16px_rgba(255,71,87,0.35)]">
+                          <View className="absolute top-2 left-2 w-5 h-3 rounded-full" style={{ backgroundColor: 'rgba(255,255,255,0.6)' }} />
+                          <Dices className="relative" size={24} color="#ffffff" />
                         </View>
-                      )}
+                        <Text className="block text-xs font-bold text-primary mt-1 rounded-full px-2 py-1" style={{ backgroundColor: 'rgba(255,255,255,0.9)' }}>下单抽</Text>
+                      </View>
                     </View>
 
-                    {/* 右侧信息 */}
-                    <View className="flex-1 px-3 py-2 flex flex-col justify-between">
-                      <View>
-                        <Text className="block text-sm font-bold text-gray-800" numberOfLines={2}>{pkg.name}</Text>
-                        {pkg.description && (
-                          <Text className="block text-xs text-gray-400 mt-1" numberOfLines={1}>{pkg.description}</Text>
-                        )}
-                      </View>
+                    {/* 信息区 */}
+                    <View className="p-1 pt-3">
+                      <Text className="block text-base font-bold text-gray-800 leading-snug pr-16" numberOfLines={2}>{pkg.name}</Text>
+                      {pkg.description && (
+                        <Text className="block text-xs text-gray-400 leading-relaxed mt-1" numberOfLines={2}>{pkg.description}</Text>
+                      )}
 
                       {/* 特性标签 */}
                       {features.length > 0 && (
-                        <View className="flex flex-row flex-wrap gap-1 mt-1">
+                        <View className="flex flex-row flex-wrap gap-1 mt-2">
                           {features.slice(0, 2).map((f, i) => (
-                            <View key={i} className="bg-red-50 rounded px-1 py-0">
-                              <Text className="block text-xs text-[#FF4757]">{f}</Text>
+                            <View key={i} className="bg-muted rounded-full px-2 py-1">
+                              <Text className="block text-xs text-muted-foreground">{f}</Text>
                             </View>
                           ))}
                         </View>
                       )}
 
-                      {/* 抽奖提示（红色背景） */}
-                      <View className="flex flex-row mt-1">
-                        <View className="bg-[#FF4757] rounded-full px-3 py-1">
-                          <Text className="block text-xs text-white font-semibold">下单抽霸王餐</Text>
-                        </View>
+                      {/* 抽奖提示（果冻胶囊，带内高光） */}
+                      <View className="flex flex-row items-center gap-1 bg-primary-container rounded-full px-3 py-1 mt-2 self-start">
+                        <Gift size={14} color="#FF4757" />
+                        <Text className="block text-xs text-primary font-bold">下单抽霸王餐</Text>
                       </View>
 
                       {/* 价格行 */}
-                      <View className="flex flex-row items-end justify-between mt-2">
-                        <View className="flex flex-row items-baseline gap-1">
-                          <Text className="block text-xs text-[#FF4757] font-bold">¥</Text>
-                          <Text className="block text-xl font-bold text-[#FF4757]">{formatPrice(pkg.price)}</Text>
+                      <View className="flex flex-row items-end justify-between mt-3">
+                        <View className="flex flex-row items-baseline gap-2">
+                          <Text className="block text-3xl font-bold text-primary leading-none">¥{formatPrice(pkg.price)}</Text>
                           {Number(pkg.original_price) > Number(pkg.price) && (
-                            <Text className="block text-xs text-gray-300 line-through ml-1">¥{formatPrice(pkg.original_price || 0)}</Text>
+                            <Text className="block text-xs text-gray-400 line-through">¥{formatPrice(pkg.original_price || 0)}</Text>
                           )}
                         </View>
-                        <View className="flex flex-row items-center gap-1">
-                          <Flame size={12} color="#FF6B35" />
-                          <Text className="block text-xs text-gray-400">已售{pkg.sales_count || 0}</Text>
+                        <View className="flex flex-row items-center gap-1 bg-muted rounded-full px-2 py-1">
+                          <Flame size={14} color="#FF4757" />
+                          <Text className="block text-xs text-muted-foreground font-semibold">已售 {pkg.sales_count || 0}</Text>
                         </View>
                       </View>
-                    </View>
-                  </View>
 
-                  {/* 底部购买栏 */}
-                  <View className="flex flex-row items-center justify-between border-t border-gray-50 px-3 py-2">
-                    <View className="flex flex-row items-center gap-1">
-                      <Clock size={12} color="#999" />
-                      <Text className="block text-xs text-gray-400">
-                        {isPresale ? `${startDate?.getMonth()! + 1}月${startDate?.getDate()}日开售` : '长期有效'}
-                      </Text>
-                    </View>
-                    <View className="bg-[#FF4757] rounded-full px-4 py-1">
-                      <Text className="block text-xs text-white font-medium">立即抢购</Text>
+                      {/* 果冻充能条 */}
+                      <View className="mt-3">
+                        <Text className="block text-xs font-semibold text-gray-400 mb-1">本期奖池 · 已抢 {poolPercent}%</Text>
+                        <View className="h-2 rounded-full bg-muted overflow-hidden">
+                          <View
+                            className="h-full rounded-full bg-gradient-to-r from-secondary to-primary"
+                            style={{ width: `${poolPercent}%` }}
+                          />
+                        </View>
+                      </View>
+
+                      {/* 底部：有效期 + 立即抢购 */}
+                      <View className="flex flex-row items-center justify-between mt-3">
+                        <View className="flex flex-row items-center gap-1">
+                          <Clock size={14} color="#999" />
+                          <Text className="block text-xs font-semibold text-gray-400">
+                            {isPresale ? `${startDate?.getMonth()! + 1}月${startDate?.getDate()}日开售` : '长期有效'}
+                          </Text>
+                        </View>
+                        <View className="h-11 px-5 rounded-full bg-primary flex items-center justify-center shadow-[0_8px_18px_rgba(255,71,87,0.35)]">
+                          <Text className="block text-sm text-white font-bold">立即抢购</Text>
+                        </View>
+                      </View>
                     </View>
                   </View>
                 </View>
