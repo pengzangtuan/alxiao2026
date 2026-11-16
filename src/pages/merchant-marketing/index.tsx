@@ -38,6 +38,13 @@ const MODULES: MarketingModule[] = [
     icon: Gift,
   },
   {
+    key: 'team_coupon',
+    name: '组队摇券营销模块',
+    tag: '组队摇券',
+    description: '团长选择 2/3/5 人组队并转发邀请好友，满员后每人 30 秒摇一摇抢优惠券，现金券下单抵扣、商品券到店核销、折扣券限指定商品',
+    icon: Gift,
+  },
+  {
     key: 'distribution',
     name: '门店带货合伙人',
     tag: '带货合伙人',
@@ -135,6 +142,13 @@ export default function MerchantMarketingPage() {
     if (moduleKey === 'distribution') {
       Taro.navigateTo({
         url: `/pages/store-partner-config/index?merchant_id=${merchantId}&from=${from}`,
+      })
+      return
+    }
+    // 组队摇券：独立配置页（活动参数 + 奖池编辑）
+    if (moduleKey === 'team_coupon') {
+      Taro.navigateTo({
+        url: `/pages/team-coupon-config/index?merchant_id=${merchantId}`,
       })
       return
     }

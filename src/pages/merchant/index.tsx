@@ -30,6 +30,7 @@ import {
   PartyPopper,
   ImagePlus,
   Wifi,
+  Egg,
 } from 'lucide-react-taro'
 import './index.css'
 
@@ -104,6 +105,7 @@ export default function MerchantPage() {
   const merchantId = Number(router.params.id || 2)
   const [merchant, setMerchant] = useState<Merchant | null>(null)
   const [prizes, setPrizes] = useState<Prize[]>([])
+  const [teamCouponOn, setTeamCouponOn] = useState(false)
   const [detailPrize, setDetailPrize] = useState<Prize | null>(null)
   const [packages, setPackages] = useState<Package[]>([])
   const [loading, setLoading] = useState(true)
@@ -171,6 +173,16 @@ export default function MerchantPage() {
     fetchDetail()
     fetchWinners()
   }, [fetchDetail, fetchWinners])
+
+  // 组队摇券：门店活动开启时展示入口（未登录/未开启时静默隐藏）
+  useEffect(() => {
+    Network.request({ url: `/api/team-coupon/status/${merchantId}`, method: 'GET' })
+      .then((res) => {
+        const data = (res.data as { data?: { enabled?: boolean } })?.data
+        setTeamCouponOn(!!data?.enabled)
+      })
+      .catch(() => setTeamCouponOn(false))
+  }, [merchantId])
 
   useEffect(() => {
     if (merchant?.name) {
@@ -525,6 +537,33 @@ export default function MerchantPage() {
                         </View>
                       </View>
                       <Text className="block text-xs mt-1" style={{ color: 'rgba(255,255,255,0.85)' }}>一键免费上网 · {merchant.wifi_ssid}</Text>
+                    </View>
+                  </View>
+                  <ChevronRight size={18} color="rgba(255,255,255,0.9)" />
+                </View>
+              )}
+              {/* 组队摇券入口（门店活动开启时展示，置于WiFi入口下方） */}
+              {teamCouponOn && (
+                <View
+                  className="flex flex-row items-center justify-between mt-3 rounded-2xl px-4 py-3"
+                  style={{ background: 'linear-gradient(135deg, #FF8FB3 0%, #FF4757 55%, #FFB86B 100%)', boxShadow: '0 8px 20px rgba(255,71,87,0.25)' }}
+                  onClick={() => {
+                    Taro.navigateTo({ url: `/pages/team-coupon/index?merchant_id=${merchant.id}` })
+                      .catch((e) => console.error('[Merchant] 跳转组队摇券失败', e))
+                  }}
+                >
+                  <View className="flex flex-row items-center gap-3">
+                    <View className="rounded-full flex items-center justify-center" style={{ width: 38, height: 38, background: 'rgba(255,255,255,0.25)' }}>
+                      <Egg size={20} color="#fff" strokeWidth={2.5} />
+                    </View>
+                    <View>
+                      <View className="flex flex-row items-center gap-2">
+                        <Text className="text-base font-black text-white">组队摇好券</Text>
+                        <View className="px-2 py-1 rounded-full" style={{ backgroundColor: '#FDE68A' }}>
+                          <Text className="text-xs font-bold" style={{ color: '#92400E', lineHeight: 1 }}>HOT</Text>
+                        </View>
+                      </View>
+                      <Text className="block text-xs mt-1" style={{ color: 'rgba(255,255,255,0.85)' }}>喊好友组队 · 30秒摇一摇抢券</Text>
                     </View>
                   </View>
                   <ChevronRight size={18} color="rgba(255,255,255,0.9)" />

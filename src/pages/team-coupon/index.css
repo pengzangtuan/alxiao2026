@@ -1,0 +1,129 @@
+/* 扭蛋机 CSS 图形（C3 软萌扭蛋机） */
+.gacha-machine {
+  position: relative;
+  width: 220px;
+  height: 250px;
+}
+
+.gacha-dome {
+  position: absolute;
+  top: 0;
+  left: 22px;
+  right: 22px;
+  height: 150px;
+  border-radius: 60px 60px 34px 34px;
+  background-color: rgba(255, 255, 255, 0.55);
+  border: 4px solid rgba(255, 255, 255, 0.35);
+  overflow: hidden;
+  box-shadow: inset 0 -8px 16px rgba(233, 219, 170, 0.4);
+}
+
+.gacha-glare {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+  width: 14px;
+  height: 48px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.7);
+  transform: rotate(-12deg);
+}
+
+.gacha-ball {
+  position: absolute;
+  border-radius: 999px;
+  box-shadow: 0 2px 3px rgba(120, 90, 40, 0.15);
+}
+
+.gacha-ball-line {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background-color: rgba(0, 0, 0, 0.08);
+}
+
+.gacha-body {
+  position: absolute;
+  top: 138px;
+  left: 18px;
+  right: 18px;
+  height: 100px;
+  border-radius: 36px;
+  box-shadow:
+    inset -6px -6px 0 rgba(125, 98, 37, 0.08),
+    inset 5px 0 0 rgba(255, 255, 255, 0.4);
+}
+
+.gacha-outlet {
+  position: absolute;
+  bottom: 16px;
+  left: 34px;
+  width: 56px;
+  height: 48px;
+  border-radius: 18px;
+  background-color: rgba(41, 38, 48, 0.7);
+  border: 5px solid rgba(255, 255, 255, 0.3);
+}
+
+.gacha-knob {
+  position: absolute;
+  right: 34px;
+  bottom: 22px;
+  width: 54px;
+  height: 54px;
+  border-radius: 999px;
+  background-color: #ff4757;
+  box-shadow: 0 4px 0 rgba(180, 49, 60, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gacha-knob-bar {
+  width: 40px;
+  height: 13px;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.85);
+  transform: rotate(-45deg);
+}
+
+.gacha-foot {
+  position: absolute;
+  bottom: 0;
+  width: 24px;
+  height: 14px;
+  border-radius: 0 0 8px 8px;
+}
+
+.gacha-foot-l {
+  left: 42px;
+}
+
+.gacha-foot-r {
+  right: 42px;
+}
+
+.gacha-shake {
+  animation: gacha-shake 0.62s ease-in-out;
+}
+
+@keyframes gacha-shake {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0deg);
+  }
+  20% {
+    transform: translateX(-8px) rotate(-4deg);
+  }
+  40% {
+    transform: translateX(7px) rotate(3deg);
+  }
+  60% {
+    transform: translateX(-6px) rotate(-3deg);
+  }
+  80% {
+    transform: translateX(5px) rotate(2deg);
+  }
+}

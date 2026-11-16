@@ -1,0 +1,740 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import Taro, { useRouter, useShareAppMessage } from '@tarojs/taro'
+import { View, Text, ScrollView } from '@tarojs/components'
+import { Network } from '@/network'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Egg, Gift, Sparkles, Ticket, Users, Clock3, PartyPopper } from 'lucide-react-taro'
+import './index.css'
+
+// ================= 类型 =================
+
+interface TierInfo {
+  member_count: number
+  name: string
+  rewards: RewardInfo[]
+  remaining_total: number
+}
+
+interface RewardInfo {
+  id: string
+  kind: 'cash' | 'goods' | 'item_discount'
+  title: string
+  subtitle: string
+  amount_cent: number
+  min_spend_cent: number
+  discount_bps: number
+  product_names: string[]
+  initial_stock: number
+  remaining_stock: number
+}
+
+interface StatusData {
+  merchant: { id: number; name: string }
+  activity: {
+    id: string
+    title: string
+    subtitle: string
+    end_at: string | null
+    session_seconds: number
+    max_attempts: number
+    draw_interval_ms: number
+  } | null
+  enabled: boolean
+  tiers: TierInfo[]
+  my_team: TeamView | null
+  server_time: string
+}
+
+interface MemberView {
+  user_id: string
+  nickname: string
+  avatar_url: string
+  role: string
+}
+
+interface SessionView {
+  id: string
+  status: string
+  started_at: string
+  ends_at: string
+  attempt_count: number
+  won_count: number
+}
+
+interface TeamView {
+  id: string
+  merchant_id: number
+  member_count: number
+  target_size: number
+  status: string
+  share_code: string
+  expires_at: string
+  claim_deadline: string | null
+  members: MemberView[]
+  my_role: string
+  my_session: SessionView | null
+  rewards?: RewardInfo[]
+}
+
+interface WinItem {
+  seq: number
+  result: 'won' | 'miss'
+  title: string
+  kind?: string
+}
+
+interface VoucherItem {
+  id: string
+  kind: string
+  title: string
+  amount_cent: number
+  min_spend_cent: number
+  discount_bps: number
+  discount_cap_cent: number
+  product_names: string[]
+  status: string
+  code: string
+  expires_at: string | null
+}
+
+const CREAM = '#FBF3E3'
+const MACHINE_YELLOW = '#F2D49C'
+const CAPSULE_COLORS = ['#FF8FB3', '#CDE7D5', '#F5CBA5', '#F2C2CC', '#CDE0EE']
+
+function fen(v?: number) {
+  return ((v || 0) / 100).toFixed(v && v % 100 === 0 ? 0 : 2)
+}
+
+function rewardDesc(r: RewardInfo) {
+  if (r.kind === 'cash') return `满${fen(r.min_spend_cent)}减${fen(r.amount_cent)}`
+  if (r.kind === 'goods') return r.title
+  const names = (r.product_names || []).slice(0, 2).join('、')
+  return `${names || '指定商品'}${(10000 - (r.discount_bps || 0)) / 1000}折`
+}
+
+function rewardTag(r: RewardInfo) {
+  if (r.kind === 'cash') return '现金券'
+  if (r.kind === 'goods') return '商品券'
+  return '折扣券'
+}
+
+// ================= 扭蛋机（CSS 图形） =================
+
+function GachaMachine({ shaking, capsules }: { shaking: boolean; capsules: number }) {
+  const balls = useMemo(() => {
+    const arr: { c: string; l: number; b: number; s: number; r: number }[] = []
+    const layout = [
+      { l: 8, b: 22, s: 56, r: -12 },
+      { l: 62, b: 6, s: 60, r: 14 },
+      { l: 118, b: 20, s: 58, r: 45 },
+      { l: 44, b: 64, s: 54, r: 12 },
+      { l: 104, b: 70, s: 52, r: -14 },
+      { l: 12, b: 76, s: 48, r: 28 },
+      { l: 84, b: 40, s: 44, r: -30 },
+    ]
+    layout.forEach((it, i) => {
+      if (i < capsules) arr.push({ c: CAPSULE_COLORS[i % CAPSULE_COLORS.length], ...it })
+    })
+    return arr
+  }, [capsules])
+
+  return (
+    <View className={`gacha-machine ${shaking ? 'gacha-shake' : ''}`}>
+      {/* 透明球仓 */}
+      <View className="gacha-dome">
+        <View className="gacha-glare" />
+        {balls.map((b, i) => (
+          <View
+            key={i}
+            className="gacha-ball"
+            style={{
+              left: `${b.l}px`,
+              bottom: `${b.b}px`,
+              width: `${b.s}px`,
+              height: `${b.s}px`,
+              backgroundColor: b.c,
+              transform: `rotate(${b.r}deg)`,
+            }}
+          >
+            <View className="gacha-ball-line" />
+          </View>
+        ))}
+      </View>
+      {/* 机身 */}
+      <View className="gacha-body" style={{ backgroundColor: MACHINE_YELLOW }}>
+        <View className="gacha-outlet" />
+        <View className="gacha-knob">
+          <View className="gacha-knob-bar" />
+        </View>
+      </View>
+      <View className="gacha-foot gacha-foot-l" style={{ backgroundColor: MACHINE_YELLOW }} />
+      <View className="gacha-foot gacha-foot-r" style={{ backgroundColor: MACHINE_YELLOW }} />
+    </View>
+  )
+}
+
+// ================= 主页面 =================
+
+export default function TeamCouponPage() {
+  const router = useRouter()
+  const params = router.params as { merchant_id?: string; code?: string; team?: string }
+
+  const [loading, setLoading] = useState(true)
+  const [status, setStatus] = useState<StatusData | null>(null)
+  const [team, setTeam] = useState<TeamView | null>(null)
+  const [view, setView] = useState<'launch' | 'team' | 'shake' | 'result'>('launch')
+  const [selectedTier, setSelectedTier] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [shaking, setShaking] = useState(false)
+  const [wins, setWins] = useState<WinItem[]>([])
+  const [now, setNow] = useState(Date.now())
+  const [resultVouchers, setResultVouchers] = useState<VoucherItem[]>([])
+
+  const merchantId = useMemo(() => {
+    const fromParam = Number(params.merchant_id || 0)
+    if (fromParam > 0) return fromParam
+    return team?.merchant_id || status?.merchant?.id || 0
+  }, [params.merchant_id, team, status])
+
+  // 每秒刷新一次时间（倒计时）
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(t)
+  }, [])
+
+  const applyTeam = useCallback(
+    (tv: TeamView | null) => {
+      setTeam(tv)
+      if (!tv) return
+      const session = tv.my_session
+      const running = session && session.status === 'running' && new Date(session.ends_at).getTime() > Date.now()
+      if (running) {
+        setView('shake')
+      } else if (tv.status === 'ready' && session && session.status === 'finished') {
+        setView('result')
+        void loadResultVouchers()
+      } else {
+        setView('team')
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  )
+
+  const loadStatus = useCallback(async () => {
+    const mid = Number(params.merchant_id || 0)
+    if (!mid) {
+      setLoading(false)
+      return
+    }
+    try {
+      const res = await Network.request({ url: `/api/team-coupon/status/${mid}`, method: 'GET' })
+      const data = (res as { data?: { data?: StatusData } })?.data?.data
+      if (!data) return
+      setStatus(data)
+      if (data.my_team) applyTeam(data.my_team)
+    } catch (e) {
+      console.log('load team-coupon status failed', e)
+    } finally {
+      setLoading(false)
+    }
+  }, [params.merchant_id, applyTeam])
+
+  const loadShareTeam = useCallback(
+    async (code: string) => {
+      try {
+        const res = await Network.request({ url: `/api/team-coupon/share/${code}`, method: 'GET' })
+        const data = (res as { data?: { data?: TeamView } })?.data?.data
+        if (!data) throw new Error('empty team data')
+        applyTeam(data)
+      } catch (e) {
+        Taro.showToast({ title: '队伍链接已失效', icon: 'none' })
+        console.log('load share team failed', e)
+      } finally {
+        setLoading(false)
+      }
+    },
+    [applyTeam]
+  )
+
+  useEffect(() => {
+    if (params.code) {
+      void loadShareTeam(params.code)
+    } else {
+      void loadStatus()
+    }
+  }, [params.code, loadShareTeam, loadStatus])
+
+  const loadResultVouchers = async () => {
+    try {
+      const res = await Network.request({ url: '/api/team-coupon/vouchers', method: 'GET' })
+      const data = (res as { data?: { data?: VoucherItem[] } })?.data?.data
+      setResultVouchers(Array.isArray(data) ? data.slice(0, 6) : [])
+    } catch (e) {
+      console.log('load vouchers failed', e)
+    }
+  }
+
+  // ================= 动作 =================
+
+  const handleCreate = async () => {
+    if (!status?.enabled || !status.activity) {
+      Taro.showToast({ title: '活动暂未开启', icon: 'none' })
+      return
+    }
+    const tier = status.tiers[selectedTier]
+    if (!tier) return
+    setBusy(true)
+    try {
+      const res = await Network.request({
+        url: '/api/team-coupon/teams',
+        method: 'POST',
+        data: { merchant_id: merchantId, member_count: tier.member_count },
+      })
+      const data = (res as { data?: { data?: { team: TeamView } } })?.data?.data
+      if (data?.team) {
+        applyTeam(data.team)
+        Taro.showToast({ title: '队伍已创建', icon: 'none' })
+      }
+    } catch (e) {
+      const msg = (e as { data?: { message?: string } })?.data?.message || '创建失败'
+      Taro.showToast({ title: msg, icon: 'none' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleJoin = async () => {
+    if (!team) return
+    setBusy(true)
+    try {
+      const res = await Network.request({ url: `/api/team-coupon/teams/${team.id}/join`, method: 'POST' })
+      const data = (res as { data?: { data?: { team: TeamView } } })?.data?.data
+      if (data?.team) {
+        applyTeam(data.team)
+        Taro.showToast({ title: '已加入队伍', icon: 'none' })
+      }
+    } catch (e) {
+      const msg = (e as { data?: { message?: string } })?.data?.message || '加入失败'
+      Taro.showToast({ title: msg, icon: 'none' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleStart = async () => {
+    if (!team) return
+    setBusy(true)
+    try {
+      const res = await Network.request({ url: `/api/team-coupon/teams/${team.id}/start`, method: 'POST' })
+      const data = (res as { data?: { data?: { session: SessionView } } })?.data?.data
+      if (data?.session) {
+        setTeam((t) => (t ? { ...t, my_session: data.session } : t))
+        setWins([])
+        setView('shake')
+      }
+    } catch (e) {
+      const msg = (e as { data?: { message?: string } })?.data?.message || '开始失败'
+      Taro.showToast({ title: msg, icon: 'none' })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const drawLock = useRef(false)
+  const handleShake = async () => {
+    const session = team?.my_session
+    if (!session || drawLock.current) return
+    if (new Date(session.ends_at).getTime() <= Date.now()) {
+      finishShake()
+      return
+    }
+    drawLock.current = true
+    setShaking(true)
+    setTimeout(() => setShaking(false), 620)
+    try {
+      const res = await Network.request({
+        url: `/api/team-coupon/sessions/${session.id}/draw`,
+        method: 'POST',
+        data: { request_id: `${session.id}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}` },
+      })
+      const data = (res as {
+        data?: {
+          data?: {
+            result: 'won' | 'miss'
+            voucher?: { title: string; kind: string }
+            session?: { attempt_count: number; won_count: number; status: string }
+          }
+        }
+      })?.data?.data
+      if (data) {
+        setWins((w) => [
+          { seq: (w[w.length - 1]?.seq || 0) + 1, result: data.result, title: data.voucher?.title || '未中奖', kind: data.voucher?.kind },
+          ...w,
+        ].slice(0, 20))
+        if (data.session) {
+          setTeam((t) => (t && t.my_session ? { ...t, my_session: { ...t.my_session, ...data.session } } : t))
+        }
+      }
+    } catch (e) {
+      const msg = (e as { data?: { message?: string } })?.data?.message
+      if (msg) Taro.showToast({ title: msg, icon: 'none' })
+    } finally {
+      drawLock.current = false
+    }
+  }
+
+  const finishShake = useCallback(() => {
+    setView('result')
+    void loadResultVouchers()
+  }, [])
+
+  // 时间到自动结束
+  useEffect(() => {
+    const session = team?.my_session
+    if (view === 'shake' && session && new Date(session.ends_at).getTime() <= now) {
+      finishShake()
+    }
+  }, [now, view, team, finishShake])
+
+  // ================= 分享 =================
+
+  useShareAppMessage(() => {
+    const code = team?.share_code || ''
+    return {
+      title: '快来组队，一起摇好券！',
+      path: `/pages/team-coupon/index?code=${code}`,
+    }
+  })
+
+  // ================= 计算 =================
+
+  const session = team?.my_session || null
+  const secondsLeft = session ? Math.max(0, Math.ceil((new Date(session.ends_at).getTime() - now) / 1000)) : 0
+  const isMember = !!team?.my_role
+  const teamReady = team?.status === 'ready'
+
+  const countdownText = useMemo(() => {
+    if (!team) return ''
+    const target =
+      team.status === 'recruiting'
+        ? new Date(team.expires_at).getTime()
+        : team.claim_deadline
+          ? new Date(team.claim_deadline).getTime()
+          : 0
+    if (!target) return ''
+    const diff = Math.max(0, target - now)
+    const h = Math.floor(diff / 3600000)
+    const m = Math.floor((diff % 3600000) / 60000)
+    return h > 0 ? `${h}小时${m}分` : `${m}分钟`
+  }, [team, now])
+
+  // ================= 渲染 =================
+
+  if (loading) {
+    return (
+      <View className="min-h-screen" style={{ backgroundColor: CREAM }}>
+        <View className="px-5 pt-6">
+          <Skeleton className="h-8 w-40 rounded-xl mb-4" />
+          <Skeleton className="h-64 w-full rounded-3xl mb-4" />
+          <Skeleton className="h-24 w-full rounded-3xl" />
+        </View>
+      </View>
+    )
+  }
+
+  return (
+    <View className="min-h-screen pb-10" style={{ backgroundColor: CREAM }}>
+      {/* 顶部 */}
+      <View className="px-5 pt-5 flex flex-row items-center justify-between">
+        <View>
+          <Text className="block text-xl font-black text-gray-900">{status?.activity?.title || '组队摇券'}</Text>
+          <Text className="block text-xs text-gray-500 mt-1">
+            {status?.merchant?.name ? `${status.merchant.name} · ` : ''}好友组队 · 摇出小确幸
+          </Text>
+        </View>
+        <Badge className="bg-[#F5CBA5] text-[#7A4B16] border-none rounded-full px-3 py-1">
+          <Text className="text-xs font-semibold">限时宠粉</Text>
+        </Badge>
+      </View>
+
+      {/* ============ 发起 ============ */}
+      {view === 'launch' && (
+        <ScrollView scrollY className="mt-2">
+          <View className="items-center mt-4 mb-2">
+            <GachaMachine shaking={false} capsules={6} />
+          </View>
+          <Text className="block text-center text-xs text-gray-500 mt-1">
+            叫上饭搭子，扭一扭，券券到手
+          </Text>
+
+          {status?.enabled && status.activity ? (
+            <View className="px-5 mt-6">
+              <View className="flex flex-row items-baseline justify-between mb-3">
+                <Text className="text-base font-bold text-gray-900">选择小队人数</Text>
+                <Text className="text-xs text-gray-400">含团长 · 各自独立奖池</Text>
+              </View>
+              <View className="flex flex-row gap-3">
+                {status.tiers.map((t, i) => (
+                  <View
+                    key={t.member_count}
+                    onClick={() => setSelectedTier(i)}
+                    className={`flex-1 rounded-2xl p-3 items-center bg-white ${selectedTier === i ? 'ring-2 ring-primary' : 'ring-1 ring-gray-100'}`}
+                  >
+                    <Text className="block text-center text-xl font-black text-gray-900">
+                      {t.member_count}
+                      <Text className="text-xs font-normal text-gray-400"> 人</Text>
+                    </Text>
+                    <Text className="block text-center text-xs text-gray-400 mt-1">{t.name}</Text>
+                  </View>
+                ))}
+              </View>
+
+              {/* 奖池预览 */}
+              {status.tiers[selectedTier] && (
+                <View className="bg-white rounded-3xl p-4 mt-4 ring-1 ring-gray-100">
+                  <View className="flex flex-row items-center justify-between mb-3">
+                    <Text className="text-sm font-bold text-gray-900">
+                      {status.tiers[selectedTier].member_count}人奖池
+                    </Text>
+                    <Text className="text-xs text-gray-400">
+                      剩余 {status.tiers[selectedTier].remaining_total} 份
+                    </Text>
+                  </View>
+                  <View className="flex flex-col gap-2">
+                    {status.tiers[selectedTier].rewards.slice(0, 4).map((r) => (
+                      <View key={r.id} className="flex flex-row items-center gap-2">
+                        <View className="w-8 h-8 rounded-full bg-[#FFF1F3] items-center justify-center">
+                          <Ticket size={15} color="#FF4757" />
+                        </View>
+                        <View className="flex-1">
+                          <Text className="block text-sm font-semibold text-gray-800">{r.title}</Text>
+                          <Text className="block text-xs text-gray-400">{rewardDesc(r)}</Text>
+                        </View>
+                        <Text className="text-xs text-gray-300">{rewardTag(r)}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              )}
+
+              <Button
+                className="w-full mt-6 h-12 rounded-full bg-primary text-white text-base font-bold"
+                disabled={busy}
+                onClick={handleCreate}
+              >
+                {busy ? '创建中…' : '发起组队，开摇！'}
+              </Button>
+              <Text className="block text-center text-xs text-gray-400 mt-3">
+                队伍满员后，每人有独立 30 秒摇券时间
+              </Text>
+            </View>
+          ) : (
+            <View className="mx-5 mt-8 bg-white rounded-3xl p-8 items-center ring-1 ring-gray-100">
+              <Egg size={40} color="#D8CDBD" />
+              <Text className="block text-sm text-gray-500 mt-3">本店暂未开启组队摇券活动</Text>
+            </View>
+          )}
+        </ScrollView>
+      )}
+
+      {/* ============ 队伍 ============ */}
+      {view === 'team' && team && (
+        <View className="px-5 mt-5">
+          <View className="bg-white rounded-3xl p-5 ring-1 ring-gray-100">
+            <View className="flex flex-row items-center justify-between mb-1">
+              <Text className="text-base font-bold text-gray-900">
+                {team.member_count}人小队 · {team.members.length}/{team.target_size}
+              </Text>
+              <Badge
+                className={`rounded-full px-3 py-1 border-none ${teamReady ? 'bg-[#CDE7D5]' : 'bg-[#FFF1F3]'}`}
+              >
+                <Text className={`text-xs font-semibold ${teamReady ? 'text-[#2E6B41]' : 'text-primary'}`}>
+                  {teamReady ? '已满员' : '招募中'}
+                </Text>
+              </Badge>
+            </View>
+            {!!countdownText && (
+              <View className="flex flex-row items-center gap-1 mb-3">
+                <Clock3 size={13} color="#8E8E9A" />
+                <Text className="text-xs text-gray-400">
+                  {teamReady ? `领取截止 ${countdownText}` : `组队截止 ${countdownText}`}
+                </Text>
+              </View>
+            )}
+
+            {/* 队员胶囊 */}
+            <View className="flex flex-row flex-wrap gap-3 my-2">
+              {team.members.map((m, i) => (
+                <View key={m.user_id || i} className="items-center w-14">
+                  <View
+                    className="w-12 h-12 rounded-full items-center justify-center"
+                    style={{ backgroundColor: CAPSULE_COLORS[i % CAPSULE_COLORS.length] }}
+                  >
+                    <Text className="text-base font-bold text-white">
+                      {(m.nickname || '友').slice(0, 1)}
+                    </Text>
+                  </View>
+                  <Text className="block text-center text-xs text-gray-500 mt-1" numberOfLines={1}>
+                    {m.role === 'leader' ? '团长' : m.nickname || '队友'}
+                  </Text>
+                </View>
+              ))}
+              {Array.from({ length: Math.max(0, team.target_size - team.members.length) }).map((_, i) => (
+                <View key={`empty-${i}`} className="items-center w-14">
+                  <View className="w-12 h-12 rounded-full border-2 border-dashed border-gray-200 items-center justify-center">
+                    <Users size={18} color="#CFC8BF" />
+                  </View>
+                  <Text className="block text-center text-xs text-gray-300 mt-1">虚位以待</Text>
+                </View>
+              ))}
+            </View>
+
+            {/* 操作区 */}
+            {!isMember && !teamReady && (
+              <Button
+                className="w-full mt-3 h-12 rounded-full bg-primary text-white text-base font-bold"
+                disabled={busy}
+                onClick={handleJoin}
+              >
+                {busy ? '加入中…' : '加入小队'}
+              </Button>
+            )}
+            {isMember && !teamReady && (
+              <View className="mt-3">
+                <Button
+                  className="w-full h-12 rounded-full bg-primary text-white text-base font-bold"
+                  onClick={() => Taro.showToast({ title: '点击右上角分享给好友', icon: 'none' })}
+                >
+                  邀请好友加入
+                </Button>
+                <Text className="block text-center text-xs text-gray-400 mt-2">
+                  还差 {team.target_size - team.members.length} 人成团，点击右上角「···」转发
+                </Text>
+              </View>
+            )}
+            {isMember && teamReady && (
+              <Button
+                className="w-full mt-3 h-12 rounded-full bg-primary text-white text-base font-bold"
+                disabled={busy}
+                onClick={handleStart}
+              >
+                {busy ? '开启中…' : '开始摇券（30秒）'}
+              </Button>
+            )}
+          </View>
+        </View>
+      )}
+
+      {/* ============ 摇券 ============ */}
+      {view === 'shake' && team && session && (
+        <View className="mt-2">
+          <View className="items-center mt-2">
+            <View className="w-24 h-24 rounded-full bg-white items-center justify-center ring-4 ring-[#F5CBA5]">
+              <Text className="block text-3xl font-black text-primary">{secondsLeft}</Text>
+            </View>
+            <Text className="block text-xs text-gray-500 mt-2">秒 · 疯狂点按扭蛋机</Text>
+          </View>
+
+          <View className="items-center mt-3" onClick={handleShake}>
+            <GachaMachine shaking={shaking} capsules={6} />
+          </View>
+
+          <View className="flex flex-row justify-center gap-4 mt-2">
+            <Text className="text-xs text-gray-500">已摇 {session.attempt_count} 次</Text>
+            <Text className="text-xs text-gray-500">已中 {session.won_count} 张</Text>
+          </View>
+
+          {/* 中奖滚动条 */}
+          <ScrollView scrollY className="mx-5 mt-4" style={{ maxHeight: '220px' }}>
+            <View className="flex flex-col gap-2 pb-4">
+              {wins.length === 0 && (
+                <View className="bg-white rounded-2xl p-4 items-center ring-1 ring-gray-100">
+                  <Sparkles size={20} color="#D8CDBD" />
+                  <Text className="block text-xs text-gray-400 mt-2">点按扭蛋机，胶囊马上滚出来</Text>
+                </View>
+              )}
+              {wins.map((w) => (
+                <View
+                  key={w.seq}
+                  className={`rounded-2xl px-4 py-3 flex flex-row items-center gap-3 ${w.result === 'won' ? 'bg-white ring-1 ring-[#F5CBA5]' : 'bg-[#F7EFE0]'}`}
+                >
+                  {w.result === 'won' ? (
+                    <PartyPopper size={18} color="#FF4757" />
+                  ) : (
+                    <Gift size={18} color="#CFC8BF" />
+                  )}
+                  <Text className={`text-sm ${w.result === 'won' ? 'font-bold text-gray-900' : 'text-gray-400'}`}>
+                    {w.result === 'won' ? `摇到「${w.title}」` : '这颗是空胶囊，再来！'}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </ScrollView>
+
+          <View className="px-5 mt-2">
+            <Button
+              className="w-full h-12 rounded-full bg-white text-gray-700 border border-gray-200 text-sm"
+              onClick={finishShake}
+            >
+              提前收工，看战利品
+            </Button>
+          </View>
+        </View>
+      )}
+
+      {/* ============ 结果 ============ */}
+      {view === 'result' && (
+        <View className="px-5 mt-5">
+          <View className="bg-white rounded-3xl p-5 ring-1 ring-gray-100 items-center">
+            <PartyPopper size={36} color="#FF4757" />
+            <Text className="block text-lg font-black text-gray-900 mt-2">本轮摇券结束</Text>
+            <Text className="block text-xs text-gray-400 mt-1">摇到的券已放入「我的优惠券」</Text>
+          </View>
+
+          <View className="flex flex-col gap-2 mt-4">
+            {resultVouchers.length === 0 && (
+              <Text className="block text-center text-xs text-gray-400 py-6">本次没有摇到券，下次手气更好</Text>
+            )}
+            {resultVouchers.map((v) => (
+              <View key={v.id} className="bg-white rounded-2xl p-4 ring-1 ring-gray-100 flex flex-row items-center gap-3">
+                <View className="w-11 h-11 rounded-2xl bg-[#FFF1F3] items-center justify-center">
+                  <Ticket size={20} color="#FF4757" />
+                </View>
+                <View className="flex-1">
+                  <Text className="block text-sm font-bold text-gray-900">{v.title}</Text>
+                  <Text className="block text-xs text-gray-400 mt-1">
+                    {v.kind === 'cash'
+                      ? `满${fen(v.min_spend_cent)}减${fen(v.amount_cent)}`
+                      : v.kind === 'goods'
+                        ? `核销码 ${v.code}`
+                        : '指定商品折扣'}
+                    {v.expires_at ? ` · ${new Date(v.expires_at).toLocaleDateString()} 到期` : ''}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
+
+          <Button
+            className="w-full mt-5 h-12 rounded-full bg-primary text-white text-base font-bold"
+            onClick={() => Taro.navigateTo({ url: '/pages/coupons/index' })}
+          >
+            去我的优惠券
+          </Button>
+          <Button
+            className="w-full mt-3 h-12 rounded-full bg-white text-gray-700 border border-gray-200 text-sm"
+            onClick={() => {
+              setView('launch')
+              void loadStatus()
+            }}
+          >
+            再组一队
+          </Button>
+        </View>
+      )}
+    </View>
+  )
+}

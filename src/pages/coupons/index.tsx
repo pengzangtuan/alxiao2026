@@ -8,7 +8,34 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { formatDateTime } from '@/lib/utils'
-import { Ticket } from 'lucide-react-taro'
+import { Ticket, Egg, QrCode } from 'lucide-react-taro'
+
+/** 组队摇券券（team_coupon 模块） */
+interface TeamVoucher {
+  id: string
+  merchant_id: number
+  kind: 'cash' | 'goods' | 'item_discount'
+  title: string
+  amount_cent: number
+  min_spend_cent: number
+  discount_bps: number
+  discount_cap_cent: number
+  product_names: string[]
+  status: string
+  code: string
+  expires_at: string | null
+}
+
+function teamVoucherStatusMeta(status: string): { label: string; cls: string } {
+  switch (status) {
+    case 'unused':
+      return { label: '可使用', cls: 'bg-emerald-50 text-emerald-600' }
+    case 'used':
+      return { label: '已使用', cls: 'bg-gray-100 text-gray-500' }
+    default:
+      return { label: '已过期', cls: 'bg-gray-100 text-gray-400' }
+  }
+}
 
 interface DiscountCoupon {
   id: string
@@ -56,6 +83,7 @@ function statusMeta(status: string): { label: string; cls: string } {
 export default function CouponsPage() {
   const [userId, setUserId] = useState('')
   const [list, setList] = useState<DiscountCoupon[]>([])
+  const [teamVouchers, setTeamVouchers] = useState<TeamVoucher[]>([])
   const [filter, setFilter] = useState<FilterKey>('unused')
   const [loading, setLoading] = useState(false)
 
@@ -63,10 +91,18 @@ export default function CouponsPage() {
     if (!userId) return
     setLoading(true)
     try {
-      const res = await Network.request({ url: `/api/coupons/${userId}` })
-      console.log('[Coupons] 优惠券列表响应:', res.data)
-      const data = (res.data?.data || res.data) as DiscountCoupon[]
+      const [couponRes, teamRes] = await Promise.all([
+        Network.request({ url: `/api/coupons/${userId}` }),
+        Network.request({ url: '/api/team-coupon/vouchers' }).catch((e) => {
+          console.log('[Coupons] 组队摇券列表加载失败（可能未登录模块）:', e)
+          return null
+        }),
+      ])
+      console.log('[Coupons] 优惠券列表响应:', couponRes.data)
+      const data = (couponRes.data?.data || couponRes.data) as DiscountCoupon[]
       if (Array.isArray(data)) setList(data)
+      const teamData = (teamRes?.data?.data || []) as TeamVoucher[]
+      if (Array.isArray(teamData)) setTeamVouchers(teamData)
     } catch (e) {
       console.error('[Coupons] 加载失败:', e)
     } finally {
@@ -98,6 +134,15 @@ export default function CouponsPage() {
     return c.status === 'expired'
   })
 
+  const filteredTeam = teamVouchers.filter((v) => {
+    if (filter === 'all') return true
+    if (filter === 'unused') return v.status === 'unused'
+    if (filter === 'used') return v.status === 'used'
+    return v.status === 'expired'
+  })
+
+  const isEmpty = filtered.length === 0 && filteredTeam.length === 0
+
   const goShopping = () => Taro.switchTab({ url: '/pages/index/index' })
 
   return (
@@ -128,15 +173,26 @@ export default function CouponsPage() {
       <View className="px-4 mt-4 pb-8">
         {loading ? (
           <Text className="block text-center text-sm text-gray-400 py-16">加载中…</Text>
-        ) : filtered.length === 0 ? (
+        ) : isEmpty ? (
           <View className="flex flex-col items-center py-16">
             <Ticket size={48} color="#D1D5DB" />
             <Text className="block text-sm text-gray-400 mt-3">暂无优惠券</Text>
-            <Text className="block text-xs text-gray-300 mt-1">参与组队抽奖，有机会获得优惠券</Text>
+            <Text className="block text-xs text-gray-300 mt-1">参与组队摇券，有机会获得优惠券</Text>
             <Button className="mt-4" variant="secondary" size="sm" onClick={goShopping}>去逛逛</Button>
           </View>
         ) : (
-          filtered.map((c) => <CouponCard key={c.id} coupon={c} />)
+          <>
+            {filtered.map((c) => <CouponCard key={c.id} coupon={c} />)}
+            {filteredTeam.length > 0 && (
+              <>
+                <View className="flex flex-row items-center gap-2 mt-2 mb-3">
+                  <Egg size={16} color="#FF4757" />
+                  <Text className="block text-sm font-bold text-gray-700">组队摇券</Text>
+                </View>
+                {filteredTeam.map((v) => <TeamVoucherCard key={v.id} voucher={v} />)}
+              </>
+            )}
+          </>
         )}
       </View>
     </View>
@@ -185,6 +241,77 @@ function CouponCard({ coupon }: { coupon: DiscountCoupon }) {
                 订单待支付中占用，超时未支付会自动退回
               </Text>
             ) : null}
+          </View>
+        </View>
+      </CardContent>
+    </Card>
+  )
+}
+/** 组队摇券券卡片：商品券突出核销码，现金券/折扣券展示面额 */
+function TeamVoucherCard({ voucher }: { voucher: TeamVoucher }) {
+  const meta = teamVoucherStatusMeta(voucher.status)
+  const disabled = voucher.status !== 'unused'
+  const isGoods = voucher.kind === 'goods'
+  const isCash = voucher.kind === 'cash'
+  const zhe = voucher.discount_bps > 0 ? ((10000 - voucher.discount_bps) / 1000).toFixed(voucher.discount_bps % 1000 === 0 ? 0 : 1) : ''
+
+  return (
+    <Card className="mb-3 overflow-hidden">
+      <CardContent className="p-0">
+        <View className="flex flex-row items-stretch">
+          <View
+            className="w-24 shrink-0 flex flex-col items-center justify-center py-4"
+            style={{
+              background: disabled
+                ? 'linear-gradient(135deg,#cbd5e1,#94a3b8)'
+                : 'linear-gradient(135deg,#FF8FB3,#FFB86B)',
+            }}
+          >
+            {isCash ? (
+              <>
+                <Text className="block text-3xl font-black text-white">
+                  ¥{Math.round(voucher.amount_cent / 100)}
+                </Text>
+                <Text className="block text-xs mt-1" style={{ color: 'rgba(255,255,255,0.9)' }}>
+                  {voucher.min_spend_cent > 0 ? `满${Math.round(voucher.min_spend_cent / 100)}元可用` : '无门槛'}
+                </Text>
+              </>
+            ) : isGoods ? (
+              <>
+                <QrCode size={28} color="#fff" />
+                <Text className="block text-xs mt-1" style={{ color: 'rgba(255,255,255,0.9)' }}>商品券</Text>
+              </>
+            ) : (
+              <>
+                <Text className="block text-3xl font-black text-white">
+                  {zhe}<Text className="text-base">折</Text>
+                </Text>
+                <Text className="block text-xs mt-1" style={{ color: 'rgba(255,255,255,0.9)' }}>指定商品</Text>
+              </>
+            )}
+          </View>
+          <View className="flex-1 p-4">
+            <View className="flex flex-row items-center">
+              <Text className="block text-base font-bold text-gray-800">{voucher.title}</Text>
+              <Badge variant="outline" className={`ml-2 ${meta.cls}`}>{meta.label}</Badge>
+            </View>
+            {voucher.kind === 'item_discount' && voucher.product_names?.length > 0 ? (
+              <Text className="block text-xs text-gray-500 mt-1">
+                限：{voucher.product_names.join('、')}
+              </Text>
+            ) : null}
+            {isGoods && voucher.status === 'unused' ? (
+              <View className="mt-2 bg-gray-50 rounded-lg px-2 py-1">
+                <Text className="block text-xs" style={{ color: '#B45309' }}>
+                  到店出示核销码：{voucher.code}
+                </Text>
+              </View>
+            ) : (
+              <Text className="block text-xs text-gray-400 mt-1">券码 {voucher.code}</Text>
+            )}
+            <Text className="block text-xs text-gray-400 mt-1">
+              {voucher.expires_at ? `有效期至 ${formatDateTime(voucher.expires_at)}` : '长期有效'}
+            </Text>
           </View>
         </View>
       </CardContent>

@@ -24,9 +24,12 @@ export default defineAppConfig({
     'pages/team-invite-share/index',
     'pages/agreement/index',
     'pages/privacy/index',
-    'pages/coupons/index'
+    'pages/coupons/index',
+    'pages/team-coupon/index'
   ],
   subPackages: [
+    // ===== 分包：组队摇券门店配置 =====
+    { root: 'pages/team-coupon-config', pages: ['index'] },
     // ===== 分包：消消乐活动（C 端 + 商家端） =====
     {
       root: 'pages/match-game',
