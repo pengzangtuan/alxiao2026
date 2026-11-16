@@ -211,7 +211,15 @@ export default function TeamCouponPage() {
   }, [])
 
   const applyTeam = useCallback(
-    (tv: TeamView | null) => {
+    (raw: TeamView | null) => {
+      // 防御：分享/接口异常时 members 可能缺失，避免渲染崩溃
+      const tv = raw
+        ? {
+            ...raw,
+            members: Array.isArray(raw.members) ? raw.members : [],
+            target_size: raw.target_size || raw.member_count || 1,
+          }
+        : null
       setTeam(tv)
       if (!tv) return
       const session = tv.my_session
@@ -229,40 +237,49 @@ export default function TeamCouponPage() {
     []
   )
 
-  const loadStatus = useCallback(async () => {
-    const mid = Number(params.merchant_id || 0)
-    if (!mid) {
-      setLoading(false)
-      return
-    }
-    try {
-      const res = await Network.request({ url: `/api/team-coupon/status/${mid}`, method: 'GET' })
-      const data = (res as { data?: { data?: StatusData } })?.data?.data
-      if (!data) return
-      setStatus(data)
-      if (data.my_team) applyTeam(data.my_team)
-    } catch (e) {
-      console.log('load team-coupon status failed', e)
-    } finally {
-      setLoading(false)
-    }
-  }, [params.merchant_id, applyTeam])
-
-  const loadShareTeam = useCallback(
-    async (code: string) => {
+  const loadStatus = useCallback(
+    async (midArg?: number, silent?: boolean) => {
+      const mid = midArg ?? Number(params.merchant_id || 0)
+      if (!mid) {
+        setLoading(false)
+        return
+      }
       try {
-        const res = await Network.request({ url: `/api/team-coupon/share/${code}`, method: 'GET' })
-        const data = (res as { data?: { data?: TeamView } })?.data?.data
-        if (!data) throw new Error('empty team data')
-        applyTeam(data)
+        console.log('[TeamCoupon] GET /api/team-coupon/status', mid)
+        const res = await Network.request({ url: `/api/team-coupon/status/${mid}`, method: 'GET' })
+        console.log('[TeamCoupon] status resp', res?.data)
+        const data = (res as { data?: { data?: StatusData } })?.data?.data
+        if (!data) return
+        setStatus(data)
+        if (data.my_team && !silent) applyTeam(data.my_team)
       } catch (e) {
-        Taro.showToast({ title: '队伍链接已失效', icon: 'none' })
-        console.log('load share team failed', e)
+        console.log('[TeamCoupon] load status failed', e)
       } finally {
         setLoading(false)
       }
     },
-    [applyTeam]
+    [params.merchant_id, applyTeam]
+  )
+
+  const loadShareTeam = useCallback(
+    async (code: string) => {
+      try {
+        console.log('[TeamCoupon] GET /api/team-coupon/share', code)
+        const res = await Network.request({ url: `/api/team-coupon/share/${code}`, method: 'GET' })
+        console.log('[TeamCoupon] share resp', res?.data)
+        const data = (res as { data?: { data?: TeamView } })?.data?.data
+        if (!data) throw new Error('empty team data')
+        applyTeam(data)
+        // 分享进入时没有 merchant_id：用队伍上的门店补拉活动信息（静默，不覆盖当前队伍态）
+        if (data.merchant_id) void loadStatus(data.merchant_id, true)
+      } catch (e) {
+        Taro.showToast({ title: '队伍链接已失效', icon: 'none' })
+        console.log('[TeamCoupon] load share team failed', e)
+      } finally {
+        setLoading(false)
+      }
+    },
+    [applyTeam, loadStatus]
   )
 
   useEffect(() => {
@@ -409,9 +426,14 @@ export default function TeamCouponPage() {
 
   useShareAppMessage(() => {
     const code = team?.share_code || ''
+    const mid = team?.merchant_id || merchantId || 0
+    const path = code
+      ? `/pages/team-coupon/index?code=${code}&merchant_id=${mid}`
+      : `/pages/team-coupon/index?merchant_id=${mid}`
+    console.log('[TeamCoupon] share path', path)
     return {
-      title: '快来组队，一起摇好券！',
-      path: `/pages/team-coupon/index?code=${code}`,
+      title: status?.activity?.title || '快来组队，一起摇好券！',
+      path,
     }
   })
 
@@ -491,7 +513,24 @@ export default function TeamCouponPage() {
             叫上饭搭子，扭一扭，券券到手
           </Text>
 
-          {status?.enabled && status.activity ? (
+          {!status ? (
+            <View className="mx-5 mt-8 bg-white rounded-3xl p-8 items-center ring-1 ring-gray-100">
+              <Egg size={40} color="#D8CDBD" />
+              <Text className="block text-sm text-gray-500 mt-3">活动信息加载失败</Text>
+              <Text className="block text-xs text-gray-400 mt-1 text-center">
+                请检查网络后重试，或返回门店页重新进入
+              </Text>
+              <Button
+                className="mt-4 h-10 px-6 rounded-full bg-primary"
+                onClick={() => {
+                  setLoading(true)
+                  void loadStatus()
+                }}
+              >
+                <Text className="text-white text-sm font-bold">重新加载</Text>
+              </Button>
+            </View>
+          ) : status.enabled && status.activity ? (
             <View className="px-5 mt-6">
               <View className="flex flex-row items-baseline justify-between mb-3">
                 <Text className="text-base font-bold text-gray-900">选择小队人数</Text>
