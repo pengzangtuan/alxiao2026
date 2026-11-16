@@ -147,6 +147,10 @@ export default function MerchantMarketingPage() {
     }
     // 组队摇券：独立配置页（活动参数 + 奖池编辑）
     if (moduleKey === 'team_coupon') {
+      if (!merchantId) {
+        Taro.showToast({ title: '未获取到商家信息，请从商家后台进入', icon: 'none' })
+        return
+      }
       Taro.navigateTo({
         url: `/pages/team-coupon-config/index?merchant_id=${merchantId}`,
       })

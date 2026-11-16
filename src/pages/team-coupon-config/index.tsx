@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import Taro from '@tarojs/taro'
+import Taro, { useRouter } from '@tarojs/taro'
 import { View, Text, ScrollView } from '@tarojs/components'
 import { Network } from '@/network'
 import { Button } from '@/components/ui/button'
@@ -83,6 +83,8 @@ function toInputDate(iso: string | null | undefined) {
 }
 
 export default function TeamCouponConfigPage() {
+  const router = useRouter()
+  const routeMerchantId = router.params.merchant_id || router.params.merchantId || ''
   const [merchantId, setMerchantId] = useState(0)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -139,16 +141,22 @@ export default function TeamCouponConfigPage() {
   }, [])
 
   useEffect(() => {
-    const raw = Taro.getStorageSync('merchantId') || Taro.getStorageSync('merchant_id')
+    // 优先取路由参数（营销模块管理页/商家后台跳转时携带），其次回退到本地存储
+    const raw =
+      routeMerchantId ||
+      Taro.getStorageSync('merchantId') ||
+      Taro.getStorageSync('merchant_id') ||
+      Taro.getStorageSync('current_merchant_id')
     const mid = Number(raw || 0)
+    console.log('[TeamCouponConfig] merchant_id 来源:', { routeMerchantId, raw, mid })
     if (mid > 0) {
       setMerchantId(mid)
       void load(mid)
     } else {
       setLoading(false)
-      Taro.showToast({ title: '未找到门店信息', icon: 'none' })
+      Taro.showToast({ title: '未找到门店信息，请从商家后台进入', icon: 'none' })
     }
-  }, [load])
+  }, [routeMerchantId, load])
 
   const totalStock = useMemo(
     () =>
