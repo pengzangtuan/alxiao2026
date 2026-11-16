@@ -582,26 +582,29 @@ const IndexPage = () => {
                       </View>
 
                       {/* 价格行 */}
-                      <View className="flex flex-row items-end justify-between mt-3">
-                        <View className="flex flex-row items-baseline gap-2">
-                          <Text className="block text-3xl font-bold text-primary leading-none">¥{formatPrice(pkg.price)}</Text>
+                      <View className="flex flex-row items-end justify-between mt-3 gap-2">
+                        <View className="flex flex-row items-end gap-2 flex-1 min-w-0">
+                          <Text className="block text-3xl font-bold text-primary leading-none shrink-0">¥{formatPrice(pkg.price)}</Text>
                           {Number(pkg.original_price) > Number(pkg.price) && (
-                            <Text className="block text-xs text-gray-400 line-through">¥{formatPrice(pkg.original_price || 0)}</Text>
+                            <Text className="block text-xs text-gray-400 line-through shrink-0">¥{formatPrice(pkg.original_price || 0)}</Text>
                           )}
                         </View>
-                        <View className="flex flex-row items-center gap-1 bg-muted rounded-full px-2 py-1">
+                        <View className="flex flex-row items-center gap-1 bg-muted rounded-full px-2 py-1 shrink-0">
                           <Flame size={14} color="#FF4757" />
-                          <Text className="block text-xs text-muted-foreground font-semibold">已售 {pkg.sales_count || 0}</Text>
+                          <Text className="block text-xs text-muted-foreground font-semibold whitespace-nowrap">已售 {pkg.sales_count || 0}</Text>
                         </View>
                       </View>
 
                       {/* 果冻充能条 */}
                       <View className="mt-3">
-                        <Text className="block text-xs font-semibold text-gray-400 mb-1">本期奖池 · 已抢 {poolPercent}%</Text>
+                        <View className="flex flex-row items-center justify-between mb-2">
+                          <Text className="block text-xs font-semibold text-gray-400">本期奖池 · 已抢</Text>
+                          <Text className="block text-xs font-bold text-primary">{poolPercent}%</Text>
+                        </View>
                         <View className="h-2 rounded-full bg-muted overflow-hidden">
                           <View
                             className="h-full rounded-full bg-gradient-to-r from-secondary to-primary"
-                            style={{ width: `${poolPercent}%` }}
+                            style={{ width: `${Math.max(poolPercent, 6)}%` }}
                           />
                         </View>
                       </View>
