@@ -253,7 +253,7 @@ function TeamVoucherCard({ voucher }: { voucher: TeamVoucher }) {
   const disabled = voucher.status !== 'unused'
   const isGoods = voucher.kind === 'goods'
   const isCash = voucher.kind === 'cash'
-  const zhe = voucher.discount_bps > 0 ? ((10000 - voucher.discount_bps) / 1000).toFixed(voucher.discount_bps % 1000 === 0 ? 0 : 1) : ''
+  const zhe = voucher.discount_bps > 0 ? (voucher.discount_bps / 1000).toFixed(voucher.discount_bps % 1000 === 0 ? 0 : 1) : ''
 
   return (
     <Card className="mb-3 overflow-hidden">

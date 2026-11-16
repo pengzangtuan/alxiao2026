@@ -1029,10 +1029,18 @@ export class TeamCouponService {
       discountCent = Math.min(voucher.amount_cent, baseCent);
     } else if (voucher.kind === 'item_discount') {
       const targets = (voucher.product_names || []).map((name) => name.trim());
-      const combos = Array.isArray(pkg.combinations)
-        ? (pkg.combinations as Array<{ name?: string; price?: number | string; count?: number }>)
-        : [];
-      const matched = combos.filter((item) => item?.name && targets.includes(String(item.name).trim()));
+      const combos = Array.isArray(pkg.combinations) ? (pkg.combinations as unknown[]) : [];
+      // 套餐 combinations 形如 [{ name, items: [{ name, price, quantity }] }]，逐层展开取商品项
+      const items: Array<{ name?: string; price?: number | string; count?: number; quantity?: number }> = [];
+      combos.forEach((combo) => {
+        const c = combo as { name?: string; items?: unknown[] };
+        if (Array.isArray(c?.items)) {
+          items.push(...(c.items as Array<{ name?: string; price?: number | string; count?: number; quantity?: number }>));
+        } else if (c?.name) {
+          items.push(c);
+        }
+      });
+      const matched = items.filter((item) => item?.name && targets.includes(String(item.name).trim()));
       if (!matched.length) {
         return {
           eligible: false,
@@ -1043,9 +1051,11 @@ export class TeamCouponService {
       }
       const matchedCent = matched.reduce((sum, item) => {
         const itemPrice = Math.round(Number(item.price || 0) * 100);
-        return sum + itemPrice * Math.max(1, Number(item.count || 1));
+        return sum + itemPrice * Math.max(1, Number(item.count || item.quantity || 1));
       }, 0);
-      const rawDiscount = Math.round((matchedCent * voucher.discount_bps) / 10000) * quantity;
+      // discount_bps 表示「折后比例 ×10000」（8 折 = 8000），减免额 = 匹配金额 × (10000 - bps) / 10000
+      const discountRatio = Math.max(0, Math.min(10000, 10000 - voucher.discount_bps));
+      const rawDiscount = Math.round((matchedCent * discountRatio) / 10000) * quantity;
       discountCent = Math.min(
         rawDiscount,
         voucher.discount_cap_cent > 0 ? voucher.discount_cap_cent * quantity : Number.MAX_SAFE_INTEGER,

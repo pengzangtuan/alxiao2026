@@ -108,10 +108,13 @@ function fen(v?: number) {
 }
 
 function rewardDesc(r: RewardInfo) {
-  if (r.kind === 'cash') return `满${fen(r.min_spend_cent)}减${fen(r.amount_cent)}`
-  if (r.kind === 'goods') return r.title
+  if (r.kind === 'cash') return r.min_spend_cent > 0
+    ? `满${fen(r.min_spend_cent)}减${fen(r.amount_cent)}`
+    : `立减${fen(r.amount_cent)}`
+  if (r.kind === 'goods') return r.subtitle || '到店核销'
   const names = (r.product_names || []).slice(0, 2).join('、')
-  return `${names || '指定商品'}${(10000 - (r.discount_bps || 0)) / 1000}折`
+  const zhe = (r.discount_bps || 0) / 1000
+  return `${names || '指定商品'} ${zhe} 折`
 }
 
 function rewardTag(r: RewardInfo) {
@@ -180,6 +183,9 @@ function GachaMachine({ shaking, capsules }: { shaking: boolean; capsules: numbe
 export default function TeamCouponPage() {
   const router = useRouter()
   const params = router.params as { merchant_id?: string; code?: string; team?: string }
+  /** 小程序端（微信/抖音）才支持 openType="share" 原生转发，H5 降级为复制链接 */
+  const env = Taro.getEnv()
+  const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
 
   const [loading, setLoading] = useState(true)
   const [status, setStatus] = useState<StatusData | null>(null)
@@ -409,6 +415,21 @@ export default function TeamCouponPage() {
     }
   })
 
+  /** H5 端不支持 openType=share：降级为复制邀请链接 */
+  const handleCopyInvite = () => {
+    const code = team?.share_code || ''
+    if (!code) {
+      Taro.showToast({ title: '队伍信息同步中，请稍后重试', icon: 'none' })
+      return
+    }
+    const origin = typeof window !== 'undefined' ? window.location.origin : ''
+    const link = origin ? `${origin}/#/pages/team-coupon/index?code=${code}` : `code=${code}`
+    console.log('[TeamCoupon] 复制邀请链接', link)
+    Taro.setClipboardData({ data: link })
+      .then(() => Taro.showToast({ title: '邀请链接已复制', icon: 'none' }))
+      .catch(() => Taro.showToast({ title: `邀请码：${code}`, icon: 'none' }))
+  }
+
   // ================= 计算 =================
 
   const session = team?.my_session || null
@@ -604,14 +625,25 @@ export default function TeamCouponPage() {
             )}
             {isMember && !teamReady && (
               <View className="mt-3">
-                <Button
-                  className="w-full h-12 rounded-full bg-primary text-white text-base font-bold"
-                  onClick={() => Taro.showToast({ title: '点击右上角分享给好友', icon: 'none' })}
-                >
-                  邀请好友加入
-                </Button>
+                {isMiniApp ? (
+                  <Button
+                    openType="share"
+                    className="w-full h-12 rounded-full bg-primary text-white text-base font-bold"
+                  >
+                    邀请好友加入
+                  </Button>
+                ) : (
+                  <Button
+                    className="w-full h-12 rounded-full bg-primary text-white text-base font-bold"
+                    onClick={handleCopyInvite}
+                  >
+                    复制邀请链接
+                  </Button>
+                )}
                 <Text className="block text-center text-xs text-gray-400 mt-2">
-                  还差 {team.target_size - team.members.length} 人成团，点击右上角「···」转发
+                  {isMiniApp
+                    ? `还差 ${team.target_size - team.members.length} 人成团，点按钮或右上角「···」转发给好友`
+                    : `还差 ${team.target_size - team.members.length} 人成团，复制链接发给好友即可加入`}
                 </Text>
               </View>
             )}

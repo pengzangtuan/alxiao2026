@@ -79,7 +79,27 @@ function toInputDate(iso: string | null | undefined) {
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
   const p = (n: number) => `${n}`.padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+/** 折后比例(如 8000) → 「8」折显示 */
+function bpsToZhe(bps?: number) {
+  if (!bps) return ''
+  const zhe = bps / 1000
+  return `${Number.isInteger(zhe) ? zhe : zhe.toFixed(1)}`
+}
+
+/** 奖品规格描述（金额均为分，展示时转元） */
+function rewardSpec(r: RewardDraft) {
+  if (r.kind === 'cash') {
+    const amount = centToYuan(r.amount_cent) || '0'
+    const min = centToYuan(r.min_spend_cent)
+    return min && min !== '0' ? `满 ${min} 元减 ${amount} 元` : `无门槛立减 ${amount} 元`
+  }
+  if (r.kind === 'goods') return '到店出示核销码使用'
+  const names = (r.product_names || []).slice(0, 2).join('、')
+  const cap = centToYuan(r.discount_cap_cent)
+  return `${names || '指定商品'} ${bpsToZhe(r.discount_bps)} 折${cap ? ` · 最高减 ${cap} 元` : ''}`
 }
 
 export default function TeamCouponConfigPage() {
@@ -188,8 +208,8 @@ export default function TeamCouponConfigPage() {
     return {
       title: title.trim() || '组队摇券',
       subtitle: subtitle.trim(),
-      start_at: startAt ? new Date(startAt).toISOString() : null,
-      end_at: endAt ? new Date(endAt).toISOString() : null,
+      start_at: startAt ? new Date(startAt.replace(/-/g, '/')).toISOString() : null,
+      end_at: endAt ? new Date(endAt.replace(/-/g, '/')).toISOString() : null,
       team_ttl_hours: Number(teamTtl) || 24,
       claim_ttl_hours: Number(claimTtl) || 24,
       session_seconds: Number(sessionSeconds) || 30,
@@ -294,8 +314,9 @@ export default function TeamCouponConfigPage() {
 
   return (
     <ScrollView scrollY className="min-h-screen bg-background">
-      <View className="px-5 py-5 pb-10">
-        <View className="flex flex-row items-center gap-2 mb-4">
+      <View className="px-5 pt-5 pb-10">
+        {/* 标题区 */}
+        <View className="flex flex-row items-center gap-2">
           <Egg size={22} color="#FF4757" />
           <Text className="text-xl font-bold text-foreground">组队摇券</Text>
           {activity && (
@@ -309,67 +330,115 @@ export default function TeamCouponConfigPage() {
             </Badge>
           )}
         </View>
+        <Text className="block text-xs text-muted-foreground mt-2 mb-4">
+          {data?.merchant?.name ? `当前门店：${data.merchant.name}` : '未获取到门店名称'}
+        </Text>
 
         {/* 模块开关 */}
         <Card className="mb-4">
-          <CardContent className="p-4 flex flex-row items-center justify-between">
-            <View>
+          <CardContent className="p-4 flex flex-row items-center justify-between gap-3">
+            <View className="flex-1 min-w-0">
               <Text className="block text-sm font-semibold text-foreground">模块开关</Text>
-              <Text className="block text-xs text-muted-foreground mt-1">
+              <Text className="block text-xs text-muted-foreground mt-1 leading-relaxed">
                 开启后，用户可在门店页发起组队摇券
               </Text>
             </View>
-            <Switch checked={!!activity?.enabled} onCheckedChange={handleToggle} />
+            <View className="shrink-0">
+              <Switch checked={!!activity?.enabled} onCheckedChange={handleToggle} />
+            </View>
           </CardContent>
         </Card>
 
-        {/* 基础设置 */}
+        {/* 活动设置 */}
         <Card className="mb-4">
-          <CardHeader className="pb-2">
+          <CardHeader className="pb-1">
             <CardTitle className="text-base">活动设置</CardTitle>
           </CardHeader>
-          <CardContent className="p-4 pt-0 flex flex-col gap-3">
+          <CardContent className="p-4 pt-2 flex flex-col gap-4">
             <View>
               <Text className="block text-xs text-muted-foreground mb-1">活动标题</Text>
-              <Input value={title} onInput={(e) => setTitle(e.detail.value)} placeholder="如：好券，热乎出炉" />
+              <Input
+                className="w-full"
+                value={title}
+                onInput={(e) => setTitle(e.detail.value)}
+                placeholder="如：好券，热乎出炉"
+              />
             </View>
             <View>
               <Text className="block text-xs text-muted-foreground mb-1">活动副标题</Text>
-              <Input value={subtitle} onInput={(e) => setSubtitle(e.detail.value)} placeholder="如：组队摇一摇，券券到手" />
+              <Input
+                className="w-full"
+                value={subtitle}
+                onInput={(e) => setSubtitle(e.detail.value)}
+                placeholder="如：组队摇一摇，券券到手"
+              />
             </View>
             <View className="flex flex-row gap-3">
-              <View className="flex-1">
+              <View className="flex-1 min-w-0">
                 <Text className="block text-xs text-muted-foreground mb-1">开始时间</Text>
-                <Input value={startAt} onInput={(e) => setStartAt(e.detail.value)} placeholder="2026-01-01T00:00" />
+                <Input
+                  className="w-full"
+                  value={startAt}
+                  onInput={(e) => setStartAt(e.detail.value)}
+                  placeholder="2026-01-01 00:00"
+                />
               </View>
-              <View className="flex-1">
+              <View className="flex-1 min-w-0">
                 <Text className="block text-xs text-muted-foreground mb-1">结束时间</Text>
-                <Input value={endAt} onInput={(e) => setEndAt(e.detail.value)} placeholder="2026-12-31T23:59" />
+                <Input
+                  className="w-full"
+                  value={endAt}
+                  onInput={(e) => setEndAt(e.detail.value)}
+                  placeholder="2030-12-31 23:59"
+                />
               </View>
             </View>
-            <View className="flex flex-row gap-3">
-              <View className="flex-1">
-                <Text className="block text-xs text-muted-foreground mb-1">摇券时长（秒）</Text>
-                <Input type="number" value={sessionSeconds} onInput={(e) => setSessionSeconds(e.detail.value)} />
+            <View>
+              <View className="flex flex-row gap-3">
+                <View className="flex-1 min-w-0">
+                  <Text className="block text-xs text-muted-foreground mb-1">摇券时长(秒)</Text>
+                  <Input
+                    className="w-full"
+                    type="number"
+                    value={sessionSeconds}
+                    onInput={(e) => setSessionSeconds(e.detail.value)}
+                  />
+                </View>
+                <View className="flex-1 min-w-0">
+                  <Text className="block text-xs text-muted-foreground mb-1">组队有效(h)</Text>
+                  <Input
+                    className="w-full"
+                    type="number"
+                    value={teamTtl}
+                    onInput={(e) => setTeamTtl(e.detail.value)}
+                  />
+                </View>
+                <View className="flex-1 min-w-0">
+                  <Text className="block text-xs text-muted-foreground mb-1">领取有效(h)</Text>
+                  <Input
+                    className="w-full"
+                    type="number"
+                    value={claimTtl}
+                    onInput={(e) => setClaimTtl(e.detail.value)}
+                  />
+                </View>
               </View>
-              <View className="flex-1">
-                <Text className="block text-xs text-muted-foreground mb-1">组队有效期（小时）</Text>
-                <Input type="number" value={teamTtl} onInput={(e) => setTeamTtl(e.detail.value)} />
-              </View>
-              <View className="flex-1">
-                <Text className="block text-xs text-muted-foreground mb-1">领取有效期（小时）</Text>
-                <Input type="number" value={claimTtl} onInput={(e) => setClaimTtl(e.detail.value)} />
-              </View>
+              <Text className="block text-xs text-muted-foreground mt-2 leading-relaxed">
+                摇券时长：每人可摇的时间；组队有效：未满员队伍的保留时长；领取有效：券入账后的使用期限
+              </Text>
             </View>
           </CardContent>
         </Card>
 
         {/* 奖池配置 */}
         <Card className="mb-4">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">奖池配置（共 {totalStock} 份）</CardTitle>
+          <CardHeader className="pb-1">
+            <View className="flex flex-row items-center justify-between">
+              <CardTitle className="text-base">奖池配置</CardTitle>
+              <Text className="text-xs text-muted-foreground">共 {totalStock} 份</Text>
+            </View>
           </CardHeader>
-          <CardContent className="p-4 pt-0">
+          <CardContent className="p-4 pt-2">
             <Tabs value={activeTier} onValueChange={setActiveTier}>
               <TabsList className="w-full mb-3">
                 <TabsTrigger value="2" className="flex-1">2人池</TabsTrigger>
@@ -378,144 +447,193 @@ export default function TeamCouponConfigPage() {
               </TabsList>
             </Tabs>
 
-            <View className="flex flex-col gap-2 mb-4">
+            <View className="flex flex-col gap-2">
               {(rewards[tier] || []).length === 0 && (
-                <Text className="block text-xs text-muted-foreground py-3 text-center">
-                  {tier}人池还没有奖品，在下方添加
-                </Text>
+                <View className="bg-muted rounded-xl px-3 py-4">
+                  <Text className="block text-xs text-muted-foreground text-center">
+                    {tier} 人池还没有奖品，在下方「添加奖品」中补充
+                  </Text>
+                </View>
               )}
               {(rewards[tier] || []).map((r, i) => (
-                <View key={i} className="bg-muted rounded-xl px-3 py-2 flex flex-row items-center gap-2">
-                  <Badge className="bg-white border-none text-primary">
-                    <Text className="text-xs">{KIND_LABEL[r.kind]}</Text>
+                <View key={i} className="bg-muted rounded-xl px-3 py-3 flex flex-row items-start gap-2">
+                  <Badge className="bg-white border-none shrink-0">
+                    <Text className="text-xs text-primary">{KIND_LABEL[r.kind]}</Text>
                   </Badge>
-                  <View className="flex-1">
+                  <View className="flex-1 min-w-0">
                     <Text className="block text-sm font-semibold text-foreground">{r.title}</Text>
-                    <Text className="block text-xs text-muted-foreground">
-                      {r.kind === 'cash' && `满${centToYuan(yuanToCent(`${r.min_spend_cent}`))}减${centToYuan(yuanToCent(`${r.amount_cent}`))}`}
-                      {r.kind === 'goods' && '商品券（到店核销）'}
-                      {r.kind === 'item_discount' && `指定商品${r.discount_bps ? (10000 - r.discount_bps) / 1000 : ''}折`}
-                      {` · 库存${r.remaining_stock ?? r.initial_stock ?? 0} · 权重${r.weight ?? 1}`}
+                    <Text className="block text-xs text-muted-foreground mt-1 leading-relaxed">
+                      {rewardSpec(r)}
+                    </Text>
+                    <Text className="block text-xs text-muted-foreground mt-1">
+                      库存 {r.remaining_stock ?? r.initial_stock ?? 0} 份 · 权重 {r.weight ?? 1}
                     </Text>
                   </View>
-                  <View onClick={() => removeReward(tier, i)}>
+                  <View className="shrink-0 px-1" onClick={() => removeReward(tier, i)}>
                     <Trash2 size={16} color="#8E8E9A" />
                   </View>
                 </View>
               ))}
             </View>
+          </CardContent>
+        </Card>
 
-            {/* 新增奖品 */}
-            <View className="bg-muted rounded-2xl p-3">
-              <Text className="block text-xs font-semibold text-muted-foreground mb-2">添加奖品到 {tier} 人池</Text>
-              <View className="flex flex-row gap-2 mb-2">
-                {(['cash', 'goods', 'item_discount'] as const).map((k) => (
-                  <View
-                    key={k}
-                    onClick={() => setDraft((d) => ({ ...d, kind: k }))}
-                    className={`flex-1 rounded-full py-2 items-center ${draft.kind === k ? 'bg-primary' : 'bg-white'}`}
-                  >
-                    <Text className={`text-xs font-semibold ${draft.kind === k ? 'text-white' : 'text-foreground'}`}>
-                      {KIND_LABEL[k]}
-                    </Text>
-                  </View>
-                ))}
-              </View>
+        {/* 添加奖品 */}
+        <Card className="mb-4">
+          <CardHeader className="pb-1">
+            <CardTitle className="text-base">添加奖品</CardTitle>
+          </CardHeader>
+          <CardContent className="p-4 pt-2">
+            <Text className="block text-xs text-muted-foreground mb-2">
+              将添加到「{tier} 人池」
+            </Text>
+            <View className="flex flex-row gap-2 mb-3">
+              {(['cash', 'goods', 'item_discount'] as const).map((k) => (
+                <View
+                  key={k}
+                  onClick={() => setDraft((d) => ({ ...d, kind: k }))}
+                  className={`flex-1 rounded-full py-2 items-center ${draft.kind === k ? 'bg-primary' : 'bg-muted'}`}
+                >
+                  <Text className={`text-xs font-semibold ${draft.kind === k ? 'text-white' : 'text-foreground'}`}>
+                    {KIND_LABEL[k]}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            <View className="mb-3">
+              <Text className="block text-xs text-muted-foreground mb-1">奖品名称</Text>
               <Input
-                className="mb-2"
+                className="w-full"
                 value={draft.title}
                 onInput={(e) => setDraft((d) => ({ ...d, title: e.detail.value }))}
-                placeholder={draft.kind === 'cash' ? '如：10元现金券' : draft.kind === 'goods' ? '如：招牌奶茶' : '如：招牌烤鱼8折'}
+                placeholder={
+                  draft.kind === 'cash' ? '如：5元现金券' : draft.kind === 'goods' ? '如：招牌奶茶' : '如：指定菜品8折'
+                }
               />
-              <View className="flex flex-row gap-2 mb-2">
-                {draft.kind === 'cash' && (
-                  <>
-                    <Input
-                      className="flex-1"
-                      type="digit"
-                      value={`${draft.amount_cent ?? ''}`}
-                      onInput={(e) => setDraft((d) => ({ ...d, amount_cent: Number(e.detail.value) || 0 }))}
-                      placeholder="面额(元)"
-                    />
-                    <Input
-                      className="flex-1"
-                      type="digit"
-                      value={`${draft.min_spend_cent ?? ''}`}
-                      onInput={(e) => setDraft((d) => ({ ...d, min_spend_cent: Number(e.detail.value) || 0 }))}
-                      placeholder="门槛(元)"
-                    />
-                  </>
-                )}
-                {draft.kind === 'item_discount' && (
+            </View>
+
+            {draft.kind === 'cash' && (
+              <View className="flex flex-row gap-3 mb-3">
+                <View className="flex-1 min-w-0">
+                  <Text className="block text-xs text-muted-foreground mb-1">券面额(元)</Text>
                   <Input
-                    className="flex-1"
-                    type="number"
-                    value={draft.discount_bps ? `${(10000 - draft.discount_bps) / 1000}` : ''}
+                    className="w-full"
+                    type="digit"
+                    value={`${draft.amount_cent || ''}`}
+                    onInput={(e) => setDraft((d) => ({ ...d, amount_cent: Number(e.detail.value) || 0 }))}
+                    placeholder="5"
+                  />
+                </View>
+                <View className="flex-1 min-w-0">
+                  <Text className="block text-xs text-muted-foreground mb-1">使用门槛(元)</Text>
+                  <Input
+                    className="w-full"
+                    type="digit"
+                    value={`${draft.min_spend_cent || ''}`}
+                    onInput={(e) => setDraft((d) => ({ ...d, min_spend_cent: Number(e.detail.value) || 0 }))}
+                    placeholder="填 0 表示无门槛"
+                  />
+                </View>
+              </View>
+            )}
+
+            {draft.kind === 'item_discount' && (
+              <View className="flex flex-row gap-3 mb-3">
+                <View className="flex-1 min-w-0">
+                  <Text className="block text-xs text-muted-foreground mb-1">折扣(如 8 折填 8)</Text>
+                  <Input
+                    className="w-full"
+                    type="digit"
+                    value={bpsToZhe(draft.discount_bps)}
                     onInput={(e) => {
                       const z = Number(e.detail.value)
-                      setDraft((d) => ({ ...d, discount_bps: z > 0 && z < 10 ? Math.round(10000 - z * 1000) : 0 }))
+                      setDraft((d) => ({ ...d, discount_bps: z > 0 && z < 10 ? Math.round(z * 1000) : 0 }))
                     }}
-                    placeholder="折扣(如8填8)"
+                    placeholder="8"
                   />
-                )}
-                <Input
-                  className="flex-1"
-                  type="number"
-                  value={`${draft.initial_stock ?? ''}`}
-                  onInput={(e) => setDraft((d) => ({ ...d, initial_stock: Number(e.detail.value) || 0 }))}
-                  placeholder="库存"
-                />
-                <Input
-                  className="flex-1"
-                  type="number"
-                  value={`${draft.weight ?? ''}`}
-                  onInput={(e) => setDraft((d) => ({ ...d, weight: Number(e.detail.value) || 1 }))}
-                  placeholder="权重"
-                />
+                </View>
+                <View className="flex-1 min-w-0">
+                  <Text className="block text-xs text-muted-foreground mb-1">最高减免(元)</Text>
+                  <Input
+                    className="w-full"
+                    type="digit"
+                    value={`${draft.discount_cap_cent || ''}`}
+                    onInput={(e) => setDraft((d) => ({ ...d, discount_cap_cent: Number(e.detail.value) || 0 }))}
+                    placeholder="填 0 表示不限"
+                  />
+                </View>
               </View>
-              {draft.kind === 'item_discount' && (
+            )}
+
+            {draft.kind === 'item_discount' && (
+              <View className="mb-3">
+                <Text className="block text-xs text-muted-foreground mb-1">指定商品（用顿号分隔）</Text>
                 <Input
-                  className="mb-2"
+                  className="w-full"
                   value={(draft.product_names || []).join('、')}
                   onInput={(e) =>
                     setDraft((d) => ({
                       ...d,
-                      product_names: e.detail.value.split(/[、,，]/).map((s) => s.trim()).filter(Boolean),
+                      product_names: e.detail.value
+                        .split(/[、,，]/)
+                        .map((s) => s.trim())
+                        .filter(Boolean),
                     }))
                   }
-                  placeholder="指定商品名，用顿号分隔"
+                  placeholder="如：酸汤肥牛、烤鱼"
                 />
-              )}
-              <Button className="w-full rounded-full bg-foreground text-white h-10 text-sm" onClick={addReward}>
-                <Plus size={15} color="#fff" />
-                <Text className="text-white text-sm ml-1">添加奖品</Text>
-              </Button>
+              </View>
+            )}
+
+            <View className="flex flex-row gap-3 mb-3">
+              <View className="flex-1 min-w-0">
+                <Text className="block text-xs text-muted-foreground mb-1">投放库存(份)</Text>
+                <Input
+                  className="w-full"
+                  type="number"
+                  value={`${draft.initial_stock || ''}`}
+                  onInput={(e) => setDraft((d) => ({ ...d, initial_stock: Number(e.detail.value) || 0 }))}
+                  placeholder="100"
+                />
+              </View>
+              <View className="flex-1 min-w-0">
+                <Text className="block text-xs text-muted-foreground mb-1">抽中权重</Text>
+                <Input
+                  className="w-full"
+                  type="number"
+                  value={`${draft.weight || ''}`}
+                  onInput={(e) => setDraft((d) => ({ ...d, weight: Number(e.detail.value) || 1 }))}
+                  placeholder="50"
+                />
+              </View>
             </View>
+
+            <Button className="w-full rounded-full bg-foreground h-11 mt-1" onClick={addReward}>
+              <Plus size={15} color="#fff" />
+              <Text className="text-white text-sm ml-1">添加到 {tier} 人池</Text>
+            </Button>
           </CardContent>
         </Card>
 
         {/* 操作按钮 */}
-        <View className="flex flex-row gap-3">
+        <View className="flex flex-row gap-3 mt-1">
           <Button
-            className="flex-1 h-12 rounded-full bg-white border border-border text-foreground text-sm"
+            className="flex-1 h-12 rounded-full bg-white border border-border"
             disabled={saving}
             onClick={handleSave}
           >
             <Power size={15} color="#2F3542" />
             <Text className="text-foreground text-sm ml-1">{saving ? '保存中…' : '保存草稿'}</Text>
           </Button>
-          <Button
-            className="flex-1 h-12 rounded-full bg-primary text-white text-sm font-bold"
-            disabled={saving}
-            onClick={handlePublish}
-          >
+          <Button className="flex-1 h-12 rounded-full bg-primary" disabled={saving} onClick={handlePublish}>
             <Send size={15} color="#fff" />
-            <Text className="text-white text-sm ml-1">保存并发布</Text>
+            <Text className="text-white text-sm font-bold ml-1">保存并发布</Text>
           </Button>
         </View>
         {activity?.enabled && (
           <Button
-            className="w-full mt-3 h-11 rounded-full bg-white border border-[#EF4444] text-[#EF4444] text-sm"
+            className="w-full mt-3 h-11 rounded-full bg-white border border-[#EF4444]"
             onClick={handleTerminate}
           >
             <CircleStop size={15} color="#EF4444" />
