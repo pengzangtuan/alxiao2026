@@ -103,6 +103,38 @@
       },
       "title": "组队摇券C·奶油券券机",
       "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/team-coupon-c1.html"
+      },
+      "title": "C1·奶油烘焙机",
+      "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/team-coupon-c2.html"
+      },
+      "title": "C2·复古票券机",
+      "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/team-coupon-c3.html"
+      },
+      "title": "C3·软萌扭蛋机",
+      "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/team-coupon-c4.html"
+      },
+      "title": "C4·街角好运券亭",
+      "size": "mobile"
     }
   ]
 }
