@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- 字体（按需，系统字体时省略；只能用 Google 字体，CSS 地址前缀：https://lf-code-agent.coze.cn/obj/x-ai-cn/fonts/google） -->
+  <!-- <link href="https://lf-code-agent.coze.cn/obj/x-ai-cn/fonts/google/google-all-fonts.css" rel="stylesheet"/> -->
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色 === */
+      --color-primary:              #FF4757;
+      --color-primary-container:    #FFE3E7;
+      --color-on-primary:           #ffffff;
+      /* === 背景 / 表面（M3 色调系统 + Apple HIG 呼吸感） === */
+      /* 移动端用背景色层级区分区域（比 shadow 更轻盈），
+         相邻层级之间应有肉眼可感知但不突兀的明度差。
+         ⚠️ surface-container 是 Tonal Fill（输入框/搜索框背景色）的关键层，
+         它必须与 background 有可感知的色差，否则输入框会"看不见"。
+         ⚠️ surface 色阶必须保持中性色调，不要把 primary 的色相混入
+         surface 系统。色彩氛围通过 primary、装饰元素传达，surface 只管层级 */
+      --color-background:                 #F8F7F7;
+      --color-surface-container-lowest:   #FFFFFF;
+      --color-surface:                    #FFFFFF;
+      --color-surface-container:          #EFEDED;
+      --color-surface-container-high:     #E3E1DF;
+      --color-surface-container-highest:  #D8D5D3;
+      /* === 文字 === */
+      --color-on-surface:           #292630;
+      --color-on-surface-variant:   #79757E;
+      /* === 功能色 === */
+      --color-success:  #22c55e;
+      --color-error:    #ef4444;
+      --color-warning:  #f59e0b;
+      /* === 边框 === */
+      --color-outline:          #A6A0A7;
+      --color-outline-variant:  #DEDADD;
+      /* === 圆角 === */
+      --radius-sm:   0.5rem;
+      --radius-md:   0.75rem;
+      --radius-lg:   1rem;
+      --radius-xl:   1.75rem;
+      --radius-2xl:  2rem;
+      --radius-full: 9999px;
+      /* === 阴影 === */
+      --shadow-card:   0 4px 12px rgba(0,0,0,0.05);
+      --shadow-float:  0 10px 25px rgba(0,0,0,0.09);
+      --shadow-dialog: 0 25px 50px rgba(0,0,0,0.15);
+      /* === 字体 === */
+      /* 正文字体只能使用 system-ui 或常规字体（Noto Sans SC / Noto Serif SC 等）。
+         创意展示体（ZCOOL 系列）和书法手写体（Ma Shan Zheng 等）仅限标题或装饰用途，
+         禁止用作 --font-sans 全局正文字体 */
+      --font-sans: system-ui, "PingFang SC", sans-serif;
+    }
+  </style>
+
+  <style>
+    body {
+      min-height: max(812px, 100dvh);
+      font-family: system-ui, sans-serif;
+    }
+  </style>
+
+</head>
+
+<body class="bg-background text-on-surface font-sans">
+
+  <!-- @nav:start -->
+<header class="bg-background sticky top-0 z-40 h-14 flex items-center justify-between px-4"><button aria-label="返回" onclick="history.back()" class="w-12 h-12 flex items-center justify-center"><i data-lucide="arrow-left" class="w-5 h-5"></i></button><h1 class="text-base font-semibold">组队摇券</h1><span class="text-xs text-on-surface-variant">膨胀团</span></header>
+<!-- @nav:end -->
+
+  <main class="w-full px-4 pb-8">
+    <!-- @main-content:start -->
+    <!-- @main-content:end -->
+  </main>
+
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>

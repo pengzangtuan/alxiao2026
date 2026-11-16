@@ -79,6 +79,30 @@
       },
       "title": "方案E4·杂志画册",
       "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/team-coupon-a.html"
+      },
+      "title": "组队摇券A·果冻红包派对",
+      "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/team-coupon-b.html"
+      },
+      "title": "组队摇券B·潮玩能量站",
+      "size": "mobile"
+    },
+    {
+      "type": "html",
+      "options": {
+        "path": ".cozeproj/prototype/mobile/team-coupon-c.html"
+      },
+      "title": "组队摇券C·奶油券券机",
+      "size": "mobile"
     }
   ]
 }

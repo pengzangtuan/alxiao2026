@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <title>组队摇券B · 潮玩能量站</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1" />
+
+  <!-- 字体（按需，系统字体时省略；只能用 Google 字体，CSS 地址前缀：https://lf-code-agent.coze.cn/obj/x-ai-cn/fonts/google） -->
+  <!-- <link href="https://lf-code-agent.coze.cn/obj/x-ai-cn/fonts/google/google-all-fonts.css" rel="stylesheet"/> -->
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色 === */
+      --color-primary:              #FF4757;
+      --color-primary-container:    #FFE0E5;
+      --color-on-primary:           #ffffff;
+      /* === 背景 / 表面（M3 色调系统 + Apple HIG 呼吸感） === */
+      /* 移动端用背景色层级区分区域（比 shadow 更轻盈），
+         相邻层级之间应有肉眼可感知但不突兀的明度差。
+         ⚠️ surface-container 是 Tonal Fill（输入框/搜索框背景色）的关键层，
+         它必须与 background 有可感知的色差，否则输入框会"看不见"。
+         ⚠️ surface 色阶必须保持中性色调，不要把 primary 的色相混入
+         surface 系统。色彩氛围通过 primary、装饰元素传达，surface 只管层级 */
+      --color-background:                 #F5F6F6;
+      --color-surface-container-lowest:   #FFFFFF;
+      --color-surface:                    #FFFFFF;
+      --color-surface-container:          #E7E9E9;
+      --color-surface-container-high:     #E3E1DF;
+      --color-surface-container-highest:  #D8D5D3;
+      /* === 文字 === */
+      --color-on-surface:           #292630;
+      --color-on-surface-variant:   #79757E;
+      /* === 功能色 === */
+      --color-success:  #22c55e;
+      --color-error:    #ef4444;
+      --color-warning:  #f59e0b;
+      /* === 边框 === */
+      --color-outline:          #A6A0A7;
+      --color-outline-variant:  #DEDADD;
+      /* === 圆角 === */
+      --radius-sm:   0.5rem;
+      --radius-md:   0.75rem;
+      --radius-lg:   1rem;
+      --radius-xl:   1.0rem;
+      --radius-2xl:  2rem;
+      --radius-full: 9999px;
+      /* === 阴影 === */
+      --shadow-card:   0 4px 12px rgba(0,0,0,0.05);
+      --shadow-float:  0 10px 25px rgba(0,0,0,0.09);
+      --shadow-dialog: 0 25px 50px rgba(0,0,0,0.15);
+      /* === 字体 === */
+      /* 正文字体只能使用 system-ui 或常规字体（Noto Sans SC / Noto Serif SC 等）。
+         创意展示体（ZCOOL 系列）和书法手写体（Ma Shan Zheng 等）仅限标题或装饰用途，
+         禁止用作 --font-sans 全局正文字体 */
+      --font-sans: system-ui, "PingFang SC", sans-serif;
+    }
+  </style>
+
+  <style>
+    body {
+      min-height: max(812px, 100dvh);
+      font-family: system-ui, sans-serif;
+    }
+  </style>
+
+<style>
+[hidden]{display:none!important}
+@keyframes core-shake {0%,100%{transform:rotate(-8deg) translateY(0)}25%{transform:rotate(12deg) translateY(-12px)}55%{transform:rotate(-14deg) scale(.94)}80%{transform:rotate(8deg) translateY(-6px)}}
+@keyframes energy-pulse {0%{transform:scale(.65);opacity:.8}100%{transform:scale(1.4);opacity:0}}
+@keyframes ticket-flight {0%{transform:translate(-50%,0) rotate(-12deg);opacity:0}20%{opacity:1}100%{transform:translate(95px,160px) rotate(20deg) scale(.2);opacity:0}}
+#core-button[data-shaking="true"] {animation:core-shake .5s ease-in-out}
+#energy-ring[data-shaking="true"] {animation:energy-pulse .7s ease-out}
+#flying-ticket[data-shaking="true"] {animation:ticket-flight .7s ease-in forwards}
+@media(prefers-reduced-motion:reduce){#core-button,#energy-ring,#flying-ticket{animation:none!important;transition:none!important}}
+</style>
+</head>
+
+<body class="bg-background text-on-surface font-sans">
+
+  <!-- @nav:start -->
+<header class="bg-background sticky top-0 z-40 h-14 flex items-center justify-between px-4"><button aria-label="返回" onclick="history.back()" class="w-12 h-12 flex items-center justify-center"><i data-lucide="arrow-left" class="w-5 h-5"></i></button><h1 class="text-base font-semibold">组队摇券</h1><span class="text-xs text-on-surface-variant">膨胀团</span></header>
+<!-- @nav:end -->
+
+  <main class="w-full px-4 pb-8">
+    <!-- @main-content:start -->
+
+    <div class="pt-3 pb-5">
+      <div class="flex justify-between items-center text-[10px] tracking-[.16em] font-bold text-on-surface-variant"><span>COLLECT YOUR ENERGY / VOL.02</span><span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-primary"></span>体验模式</span></div>
+      <div class="mt-3 flex items-end justify-between"><div><p class="text-xs font-semibold text-primary tracking-widest">膨胀团 × 江河里烤鱼</p><h2 class="text-[32px] leading-tight font-black tracking-tight mt-1">潮玩<span class="text-primary">能量站</span><span class="text-primary">.</span></h2></div><span class="text-[42px] leading-none font-black italic text-on-surface/15">B/</span></div>
+    </div>
+    <div class="p-1 bg-surface-container rounded-2xl grid grid-cols-5 gap-1" role="tablist" aria-label="验收用页面状态切换">
+      <button id="state-launch" role="tab" aria-selected="true" aria-controls="panel-launch" class="min-h-12 rounded-xl bg-on-surface text-white text-xs font-semibold">发起</button>
+      <button id="state-team" role="tab" aria-selected="false" aria-controls="panel-team" class="min-h-12 rounded-xl text-xs font-semibold">队伍</button>
+      <button id="state-shake" role="tab" aria-selected="false" aria-controls="panel-shake" class="min-h-12 rounded-xl text-xs font-semibold">摇券</button>
+      <button id="state-wallet" role="tab" aria-selected="false" aria-controls="panel-wallet" class="min-h-12 rounded-xl text-xs font-semibold">券包</button>
+      <button id="state-config" role="tab" aria-selected="false" aria-controls="panel-config" class="min-h-12 rounded-xl text-xs font-semibold">配置</button>
+    </div>
+    <p class="text-[10px] text-on-surface-variant mt-2 mb-5">验收状态切换 · 本页为本地演示，不接真实 API 或微信能力</p>
+
+    <section id="panel-launch" role="tabpanel" aria-labelledby="state-launch">
+      <div class="bg-on-surface text-white rounded-[24px] p-5 relative">
+        <div class="flex justify-between items-center"><span class="text-[10px] tracking-[.2em] text-white/60">TEAM UP. POWER UP.</span><span class="rounded-full bg-[#DFFF77] text-on-surface px-2 py-1 text-[10px] font-bold">限时开放</span></div>
+        <h3 class="mt-4 text-[27px] leading-tight font-black">好友集结，<br>让优惠<span class="text-[#ABF4DC]">满能量</span>。</h3>
+        <div class="flex items-end justify-between mt-4"><p class="text-xs text-white/65 leading-6">免费参与 · 不用先下单<br>活动至 2026.08.31 23:59</p><div class="w-20 h-24 rounded-xl bg-primary -rotate-12 shadow-[6px_6px_0_#c62e43] flex flex-col items-center justify-center border border-white/20"><span class="text-[9px] tracking-widest">POWER</span><i data-lucide="zap" class="w-9 h-9 fill-current text-[#DFFF77]"></i><span class="text-[9px] font-bold">COUPON</span></div></div>
+      </div>
+      <div class="flex items-center gap-3 mt-4 mb-7 bg-surface p-3 rounded-2xl"><div class="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center"><i data-lucide="store" class="w-5 h-5"></i></div><div class="flex-1"><h3 class="text-sm font-bold">江河里烤鱼 · 万象城店</h3><p class="text-xs text-on-surface-variant mt-1">仅限本店使用 · 到店吃点好的</p></div><span class="text-[10px] bg-[#ABF4DC] px-2 py-1 rounded-md font-bold">本店专属</span></div>
+      <div class="flex items-center justify-between mb-3"><h3 class="text-lg font-bold">01 / 选一个能量档</h3><span class="text-xs text-on-surface-variant">含团长 · 独立奖池</span></div>
+      <div class="grid grid-cols-3 gap-2" aria-label="人数档位">
+        <!-- 列表-人数档位2人 -->
+        <button id="tier-2" aria-pressed="false" class="rounded-2xl bg-surface p-3 text-left min-h-28"><span class="text-[10px] text-on-surface-variant">轻量集结</span><p class="mt-1"><b class="text-4xl font-black italic">2</b><span class="text-xs ml-1">人</span></p><span class="text-[10px]">双人轻享池</span></button>
+        <!-- 列表-人数档位3人 -->
+        <button id="tier-3" aria-pressed="true" class="rounded-2xl bg-on-surface text-white p-3 text-left min-h-28 ring-2 ring-primary"><span class="text-[10px] text-[#ABF4DC]">人气推荐</span><p class="mt-1"><b class="text-4xl font-black italic">3</b><span class="text-xs ml-1">人</span></p><span class="text-[10px]">三人聚能池</span></button>
+        <!-- 列表-人数档位5人 -->
+        <button id="tier-5" aria-pressed="false" class="rounded-2xl bg-surface p-3 text-left min-h-28"><span class="text-[10px] text-on-surface-variant">高能小队</span><p class="mt-1"><b class="text-4xl font-black italic">5</b><span class="text-xs ml-1">人</span></p><span class="text-[10px]">五人超能池</span></button>
+      </div>
+      <div class="mt-4 flex justify-between items-center"><h3 class="text-sm font-bold">本档收藏清单</h3><span id="pool-caption" class="text-[10px] text-on-surface-variant">P03 · 三人聚能池</span></div>
+      <p id="pool-detail" class="text-xs text-on-surface-variant mt-1">独立库存 600 / 180 / 240 · 权重 50 / 30 / 20</p>
+      <div class="grid grid-cols-3 gap-2 mt-3">
+        <!-- 列表-奖品满减券 -->
+        <article class="bg-surface rounded-2xl p-3"><span class="text-[9px] text-primary font-bold tracking-wider">CASH / 01</span><p class="text-primary mt-2 font-black text-2xl"><span class="text-xs">¥</span>10</p><h4 class="text-xs font-bold mt-1">满59减10</h4><p class="text-[10px] text-on-surface-variant mt-1">本店指定套餐</p></article>
+        <!-- 列表-奖品商品券 -->
+        <article class="bg-surface rounded-2xl p-3"><span class="text-[9px] font-bold tracking-wider">GOODS / 02</span><div class="text-[#277761] mt-2 h-8"><i data-lucide="cup-soda" class="w-7 h-7"></i></div><h4 class="text-xs font-bold mt-1">招牌奶茶</h4><p class="text-[10px] text-on-surface-variant mt-1">到店兑换1杯</p></article>
+        <!-- 列表-奖品指定商品折扣券 -->
+        <article class="bg-surface rounded-2xl p-3"><span class="text-[9px] font-bold tracking-wider">SALE / 03</span><p class="mt-2 font-black text-2xl">8<span class="text-xs">折</span></p><h4 class="text-xs font-bold mt-1">指定烤鱼</h4><p class="text-[10px] text-on-surface-variant mt-1">最高减30元</p></article>
+      </div>
+      <div class="mt-7"><h3 class="text-lg font-bold mb-3">02 / 三步集满快乐</h3><div class="flex justify-between bg-surface rounded-2xl p-4 text-xs"><span><b class="text-primary mr-1">01</b>好友组队</span><span><b class="text-primary mr-1">02</b>各玩30秒</span><span><b class="text-primary mr-1">03</b>券入券包</span></div></div>
+      <button id="launch-team" class="w-full min-h-14 mt-5 rounded-2xl bg-primary text-white flex justify-center items-center gap-2 font-bold shadow-[0_6px_0_#e5d9dc]">选好人数，发起组队<i data-lucide="arrow-up-right" class="w-5 h-5"></i></button>
+      <p class="mt-4 text-xs leading-6 text-on-surface-variant">每人每活动限参与一次；组队限时24小时且不晚于活动结束。每人独立30秒，800ms最短间隔，最多30次、最多10券，可能未中、不承诺必中。每次独立随机，概率受库存影响。</p>
+      <button id="launch-rules" class="text-sm underline underline-offset-4 min-h-12">查看完整活动规则</button>
+    </section>
+
+    <section id="panel-team" role="tabpanel" aria-labelledby="state-team" hidden>
+      <div class="flex items-center justify-between"><span class="text-primary text-xs font-bold tracking-widest">SQUAD / 能量小队</span><span class="text-xs text-on-surface-variant">队号 B-0826</span></div>
+      <h3 id="team-title" class="text-2xl font-black mt-3">再来2位，即刻满能量</h3><p class="text-xs text-on-surface-variant mt-2">招募剩余 <span id="recruit-clock" class="font-mono">23:59:59</span> · 满员后各自开始</p>
+      <div class="bg-surface rounded-[24px] p-4 mt-5"><div class="flex items-end justify-between"><h4 class="font-bold">队员能量格</h4><span class="font-black text-3xl"><span id="member-count">1</span><span class="text-sm text-on-surface-variant"> / <span id="member-target">3</span></span></span></div>
+        <div class="grid grid-cols-5 gap-2 mt-5">
+          <!-- 列表-队员小初 -->
+          <div class="text-center"><div class="aspect-square rounded-xl bg-primary text-white grid place-items-center text-lg font-black">初</div><p class="text-[10px] mt-2">小初</p><span class="text-[9px] text-primary">团长 · 我</span></div>
+          <!-- 列表-队员小林 -->
+          <div id="member-2" class="text-center"><div class="aspect-square rounded-xl bg-surface-container grid place-items-center"><span id="avatar-2" class="text-lg">+</span></div><p id="name-2" class="text-[10px] mt-2">待加入</p><span class="text-[9px] text-on-surface-variant">能量位02</span></div>
+          <!-- 列表-队员阿河 -->
+          <div id="member-3" class="text-center"><div class="aspect-square rounded-xl bg-surface-container grid place-items-center"><span id="avatar-3" class="text-lg">+</span></div><p id="name-3" class="text-[10px] mt-2">待加入</p><span class="text-[9px] text-on-surface-variant">能量位03</span></div>
+          <!-- 列表-队员小夏 -->
+          <div id="member-4" class="text-center" hidden><div class="aspect-square rounded-xl bg-surface-container grid place-items-center"><span id="avatar-4" class="text-lg">+</span></div><p id="name-4" class="text-[10px] mt-2">待加入</p><span class="text-[9px] text-on-surface-variant">能量位04</span></div>
+          <!-- 列表-队员阿森 -->
+          <div id="member-5" class="text-center" hidden><div class="aspect-square rounded-xl bg-surface-container grid place-items-center"><span id="avatar-5" class="text-lg">+</span></div><p id="name-5" class="text-[10px] mt-2">待加入</p><span class="text-[9px] text-on-surface-variant">能量位05</span></div>
+        </div><div class="h-2 rounded-full bg-surface-container mt-5"><div id="team-energy" class="h-2 rounded-full bg-primary w-1/3"></div></div>
+      </div>
+      <div class="bg-[#ABF4DC]/40 rounded-2xl p-4 mt-4 flex gap-3"><i data-lucide="zap" class="w-5 h-5 shrink-0"></i><div><p id="team-status" class="text-sm font-bold">我的状态：未开始</p><p class="text-xs leading-5 mt-1">满员后有24小时开抢，不晚于活动结束；每个人点击开始后独立计时，不必同时在线。</p></div></div>
+      <button id="invite-friends" class="min-h-14 w-full mt-6 bg-primary text-white font-bold rounded-2xl">邀请好友，一起充能</button>
+      <button id="team-start" class="min-h-14 w-full mt-6 bg-primary text-white font-bold rounded-2xl" hidden>组队成功，开始我的30秒</button>
+      <div class="grid grid-cols-2 gap-3 mt-3"><button id="join-team" class="min-h-12 rounded-xl bg-surface text-sm font-semibold">好友主动参团演示</button><button id="fill-team" class="min-h-12 rounded-xl bg-on-surface text-white text-sm font-semibold">模拟满员</button></div>
+      <button id="subscribe-reminder" class="min-h-12 w-full mt-3 text-sm inline-flex justify-center items-center gap-2"><i data-lucide="bell" class="w-4 h-4"></i>成团提醒 · 订阅演示</button>
+      <p class="text-xs text-on-surface-variant leading-6">分享不代表已参团，好友须主动确认。订阅拒绝或发送失败均不影响开抢，可随时回到队伍页查看。</p>
+      <button id="team-pool" class="min-h-12 w-full mt-5 bg-surface rounded-xl text-sm">查看本队奖池与规则</button>
+    </section>
+
+    <section id="panel-shake" role="tabpanel" aria-labelledby="state-shake" hidden>
+      <div class="flex justify-between items-center"><span class="text-xs font-bold tracking-widest">POWER CORE / 个人回合</span><span class="text-[10px] bg-[#ABF4DC] rounded-full px-2 py-1">本地演示 · 无真实发券</span></div>
+      <div class="text-center mt-5"><p id="session-label" class="text-xs text-on-surface-variant">等你按下开始，才会计时</p><p class="leading-none mt-2"><b id="session-clock" class="font-black text-[88px] italic tracking-[-.08em] tabular-nums">30</b><span class="text-xl ml-2 font-black">SEC</span></p><p class="mt-3 text-xs text-on-surface-variant">连续时段 · 切页、刷新不会暂停或重置</p></div>
+      <div class="relative h-64 flex items-center justify-center mt-3">
+        <div id="energy-ring" class="absolute w-52 h-52 rounded-full border-[12px] border-[#ABF4DC]/30"></div><div class="absolute w-64 h-24 rounded-[50%] border border-on-surface/10 -rotate-12"></div>
+        <span class="absolute left-3 top-6 rounded-lg bg-[#DFFF77] px-2 py-1 text-[10px] font-black -rotate-12">SHAKE IT!</span><span class="absolute right-3 top-12 text-on-surface/20 font-black text-4xl">+</span>
+        <button id="core-button" aria-label="点按机械红包摇券" class="relative w-36 h-44 -rotate-6 bg-primary rounded-[24px] border border-white/20 shadow-[9px_10px_0_#ad293d,16px_20px_28px_#29263025] flex flex-col items-center justify-center active:scale-95">
+          <span class="absolute top-3 left-3 w-2 h-2 rounded-full bg-white/70"></span><span class="absolute top-3 right-3 w-2 h-2 rounded-full bg-white/70"></span><span class="text-[10px] text-white/80 tracking-[.25em]">ENERGY UNIT</span><span class="w-20 h-20 mt-2 rounded-[20px] bg-on-surface border-4 border-white/20 flex items-center justify-center shadow-inner"><i data-lucide="zap" class="w-12 h-12 text-[#DFFF77] fill-current"></i></span><span class="text-white text-xs tracking-[.2em] font-bold mt-3">点 按 摇 券</span><span class="absolute bottom-2 right-3 text-[8px] text-white/60">B-030</span>
+        </button>
+        <div id="flying-ticket" aria-hidden="true" class="pointer-events-none opacity-0 absolute top-12 left-1/2 rounded-lg bg-[#DFFF77] px-4 py-3 text-sm font-black">COUPON +1</div>
+      </div>
+      <p id="draw-result" aria-live="polite" class="text-center text-sm font-semibold min-h-6">准备好了？把好运装进袋。</p>
+      <div class="mt-4 rounded-2xl bg-on-surface text-white p-4 flex justify-between items-center"><div class="flex items-center gap-3"><i data-lucide="tickets" class="text-[#ABF4DC] w-7 h-7"></i><div><p class="text-[10px] text-white/60 tracking-widest">MY COLLECTION</p><p class="font-bold">已得 <span id="won-count">0</span><span class="text-white/50 font-normal text-xs"> / 10 张</span></p></div></div><button id="shake-wallet" class="min-w-12 min-h-12 text-sm text-[#DFFF77]">入袋查看 →</button></div>
+      <button id="start-session" class="min-h-14 w-full mt-4 rounded-2xl bg-primary text-white font-bold">开始我的30秒</button>
+      <div class="flex justify-between items-center mt-4"><span class="text-xs text-on-surface-variant">有效点按 <span id="attempt-count">0</span>/30 · 间隔≥800ms</span><label class="flex gap-2 items-center text-xs min-h-12"><input id="reduce-motion" type="checkbox" class="w-5 h-5 accent-primary border-none bg-surface-container rounded-xl">减少动效</label></div>
+      <label class="flex items-center justify-between bg-surface p-3 rounded-xl text-sm min-h-12">音效 / 震动（仅演示开关）<input id="feedback-toggle" type="checkbox" class="w-5 h-5 accent-primary border-none bg-surface-container rounded-xl"></label>
+      <p class="mt-3 text-xs leading-6 text-on-surface-variant">本地连接正常 · 此处计时与抽取仅为交互演示。正式结果以服务端为准。点按与摇动同等规则；可能未中，不保证10张。获券后仍连续计时。</p>
+    </section>
+
+    <section id="panel-wallet" role="tabpanel" aria-labelledby="state-wallet" hidden>
+      <div class="flex items-end justify-between"><div><p class="text-xs tracking-widest text-on-surface-variant">THE COLLECTION</p><h3 class="text-2xl font-black mt-1">我的能量券包</h3></div><i data-lucide="wallet" class="w-8 h-8 text-primary"></i></div>
+      <p class="text-xs text-on-surface-variant mt-2 mb-4">以下3张为预置样券；本次另得 <b id="wallet-won">0</b> 张演示券。</p>
+      <div class="grid grid-cols-4 gap-1 bg-surface-container rounded-xl p-1 mb-4" aria-label="优惠券状态"><button id="wallet-available" class="min-h-12 bg-white rounded-lg text-xs font-bold">可用</button><button id="wallet-locked" class="min-h-12 rounded-lg text-xs">使用中</button><button id="wallet-used" class="min-h-12 rounded-lg text-xs">已使用</button><button id="wallet-expired" class="min-h-12 rounded-lg text-xs">已过期</button></div>
+      <p id="wallet-filter-note" class="text-xs text-on-surface-variant mb-3">可用样券 · 非真实资产</p>
+      <div id="wallet-cards" class="space-y-3">
+<!-- 列表-本次演示获券1 -->
+<article id="earned-coupon-1" hidden class="bg-surface rounded-2xl p-4"><span class="text-[10px] text-primary font-bold">本次所得 / DEMO 01</span><h4 class="font-bold text-sm mt-2">满59减10元券</h4><p class="text-xs leading-6 text-on-surface-variant mt-1">指定套餐满59元减10元<br>江河里烤鱼 · 万象城店<br>有效期：2026.08.01—09.07 · 非真实发券</p></article>
+<!-- 列表-本次演示获券2 -->
+<article id="earned-coupon-2" hidden class="bg-surface rounded-2xl p-4"><span class="text-[10px] text-primary font-bold">本次所得 / DEMO 02</span><h4 class="font-bold text-sm mt-2">招牌奶茶商品券</h4><p class="text-xs leading-6 text-on-surface-variant mt-1">原味招牌奶茶1杯，无消费门槛，到店整张兑换<br>江河里烤鱼 · 万象城店<br>有效期：2026.08.01—09.07 · 非真实发券</p></article>
+<!-- 列表-本次演示获券3 -->
+<article id="earned-coupon-3" hidden class="bg-surface rounded-2xl p-4"><span class="text-[10px] text-primary font-bold">本次所得 / DEMO 03</span><h4 class="font-bold text-sm mt-2">指定烤鱼8折券</h4><p class="text-xs leading-6 text-on-surface-variant mt-1">青花椒烤鱼单品满99元打8折，最高减30元<br>江河里烤鱼 · 万象城店<br>有效期：2026.08.01—09.07 · 非真实发券</p></article>
+<!-- 列表-本次演示获券4 -->
+<article id="earned-coupon-4" hidden class="bg-surface rounded-2xl p-4"><span class="text-[10px] text-primary font-bold">本次所得 / DEMO 04</span><h4 class="font-bold text-sm mt-2">满59减10元券</h4><p class="text-xs leading-6 text-on-surface-variant mt-1">指定套餐满59元减10元<br>江河里烤鱼 · 万象城店<br>有效期：2026.08.01—09.07 · 非真实发券</p></article>
+<!-- 列表-本次演示获券5 -->
+<article id="earned-coupon-5" hidden class="bg-surface rounded-2xl p-4"><span class="text-[10px] text-primary font-bold">本次所得 / DEMO 05</span><h4 class="font-bold text-sm mt-2">招牌奶茶商品券</h4><p class="text-xs leading-6 text-on-surface-variant mt-1">原味招牌奶茶1杯，无消费门槛，到店整张兑换<br>江河里烤鱼 · 万象城店<br>有效期：2026.08.01—09.07 · 非真实发券</p></article>
+<!-- 列表-本次演示获券6 -->
+<article id="earned-coupon-6" hidden class="bg-surface rounded-2xl p-4"><span class="text-[10px] text-primary font-bold">本次所得 / DEMO 06</span><h4 class="font-bold text-sm mt-2">指定烤鱼8折券</h4><p class="text-xs leading-6 text-on-surface-variant mt-1">青花椒烤鱼单品满99元打8折，最高减30元<br>江河里烤鱼 · 万象城店<br>有效期：2026.08.01—09.07 · 非真实发券</p></article>
+<!-- 列表-本次演示获券7 -->
+<article id="earned-coupon-7" hidden class="bg-surface rounded-2xl p-4"><span class="text-[10px] text-primary font-bold">本次所得 / DEMO 07</span><h4 class="font-bold text-sm mt-2">满59减10元券</h4><p class="text-xs leading-6 text-on-surface-variant mt-1">指定套餐满59元减10元<br>江河里烤鱼 · 万象城店<br>有效期：2026.08.01—09.07 · 非真实发券</p></article>
+<!-- 列表-本次演示获券8 -->
+<article id="earned-coupon-8" hidden class="bg-surface rounded-2xl p-4"><span class="text-[10px] text-primary font-bold">本次所得 / DEMO 08</span><h4 class="font-bold text-sm mt-2">招牌奶茶商品券</h4><p class="text-xs leading-6 text-on-surface-variant mt-1">原味招牌奶茶1杯，无消费门槛，到店整张兑换<br>江河里烤鱼 · 万象城店<br>有效期：2026.08.01—09.07 · 非真实发券</p></article>
+<!-- 列表-本次演示获券9 -->
+<article id="earned-coupon-9" hidden class="bg-surface rounded-2xl p-4"><span class="text-[10px] text-primary font-bold">本次所得 / DEMO 09</span><h4 class="font-bold text-sm mt-2">指定烤鱼8折券</h4><p class="text-xs leading-6 text-on-surface-variant mt-1">青花椒烤鱼单品满99元打8折，最高减30元<br>江河里烤鱼 · 万象城店<br>有效期：2026.08.01—09.07 · 非真实发券</p></article>
+<!-- 列表-本次演示获券10 -->
+<article id="earned-coupon-10" hidden class="bg-surface rounded-2xl p-4"><span class="text-[10px] text-primary font-bold">本次所得 / DEMO 10</span><h4 class="font-bold text-sm mt-2">满59减10元券</h4><p class="text-xs leading-6 text-on-surface-variant mt-1">指定套餐满59元减10元<br>江河里烤鱼 · 万象城店<br>有效期：2026.08.01—09.07 · 非真实发券</p></article>
+
+        <!-- 列表-券包满减券 -->
+        <article class="bg-surface rounded-2xl p-4"><div class="flex gap-4"><div class="w-20 shrink-0 text-primary"><p class="text-[10px] font-bold">金额券 · 样券</p><p class="text-4xl font-black mt-2"><span class="text-sm">¥</span>10</p></div><div><h4 class="font-bold">满59减10元</h4><p class="text-xs text-on-surface-variant leading-5 mt-1">江河里烤鱼 · 万象城店<br>指定单人/双人套餐满59元可用<br>有效期：2026.08.01—09.07</p></div></div><div class="flex justify-between items-center mt-3 pt-2 border-t border-outline-variant/20"><span class="text-[10px] text-on-surface-variant">套餐结算抵扣 · 不跨店</span><button id="use-cash" class="min-h-12 px-4 rounded-xl bg-primary-container text-primary text-xs font-bold">去使用</button></div></article>
+        <!-- 列表-券包商品券 -->
+        <article class="bg-surface rounded-2xl p-4"><div class="flex gap-4"><div class="w-20 shrink-0"><p class="text-[10px] font-bold text-[#277761]">商品券 · 样券</p><i data-lucide="cup-soda" class="w-10 h-10 mt-2 text-[#277761]"></i></div><div><h4 class="font-bold">招牌奶茶兑换券</h4><p class="text-xs text-on-surface-variant leading-5 mt-1">江河里烤鱼 · 万象城店<br>原味招牌奶茶1杯 · 无消费门槛<br>有效期：2026.08.01—09.07</p></div></div><div class="flex justify-between items-center mt-3 pt-2 border-t border-outline-variant/20"><span class="text-[10px] text-on-surface-variant">到店整张核销 · 不作金额抵扣</span><button id="view-goods" class="min-h-12 px-3 rounded-xl bg-[#ABF4DC]/50 text-xs font-bold">查看商品券</button></div></article>
+        <!-- 列表-券包折扣券 -->
+        <article class="bg-surface rounded-2xl p-4"><div class="flex gap-4"><div class="w-20 shrink-0"><p class="text-[10px] font-bold">指定商品券 · 样券</p><p class="text-4xl font-black mt-2">8<span class="text-sm">折</span></p></div><div><h4 class="font-bold">指定烤鱼8折券</h4><p class="text-xs text-on-surface-variant leading-5 mt-1">江河里烤鱼 · 万象城店<br>青花椒烤鱼单品满99元，最高减30<br>有效期：2026.08.01—09.07</p></div></div><div class="flex justify-between items-center mt-3 pt-2 border-t border-outline-variant/20"><span class="text-[10px] text-on-surface-variant">仅匹配商品成交金额打折</span><button id="use-discount" class="min-h-12 px-4 rounded-xl bg-[#DFFF77]/70 text-xs font-bold">去使用</button></div></article>
+      </div>
+      <div id="wallet-other" class="bg-surface rounded-2xl p-4" hidden><h4 id="other-title" class="font-bold">招牌奶茶兑换券 · 状态样例</h4><p id="other-detail" class="text-xs leading-6 text-on-surface-variant mt-2">江河里烤鱼 · 万象城店 · 招牌奶茶1杯</p></div>
+      <p class="text-xs text-on-surface-variant leading-6 mt-5">默认一单一券，不与其他活动券叠加，不抵运费及附加费，实付不低于0.01元。指定商品成交金额无法拆分的组合套餐不可使用折扣券。退款不补回已过期券。</p>
+    </section>
+
+    <section id="panel-config" role="tabpanel" aria-labelledby="state-config" hidden>
+      <div class="flex justify-between items-center"><div><p class="text-xs text-on-surface-variant tracking-widest">MERCHANT CONSOLE / DEMO</p><h3 class="text-2xl font-black mt-1">门店能量控制台</h3></div><i data-lucide="sliders-horizontal" class="w-7 h-7"></i></div>
+      <p class="mt-2 text-xs text-on-surface-variant">江河里烤鱼 · 万象城店 / 草稿 v2</p>
+      <form id="config-form" class="mt-5 space-y-5">
+        <div class="bg-surface p-4 rounded-2xl"><label class="flex justify-between items-center min-h-12 font-bold text-sm">组队摇券活动<input id="activity-enabled" type="checkbox" checked class="w-6 h-6 accent-primary border-none bg-surface-container rounded-xl"></label><p id="switch-note" class="text-xs text-on-surface-variant leading-5 mt-1">已开启。普通关闭仅阻止新建/加入，已满员队伍保留领取机会。</p><div class="grid grid-cols-1 gap-3 mt-4"><label for="activity-start" class="text-xs">活动开始<input id="activity-start" type="datetime-local" value="2026-08-01T10:00" class="block w-full mt-2 border-none bg-surface-container rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-primary/30"></label><label for="activity-end" class="text-xs">活动结束<input id="activity-end" type="datetime-local" value="2026-08-31T23:59" class="block w-full mt-2 border-none bg-surface-container rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-primary/30"></label></div></div>
+        <div class="bg-surface p-4 rounded-2xl"><h4 class="font-bold">人数档与独立奖池</h4><div class="grid grid-cols-3 gap-2 mt-3"><button type="button" id="config-tier-2" aria-pressed="false" class="min-h-12 bg-surface-container rounded-xl text-sm">2人 / P02</button><button type="button" id="config-tier-3" aria-pressed="true" class="min-h-12 bg-on-surface text-white rounded-xl text-sm">3人 / P03</button><button type="button" id="config-tier-5" aria-pressed="false" class="min-h-12 bg-surface-container rounded-xl text-sm">5人 / P05</button></div><p id="config-pool-note" class="mt-3 text-xs text-on-surface-variant">正在编辑三人聚能池 · 权重50/30/20</p></div>
+        <div class="bg-surface rounded-2xl p-4"><div class="flex justify-between"><h4 class="font-bold">奖品配置</h4><span class="text-[10px] bg-[#DFFF77] rounded-md px-2 py-1">草稿可编辑</span></div><p class="text-xs text-on-surface-variant mt-2">库存为当前档位独立库存；权重含义为有库存奖品相对权重。</p>
+          <!-- 列表-配置金额券 -->
+          <fieldset class="mt-5"><legend class="text-sm font-bold">01 / 满59减10元</legend><label for="reward-type-1" class="block text-xs mt-2">奖品类型<select id="reward-type-1" class="w-full mt-2 bg-surface-container border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/30"><option value="cash">金额券</option><option value="goods">商品券</option><option value="item_discount">指定商品折扣券</option></select></label><div class="grid grid-cols-2 gap-3 mt-3"><label class="text-xs" for="stock-1">库存<input id="stock-1" type="number" min="0" step="1" value="600" class="w-full mt-2 bg-surface-container border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/30"></label><label class="text-xs" for="weight-1">权重<input id="weight-1" type="number" min="0" step="1" value="50" class="w-full mt-2 bg-surface-container border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/30"></label><label class="text-xs" for="threshold-1">消费门槛（元）<input id="threshold-1" type="number" min="0" value="59" class="w-full mt-2 bg-surface-container border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/30"></label><label class="text-xs" for="amount-1">减免金额（元）<input id="amount-1" type="number" min="0.01" step="0.01" value="10" class="w-full mt-2 bg-surface-container border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/30"></label></div><label class="block text-xs mt-3" for="product-1">指定商品 / 套餐<input id="product-1" value="江河里单人套餐、双人套餐" class="w-full mt-2 bg-surface-container border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/30"></label></fieldset>
+          <!-- 列表-配置商品券 -->
+          <fieldset class="mt-6 pt-4 border-t border-outline-variant/20"><legend class="text-sm font-bold">02 / 招牌奶茶商品券</legend><label for="reward-type-2" class="block text-xs mt-2">奖品类型<select id="reward-type-2" class="w-full mt-2 bg-surface-container border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/30"><option value="goods">商品券</option><option value="cash">金额券</option><option value="item_discount">指定商品折扣券</option></select></label><div class="grid grid-cols-2 gap-3 mt-3"><label class="text-xs" for="stock-2">库存<input id="stock-2" type="number" min="0" step="1" value="180" class="w-full mt-2 bg-surface-container border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/30"></label><label class="text-xs" for="weight-2">权重<input id="weight-2" type="number" min="0" step="1" value="30" class="w-full mt-2 bg-surface-container border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/30"></label><label class="text-xs" for="threshold-2">消费门槛（元）<input id="threshold-2" type="number" min="0" value="0" class="w-full mt-2 bg-surface-container border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/30"></label><label class="text-xs" for="quantity-2">兑换数量<input id="quantity-2" type="number" min="1" step="1" value="1" class="w-full mt-2 bg-surface-container border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/30"></label></div><label class="block text-xs mt-3" for="product-2">指定商品<input id="product-2" value="TEA-001 · 原味招牌奶茶" class="w-full mt-2 bg-surface-container border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/30"></label><p class="text-xs text-on-surface-variant mt-2">整张一次核销，不需再次下单，不当金额抵扣。</p></fieldset>
+          <!-- 列表-配置指定商品折扣券 -->
+          <fieldset class="mt-6 pt-4 border-t border-outline-variant/20"><legend class="text-sm font-bold">03 / 指定烤鱼8折券</legend><label for="reward-type-3" class="block text-xs mt-2">奖品类型<select id="reward-type-3" class="w-full mt-2 bg-surface-container border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/30"><option value="item_discount">指定商品折扣券</option><option value="cash">金额券</option><option value="goods">商品券</option></select></label><div class="grid grid-cols-2 gap-3 mt-3"><label class="text-xs" for="stock-3">库存<input id="stock-3" type="number" min="0" step="1" value="240" class="w-full mt-2 bg-surface-container border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/30"></label><label class="text-xs" for="weight-3">权重<input id="weight-3" type="number" min="0" step="1" value="20" class="w-full mt-2 bg-surface-container border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/30"></label><label class="text-xs" for="threshold-3">消费门槛（元）<input id="threshold-3" type="number" min="0" value="99" class="w-full mt-2 bg-surface-container border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/30"></label><label class="text-xs" for="discount-3">折扣（折）<input id="discount-3" type="number" min="0.1" max="9.9" step="0.1" value="8" class="w-full mt-2 bg-surface-container border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/30"></label><label class="text-xs" for="cap-3">最高减免（元）<input id="cap-3" type="number" min="0.01" step="0.01" value="30" class="w-full mt-2 bg-surface-container border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/30"></label></div><label class="block text-xs mt-3" for="product-3">指定商品<input id="product-3" value="FISH-008 · 青花椒烤鱼单品" class="w-full mt-2 bg-surface-container border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/30"></label><p class="text-xs text-primary mt-2 leading-5">仅匹配商品成交金额打折；无法拆分成交金额的组合套餐不可用。</p></fieldset>
+        </div>
+        <div class="bg-surface rounded-2xl p-4"><h4 class="font-bold mb-3">规则与有效期</h4><div class="grid grid-cols-2 gap-3"><label class="text-xs" for="voucher-expiry">券有效至<input id="voucher-expiry" type="date" value="2026-09-07" class="w-full mt-2 bg-surface-container border-none rounded-xl px-3 py-3 focus:ring-2 focus:ring-primary/30"></label><label class="text-xs" for="voucher-limit">个人限领（张）<input id="voucher-limit" type="number" min="1" max="10" value="10" class="w-full mt-2 bg-surface-container border-none rounded-xl px-4 py-3 focus:ring-2 focus:ring-primary/30"></label></div><p class="text-xs text-on-surface-variant leading-6 mt-3">组队/开抢期限各24小时；单人30秒、最多30次、800ms间隔。保存仅为本地草稿；发布后形成新版本，老队保持原规则快照。</p></div>
+        <div class="grid grid-cols-3 gap-2 text-center"><div class="rounded-xl bg-surface p-3"><b class="text-xl">128</b><p class="text-[10px] mt-1 text-on-surface-variant">演示成团数</p></div><div class="rounded-xl bg-surface p-3"><b class="text-xl">396</b><p class="text-[10px] mt-1 text-on-surface-variant">演示获券量</p></div><div class="rounded-xl bg-surface p-3"><b class="text-xl">36%</b><p class="text-[10px] mt-1 text-on-surface-variant">演示核销率</p></div></div>
+        <button id="save-config" type="submit" class="w-full min-h-14 rounded-2xl bg-primary text-white font-bold">保存本地配置</button>
+        <button id="preview-config" type="button" class="w-full min-h-12 rounded-xl bg-surface font-semibold text-sm">发布预览 · 不真实发布</button>
+        <button id="terminate-activity" type="button" class="w-full min-h-12 text-primary text-sm">紧急终止演示</button><p id="config-feedback" role="status" class="text-xs leading-6 text-on-surface-variant">配置仅影响本页演示，不影响任何真实活动或库存。</p>
+      </form>
+    </section>
+    <footer class="mt-8 pt-4 border-t border-outline-variant/20 flex justify-between items-center text-[10px] text-on-surface-variant"><span>膨胀团 / ENERGY STATION B</span><div class="flex gap-3"><a id="compare-a" href="team-coupon-a.html?from=b" class="min-h-12 inline-flex items-center">方案A</a><a id="compare-c" href="team-coupon-c.html?from=b" class="min-h-12 inline-flex items-center">方案C</a></div></footer>
+    <div id="demo-toast" role="status" class="hidden fixed bottom-6 left-4 right-4 z-50 rounded-2xl px-4 py-3 bg-on-surface text-white text-sm shadow-float"></div>
+    <div id="detail-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 z-50 bg-black/45 flex items-end" hidden>
+      <div class="w-full max-h-[85dvh] overflow-y-auto bg-background rounded-t-[28px] p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"><div class="flex justify-between items-center"><h3 id="modal-title" class="text-xl font-black">活动规则</h3><button id="close-modal" aria-label="关闭弹窗" class="w-12 h-12 grid place-items-center"><i data-lucide="x" class="w-5 h-5"></i></button></div>
+        <div id="modal-rules" class="text-sm leading-7 mt-3"><p>江河里烤鱼 · 万象城店，活动时间：2026.08.01 10:00至08.31 23:59。免费参与，每活动每人一次。</p><p class="mt-3">2/3/5人各对应P02/P03/P05独立奖池，团长计入人数。组队和满员后开抢各限24小时，均不晚于活动结束。</p><p class="mt-3">个人点击开始后连续30秒，每800ms最多一次有效抽取，最多30次及10张券；各次独立，可能未中，实际概率受库存影响。不承诺必中。</p><p class="mt-3">金额券满59减10；商品券兑换招牌奶茶1杯，不需再次下单；8折券仅限青花椒烤鱼单品满99元、最高减30。均限本店，券有效至2026.09.07 23:59。一单一券，不叠加、不兑现。</p><p class="mt-3 font-semibold text-primary">本原型为本地交互演示，不涉及真实分享、订阅、发券、支付或核销。</p></div>
+        <div id="modal-share" class="mt-3" hidden><div class="rounded-2xl bg-on-surface p-5 text-white"><p class="text-xs text-[#ABF4DC]">江河里烤鱼 · 潮玩能量站</p><h4 class="font-bold text-xl mt-3">小初邀你一起组队摇券</h4><p class="text-sm text-white/65 mt-2">满员后，每人独立玩30秒。</p></div><p class="text-xs leading-6 text-on-surface-variant mt-4">微信分享仅演示，未调用分享能力，不验证分享成功。分享不等于入队，好友仍须主动确认。</p><button id="share-confirm" class="w-full min-h-12 rounded-xl bg-primary text-white mt-3">了解，返回队伍</button></div>
+        <div id="modal-goods" class="mt-3" hidden><h4 class="font-bold">招牌奶茶兑换券 · 样券</h4><p class="text-sm text-on-surface-variant leading-6 mt-2">原味招牌奶茶1杯 · 无消费门槛<br>江河里烤鱼 · 万象城店<br>有效至2026.09.07 23:59</p><div class="bg-surface-container rounded-2xl p-8 flex flex-col items-center justify-center mt-4"><i data-lucide="scan-line" class="w-20 h-20 text-on-surface/25"></i><b class="mt-4 text-primary">核销示意 · 非真实二维码</b><span class="mt-2 text-xs text-on-surface-variant">无可扫描数据，不可用于兑换</span></div><p class="text-xs mt-4 text-on-surface-variant">商品券到店整张一次核销，不作金额抵扣，无需再次下单。</p></div>
+        <div id="modal-use" class="mt-3" hidden><h4 id="use-title" class="font-bold">可用套餐示例</h4><p id="use-detail" class="mt-3 text-sm leading-7">江河里双人套餐 ¥129，满59减10，演示应付¥119。</p><p class="mt-3 text-xs text-on-surface-variant leading-6">仅展示使用方式，不创建订单、不锁券、不扣款。正式结算优惠须由服务端校验门店、成交金额、门槛及券状态。</p></div>
+        <div id="modal-terminate" class="mt-3" hidden><p class="text-sm leading-7">确认紧急终止本地演示？确认后停止本页新建、参团和摇券；已得演示券仍保留。不会操作真实活动。</p><button id="confirm-terminate" class="w-full min-h-12 mt-5 rounded-xl bg-primary text-white font-bold">确认终止演示</button></div>
+        <div id="modal-preview" class="mt-3" hidden><p id="preview-summary" class="text-sm leading-7">发布预览</p><p class="mt-3 text-xs text-on-surface-variant leading-6">仅预览本地草稿；正式发布需服务端验证库存、权重、券规则并生成不可变新版本，旧队伍保留原快照。本页不会真实发布。</p></div>
+      </div>
+    </div>
+
+    <!-- @main-content:end -->
+  </main>
+
+
+<script>
+function navPush(route){window.location.href=route;}
+function navReplace(route){window.location.replace(route);}
+function navReset(route){window.location.href=route;}
+function navBack(){if(window.history.length>1)window.history.back();}
+$(function(){
+  // All session data are local demo data; no API or third-party service is called.
+  $('header button').attr('id','header-back').removeAttr('onclick').on('click',navBack);
+  const key='energy-station-b-demo-v1';
+  let demo={tier:3,members:1,endsAt:0,won:0,attempts:0,lastDraw:0,terminated:false,recruitEnd:Date.now()+86400000,readyAt:0};
+  try {const saved=JSON.parse(localStorage.getItem(key)||'null');if(saved)demo=Object.assign(demo,saved);}catch(e){}
+  const tiers=[2,3,5],poolNames={2:'双人轻享池',3:'三人聚能池',5:'五人超能池'};
+  const defaults={2:[[300,80,100],[65,20,15]],3:[[600,180,240],[50,30,20]],5:[[1000,400,600],[35,35,30]]};
+  let configs={2:null,3:null,5:null},configTier=3,toastTimer,lastFocus;
+  try {configs=Object.assign(configs,JSON.parse(localStorage.getItem(key+'-pools')||'{}'));}catch(e){}
+  function save(){try{localStorage.setItem(key,JSON.stringify(demo));}catch(e){}}
+  function toast(text){$('#demo-toast').text(text).removeClass('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(function(){$('#demo-toast').addClass('hidden');},3500);}
+  function showState(name){['launch','team','shake','wallet','config'].forEach(function(n){$('#panel-'+n).prop('hidden',n!==name);$('#state-'+n).attr('aria-selected',String(n===name)).toggleClass('bg-on-surface text-white',n===name);});update();}
+  ['launch','team','shake','wallet','config'].forEach(function(n){$('#state-'+n).on('click',function(){showState(n);});});
+  function poolUpdate(){const data=configs[demo.tier],d = defaults[demo.tier];$('#pool-caption').text('P0'+demo.tier+' · '+poolNames[demo.tier]);$('#pool-detail').text('独立库存 '+(data?data.stocks:d[0]).join(' / ')+' · 权重 '+(data?data.weights:d[1]).join(' / '));tiers.forEach(function(n){$('#tier-'+n).attr('aria-pressed',String(n===demo.tier)).toggleClass('bg-on-surface text-white ring-2 ring-primary',n===demo.tier).toggleClass('bg-surface',n!==demo.tier);});}
+  tiers.forEach(function(n){$('#tier-'+n).on('click',function(){if(demo.members>1||demo.endsAt){toast('当前队伍已锁定人数档位，请继续本队演示。');return;}demo.tier=n;save();poolUpdate();update();});});
+  function update(){
+    const left=demo.endsAt?Math.max(0,Math.ceil((demo.endsAt-Date.now())/1000)):30;
+    $('#session-clock').text(String(left).padStart(2,'0'));$('#won-count,#wallet-won').text(demo.won);for(let i=1;i<=10;i++)$('#earned-coupon-'+i).prop('hidden',i>demo.won);$('#attempt-count').text(demo.attempts);
+    $('#session-label').text(demo.terminated?'演示已紧急终止':demo.endsAt?(left?'能量释放中 · 连续计时':'本次回合已结束'):'等你按下开始，才会计时');
+    $('#start-session').prop('disabled',!!demo.endsAt||demo.terminated).text(demo.endsAt?(left?'计时进行中 · 点按红包摇券':'本回合结束 · 券已入袋'):'开始我的30秒').toggleClass('opacity-50',!!demo.endsAt||demo.terminated);
+    $('#member-count').text(demo.members);$('#member-target').text(demo.tier);$('#team-energy').css('width',(demo.members/demo.tier*100)+'%');
+    $('#team-title').text(demo.members===demo.tier?'组队成功，能量就绪！':'再来'+(demo.tier-demo.members)+'位，即刻满能量');
+    $('#invite-friends').prop('hidden',demo.members===demo.tier);$('#team-start').prop('hidden',demo.members!==demo.tier).text(demo.endsAt?(left?'回到我的摇券回合':'本次已结束，查看我的券包'):'组队成功，开始我的30秒');
+    $('#team-status').text('我的状态：'+(demo.endsAt?(left?'进行中':'已结束'):'未开始'));
+    [2,3,4,5].forEach(function(n){$('#member-'+n).prop('hidden',n>demo.tier);$('#avatar-'+n).text(demo.members>=n?({2:'林',3:'河',4:'夏',5:'森'})[n]:'+').parent().toggleClass('bg-[#ABF4DC]',demo.members>=n);$('#name-'+n).text(demo.members>=n?({2:'小林',3:'阿河',4:'小夏',5:'阿森'})[n]:'待加入');});
+    $('#fill-team,#join-team').prop('disabled',demo.members===demo.tier||demo.terminated).toggleClass('opacity-50',demo.members===demo.tier||demo.terminated);
+    const rec=Math.max(0,Math.ceil(((demo.readyAt?Math.min(demo.readyAt+86400000,new Date('2026-08-31T23:59:00+08:00').getTime()):demo.recruitEnd)-Date.now())/1000));
+    $('#recruit-clock').text(String(Math.floor(rec/3600)).padStart(2,'0')+':'+String(Math.floor(rec%3600/60)).padStart(2,'0')+':'+String(rec%60).padStart(2,'0')+(demo.readyAt?'（开抢剩余）':''));
+  }
+  function available(){if(demo.terminated){toast('本地活动已紧急终止，已得券仍保留。');return false;}return true;}
+  $('#launch-team').on('click',function(){if(!available())return;if(!$('#activity-enabled').prop('checked')&&demo.members<demo.tier){toast('活动已关闭，不能新建队伍。');return;}showState('team');toast('本地队伍已创建，团长计入人数。');});
+  function addMember(fill){if(!available())return;if(!$('#activity-enabled').prop('checked')){toast('活动关闭，停止新成员加入。');return;}if(Date.now()>=demo.recruitEnd){toast('招募已到期。');return;}demo.members=fill?demo.tier:Math.min(demo.tier,demo.members+1);if(demo.members===demo.tier&&!demo.readyAt)demo.readyAt=Date.now();save();update();toast(demo.members===demo.tier?'本地模拟满员成功！每人分别开始。':'好友已主动确认加入（演示）。');}
+  $('#fill-team').on('click',function(){addMember(true);});$('#join-team').on('click',function(){addMember(false);});
+  function modal(name,title){lastFocus=$(':focus');['rules','share','goods','use','terminate','preview'].forEach(function(n){$('#modal-'+n).prop('hidden',n!==name);});$('#modal-title').text(title);$('#detail-modal').prop('hidden',false);$('body').css('overflow','hidden');$('#close-modal').trigger('focus');}
+  function closeModal(){$('#detail-modal').prop('hidden',true);$('body').css('overflow','');if(lastFocus)lastFocus.trigger('focus');}
+  $('#close-modal,#share-confirm').on('click',closeModal);
+  $('#detail-modal').on('click',function(e){if(e.target===this)closeModal();});
+  $(document).on('keydown',function(e){if($('#detail-modal').prop('hidden'))return;if(e.key==='Escape')closeModal();if(e.key==='Tab'){const focusable=$('#detail-modal').find('button:visible,a:visible,input:visible,select:visible');const first=focusable.first()[0],last=focusable.last()[0];if(e.shiftKey&&e.target===first){e.preventDefault();$(last).trigger('focus');}else if(!e.shiftKey&&e.target===last){e.preventDefault();$(first).trigger('focus');}}});
+  $('#launch-rules,#team-pool').on('click',function(){modal('rules','活动与奖池规则');});
+  $('#invite-friends').on('click',function(){modal('share','邀请卡 · 分享演示');console.log('真实产品需调用微信主动分享接口');});
+  $('#subscribe-reminder').on('click',function(){toast('订阅申请演示：未调用微信，提醒不保证送达，请回队伍页查看。');console.log('真实产品需申请微信一次性订阅');});
+  function start(){if(!available())return;if(demo.endsAt){showState('shake');return;}if(demo.members!==demo.tier){toast('请先到队伍状态主动参团或模拟满员。');showState('team');return;}if(demo.readyAt&&Date.now()>Math.min(demo.readyAt+86400000,new Date('2026-08-31T23:59:00+08:00').getTime())){toast('已超过开抢期限。');return;}demo.endsAt=Date.now()+30000;save();showState('shake');toast('你的30秒已开始。本地计时不会因切页而重置。');}
+  $('#start-session').on('click',start);$('#team-start').on('click',function(){if(demo.endsAt&&Date.now()>=demo.endsAt)showState('wallet');else start();});
+  let animationTimer;
+  $('#core-button').on('click',function(){if(!available())return;if(!demo.endsAt){toast('请先点击开始我的30秒。');return;}if(Date.now()>=demo.endsAt){update();toast('本次回合结束，已得演示券已入袋。');return;}if(demo.won>=10||demo.attempts>=30){toast('已达本次上限，倒计时仍连续进行。');return;}if(Date.now()-demo.lastDraw<800){toast('能量蓄积中，每次点按需间隔800ms。');return;}demo.lastDraw=Date.now();demo.attempts++;
+    const won=demo.attempts%4!==0; // Fixed local demonstration sequence, not a real prize draw.
+    if(won)demo.won++;
+    $('#draw-result').text(won?'演示获得：'+(['满59减10元券','招牌奶茶商品券','指定烤鱼8折券'][(demo.won-1)%3])+' · 已入袋':'本次演示未中，再蓄一次能量。');
+    if(!$('#reduce-motion').prop('checked')){$('#core-button,#energy-ring').attr('data-shaking','true');if(won)$('#flying-ticket').attr('data-shaking','true');clearTimeout(animationTimer);animationTimer=setTimeout(function(){$('#core-button,#energy-ring,#flying-ticket').attr('data-shaking','false');},720);}
+    save();update();
+  });
+  $('#shake-wallet').on('click',function(){showState('wallet');});
+  $('#feedback-toggle').on('change',function(){toast($(this).prop('checked')?'音效/震动设置已开启（演示不播放或调用设备）。':'已关闭音效/震动。');});
+  $('#reduce-motion').on('change',function(){if($(this).prop('checked'))$('#core-button,#energy-ring,#flying-ticket').attr('data-shaking','false');});
+  if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)$('#reduce-motion').prop('checked',true);
+  $('#view-goods').on('click',function(){modal('goods','商品券详情');});
+  $('#use-cash').on('click',function(){$('#use-title').text('金额券 · 套餐抵扣示意');$('#use-detail').text('江河里烤鱼·万象城店 / 双人套餐129元，符合满59元门槛，减10元，演示应付119元。');modal('use','去使用 · 演示');});
+  $('#use-discount').on('click',function(){$('#use-title').text('指定烤鱼8折 · 使用示意');$('#use-detail').text('青花椒烤鱼单品129元，符合满99元门槛，仅本商品打8折，优惠25.80元（最高30元），演示应付103.20元；不对整单套餐打折。');modal('use','去使用 · 演示');});
+  ['available','locked','used','expired'].forEach(function(n){$('#wallet-'+n).on('click',function(){['available','locked','used','expired'].forEach(function(m){$('#wallet-'+m).toggleClass('bg-white font-bold',m===n);});$('#wallet-cards').prop('hidden',n!=='available');$('#wallet-other').prop('hidden',n==='available');$('#wallet-filter-note').text(({available:'可用样券 · 非真实资产',locked:'使用中样例 · 非真实订单',used:'已使用样例 · 非真实核销',expired:'已过期样例 · 非真实资产'})[n]);$('#other-title').text(({locked:'满59减10元券 · 使用中',used:'招牌奶茶兑换券 · 已使用',expired:'指定烤鱼8折券 · 已过期'})[n]||'样券');$('#other-detail').text(({locked:'江河里烤鱼 · 万象城店 / 订单DEMO-0826占用中，支付完成消费，取消或超时释放。有效期2026.08.01—09.07。',used:'江河里烤鱼 · 万象城店 / 招牌奶茶1杯，无消费门槛，整张已核销示意，不可再次兑换。核销日期2026.08.15。',expired:'江河里烤鱼 · 万象城店 / 青花椒烤鱼单品满99元打8折，最高减30元。有效期2026.07.01—07.31，已过期不可用。'})[n]||'');});});
+  function collectConfig(){return {stocks:[1,2,3].map(n=>Number($('#stock-'+n).val())),weights:[1,2,3].map(n=>Number($('#weight-'+n).val())),values:$('#config-form').find('input,select').map(function(){return {id:this.id,value:$(this).val(),checked:$(this).prop('checked')};}).get().filter(v=>!['activity-enabled','activity-start','activity-end','voucher-expiry','voucher-limit'].includes(v.id))};}
+  function keepConfig(){configs[configTier]=collectConfig();}
+  function loadConfig(n){configTier=n;const c=configs[n];if(c)c.values.forEach(function(v){$('#'+v.id).val(v.value);});else{defaults[n][0].forEach((v,i)=>$('#stock-'+(i+1)).val(v));defaults[n][1].forEach((v,i)=>$('#weight-'+(i+1)).val(v));}tiers.forEach(function(t){$('#config-tier-'+t).attr('aria-pressed',String(n===t)).toggleClass('bg-on-surface text-white',n===t).toggleClass('bg-surface-container',n!==t);});$('#config-pool-note').text('正在编辑'+poolNames[n]+' · 独立库存、独立权重');}
+  tiers.forEach(function(n){$('#config-tier-'+n).on('click',function(){keepConfig();loadConfig(n);});});
+  $('#activity-enabled').on('change',function(){$('#switch-note').text($(this).prop('checked')?'已开启，允许新建及加入队伍。':'普通关闭：阻止新建/加入，已满员队伍仍可开始，已得券仍有效。');});
+  $('#config-form').on('change','select',function(){toast('奖品类型已修改，请一并核对门槛、金额/数量/折扣及指定商品后保存。');});
+  function validate(){keepConfig();const c=configs[configTier];if(!$('#activity-start').val()||!$('#activity-end').val()||$('#activity-start').val()>=$('#activity-end').val()){toast('活动结束时间必须晚于开始时间。');return false;}if(!$('#voucher-expiry').val()||$('#voucher-expiry').val()<$('#activity-end').val().slice(0,10)){toast('券有效期不能早于活动结束日期。');return false;}for(const n of tiers){const t=configs[n]||{stocks:defaults[n][0],weights:defaults[n][1]};if(t.stocks.some(v=>!Number.isInteger(v)||v<0)||t.weights.some(v=>!Number.isFinite(v)||v<0)||!t.stocks.some((v,i)=>v>0&&t.weights[i]>0)){toast(n+'人档需非负库存、权重和至少一个有库存的有效奖品。');return false;}}if([1,2,3].some(n=>!String($('#product-'+n).val()).trim())){toast('请补全所有奖品的指定商品或套餐。');return false;}return true;}
+  $('#config-form').on('submit',function(e){e.preventDefault();if(!validate())return;try{localStorage.setItem(key+'-pools',JSON.stringify(configs));}catch(e){}poolUpdate();$('#config-feedback').text('本地配置已保存：'+poolNames[configTier]+'；未真实发布，老队规则不变。');toast('本地草稿已保存，未调用真实API。');});
+  $('#preview-config').on('click',function(){if(!validate())return;const c=configs[configTier];$('#preview-summary').text('门店：江河里烤鱼·万象城店；'+poolNames[configTier]+'，库存 '+c.stocks.join('/')+'，权重 '+c.weights.join('/')+'。活动 '+$('#activity-start').val().replace('T',' ')+' 至 '+$('#activity-end').val().replace('T',' ')+'；券有效至 '+$('#voucher-expiry').val()+'；每人限领 '+$('#voucher-limit').val()+' 张。');modal('preview','发布预览 · 演示');});
+  $('#terminate-activity').on('click',function(){modal('terminate','紧急终止 · 二次确认');});
+  $('#confirm-terminate').on('click',function(){demo.terminated=true;save();update();closeModal();$('#config-feedback').text('本地演示已紧急终止：停止新建、加入和抽取，已得演示券仍保留。');toast('已终止本地演示，未操作真实活动。');});
+  poolUpdate();loadConfig(configTier);update();setInterval(update,250);
+  $(window).on('focus pageshow',update);$(document).on('visibilitychange',update);
+});
+</script>
+
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>
