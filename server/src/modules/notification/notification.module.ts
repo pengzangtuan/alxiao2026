@@ -6,6 +6,6 @@ import { WechatNotifyService } from './wechat-notify.service';
 @Module({
   controllers: [NotificationController],
   providers: [NotificationService, WechatNotifyService],
-  exports: [NotificationService],
+  exports: [NotificationService, WechatNotifyService],
 })
 export class NotificationModule {}

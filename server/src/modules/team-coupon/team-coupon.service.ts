@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import * as crypto from 'crypto';
+import { WechatNotifyService } from '../notification/wechat-notify.service';
 
 export type RewardKind = 'cash' | 'goods' | 'item_discount';
 
@@ -45,6 +46,7 @@ export interface SaveActivityDto {
   draw_interval_ms?: number;
   max_attempts?: number;
   max_wins?: number;
+  shake_threshold?: number;
   tier_member_counts?: number[];
   rewards?: RewardDraft[];
 }
@@ -64,6 +66,7 @@ export interface ActivityRow {
   draw_interval_ms: number;
   max_attempts: number;
   max_wins: number;
+  shake_threshold: number;
   version_no: number;
   terminated_at: string | null;
 }
@@ -156,6 +159,8 @@ export class TeamCouponService {
   private client = getSupabaseClient();
   private readonly logger = new Logger(TeamCouponService.name);
 
+  constructor(private readonly wechatNotify: WechatNotifyService) {}
+
   private nowIso() {
     return new Date().toISOString();
   }
@@ -167,6 +172,62 @@ export class TeamCouponService {
       out += chars[crypto.randomInt(0, chars.length)];
     }
     return out;
+  }
+
+  /** 兼容查询：userId 既可能是 users.user_id，也可能是 users.id（uuid） */
+  private async getOpenId(userId: string): Promise<string | null> {
+    if (!userId) return null;
+    const { data } = await this.client
+      .from('users')
+      .select('open_id')
+      .eq('user_id', userId)
+      .maybeSingle();
+    if (data) return (data as { open_id?: string | null }).open_id || null;
+    const { data: byId } = await this.client
+      .from('users')
+      .select('open_id')
+      .eq('id', userId)
+      .maybeSingle();
+    return (byId as { open_id?: string | null } | null)?.open_id || null;
+  }
+
+  /** 组队满人：向所有队员推送订阅消息 */
+  private async notifyTeamReady(teamId: string, teamSize: number, activityTitle: string) {
+    try {
+      const { data: members } = await this.client
+        .from('team_coupon_members')
+        .select('user_id')
+        .eq('team_id', teamId);
+      const ids = ((members as { user_id: string }[] | null) || []).map((m) => m.user_id);
+      await Promise.all(
+        ids.map(async (uid) => {
+          const openId = await this.getOpenId(uid);
+          await this.wechatNotify.sendSubscribeMessage({
+            openId: openId || '',
+            type: 'team_ready',
+            data: { team_size: teamSize, activity_title: activityTitle },
+            page: 'pages/team-coupon/index',
+          });
+        }),
+      );
+    } catch (e) {
+      this.logger.warn(`[team_ready] 订阅消息发送失败: ${(e as Error).message}`);
+    }
+  }
+
+  /** 中奖：向中奖者推送订阅消息 */
+  private async notifyPrizeWon(userId: string, prizeName: string) {
+    try {
+      const openId = await this.getOpenId(userId);
+      await this.wechatNotify.sendSubscribeMessage({
+        openId: openId || '',
+        type: 'prize_won',
+        data: { prize_name: prizeName },
+        page: 'pages/coupons/index',
+      });
+    } catch (e) {
+      this.logger.warn(`[prize_won] 订阅消息发送失败: ${(e as Error).message}`);
+    }
   }
 
   private randomShareCode() {
@@ -303,6 +364,7 @@ export class TeamCouponService {
         max_attempts: activity.max_attempts,
         max_wins: activity.max_wins,
         draw_interval_ms: activity.draw_interval_ms,
+        shake_threshold: activity.shake_threshold ?? 1.2,
       },
       enabled: activity.enabled && activity.status === 'published',
       tiers,
@@ -538,7 +600,7 @@ export class TeamCouponService {
     if (members.length >= team.target_size) {
       const { data: activity } = await this.client
         .from('team_coupon_activities')
-        .select('claim_ttl_hours,end_at')
+        .select('claim_ttl_hours,end_at,title')
         .eq('id', team.activity_id)
         .maybeSingle();
       const claimTtl = Number(
@@ -559,6 +621,10 @@ export class TeamCouponService {
         })
         .eq('id', team.id)
         .eq('status', 'recruiting');
+
+      // 组队满人：推送微信订阅消息「组队成功，可以去摇券」
+      const title = (activity as { title?: string } | null)?.title || '组队摇券';
+      void this.notifyTeamReady(team.id, team.target_size, title);
     }
 
     const { data: fresh } = await this.client
@@ -892,6 +958,8 @@ export class TeamCouponService {
         throw new BadRequestException(voucherError.message);
       }
       voucher = voucherData as VoucherRow;
+      // 中奖：推送微信订阅消息「恭喜中奖」
+      void this.notifyPrizeWon(userId, wonReward.title);
     }
 
     const nextAttempt = session.attempt_count + 1;
@@ -1140,6 +1208,7 @@ export class TeamCouponService {
           draw_interval_ms: 800,
           max_attempts: 30,
           max_wins: 10,
+          shake_threshold: 1.2,
           version_no: 0,
           terminated_at: null,
           created_at: null,
@@ -1191,6 +1260,7 @@ export class TeamCouponService {
       draw_interval_ms: dto.draw_interval_ms ?? existing?.draw_interval_ms ?? 800,
       max_attempts: dto.max_attempts ?? existing?.max_attempts ?? 30,
       max_wins: dto.max_wins ?? existing?.max_wins ?? 10,
+      shake_threshold: dto.shake_threshold ?? existing?.shake_threshold ?? 1.2,
       updated_at: this.nowIso(),
     };
 

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import Taro, { useRouter, useShareAppMessage, useLoad, useDidShow } from '@tarojs/taro'
+import Taro, { useRouter, useShareAppMessage, useLoad, useDidShow, useDidHide, useUnload } from '@tarojs/taro'
 import { View, Text, ScrollView, Image } from '@tarojs/components'
 import { Network } from '@/network'
 import { goLoginPage } from '@/utils/login-redirect'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Egg, Gift, Sparkles, Ticket, Users, Clock3, PartyPopper } from 'lucide-react-taro'
 import './index.css'
 
@@ -40,6 +41,7 @@ interface StatusData {
     session_seconds: number
     max_attempts: number
     draw_interval_ms: number
+    shake_threshold: number
   } | null
   enabled: boolean
   tiers: TierInfo[]
@@ -98,6 +100,9 @@ interface VoucherItem {
   code: string
   expires_at: string | null
 }
+
+/** 微信订阅消息模板 ID（组队成功、中奖提醒），需在微信公众平台申请后填写，空值表示暂未配置 */
+const SHAKE_SUBSCRIBE_TMPL_IDS: string[] = ['', '']
 
 const CREAM = '#FBF3E3'
 const MACHINE_YELLOW = '#F2D49C'
@@ -217,6 +222,8 @@ export default function TeamCouponPage() {
   const [wins, setWins] = useState<WinItem[]>([])
   const [now, setNow] = useState(Date.now())
   const [resultVouchers, setResultVouchers] = useState<VoucherItem[]>([])
+  const [winModal, setWinModal] = useState<{ title: string; kind?: string } | null>(null)
+  const [missModal, setMissModal] = useState(false)
 
   const merchantId = useMemo(() => {
     const fromParam = Number(params.merchant_id || 0)
@@ -439,6 +446,8 @@ export default function TeamCouponPage() {
         setTeam((t) => (t ? { ...t, my_session: data.session } : t))
         setWins([])
         setView('shake')
+        // 组队已满、即将摇券：请求订阅「组队成功 + 中奖」提醒
+        subscribeShakeMessages()
       } else {
         const body = res.data as { message?: string; msg?: string }
         Taro.showToast({ title: body?.message || body?.msg || '开始失败', icon: 'none' })
@@ -452,6 +461,10 @@ export default function TeamCouponPage() {
   }
 
   const drawLock = useRef(false)
+  const handleShakeRef = useRef<() => void>(() => {})
+  const shakeThresholdRef = useRef(1.2)
+  const lastShakeAtRef = useRef(0)
+  const accelHandlerRef = useRef<((res: any) => void) | null>(null)
   const handleShake = async () => {
     const session = team?.my_session
     if (!session || drawLock.current) return
@@ -482,6 +495,12 @@ export default function TeamCouponPage() {
         return
       }
       if (data) {
+        if (data.result === 'won') {
+          setWinModal({ title: data.voucher?.title || '好券', kind: data.voucher?.kind })
+          subscribeShakeMessages()
+        } else {
+          setMissModal(true)
+        }
         setWins((w) => [
           { seq: (w[w.length - 1]?.seq || 0) + 1, result: data.result, title: data.voucher?.title || '未获得', kind: data.voucher?.kind },
           ...w,
@@ -497,6 +516,77 @@ export default function TeamCouponPage() {
       drawLock.current = false
     }
   }
+  handleShakeRef.current = handleShake
+
+  // ============ 加速计摇一摇（重力感应） ============
+
+  /** 关闭传感器：页面隐藏/退出/倒计时结束必须调用，避免后台持续耗电 */
+  const stopAccelerometer = useCallback(() => {
+    if (accelHandlerRef.current) {
+      try { Taro.offAccelerometerChange(accelHandlerRef.current) } catch (e) { /* 忽略 */ }
+      accelHandlerRef.current = null
+    }
+    try { Taro.stopAccelerometer() } catch (e) { /* 忽略 */ }
+  }, [])
+
+  /** 开启加速计监听：摇晃判定（阈值 + 防抖 + 800ms 冷却） */
+  const startAccelerometer = useCallback(() => {
+    try {
+      Taro.startAccelerometer({ interval: 'game' })
+      const handler = (res: any) => {
+        const nowTs = Date.now()
+        // 一次摇中后冷却 800ms，防止疯狂摇疯狂出券（与后端 draw_interval_ms 双保险）
+        if (nowTs - lastShakeAtRef.current < 800) return
+        // 加速度模长相对静止重力(约 9.8 m/s²)的偏移量作为摇晃判定
+        const magnitude = Math.sqrt(res.x * res.x + res.y * res.y + res.z * res.z)
+        const delta = Math.abs(magnitude - 9.8)
+        if (delta >= shakeThresholdRef.current) {
+          lastShakeAtRef.current = nowTs
+          handleShakeRef.current()
+        }
+      }
+      accelHandlerRef.current = handler
+      Taro.onAccelerometerChange(handler)
+    } catch (e) {
+      // 传感器调用失败 / 微信版本过低：友好降级，仍可点按扭蛋机
+      Taro.showToast({ title: '当前环境不支持摇一摇，请点按扭蛋机', icon: 'none' })
+    }
+  }, [])
+
+  // 订阅消息：组队满人 + 中奖提醒（模板 ID 在微信公众平台申请后填写）
+  function subscribeShakeMessages() {
+    const tmplIds = SHAKE_SUBSCRIBE_TMPL_IDS.filter(Boolean)
+    if (!tmplIds.length) return
+    Taro.requestSubscribeMessage({
+      tmplIds,
+      entityIds: tmplIds,
+      success: () => {},
+      fail: () => { Taro.showToast({ title: '订阅消息失败，不影响摇券', icon: 'none' }) },
+    })
+  }
+
+  // 读取活动配置的灵敏度阈值
+  useEffect(() => {
+    if (status?.activity?.shake_threshold) {
+      shakeThresholdRef.current = status.activity.shake_threshold
+    }
+  }, [status?.activity?.shake_threshold])
+
+  // 进入摇券页开启传感器，离开 / 倒计时结束关闭传感器
+  useEffect(() => {
+    const session = team?.my_session
+    const active = view === 'shake' && !!session && new Date(session.ends_at).getTime() > Date.now()
+    if (!active) {
+      stopAccelerometer()
+      return
+    }
+    startAccelerometer()
+    return () => stopAccelerometer()
+  }, [view, team?.my_session, startAccelerometer, stopAccelerometer])
+
+  // 页面隐藏 / 卸载时关闭传感器，避免后台持续耗电
+  useDidHide(() => { stopAccelerometer() })
+  useUnload(() => { stopAccelerometer() })
 
   const finishShake = useCallback(() => {
     setView('result')
@@ -829,7 +919,14 @@ export default function TeamCouponPage() {
             <Text className="block text-xs text-gray-500 mt-2">秒 · 疯狂点按扭蛋机</Text>
           </View>
 
-          <View className="items-center mt-3" onClick={handleShake}>
+          <View className="items-center mt-3 relative" onClick={handleShake}>
+            {shaking && (
+              <View className="confetti-wrap">
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+                  <View key={i} className={`confetti confetti-${i % 8}`} />
+                ))}
+              </View>
+            )}
             <GachaMachine shaking={shaking} capsules={6} />
           </View>
 
@@ -926,6 +1023,43 @@ export default function TeamCouponPage() {
           </Button>
         </View>
       )}
+
+      {/* 中奖弹窗 */}
+      <Dialog open={!!winModal} onOpenChange={(open) => { if (!open) setWinModal(null) }}>
+        <DialogContent className="items-center text-center rounded-3xl">
+          <View className="w-20 h-20 rounded-full items-center justify-center mx-auto mt-2 bg-gradient-to-b from-[#FF8FB3] to-[#FF4757]">
+            <PartyPopper size={36} color="#ffffff" />
+          </View>
+          <Text className="block text-xl font-black text-gray-900 mt-4">恭喜摇中！</Text>
+          <Text className="block text-sm text-gray-600 mt-2">{winModal?.title}</Text>
+          {winModal?.kind === 'goods' && (
+            <Text className="block text-xs text-gray-400 mt-1">已存入「我的优惠券」，到店出示核销码即可</Text>
+          )}
+          <Button
+            className="w-full mt-5 h-11 rounded-full bg-primary text-white text-sm font-bold"
+            onClick={() => setWinModal(null)}
+          >
+            开心收下
+          </Button>
+        </DialogContent>
+      </Dialog>
+
+      {/* 再接再厉弹窗 */}
+      <Dialog open={missModal} onOpenChange={(open) => { if (!open) setMissModal(false) }}>
+        <DialogContent className="items-center text-center rounded-3xl">
+          <View className="w-20 h-20 rounded-full bg-gray-100 items-center justify-center mx-auto mt-2">
+            <Sparkles size={36} color="#D8CDBD" />
+          </View>
+          <Text className="block text-xl font-black text-gray-900 mt-4">再接再厉</Text>
+          <Text className="block text-sm text-gray-500 mt-2">这次是空胶囊，继续摇，好券马上来！</Text>
+          <Button
+            className="w-full mt-5 h-11 rounded-full bg-primary text-white text-sm font-bold"
+            onClick={() => setMissModal(false)}
+          >
+            继续摇
+          </Button>
+        </DialogContent>
+      </Dialog>
     </View>
   )
 }

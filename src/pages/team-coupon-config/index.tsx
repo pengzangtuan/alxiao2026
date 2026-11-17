@@ -43,6 +43,7 @@ interface ActivityConfig {
   draw_interval_ms: number
   max_attempts: number
   max_wins: number
+  shake_threshold?: number | null
   terminated_at?: string | null
 }
 
@@ -117,6 +118,7 @@ export default function TeamCouponConfigPage() {
   const [startAt, setStartAt] = useState('')
   const [endAt, setEndAt] = useState('')
   const [sessionSeconds, setSessionSeconds] = useState('30')
+  const [shakeThreshold, setShakeThreshold] = useState('1.2')
   const [teamTtl, setTeamTtl] = useState('24')
   const [claimTtl, setClaimTtl] = useState('24')
   const [rewards, setRewards] = useState<Record<number, RewardDraft[]>>({ 2: [], 3: [], 5: [] })
@@ -145,6 +147,7 @@ export default function TeamCouponConfigPage() {
         setStartAt(toInputDate(d.activity.start_at) || '2026-01-01 00:00')
         setEndAt(toInputDate(d.activity.end_at) || '2030-12-31 23:59')
         setSessionSeconds(`${d.activity.session_seconds || 30}`)
+        setShakeThreshold(`${d.activity.shake_threshold ?? 1.2}`)
         setTeamTtl(`${d.activity.team_ttl_hours || 24}`)
         setClaimTtl(`${d.activity.claim_ttl_hours || 24}`)
       }
@@ -214,6 +217,7 @@ export default function TeamCouponConfigPage() {
       team_ttl_hours: Number(teamTtl) || 24,
       claim_ttl_hours: Number(claimTtl) || 24,
       session_seconds: Number(sessionSeconds) || 30,
+      shake_threshold: Number(shakeThreshold) || 1.2,
       tier_member_counts: [2, 3, 5],
       rewards: all.map((r) => ({
         member_count: r.member_count,
@@ -438,6 +442,18 @@ export default function TeamCouponConfigPage() {
               <Text className="block text-xs text-muted-foreground mt-2 leading-relaxed">
                 摇券时长：每人可摇的时间；组队有效：未满员队伍的保留时长；领取有效：券入账后的使用期限
               </Text>
+              <View className="mt-3">
+                <Text className="block text-xs text-muted-foreground mb-1">摇晃灵敏度阈值</Text>
+                <Input
+                  className="w-full"
+                  type="digit"
+                  value={shakeThreshold}
+                  onInput={(e) => setShakeThreshold(e.detail.value)}
+                />
+                <Text className="block text-xs text-muted-foreground mt-1">
+                  阈值越小越灵敏，推荐 1.0～1.5（重力加速度变化量，单位 g）
+                </Text>
+              </View>
             </View>
           </CardContent>
         </Card>

@@ -28,6 +28,7 @@ export const TEMPLATE_TYPE_LABELS: Record<NotificationType, string> = {
   order_verified: '核销成功通知（用户）',
   order_verify_revoked: '核销撤销通知（用户）',
   prize_won: '中奖通知（用户）',
+  team_ready: '组队成功提醒（用户）',
   merchant_refund_success: '退款成功通知（商家）',
   prize_expiring: '奖品到期提醒（用户）',
   share_success: '分享成功提示（用户）',

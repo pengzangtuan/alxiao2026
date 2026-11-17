@@ -127,3 +127,42 @@
     transform: translateX(5px) rotate(2deg);
   }
 }
+
+/* 摇一摇红包粒子爆开特效（摇晃时从扭蛋机中心向四周爆开） */
+.confetti-wrap {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.confetti {
+  position: absolute;
+  width: 10px;
+  height: 14px;
+  border-radius: 3px;
+  animation: confetti-burst 0.9s ease-out forwards;
+}
+
+.confetti-0 { --dx: -60px; --dy: -80px; background: #ff4757; }
+.confetti-1 { --dx: 60px; --dy: -70px; background: #ff8fb3; }
+.confetti-2 { --dx: -80px; --dy: -30px; background: #f2d49c; }
+.confetti-3 { --dx: 80px; --dy: -40px; background: #cde7d5; }
+.confetti-4 { --dx: -50px; --dy: 60px; background: #ffd166; }
+.confetti-5 { --dx: 50px; --dy: 70px; background: #a0e7e5; }
+.confetti-6 { --dx: -90px; --dy: 20px; background: #f5cba5; }
+.confetti-7 { --dx: 90px; --dy: 30px; background: #cde0ee; }
+
+@keyframes confetti-burst {
+  0% {
+    transform: translate(0, 0) rotate(0deg) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx), var(--dy)) rotate(720deg) scale(0.4);
+    opacity: 0;
+  }
+}

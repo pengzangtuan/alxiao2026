@@ -29,6 +29,7 @@ export type NotificationType =
   | 'order_verified'
   | 'order_verify_revoked'
   | 'prize_won'
+  | 'team_ready'
   | 'merchant_refund_success'
   | 'prize_expiring'
   | 'share_success'
@@ -99,6 +100,11 @@ export const NOTIFICATION_TEMPLATES: Record<NotificationType, NotificationTempla
   prize_won: {
     title: '恭喜中奖',
     render: (d) => `恭喜您抽中「${d.prize_name ?? '奖品'}」！请在有效期内及时兑换使用。`,
+    wechatTemplateId: '',
+  },
+  team_ready: {
+    title: '组队成功，快来摇券',
+    render: (d) => `您的队伍已组满 ${d.team_size ?? ''} 人，组队成功！快去摇一摇抢优惠券吧。`,
     wechatTemplateId: '',
   },
   merchant_refund_success: {
