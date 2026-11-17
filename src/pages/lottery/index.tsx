@@ -361,7 +361,8 @@ export default function Lottery() {
           console.log('[Lottery] 好友助力响应', res.statusCode, res.data)
           const envelope = res.data as any
           if (envelope?.code === 200 && envelope?.data?.assisted) {
-            Taro.showToast({ title: '助力成功，好友概率已提升', icon: 'none' })
+            const granted = Boolean(envelope?.data?.coupon_granted)
+            Taro.showToast({ title: granted ? '助力成功，好友已获得奖励券' : '助力成功', icon: 'none' })
           }
         } catch (err: any) {
           console.log('[Lottery] 助力失败（可能今日已助力）:', err?.message)
@@ -437,13 +438,14 @@ export default function Lottery() {
       // 已分享过会报 400，不重复累计分享次数
       console.log('[Lottery] 标记分享异常（可能已分享过）:', err?.message)
     }
-    // 合规：分享动作本身不加分，霸王餐权重加成只走「好友点开助力」通道（POST /api/lottery/assist/:inviterId）
+    // 合规：分享动作本身不加分，助力走「好友点开助力」通道（POST /api/lottery/assist/:inviterId），
+    // 助力只累计发券进度（满 2 位好友赠门店 95 折消费券），不影响任何发奖概率
   }
 
   const handleShareDone = async () => {
     setNeedShare(false)
     await markOrderShared()
-    Taro.showToast({ title: '邀请已发出，好友助力后概率提升', icon: 'none' })
+    Taro.showToast({ title: '邀请已发出，好友点开即可助力', icon: 'none' })
   }
 
   // H5 端：点击按钮直接完成"分享"
@@ -452,10 +454,10 @@ export default function Lottery() {
     await markOrderShared()
     Taro.hideLoading()
     setNeedShare(false)
-    Taro.showToast({ title: '邀请已发出，好友助力后概率提升', icon: 'none' })
+    Taro.showToast({ title: '邀请已发出，好友点开即可助力', icon: 'none' })
   }
 
-  // 点击盲盒直接开奖（分享仅用于提升霸王餐概率，不再强制）
+  // 点击盲盒直接开奖（分享仅用于好友助力领券，不再强制）
   const handleBoxClick = (index: number) => {
     if (drawing || stage !== 'select') return
     // 点击抽奖瞬间同步请求订阅授权（中奖/奖品核销/优惠券到期通知），不阻断抽奖流程
@@ -1128,8 +1130,8 @@ export default function Lottery() {
           {stage === 'select' && (
             <View className="clay-card mx-4 mb-3 px-4 py-3 flex flex-row items-center gap-3">
               <View style={{ flex: 1 }}>
-                <Text className="block text-sm font-black text-amber-900">喊好友助力，霸王餐概率更高</Text>
-                <Text className="block text-xs text-amber-700 mt-1">每位好友点开助力成功，霸王餐权重 +0.5，最多 10 位</Text>
+                <Text className="block text-sm font-black text-amber-900">喊好友助力，领门店奖励券</Text>
+                <Text className="block text-xs text-amber-700 mt-1">好友点开助力成功 +1 进度，集满 2 位你可获赠门店 95 折消费券</Text>
               </View>
               {/* openType=share 直接拉起转发面板（useShareAppMessage 回调走 boost 助力场景文案） */}
               <Button className="border-none clay-btn h-10 px-5" openType="share" onClick={() => setSharePending(true)}>
@@ -1173,12 +1175,12 @@ export default function Lottery() {
             <View className="bg-white rounded-full p-2" style={{ boxShadow: '0 6px 14px rgba(200, 100, 30, 0.25)' }}>
               <Image src={LOGO_URL} className="w-16 h-16 rounded-full" mode="aspectFill" />
             </View>
-            <Text className="block text-xl font-black text-amber-900 mt-4">喊好友助力，霸王餐概率更高</Text>
+            <Text className="block text-xl font-black text-amber-900 mt-4">喊好友助力，领门店奖励券</Text>
             <Text className="block text-sm text-amber-700 mt-2 text-center">
-              不助力也可以直接点击盲盒开盒{'\n'}好友点开你的邀请即可助力提升概率
+              不助力也可以直接点击盲盒开盒{'\n'}好友点开你的邀请即可完成助力
             </Text>
             <View className="bg-amber-50 rounded-xl px-4 py-3 mt-3 w-full">
-              <Text className="block text-xs text-amber-700 text-center">规则：每位好友点开助力，霸王餐权重 +0.5{'\n'}最多 10 位好友助力（+5.0）</Text>
+              <Text className="block text-xs text-amber-700 text-center">规则：每位好友点开助力 +1 进度{'\n'}集满 2 位好友助力，赠门店 95 折消费券</Text>
             </View>
             <View className="flex flex-col gap-3 w-full mt-6">
               {isMiniApp ? (
@@ -1189,7 +1191,7 @@ export default function Lottery() {
                 >
                   <View className="flex flex-row items-center gap-2">
                     <Share2 size={18} color="#fff" />
-                    <Text className="text-base font-black text-white">喊好友助力，提升概率</Text>
+                    <Text className="text-base font-black text-white">喊好友助力，领奖励券</Text>
                   </View>
                 </Button>
               ) : (

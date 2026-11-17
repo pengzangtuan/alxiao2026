@@ -194,13 +194,6 @@ export class LotteryService {
     const settings = await this.getSettings();
     if (!settings.weight_enabled) return 1;
 
-    // 查询用户信息
-    const { data: user } = await this.client
-      .from('users')
-      .select('share_count, social_post_count')
-      .eq('user_id', userId)
-      .maybeSingle();
-
     // 检查是否有订单
     const { data: orders } = await this.client
       .from('orders')
@@ -209,38 +202,22 @@ export class LotteryService {
       .limit(1);
 
     const hasOrdered = (orders || []).length > 0;
-    const shareCount = (user as any)?.share_count || 0;
-    const socialPostCount = (user as any)?.social_post_count || 0;
 
-    // 基础权重
+    // 基础权重：仅按「是否下单」区分身份档位（会员分层营销，不涉及用户行为操纵）
+    // 微信合规：不得通过分享/助力等方式影响发奖概率，share/social 加成已全部下线；
+    // weight_share_base/weight_share_increment/share_boost_*/weight_social_post 配置项仅保留占位，不再参与计算
     let weight = hasOrdered ? settings.weight_ordered : settings.weight_visitor;
-
-    // 分享加成：每分享 1 位好友 +0.5，最多计入 10 位（叠加在基础权重上）
-    const effectiveShares = Math.min(Math.max(0, shareCount), settings.share_boost_max_count);
-    weight += effectiveShares * settings.share_boost_per_count;
-
-    // 社交媒体发布权重
-    weight += socialPostCount * settings.weight_social_post;
 
     // 封顶
     return Math.min(weight, settings.weight_cap);
   }
 
   /**
-   * 霸王餐分享加成系数：1 + min(分享次数, 上限) × 每位加成
-   * 仅作用于霸王餐类奖品，分享越多霸王餐中奖概率越高，其余奖品不受影响
+   * 霸王餐分享加成系数（已合规下线，恒定返回 1）
+   * 微信合规：不得通过分享/助力等方式影响发奖概率；本系数保留函数签名以免改动调用链，但不再产生任何加成
    */
-  async getShareBoost(userId: string): Promise<number> {
-    const settings = await this.getSettings();
-    if (!settings.weight_enabled) return 1;
-    const { data: user } = await this.client
-      .from('users')
-      .select('share_count')
-      .eq('user_id', userId)
-      .maybeSingle();
-    const shareCount = Math.max(0, (user as any)?.share_count || 0);
-    const effectiveShares = Math.min(shareCount, settings.share_boost_max_count);
-    return 1 + effectiveShares * settings.share_boost_per_count;
+  async getShareBoost(_userId: string): Promise<number> {
+    return 1;
   }
 
   // ========== IP 限流 ==========
@@ -485,7 +462,7 @@ export class LotteryService {
       throw new BadRequestException('该订单已用于组队抽奖，不能再参与普通抽奖');
     }
 
-    // 4. 计算用户权重（留痕）与霸王餐分享加成系数
+    // 4. 计算用户权重（留痕；分享/助力加成已按微信合规要求下线，shareBoost 恒为 1）
     const userWeight = await this.calculateUserWeight(userId);
     const shareBoost = await this.getShareBoost(userId);
 
@@ -1999,8 +1976,10 @@ export class LotteryService {
   }
 
   /**
-   * 好友点开助力：被分享的好友实际打开落地页后，给发起人 +1 次助力（霸王餐权重 +0.5/人，上限由权重计算截断）
-   * 合规要求：分享动作本身不加分，只有好友真实进入页面才算；同一好友每天对同一发起人仅可助力 1 次
+   * 好友点开助力：被分享的好友实际打开落地页后，给发起人 +1 次助力
+   * 合规要求（微信）：助力不得影响发奖概率——分享/助力对抽奖概率的全部加成已下线；
+   * 助力改为确定性奖励：累计满 2 位好友助力后，给发起人发放门店 95 折消费券（每人活动周期限 1 张）
+   * 同一好友每天对同一发起人仅可助力 1 次
    */
   async assistInviter(inviterId: string, helperId: string) {
     const inviter = String(inviterId || '').trim();
@@ -2037,16 +2016,87 @@ export class LotteryService {
       throw new Error(`记录助力失败: ${insertErr.message}`);
     }
 
-    // 发起人助力数 +1（权重计算时按上限截断）
-    const { data: user } = await this.client
-      .from('users')
-      .select('share_count')
-      .eq('user_id', inviter)
-      .maybeSingle();
-    const newCount = ((user as any)?.share_count || 0) + 1;
-    await this.client.from('users').update({ share_count: newCount }).eq('user_id', inviter);
+    // 助力总数（跨天累计，distinct 好友）；助力不再写入 share_count/权重，仅作为发券进度
+    const { count: assistTotal, error: countErr } = await this.client
+      .from('lottery_assists')
+      .select('id', { count: 'exact', head: true })
+      .eq('inviter_id', inviter);
+    if (countErr) throw new Error(`统计助力失败: ${countErr.message}`);
+    const assistCount = assistTotal || 0;
 
-    return { assisted: true, assist_count: newCount };
+    // 确定性奖励：满 2 位好友助力发券（不涉及概率）；活动周期内每人限 1 张
+    const ASSIST_COUPON_THRESHOLD = 2;
+    let couponGranted = false;
+    if (assistCount >= ASSIST_COUPON_THRESHOLD) {
+      couponGranted = await this.grantAssistCoupon(inviter);
+    }
+
+    return { assisted: true, assist_count: assistCount, coupon_granted: couponGranted };
+  }
+
+  /**
+   * 发放好友助力奖励券（确定性发放，与概率无关）
+   * 券为门店消费券（先付后返 95 折），归属发起人最近一次参与活动的门店
+   */
+  private async grantAssistCoupon(inviterId: string): Promise<boolean> {
+    // 已发过则跳过（source=lottery_assist 唯一）
+    const { data: granted } = await this.client
+      .from('discount_coupons')
+      .select('id')
+      .eq('user_id', inviterId)
+      .eq('source', 'lottery_assist')
+      .limit(1)
+      .maybeSingle();
+    if (granted) return false;
+
+    // 发起人需参与过霸王餐活动：最近一条抽奖记录 → 订单 → 套餐 → 门店
+    const { data: log } = await this.client
+      .from('lottery_logs')
+      .select('order_id')
+      .eq('user_id', inviterId)
+      .not('order_id', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!log?.order_id) return false;
+    const { data: order } = await this.client
+      .from('orders')
+      .select('package_id')
+      .eq('id', log.order_id)
+      .maybeSingle();
+    let merchantId: string | number | null = null;
+    if ((order as any)?.package_id) {
+      const { data: pkg } = await this.client
+        .from('packages')
+        .select('merchant_id')
+        .eq('id', (order as any).package_id)
+        .maybeSingle();
+      merchantId = (pkg as any)?.merchant_id ?? null;
+    }
+    if (!merchantId) return false;
+
+    const code = `AST${Date.now()}${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const expireAt = new Date(Date.now() + 720 * 3600 * 1000).toISOString(); // 30 天
+    const { error } = await this.client.from('discount_coupons').insert({
+      code,
+      user_id: inviterId,
+      merchant_id: merchantId,
+      package_id: null,
+      title: '好友助力奖励券（95 折）',
+      discount_rate: '9.5',
+      discount_cap: '0',
+      min_spend: '0',
+      status: 'unused',
+      source: 'lottery_assist',
+      group_id: null,
+      expire_at: expireAt,
+    });
+    if (error) {
+      this.logger?.warn?.(`助力奖励券发放失败 user=${inviterId}: ${error.message}`);
+      return false;
+    }
+    this.logger?.log?.(`助力奖励券已发放 user=${inviterId} code=${code}`);
+    return true;
   }
 
   /** 更新用户分享次数 */

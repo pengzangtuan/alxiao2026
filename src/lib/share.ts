@@ -6,9 +6,9 @@
  * - assist：好友助力（口语化、互动感，不承诺必得）
  * - brand：首页/通用（品牌文案 + 主推团购钩子）
  * - station：驿站页（独立分包）
- * - merchant：商家详情页（商家名 + 抽霸王餐钩子，如实描述活动规则）
+ * - merchant：商家详情页（商家名 + 霸王餐活动钩子，如实描述活动规则）
  * - win：中奖炫耀（喜悦感、不夸大不吹牛、不提中奖概率）
- * - boost：膨胀盲盒翻盒助力（如实描述规则：抽奖权重 +0.5，非必中）
+ * - boost：盲盒好友助力领券（如实描述规则：助力集进度领券，不提概率不承诺必得）
  *
  * 合规红线（模板与拼接结果双重过滤）：
  * - 不出现「最高/第一/全网最低」等广告法极限词
@@ -66,13 +66,13 @@ const TEMPLATES: Record<ShareScene, string[]> = {
     '今天的快乐是{prize}给的',
     '在中{prize}这件事上，我是有点运气的',
   ],
-  // 膨胀盲盒翻盒助力：{name} 发起人昵称（+0.5 为真实规则：抽奖权重加成，非必中）
+  // 盲盒好友助力：{name} 发起人昵称（合规：只描述助力集进度领奖励券，不提概率、不承诺必得）
   boost: [
-    '帮我点一下，霸王餐概率+0.5',
-    '点开帮{name}翻盒，助力领霸王餐',
-    '{name}差你一个助力，翻盒权重马上加',
-    '帮{name}翻个盒，中不中看他造化',
-    '翻盒互助：{name}的霸王餐权重+0.5就靠你',
+    '帮{name}点一下，助力领奖励券',
+    '点开帮{name}助力，帮 TA 领门店奖励券',
+    '{name}差你一个助力，集满就能领券',
+    '帮{name}点开助力，奖励券轻松领',
+    '助力互助：{name}的奖励券就差你这一下',
   ],
   // 首页/通用：{name} 主推套餐名
   brand: [
@@ -91,7 +91,7 @@ const FALLBACK_TITLE: Record<ShareScene, string> = {
   station: '查快递顺手看团购，这个驿站有点东西',
   merchant: '这家店下单能领券，霸王餐等你来领',
   win: '在膨胀团领到了好东西，来沾沾运气',
-  boost: '帮朋友翻个盒，他的霸王餐就差这一下',
+  boost: '帮朋友点开助力，帮 TA 领门店奖励券',
 }
 
 /**
@@ -303,7 +303,7 @@ export function buildWinShare(
   return { title, imageUrl }
 }
 
-/** 盲盒翻盒助力分享：{name} 发起人 + 权重+0.5 真实规则钩子 */
+/** 盲盒好友助力分享：{name} 发起人 + 助力集进度领奖励券钩子（不提概率） */
 export function buildBoostShare(displayName: string, seedKey: string, ratio: CoverRatio = 'share'): ShareContent {
   const name = clipName(displayName, 6) || '好友'
   const title = renderTemplate('boost', seedKey, { name })
