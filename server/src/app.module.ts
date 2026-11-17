@@ -27,6 +27,7 @@ import { TeamLotteryModule } from './modules/team-lottery/team-lottery.module';
 import { CouponsModule } from './modules/coupons/coupons.module';
 import { MatchGameModule } from './modules/match-game/match-game.module';
 import { TeamCouponModule } from './modules/team-coupon/team-coupon.module';
+import { MarketingAssetsModule } from './modules/marketing-assets/marketing-assets.module';
 
 @Module({
   imports: [
@@ -55,6 +56,7 @@ import { TeamCouponModule } from './modules/team-coupon/team-coupon.module';
     CouponsModule,
     MatchGameModule,
     TeamCouponModule,
+    MarketingAssetsModule,
     QiniuModule,
   ],
   controllers: [AppController],

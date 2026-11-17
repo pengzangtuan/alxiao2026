@@ -104,15 +104,22 @@ interface Prize {
   probability?: number
 }
 
-const PRIZE_TITLE_IMG =
-  'https://coze-coding-project.tos.coze.site/coze_storage_7666397081875218472/assets/app/merchant_prize_15989176.webp?sign=2110284972-d27d3b8122-0-f32e9ff14d4e9c6e84a791301f74d589d6b70ce2d2edcc0ae423047a3b07c853'
-
 export default function PackageDetail() {
   const router = useRouter()
   const { id } = router.params
   const [pkg, setPkg] = useState<Package | null>(null)
   const [merchant, setMerchant] = useState<Merchant | null>(null)
   const [prizes, setPrizes] = useState<Prize[]>([])
+  const [prizeTitleImg, setPrizeTitleImg] = useState('')
+
+  useEffect(() => {
+    Network.request({ url: '/api/marketing/assets', method: 'GET' })
+      .then((res) => {
+        const d = (res.data as any)?.data
+        if (d?.merchant_prize_title) setPrizeTitleImg(d.merchant_prize_title)
+      })
+      .catch(() => {})
+  }, [])
   const [detailPrize, setDetailPrize] = useState<Prize | null>(null)
   const [loading, setLoading] = useState(true)
   const [distanceText, setDistanceText] = useState('')
@@ -564,7 +571,7 @@ export default function PackageDetail() {
               {/* 标题行：金色皇冠 + 礼盒图标 + 双色标题 */}
               <View className="flex flex-row items-center justify-between mb-4 px-1">
                 <SmartImage
-                  src={PRIZE_TITLE_IMG}
+                  src={prizeTitleImg}
                   mode="widthFix"
                   imgClass="block w-full"
                   style={{ width: '62%' }}
