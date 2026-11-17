@@ -58,19 +58,21 @@ const LOGO_URL =
   'https://coze-coding-project.tos.coze.site/coze_storage_7666397081875218472/lottery/popup_mascot_box_v3_7348436c_cd186a3a.png?sign=2102468949-167c99c778-0-ee299d9fb5b1b984bc8995b3ca408bb0555e8af4bc2e341103b3fcf05a721952'
 
 // 顶部标题区横幅图（膨胀团 + 膨胀盲盒 + 下单获得一次盲盒机会，按设计稿整图还原）
-const TITLE_CARD_URL = 'https://pzt.pzt2026.top/qiniu/202611/787f98dc42823edccd50.png'
+const TITLE_CARD_URL =
+  'https://coze-coding-project.tos.coze.site/coze_storage_7666397081875218472/lottery/box/banner_64f749a5.webp?sign=2110284805-b634da936f-0-8753aa9c2786879c9cdfa31fc6042952f6e4f6a1a4ef443ff500abbd843457ad'
 
-// 9 个盲盒图片（用户提供的 3D 黏土风 07/08/09，不裁切原始比例，七牛云存储）
+// 9 个盲盒图片（3D 黏土风，TOS 对象存储，不裁切原始比例）
+// 说明：原 05 号源图在旧 CDN 上已失效（返回空响应），用 09 补位以保持 3×3 网格完整
 const BOX_IMAGES = [
-  'https://pzt.pzt2026.top/qiniu/202609/%E7%9B%B2%E7%9B%9201.png',
-  'https://pzt.pzt2026.top/qiniu/202609/%E7%9B%B2%E7%9B%9202.png',
-  'https://pzt.pzt2026.top/qiniu/202609/%E7%9B%B2%E7%9B%9203.png',
-  'https://pzt.pzt2026.top/qiniu/202609/%E7%9B%B2%E7%9B%9204.png',
-  'https://pzt.pzt2026.top/qiniu/202609/%E7%9B%B2%E7%9B%9205.png',
-  'https://pzt.pzt2026.top/qiniu/202609/%E7%9B%B2%E7%9B%9206.png',
-  'https://pzt.pzt2026.top/qiniu/202609/%E7%9B%B2%E7%9B%9207.png',
-  'https://pzt.pzt2026.top/qiniu/202609/%E7%9B%B2%E7%9B%9208.png',
-  'https://pzt.pzt2026.top/qiniu/202609/%E7%9B%B2%E7%9B%9209.png',
+  'https://coze-coding-project.tos.coze.site/coze_storage_7666397081875218472/lottery/box/box01_3af8c5c1.webp?sign=2110284806-e01763cf2e-0-218a8a92f0c43ecf9a7ddedc128fce66efa00e3beef36e107c9496c86e4be726',
+  'https://coze-coding-project.tos.coze.site/coze_storage_7666397081875218472/lottery/box/box02_407279fc.webp?sign=2110284806-19a02eca6d-0-08667d5d4198343e93e833b49cfed0fea4632bd0cda94aed2455a02882d9f832',
+  'https://coze-coding-project.tos.coze.site/coze_storage_7666397081875218472/lottery/box/box03_cb9ed4d7.webp?sign=2110284806-e7022bd7f0-0-6de5f2b50b4a1a873151236801613d110bbd5a0e8ec6ffe993c6da6d7d2ed1a3',
+  'https://coze-coding-project.tos.coze.site/coze_storage_7666397081875218472/lottery/box/box04_19dd627b.webp?sign=2110284806-06f8fe889d-0-1c12fe6e250d28ac3fc320628ce037a0012535caa0df57fa934e0d7f24307b63',
+  'https://coze-coding-project.tos.coze.site/coze_storage_7666397081875218472/lottery/box/box09_fd98618a.webp?sign=2110284807-afc3812fdb-0-61815897f84317472eac3905c624e8733ce3ec8de5117d31875f3bc3899f81d9',
+  'https://coze-coding-project.tos.coze.site/coze_storage_7666397081875218472/lottery/box/box06_9429739a.webp?sign=2110284806-85c5e0a99c-0-ed3b62b94bad4c0e4c7b811d722fd22e0a0bda13cef85f0e8c0cae8f8b32f153',
+  'https://coze-coding-project.tos.coze.site/coze_storage_7666397081875218472/lottery/box/box07_592feb3e.webp?sign=2110284807-113e3c588c-0-dc7569ef3ff4b43e0dd17e0b04fb1ced67db21f78a2b3d206e2379606e864789',
+  'https://coze-coding-project.tos.coze.site/coze_storage_7666397081875218472/lottery/box/box08_a46fc54b.webp?sign=2110284807-7566bc32ae-0-6ae187f26b80f692dc4016176b9d07aeb6547dcf458ea04474c2d1233523a7e7',
+  'https://coze-coding-project.tos.coze.site/coze_storage_7666397081875218472/lottery/box/box09_fd98618a.webp?sign=2110284807-afc3812fdb-0-61815897f84317472eac3905c624e8733ce3ec8de5117d31875f3bc3899f81d9',
 ]
 
 

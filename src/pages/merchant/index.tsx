@@ -98,7 +98,8 @@ function getBusinessStatus(hours?: string): { open: boolean; text: string } {
   }
 }
 
-const PRIZE_TITLE_IMG = 'https://pzt.pzt2026.top/qiniu/202611/14ff0d593ab531769232.png'
+const PRIZE_TITLE_IMG =
+  'https://coze-coding-project.tos.coze.site/coze_storage_7666397081875218472/assets/app/merchant_prize_15989176.webp?sign=2110284972-d27d3b8122-0-f32e9ff14d4e9c6e84a791301f74d589d6b70ce2d2edcc0ae423047a3b07c853'
 
 export default function MerchantPage() {
   const router = useRouter()
