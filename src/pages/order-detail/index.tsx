@@ -166,8 +166,8 @@ const STATUS_CONFIG: Record<string, { label: string; navColor: string; bgGradien
   },
   used: {
     label: '已使用',
-    navColor: '#52C41A',
-    bgGradient: 'linear-gradient(180deg, #52C41A 0%, #44A915 100%)',
+    navColor: '#FF4757',
+    bgGradient: 'linear-gradient(180deg, #FF4757 0%, #F0384D 55%, #D92B44 100%)',
   },
   refunded: {
     label: '已退款',
@@ -1239,7 +1239,7 @@ export default function OrderDetail() {
         {order.status === 'used' && (
           <View className="mx-4 rounded-2xl bg-white overflow-hidden">
             <View className="flex flex-col items-center px-6 py-6">
-              <CircleCheck size={56} color="#52C41A" />
+              <CircleCheck size={56} color="#FF4757" />
               <Text className="block text-lg font-bold text-gray-900 mt-3">已完成核销</Text>
               {order.verified_at && (
                 <Text className="block text-sm text-gray-400 mt-1">
@@ -1463,11 +1463,11 @@ export default function OrderDetail() {
               <Text className="block text-sm text-gray-400">订单状态</Text>
               <View
                 className="px-3 py-1 rounded-full"
-                style={{ backgroundColor: isCreated ? '#FFF0F0' : isPaid ? '#FFF3ED' : order.status === 'used' ? '#F6FFED' : '#F5F5F5' }}
+                style={{ backgroundColor: isCreated ? '#FFF0F0' : isPaid ? '#FFF3ED' : order.status === 'used' ? '#FFF0F2' : '#F5F5F5' }}
               >
                 <Text
                   className="block text-xs font-medium"
-                  style={{ color: isCreated ? '#FF4757' : isPaid ? '#FF6B35' : order.status === 'used' ? '#52C41A' : '#999' }}
+                  style={{ color: isCreated ? '#FF4757' : isPaid ? '#FF6B35' : order.status === 'used' ? '#E8384F' : '#999' }}
                 >
                   {statusCfg.label}
                 </Text>
