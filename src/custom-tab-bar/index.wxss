@@ -1,5 +1,1 @@
 /* custom tabBar 占位：实际导航 UI 由页面内 AppTabBar 组件渲染 */
-/* 说明：保持至少一条真实规则，避免构建压缩后变成 0 字节 wxss（微信工具解析报 unexpected EOF） */
-.pt-custom-tabbar-placeholder {
-  display: block;
-}

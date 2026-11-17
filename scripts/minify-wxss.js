@@ -38,10 +38,7 @@ for (const file of files) {
   before += Buffer.byteLength(src);
   try {
     const result = esbuild.transformSync(src, { loader: 'css', minify: true });
-    // 保护：纯注释文件压缩后会变成 0 字节，微信开发者工具/上传编译读取空 wxss 会报 unexpected EOF，
-    // 此时必须保留原内容（宁可多几字节也不能产生空文件）
-    const minified = result.code;
-    const next = minified.trim().length > 0 && minified.length < Buffer.byteLength(src) ? minified : src;
+    const next = result.code.length < Buffer.byteLength(src) ? result.code : src;
     after += Buffer.byteLength(next);
     if (next !== src) {
       fs.writeFileSync(file, next);
