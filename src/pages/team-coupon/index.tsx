@@ -226,7 +226,7 @@ export default function TeamCouponPage() {
   const [now, setNow] = useState(Date.now())
   const [resultVouchers, setResultVouchers] = useState<VoucherItem[]>([])
   const [winModal, setWinModal] = useState<{ title: string; kind?: string } | null>(null)
-  const [missModal, setMissModal] = useState(false)
+  const [missModal, setMissModal] = useState<{ title: string; subtitle: string } | null>(null)
 
   const merchantId = useMemo(() => {
     const fromParam = Number(params.merchant_id || 0)
@@ -489,6 +489,8 @@ export default function TeamCouponPage() {
           data?: {
             result: 'won' | 'miss'
             voucher?: { title: string; kind: string }
+            miss_title?: string | null
+            miss_subtitle?: string | null
             session?: { attempt_count: number; won_count: number; status: string }
           }
         }
@@ -502,7 +504,10 @@ export default function TeamCouponPage() {
           setWinModal({ title: data.voucher?.title || '好券', kind: data.voucher?.kind })
           subscribeShakeMessages()
         } else {
-          setMissModal(true)
+          setMissModal({
+            title: data.miss_title || '再接再厉',
+            subtitle: data.miss_subtitle || '这次差一点点，继续摇，好券马上来！',
+          })
         }
         setWins((w) => [
           { seq: (w[w.length - 1]?.seq || 0) + 1, result: data.result, title: data.voucher?.title || '未获得', kind: data.voucher?.kind },
@@ -1059,16 +1064,16 @@ export default function TeamCouponPage() {
       </Dialog>
 
       {/* 再接再厉弹窗 */}
-      <Dialog open={missModal} onOpenChange={(open) => { if (!open) setMissModal(false) }}>
+      <Dialog open={!!missModal} onOpenChange={(open) => { if (!open) setMissModal(null) }}>
         <DialogContent className="items-center text-center rounded-3xl">
           <View className="w-20 h-20 rounded-full bg-gray-100 items-center justify-center mx-auto mt-2">
             <Sparkles size={36} color="#D8CDBD" />
           </View>
-          <Text className="block text-xl font-black text-gray-900 mt-4">再接再厉</Text>
-          <Text className="block text-sm text-gray-500 mt-2">这次是空胶囊，继续摇，好券马上来！</Text>
+          <Text className="block text-xl font-black text-gray-900 mt-4">{missModal?.title || '再接再厉'}</Text>
+          <Text className="block text-sm text-gray-500 mt-2">{missModal?.subtitle || '这次差一点点，继续摇，好券马上来！'}</Text>
           <Button
             className="w-full mt-5 h-11 rounded-full bg-primary text-white text-sm font-bold"
-            onClick={() => setMissModal(false)}
+            onClick={() => setMissModal(null)}
           >
             继续摇
           </Button>

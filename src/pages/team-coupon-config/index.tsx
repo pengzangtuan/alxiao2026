@@ -14,7 +14,7 @@ import { Egg, Plus, Trash2, Send, Power, CircleStop } from 'lucide-react-taro'
 
 interface RewardDraft {
   id?: string
-  kind: 'cash' | 'goods' | 'item_discount'
+  kind: 'cash' | 'goods' | 'item_discount' | 'thanks'
   title: string
   subtitle?: string
   amount_cent?: number
@@ -27,6 +27,7 @@ interface RewardDraft {
   remaining_stock?: number
   weight?: number
   enabled?: boolean
+  is_fallback?: boolean
 }
 
 interface ActivityConfig {
@@ -75,6 +76,7 @@ const KIND_LABEL: Record<string, string> = {
   cash: '现金券',
   goods: '商品券',
   item_discount: '折扣券',
+  thanks: '谢谢惠顾',
 }
 
 function yuanToCent(v: string) {
@@ -137,6 +139,22 @@ export default function TeamCouponConfigPage() {
   const [rewards, setRewards] = useState<Record<number, RewardDraft[]>>(emptyTierMap())
   const [activeTier, setActiveTier] = useState('3')
 
+  /** 兜底奖（每档一条，不占中奖概率）：默认「谢谢惠顾」纯文案 */
+  const defaultThanks = (): RewardDraft => ({
+    kind: 'thanks',
+    title: '差一点点就中了',
+    subtitle: '好运正在赶来的路上，缓一秒再摇更灵～',
+    weight: 0,
+    initial_stock: 0,
+    is_fallback: true,
+    enabled: true,
+  })
+  const [fallbacks, setFallbacks] = useState<Record<number, RewardDraft>>({
+    3: defaultThanks(),
+    5: defaultThanks(),
+    10: defaultThanks(),
+  })
+
   // 新增奖品表单
   const [draft, setDraft] = useState<RewardDraft>({
     kind: 'cash',
@@ -166,10 +184,19 @@ export default function TeamCouponConfigPage() {
         setClaimTtl(`${d.activity.claim_ttl_hours || 24}`)
       }
       const map = emptyTierMap()
+      const fbMap: Record<number, RewardDraft> = {
+        3: defaultThanks(),
+        5: defaultThanks(),
+        10: defaultThanks(),
+      }
       d?.tiers?.forEach((t) => {
-        map[t.member_count] = t.rewards || []
+        const list = t.rewards || []
+        map[t.member_count] = list.filter((r) => !r.is_fallback)
+        const fb = list.find((r) => r.is_fallback)
+        if (fb) fbMap[t.member_count] = fb
       })
       setRewards(map)
+      setFallbacks(fbMap)
     } catch (e) {
       console.log('load team-coupon config failed', e)
       Taro.showToast({ title: '加载失败', icon: 'none' })
@@ -214,10 +241,29 @@ export default function TeamCouponConfigPage() {
     return { total, miss: Math.max(0, 100 - total), overflow: total > 100 }
   }, [rewards, activeTier])
 
+  /** 当前档位已用中奖概率（不含兜底奖） */
+  const tierUsedRate = useMemo(() => {
+    const list = rewards[Number(activeTier)] || []
+    return list.reduce(
+      (s, r) => s + Math.min(100, Math.max(1, Math.round(Number(r.weight || 1)))),
+      0
+    )
+  }, [rewards, activeTier])
+  const tierRemainRate = Math.max(0, 100 - tierUsedRate)
+
   const addReward = () => {
     const tier = Number(activeTier)
     if (!draft.title.trim()) {
       Taro.showToast({ title: '请填写奖品名称', icon: 'none' })
+      return
+    }
+    const rate = Math.min(100, Math.max(1, Math.round(Number(draft.weight || 1))))
+    if (tierUsedRate + rate > 100) {
+      Taro.showModal({
+        title: '概率不够分啦',
+        content: `「${tier} 人池」已用 ${tierUsedRate}%，最多还能再设 ${tierRemainRate}%。请调低本奖品概率，或删掉部分奖品。`,
+        showCancel: false,
+      })
       return
     }
     setRewards((r) => ({ ...r, [tier]: [...r[tier], { ...draft }] }))
@@ -244,21 +290,43 @@ export default function TeamCouponConfigPage() {
       max_wins: Math.max(1, Math.min(10, Number(maxWins) || 3)),
       shake_threshold: Number(shakeThreshold) || 1.2,
       tier_member_counts: TEAM_TIERS,
-      rewards: all.map((r) => ({
-        member_count: r.member_count,
-        kind: r.kind,
-        title: r.title.trim(),
-        subtitle: r.subtitle || '',
-        amount_cent: r.kind === 'cash' ? yuanToCent(`${r.amount_cent}`) : 0,
-        min_spend_cent: yuanToCent(`${r.min_spend_cent}`),
-        discount_bps: r.discount_bps || 0,
-        discount_cap_cent: yuanToCent(`${r.discount_cap_cent}`),
-        product_names: r.product_names || [],
-        validity_days: r.validity_days || 7,
-        initial_stock: r.initial_stock || 0,
-        weight: r.weight || 1,
-        enabled: true,
-      })),
+      rewards: [
+        ...all.map((r) => ({
+          member_count: r.member_count,
+          kind: r.kind,
+          title: r.title.trim(),
+          subtitle: r.subtitle || '',
+          amount_cent: r.kind === 'cash' ? yuanToCent(`${r.amount_cent}`) : 0,
+          min_spend_cent: yuanToCent(`${r.min_spend_cent}`),
+          discount_bps: r.discount_bps || 0,
+          discount_cap_cent: yuanToCent(`${r.discount_cap_cent}`),
+          product_names: r.product_names || [],
+          validity_days: r.validity_days || 7,
+          initial_stock: r.initial_stock || 0,
+          weight: r.weight || 1,
+          enabled: true,
+          is_fallback: false,
+        })),
+        ...TEAM_TIERS.map((count) => {
+          const fb = fallbacks[count] || defaultThanks()
+          return {
+            member_count: count,
+            kind: fb.kind,
+            title: fb.title.trim(),
+            subtitle: fb.subtitle || '',
+            amount_cent: fb.kind === 'cash' ? yuanToCent(`${fb.amount_cent}`) : 0,
+            min_spend_cent: yuanToCent(`${fb.min_spend_cent}`),
+            discount_bps: fb.discount_bps || 0,
+            discount_cap_cent: yuanToCent(`${fb.discount_cap_cent}`),
+            product_names: fb.product_names || [],
+            validity_days: fb.validity_days || 7,
+            initial_stock: fb.initial_stock || 0,
+            weight: 0,
+            enabled: true,
+            is_fallback: true,
+          }
+        }),
+      ],
     }
   }
 
@@ -560,8 +628,11 @@ export default function TeamCouponConfigPage() {
               <Text
                 className={`block text-xs ${tierRate.overflow ? 'text-[#EF4444]' : 'text-muted-foreground'}`}
               >
-                本档中奖概率合计 {tierRate.total}% · 未中奖 {tierRate.miss}%
+                本档中奖概率合计 {tierRate.total}% · 剩余可设置 {tierRate.miss}%
                 {tierRate.overflow ? '（超过 100%，请调低）' : ''}
+              </Text>
+              <Text className="block text-xs text-muted-foreground mt-1">
+                剩余 {tierRate.miss}% 为未中奖概率，填得越低越「抠门」也越有惊喜感
               </Text>
             </View>
           </CardContent>
@@ -692,12 +763,14 @@ export default function TeamCouponConfigPage() {
                   className="w-full"
                   type="number"
                   value={`${draft.weight || ''}`}
-                  onInput={(e) =>
-                    setDraft((d) => ({
-                      ...d,
-                      weight: Math.min(100, Math.max(1, Number(e.detail.value) || 1)),
-                    }))
-                  }
+                  onInput={(e) => {
+                    const n = Number(e.detail.value) || 0
+                    const remain = Math.max(0, 100 - tierUsedRate)
+                    if (n > remain) {
+                      Taro.showToast({ title: `本档剩余可设置 ${remain}%`, icon: 'none' })
+                    }
+                    setDraft((d) => ({ ...d, weight: Math.min(remain, Math.max(0, n)) }))
+                  }}
                   placeholder="50"
                 />
               </View>
@@ -707,6 +780,114 @@ export default function TeamCouponConfigPage() {
               <Plus size={15} color="#fff" />
               <Text className="text-white text-sm ml-1">添加到 {tier} 人池</Text>
             </Button>
+          </CardContent>
+        </Card>
+
+        {/* 兜底奖配置 */}
+        <Card className="mb-4">
+          <CardHeader className="pb-1">
+            <CardTitle className="text-base">兜底奖 · 抽空后补位</CardTitle>
+          </CardHeader>
+          <CardContent className="p-4 pt-2">
+            <Text className="block text-xs text-muted-foreground mb-3">
+              正常奖品份数抽完、或这 30 秒没摇中时补位。「谢谢惠顾」只出文案不发券；「发个奖品」会按份数实发。
+            </Text>
+            {(() => {
+              const fb = fallbacks[Number(activeTier)] || defaultThanks()
+              const updateFb = (patch: Partial<RewardDraft>) =>
+                setFallbacks((f) => ({
+                  ...f,
+                  [Number(activeTier)]: { ...(f[Number(activeTier)] || defaultThanks()), ...patch },
+                }))
+              return (
+                <View>
+                  <View className="flex flex-row gap-2 mb-3">
+                    {(
+                      [
+                        ['thanks', '谢谢惠顾'],
+                        ['prize', '发个奖品'],
+                      ] as const
+                    ).map(([m, label]) => (
+                      <View
+                        key={m}
+                        onClick={() => updateFb({ kind: m === 'thanks' ? 'thanks' : 'cash' })}
+                        className={`flex-1 h-9 flex flex-row items-center justify-center rounded-full ${fb.kind === 'thanks' ? (m === 'thanks' ? 'bg-primary' : 'bg-muted') : m === 'prize' ? 'bg-primary' : 'bg-muted'}`}
+                      >
+                        <Text
+                          className={`block text-xs font-semibold leading-none text-center ${fb.kind === 'thanks' ? (m === 'thanks' ? 'text-white' : 'text-foreground') : m === 'prize' ? 'text-white' : 'text-foreground'}`}
+                        >
+                          {label}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+
+                  <View className="mb-3">
+                    <Text className="block text-xs text-muted-foreground mb-1">
+                      {fb.kind === 'thanks' ? '兜底文案标题' : '兜底奖品名称'}
+                    </Text>
+                    <Input
+                      className="w-full"
+                      value={fb.title}
+                      onInput={(e) => updateFb({ title: e.detail.value })}
+                      placeholder={fb.kind === 'thanks' ? '差一点点就中了' : '如：安慰奖·柠檬水'}
+                    />
+                  </View>
+
+                  <View className="mb-3">
+                    <Text className="block text-xs text-muted-foreground mb-1">副文案（俏皮一点更讨喜）</Text>
+                    <Input
+                      className="w-full"
+                      value={fb.subtitle || ''}
+                      onInput={(e) => updateFb({ subtitle: e.detail.value })}
+                      placeholder="好运正在赶来的路上，缓一秒再摇更灵～"
+                    />
+                  </View>
+
+                  {fb.kind !== 'thanks' && (
+                    <View>
+                      <View className="flex flex-row gap-2 mb-3">
+                        {(['cash', 'goods'] as const).map((k) => (
+                          <View
+                            key={k}
+                            onClick={() => updateFb({ kind: k })}
+                            className={`flex-1 h-9 flex flex-row items-center justify-center rounded-full ${fb.kind === k ? 'bg-primary' : 'bg-muted'}`}
+                          >
+                            <Text
+                              className={`block text-xs font-semibold leading-none text-center ${fb.kind === k ? 'text-white' : 'text-foreground'}`}
+                            >
+                              {KIND_LABEL[k]}
+                            </Text>
+                          </View>
+                        ))}
+                      </View>
+                      {fb.kind === 'cash' && (
+                        <View className="mb-3">
+                          <Text className="block text-xs text-muted-foreground mb-1">面额(元)</Text>
+                          <Input
+                            className="w-full"
+                            type="digit"
+                            value={`${fb.amount_cent || ''}`}
+                            onInput={(e) => updateFb({ amount_cent: Number(e.detail.value) || 0 })}
+                            placeholder="如 3"
+                          />
+                        </View>
+                      )}
+                      <View className="mb-3">
+                        <Text className="block text-xs text-muted-foreground mb-1">投放库存(份)</Text>
+                        <Input
+                          className="w-full"
+                          type="number"
+                          value={`${fb.initial_stock || ''}`}
+                          onInput={(e) => updateFb({ initial_stock: Number(e.detail.value) || 0 })}
+                          placeholder="100"
+                        />
+                      </View>
+                    </View>
+                  )}
+                </View>
+              )
+            })()}
           </CardContent>
         </Card>
 

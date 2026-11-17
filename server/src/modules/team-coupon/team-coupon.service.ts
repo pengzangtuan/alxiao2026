@@ -18,7 +18,8 @@ export const TEAM_TIER_SIZES = [3, 5, 10] as const;
 /** 每档每次 30 秒摇奖最多可中奖数量（后台可覆盖） */
 const DEFAULT_MAX_WINS = 3;
 
-export type RewardKind = 'cash' | 'goods' | 'item_discount';
+/** 奖品类型：现金券 / 商品券 / 指定商品折扣券 / 谢谢惠顾（纯文案兜底，不发券） */
+export type RewardKind = 'cash' | 'goods' | 'item_discount' | 'thanks';
 
 export interface RewardDraft {
   id?: string;
@@ -38,6 +39,8 @@ export interface RewardDraft {
   weight?: number;
   user_limit?: number;
   enabled?: boolean;
+  /** 兜底奖：不占用中奖概率，正常奖品份数抽完后补位 */
+  is_fallback?: boolean;
 }
 
 export interface SaveActivityDto {
@@ -96,6 +99,7 @@ interface RewardRow {
   user_limit: number;
   sort_order: number;
   enabled: boolean;
+  is_fallback: boolean;
 }
 
 interface TeamRow {
@@ -306,7 +310,13 @@ export class TeamCouponService {
     }
     const rewards = await this.listRewards(activity.id);
     const tierMap = new Map<number, RewardRow[]>();
+    // 兜底奖不参与概率计算，也不出现在奖池展示里，单独按档位索引
+    const fallbackMap = new Map<number, RewardRow>();
     rewards.forEach((r) => {
+      if (r.is_fallback) {
+        if (r.enabled) fallbackMap.set(r.member_count, r);
+        return;
+      }
       const list = tierMap.get(r.member_count) || [];
       list.push(r);
       tierMap.set(r.member_count, list);
@@ -315,12 +325,21 @@ export class TeamCouponService {
       .sort((a, b) => a[0] - b[0])
       .map(([memberCount, list]) => {
         const active = list.filter((item) => item.enabled);
+        const fallback = fallbackMap.get(memberCount);
         return {
           member_count: memberCount,
           total_stock: active.reduce((sum, item) => sum + item.remaining_stock, 0),
           // 档位中奖概率合计（剩余部分为未中奖）
           win_rate: Math.min(100, active.reduce((sum, item) => sum + item.weight, 0)),
           max_wins: activity.max_wins,
+          fallback: fallback
+            ? {
+                kind: fallback.kind,
+                title: fallback.title,
+                subtitle: fallback.subtitle || '',
+                remaining_stock: fallback.remaining_stock,
+              }
+            : null,
           rewards: active.map((item) => ({
             id: item.id,
             kind: item.kind,
@@ -905,19 +924,22 @@ export class TeamCouponService {
       throw new HttpException('摇动太快了，请稍后再试', HttpStatus.TOO_MANY_REQUESTS);
     }
 
-    const rewards = (await this.listRewards(activity.id)).filter(
+    const tierRewards = (await this.listRewards(activity.id)).filter(
       (item) => item.member_count === team.member_count && item.enabled,
     );
     // 中奖概率按后台配置的百分比发放：每个奖品 weight 即中奖概率(%)，档位总概率 ≤ 100，
-    // 未覆盖的部分为「未中奖」（30 秒内最多中 max_wins 个）
-    const totalWinRate = rewards.reduce((sum, item) => sum + Math.max(item.weight, 0), 0);
+    // 未覆盖的部分为「未中奖」。兜底奖不占概率，正常奖品抽完或概率未命中时补位，
+    // 兜底奖份数也抽完后回落为「谢谢惠顾」（纯文案，不发券）
+    const normalRewards = tierRewards.filter((item) => !item.is_fallback && item.weight > 0);
+    const fallbackReward = tierRewards.find((item) => item.is_fallback) || null;
     const seq = session.attempt_count + 1;
+    const canWin = session.won_count < activity.max_wins;
 
     let wonReward: RewardRow | null = null;
-    if (totalWinRate > 0 && session.won_count < activity.max_wins) {
+    if (canWin && normalRewards.length) {
       // 最多重试 6 次，避免库存竞争导致虚假中奖
       for (let attempt = 0; attempt < 6; attempt += 1) {
-        const candidates = rewards.filter((item) => item.remaining_stock > 0 && item.weight > 0);
+        const candidates = normalRewards.filter((item) => item.remaining_stock > 0);
         if (!candidates.length) break;
         // 百分位随机数 0.00 ~ 99.99，逐个扣减概率区间
         let roll = crypto.randomInt(0, 10000) / 100;
@@ -931,19 +953,25 @@ export class TeamCouponService {
         }
         // 落在总概率之外 → 本次未中奖
         if (!picked) break;
-        const { data: updated, error } = await this.client
-          .from('team_coupon_rewards')
-          .update({ remaining_stock: picked.remaining_stock - 1, updated_at: this.nowIso() })
-          .eq('id', picked.id)
-          .eq('remaining_stock', picked.remaining_stock)
-          .select('id,remaining_stock')
-          .maybeSingle();
-        if (!error && updated) {
+        const stocked = await this.takeStock(picked);
+        if (stocked) {
           wonReward = picked;
           break;
         }
+        picked.remaining_stock = 0;
       }
     }
+    // 兜底奖补位：正常奖品没抽中时兜底（kind=thanks 只返回文案，不发券）
+    if (canWin && !wonReward && fallbackReward && fallbackReward.kind !== 'thanks') {
+      const stocked = await this.takeStock(fallbackReward);
+      if (stocked) wonReward = fallbackReward;
+    }
+    // 谢谢惠顾文案：优先用后台配置的兜底文案，未配置时用默认俏皮话术
+    const thanksTitle = fallbackReward?.kind === 'thanks' ? fallbackReward.title : '差一点点就中了';
+    const thanksSubtitle =
+      fallbackReward?.kind === 'thanks'
+        ? fallbackReward.subtitle || ''
+        : '好运正在赶来的路上，缓一秒再摇更灵～';
 
     const { data: drawData, error: drawError } = await this.client
       .from('team_coupon_draws')
@@ -1040,8 +1068,40 @@ export class TeamCouponService {
       attempt_count: nextAttempt,
       won_count: nextWon,
       ends_at: session.ends_at,
+      // 未中奖时返回兜底/谢谢惠顾文案，前端直接展示
+      miss_title: voucher ? null : thanksTitle,
+      miss_subtitle: voucher ? null : thanksSubtitle,
+      max_wins_reached: !voucher && nextWon >= activity.max_wins,
       server_time: this.nowIso(),
     };
+  }
+
+  /**
+   * 原子扣减奖品库存：乐观锁 + 少量重试，并发抢同一份奖品时不会超发
+   * @returns true 表示扣减成功；false 表示库存已耗尽
+   */
+  private async takeStock(reward: RewardRow): Promise<boolean> {
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      if (reward.remaining_stock <= 0) return false;
+      const { data: updated, error } = await this.client
+        .from('team_coupon_rewards')
+        .update({ remaining_stock: reward.remaining_stock - 1, updated_at: this.nowIso() })
+        .eq('id', reward.id)
+        .eq('remaining_stock', reward.remaining_stock)
+        .select('id,remaining_stock')
+        .maybeSingle();
+      if (!error && updated) return true;
+      // 并发冲突：回读最新库存后重试
+      const { data: fresh } = await this.client
+        .from('team_coupon_rewards')
+        .select('remaining_stock')
+        .eq('id', reward.id)
+        .maybeSingle();
+      const left = (fresh as { remaining_stock: number } | null)?.remaining_stock;
+      if (left === undefined || left === null || left <= 0) return false;
+      reward.remaining_stock = left;
+    }
+    return false;
   }
 
   private async buildDrawResult(
@@ -1063,6 +1123,30 @@ export class TeamCouponService {
         .maybeSingle();
       voucher = (data as VoucherRow) || null;
     }
+    let missTitle: string | null = null;
+    let missSubtitle: string | null = null;
+    if (draw.result === 'miss' && session?.team_id) {
+      const { data: teamData } = await this.client
+        .from('team_coupon_teams')
+        .select('activity_id,member_count')
+        .eq('id', session.team_id)
+        .maybeSingle();
+      const team = teamData as { activity_id: string; member_count: number } | null;
+      if (team) {
+        const { data: fbData } = await this.client
+          .from('team_coupon_rewards')
+          .select('kind,title,subtitle')
+          .eq('activity_id', team.activity_id)
+          .eq('member_count', team.member_count)
+          .eq('is_fallback', true)
+          .eq('enabled', true)
+          .maybeSingle();
+        const fb = fbData as { kind: string; title: string; subtitle: string | null } | null;
+        missTitle = fb?.kind === 'thanks' ? fb.title : '差一点点就中了';
+        missSubtitle =
+          fb?.kind === 'thanks' ? fb.subtitle || '' : '好运正在赶来的路上，缓一秒再摇更灵～';
+      }
+    }
     return {
       result: draw.result,
       voucher: voucher ? this.toVoucherDto(voucher) : null,
@@ -1070,6 +1154,8 @@ export class TeamCouponService {
       won_count: session?.won_count || 0,
       ends_at: session?.ends_at || null,
       session: session ? this.toSessionView(session) : null,
+      miss_title: missTitle,
+      miss_subtitle: missSubtitle,
       server_time: this.nowIso(),
       replayed: true,
     };
@@ -1300,6 +1386,7 @@ export class TeamCouponService {
             remaining_stock: r.remaining_stock,
             weight: r.weight,
             enabled: r.enabled,
+            is_fallback: r.is_fallback,
           })),
       }));
     return { merchant, activity, tiers };
@@ -1346,6 +1433,8 @@ export class TeamCouponService {
       const rateMap = new Map<number, number>();
       dto.rewards.forEach((item) => {
         if (item.enabled === false || !item.title?.trim()) return;
+        // 兜底奖不占用中奖概率
+        if (item.is_fallback) return;
         const count = Number(item.member_count);
         if (!TEAM_TIER_SIZES.includes(count as 3 | 5 | 10)) return;
         const rate = Math.min(100, Math.max(1, Math.round(Number(item.weight || 1))));
@@ -1396,10 +1485,14 @@ export class TeamCouponService {
             0,
             Math.round(Number(item.remaining_stock ?? item.initial_stock ?? 0)),
           ),
-          weight: Math.min(100, Math.max(1, Math.round(Number(item.weight || 1)))),
+          // 兜底奖不占概率（weight 固定 0），普通奖品 1~100
+          weight: item.is_fallback
+            ? 0
+            : Math.min(100, Math.max(1, Math.round(Number(item.weight || 1)))),
           user_limit: Math.max(1, Math.round(Number(item.user_limit || 1))),
           sort_order: index,
           enabled: item.enabled !== false,
+          is_fallback: !!item.is_fallback,
         }));
       if (rows.length) {
         const { error } = await this.client.from('team_coupon_rewards').insert(rows);
