@@ -40,11 +40,14 @@ interface StatusData {
     end_at: string | null
     session_seconds: number
     max_attempts: number
+    max_wins: number
     draw_interval_ms: number
     shake_threshold: number
   } | null
   enabled: boolean
   tiers: TierInfo[]
+  /** 今天已参与过的组别人数（每个组别每人每天 1 次） */
+  today_used_tiers?: number[]
   my_team: TeamView | null
   server_time: string
 }
@@ -638,6 +641,9 @@ export default function TeamCouponPage() {
   const secondsLeft = session ? Math.max(0, Math.ceil((new Date(session.ends_at).getTime() - now) / 1000)) : 0
   const isMember = !!(Taro.getStorageSync('is_logged_in') && team?.my_role)
   const teamReady = team?.status === 'ready'
+  /** 当前选中的档位今天是否已经用过（每个组别每人每天 1 次） */
+  const selectedTierUsedToday =
+    status?.today_used_tiers?.includes(status?.tiers?.[selectedTier]?.member_count ?? -1) ?? false
 
   const countdownText = useMemo(() => {
     if (!team) return ''
@@ -724,24 +730,29 @@ export default function TeamCouponPage() {
             <View className="px-5 mt-6">
               <View className="flex flex-row items-baseline justify-between mb-3">
                 <Text className="text-base font-bold text-gray-900">选择小队人数</Text>
-                <Text className="text-xs text-gray-400">含团长 · 各自独立奖池</Text>
+                <Text className="text-xs text-gray-400">含团长 · 每天每档 1 次</Text>
               </View>
               <View className="flex flex-row gap-3">
-                {status.tiers.map((t, i) => (
-                  <View
-                    key={t.member_count}
-                    onClick={() => setSelectedTier(i)}
-                    className={`flex-1 rounded-2xl p-3 items-center bg-white ${selectedTier === i ? 'ring-2 ring-primary' : 'ring-1 ring-gray-100'}`}
-                  >
-                    <Text className="block text-center text-xl font-black text-gray-900">
-                      {t.member_count}
-                      <Text className="text-xs font-normal text-gray-400"> 人</Text>
-                    </Text>
-                    <Text className="block text-center text-xs text-gray-400 mt-1">
-                      {t.total_stock || 0} 份奖品
-                    </Text>
-                  </View>
-                ))}
+                {status.tiers.map((t, i) => {
+                  const usedToday = (status.today_used_tiers || []).includes(t.member_count)
+                  return (
+                    <View
+                      key={t.member_count}
+                      onClick={() => setSelectedTier(i)}
+                      className={`flex-1 rounded-2xl p-3 items-center bg-white ${selectedTier === i ? 'ring-2 ring-primary' : 'ring-1 ring-gray-100'} ${usedToday ? 'opacity-50' : ''}`}
+                    >
+                      <Text className="block text-center text-xl font-black text-gray-900">
+                        {t.member_count}
+                        <Text className="text-xs font-normal text-gray-400"> 人</Text>
+                      </Text>
+                      <Text
+                        className={`block text-center text-xs mt-1 ${usedToday ? 'text-primary font-semibold' : 'text-gray-400'}`}
+                      >
+                        {usedToday ? '今日已参与' : `${t.total_stock || 0} 份奖品`}
+                      </Text>
+                    </View>
+                  )
+                })}
               </View>
 
               {/* 奖池预览 */}
@@ -777,14 +788,17 @@ export default function TeamCouponPage() {
               )}
 
               <Button
-                className="w-full mt-6 h-12 rounded-full bg-primary text-white text-base font-bold"
-                disabled={busy}
+                className={`w-full mt-6 h-12 rounded-full text-white text-base font-bold ${selectedTierUsedToday ? 'bg-gray-300' : 'bg-primary'}`}
+                disabled={busy || selectedTierUsedToday}
                 onClick={handleCreate}
               >
-                {busy ? '创建中…' : '发起组队，开摇！'}
+                {busy ? '创建中…' : selectedTierUsedToday ? '今日该档位已参与，明天再来' : '发起组队，开摇！'}
               </Button>
               <Text className="block text-center text-xs text-gray-400 mt-3">
-                队伍满员后，每人有独立 30 秒摇券时间
+                队伍满员后，每人有独立 30 秒摇券时间，最多可中 {status.activity.max_wins || 3} 份
+              </Text>
+              <Text className="block text-center text-xs text-gray-400 mt-1">
+                3 人 / 5 人 / 10 人三档，每档每人每天各 1 次机会
               </Text>
             </View>
           ) : (

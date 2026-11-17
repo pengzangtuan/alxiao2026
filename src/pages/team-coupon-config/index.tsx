@@ -59,6 +59,18 @@ interface ConfigData {
   needs_init?: boolean
 }
 
+/** 组队人数档位：固定 3 / 5 / 10 三档，与后端 TEAM_TIER_SIZES 保持一致 */
+const TEAM_TIERS = [3, 5, 10]
+
+/** 空档位奖池映射 */
+function emptyTierMap(): Record<number, RewardDraft[]> {
+  const map: Record<number, RewardDraft[]> = {}
+  TEAM_TIERS.forEach((n) => {
+    map[n] = []
+  })
+  return map
+}
+
 const KIND_LABEL: Record<string, string> = {
   cash: '现金券',
   goods: '商品券',
@@ -119,10 +131,11 @@ export default function TeamCouponConfigPage() {
   const [endAt, setEndAt] = useState('')
   const [sessionSeconds, setSessionSeconds] = useState('30')
   const [shakeThreshold, setShakeThreshold] = useState('1.2')
+  const [maxWins, setMaxWins] = useState('3')
   const [teamTtl, setTeamTtl] = useState('24')
   const [claimTtl, setClaimTtl] = useState('24')
-  const [rewards, setRewards] = useState<Record<number, RewardDraft[]>>({ 2: [], 3: [], 5: [] })
-  const [activeTier, setActiveTier] = useState('2')
+  const [rewards, setRewards] = useState<Record<number, RewardDraft[]>>(emptyTierMap())
+  const [activeTier, setActiveTier] = useState('3')
 
   // 新增奖品表单
   const [draft, setDraft] = useState<RewardDraft>({
@@ -148,10 +161,11 @@ export default function TeamCouponConfigPage() {
         setEndAt(toInputDate(d.activity.end_at) || '2030-12-31 23:59')
         setSessionSeconds(`${d.activity.session_seconds || 30}`)
         setShakeThreshold(`${d.activity.shake_threshold ?? 1.2}`)
+        setMaxWins(`${d.activity.max_wins || 3}`)
         setTeamTtl(`${d.activity.team_ttl_hours || 24}`)
         setClaimTtl(`${d.activity.claim_ttl_hours || 24}`)
       }
-      const map: Record<number, RewardDraft[]> = { 2: [], 3: [], 5: [] }
+      const map = emptyTierMap()
       d?.tiers?.forEach((t) => {
         map[t.member_count] = t.rewards || []
       })
@@ -190,6 +204,16 @@ export default function TeamCouponConfigPage() {
     [rewards]
   )
 
+  /** 当前档位中奖概率合计 / 未中奖概率（后台按概率发放） */
+  const tierRate = useMemo(() => {
+    const list = rewards[Number(activeTier)] || []
+    const total = list.reduce(
+      (s, r) => s + Math.min(100, Math.max(1, Math.round(Number(r.weight || 1)))),
+      0
+    )
+    return { total, miss: Math.max(0, 100 - total), overflow: total > 100 }
+  }, [rewards, activeTier])
+
   const addReward = () => {
     const tier = Number(activeTier)
     if (!draft.title.trim()) {
@@ -217,8 +241,9 @@ export default function TeamCouponConfigPage() {
       team_ttl_hours: Number(teamTtl) || 24,
       claim_ttl_hours: Number(claimTtl) || 24,
       session_seconds: Number(sessionSeconds) || 30,
+      max_wins: Math.max(1, Math.min(10, Number(maxWins) || 3)),
       shake_threshold: Number(shakeThreshold) || 1.2,
-      tier_member_counts: [2, 3, 5],
+      tier_member_counts: TEAM_TIERS,
       rewards: all.map((r) => ({
         member_count: r.member_count,
         kind: r.kind,
@@ -239,6 +264,17 @@ export default function TeamCouponConfigPage() {
 
   const handleSave = async () => {
     if (!merchantId) return
+    // 同一档位的中奖概率合计不能超过 100%
+    for (const count of TEAM_TIERS) {
+      const total = (rewards[count] || []).reduce(
+        (s, r) => s + Math.min(100, Math.max(1, Math.round(Number(r.weight || 1)))),
+        0
+      )
+      if (total > 100) {
+        Taro.showToast({ title: `${count} 人池概率合计 ${total}%，不能超过 100%`, icon: 'none' })
+        return
+      }
+    }
     setSaving(true)
     try {
       await Network.request({
@@ -454,6 +490,18 @@ export default function TeamCouponConfigPage() {
                   阈值越小越灵敏，推荐 1.0～1.5（重力加速度变化量，单位 g）
                 </Text>
               </View>
+              <View className="flex-1 min-w-0">
+                <Text className="block text-xs text-muted-foreground mb-1">每档最多中奖数</Text>
+                <Input
+                  className="w-full"
+                  type="number"
+                  value={maxWins}
+                  onInput={(e) => setMaxWins(e.detail.value)}
+                />
+                <Text className="block text-xs text-muted-foreground mt-1">
+                  30 秒内每个组别最多可领到的奖品数量，推荐 3
+                </Text>
+              </View>
             </View>
           </CardContent>
         </Card>
@@ -469,11 +517,16 @@ export default function TeamCouponConfigPage() {
           <CardContent className="p-4 pt-2">
             <Tabs value={activeTier} onValueChange={setActiveTier}>
               <TabsList className="w-full mb-3">
-                <TabsTrigger value="2" className="flex-1">2人池</TabsTrigger>
-                <TabsTrigger value="3" className="flex-1">3人池</TabsTrigger>
-                <TabsTrigger value="5" className="flex-1">5人池</TabsTrigger>
+                {TEAM_TIERS.map((n) => (
+                  <TabsTrigger key={n} value={`${n}`} className="flex-1">
+                    {n}人池
+                  </TabsTrigger>
+                ))}
               </TabsList>
             </Tabs>
+            <Text className="block text-xs text-muted-foreground mb-2 leading-relaxed">
+              每个组别每人每天 1 次机会 · 每次 30 秒最多中 {maxWins || 3} 个奖品
+            </Text>
 
             <View className="flex flex-col gap-2">
               {(rewards[tier] || []).length === 0 && (
@@ -494,7 +547,7 @@ export default function TeamCouponConfigPage() {
                       {rewardSpec(r)}
                     </Text>
                     <Text className="block text-xs text-muted-foreground mt-1">
-                      库存 {r.remaining_stock ?? r.initial_stock ?? 0} 份 · 权重 {r.weight ?? 1}
+                      库存 {r.remaining_stock ?? r.initial_stock ?? 0} 份 · 中奖概率 {r.weight ?? 1}%
                     </Text>
                   </View>
                   <View className="shrink-0 px-1" onClick={() => removeReward(tier, i)}>
@@ -502,6 +555,14 @@ export default function TeamCouponConfigPage() {
                   </View>
                 </View>
               ))}
+            </View>
+            <View className="mt-2">
+              <Text
+                className={`block text-xs ${tierRate.overflow ? 'text-[#EF4444]' : 'text-muted-foreground'}`}
+              >
+                本档中奖概率合计 {tierRate.total}% · 未中奖 {tierRate.miss}%
+                {tierRate.overflow ? '（超过 100%，请调低）' : ''}
+              </Text>
             </View>
           </CardContent>
         </Card>
@@ -626,12 +687,17 @@ export default function TeamCouponConfigPage() {
                 />
               </View>
               <View className="flex-1 min-w-0">
-                <Text className="block text-xs text-muted-foreground mb-1">领取权重</Text>
+                <Text className="block text-xs text-muted-foreground mb-1">中奖概率(%)</Text>
                 <Input
                   className="w-full"
                   type="number"
                   value={`${draft.weight || ''}`}
-                  onInput={(e) => setDraft((d) => ({ ...d, weight: Number(e.detail.value) || 1 }))}
+                  onInput={(e) =>
+                    setDraft((d) => ({
+                      ...d,
+                      weight: Math.min(100, Math.max(1, Number(e.detail.value) || 1)),
+                    }))
+                  }
                   placeholder="50"
                 />
               </View>

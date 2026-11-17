@@ -13,6 +13,11 @@ import { getSupabaseClient } from '@/storage/database/supabase-client';
 import * as crypto from 'crypto';
 import { WechatNotifyService } from '../notification/wechat-notify.service';
 
+/** 组队人数档位（固定三档：3 人 / 5 人 / 10 人） */
+export const TEAM_TIER_SIZES = [3, 5, 10] as const;
+/** 每档每次 30 秒摇奖最多可中奖数量（后台可覆盖） */
+const DEFAULT_MAX_WINS = 3;
+
 export type RewardKind = 'cash' | 'goods' | 'item_discount';
 
 export interface RewardDraft {
@@ -308,32 +313,41 @@ export class TeamCouponService {
     });
     const tiers = Array.from(tierMap.entries())
       .sort((a, b) => a[0] - b[0])
-      .map(([memberCount, list]) => ({
-        member_count: memberCount,
-        total_stock: list.reduce((sum, item) => sum + item.remaining_stock, 0),
-        rewards: list.map((item) => ({
-          id: item.id,
-          kind: item.kind,
-          title: item.title,
-          subtitle: item.subtitle,
-          amount_cent: item.amount_cent,
-          min_spend_cent: item.min_spend_cent,
-          discount_bps: item.discount_bps,
-          discount_cap_cent: item.discount_cap_cent,
-          product_names: item.product_names || [],
-          remaining_stock: item.remaining_stock,
-        })),
-      }));
+      .map(([memberCount, list]) => {
+        const active = list.filter((item) => item.enabled);
+        return {
+          member_count: memberCount,
+          total_stock: active.reduce((sum, item) => sum + item.remaining_stock, 0),
+          // 档位中奖概率合计（剩余部分为未中奖）
+          win_rate: Math.min(100, active.reduce((sum, item) => sum + item.weight, 0)),
+          max_wins: activity.max_wins,
+          rewards: active.map((item) => ({
+            id: item.id,
+            kind: item.kind,
+            title: item.title,
+            subtitle: item.subtitle,
+            amount_cent: item.amount_cent,
+            min_spend_cent: item.min_spend_cent,
+            discount_bps: item.discount_bps,
+            discount_cap_cent: item.discount_cap_cent,
+            product_names: item.product_names || [],
+            remaining_stock: item.remaining_stock,
+            win_rate: item.weight,
+          })),
+        };
+      });
 
     let myTeam: unknown = null;
+    let todayUsedTiers: number[] = [];
     if (userId) {
       const { data: mine } = await this.client
         .from('team_coupon_members')
-        .select('team_id')
+        .select('team_id,joined_at')
         .eq('user_id', userId)
         .order('joined_at', { ascending: false })
-        .limit(5);
-      const teamIds = ((mine as Array<{ team_id: string }>) || []).map((item) => item.team_id);
+        .limit(20);
+      const rows = (mine as Array<{ team_id: string; joined_at: string }> | null) || [];
+      const teamIds = rows.map((item) => item.team_id);
       if (teamIds.length) {
         const { data: teams } = await this.client
           .from('team_coupon_teams')
@@ -341,10 +355,18 @@ export class TeamCouponService {
           .in('id', teamIds)
           .eq('activity_id', activity.id)
           .neq('status', 'expired')
-          .order('created_at', { ascending: false })
-          .limit(1);
-        const team = ((teams as TeamRow[]) || [])[0];
-        if (team) myTeam = await this.buildTeamView(team, userId);
+          .order('created_at', { ascending: false });
+        const list = (teams as TeamRow[]) || [];
+        const latest = list[0];
+        if (latest) myTeam = await this.buildTeamView(latest, userId);
+        // 今天已参与过的档位（每个组别每人每天 1 次）
+        const today = this.beijingDayKey(new Date());
+        const todayIds = new Set(
+          rows.filter((item) => this.beijingDayKey(item.joined_at) === today).map((item) => item.team_id),
+        );
+        todayUsedTiers = Array.from(
+          new Set(list.filter((team) => todayIds.has(team.id)).map((team) => team.member_count)),
+        );
       }
     }
 
@@ -369,6 +391,7 @@ export class TeamCouponService {
       enabled: activity.enabled && activity.status === 'published',
       tiers,
       my_team: myTeam,
+      today_used_tiers: todayUsedTiers,
       server_time: this.nowIso(),
     };
   }
@@ -442,37 +465,21 @@ export class TeamCouponService {
     if (!userId) throw new ForbiddenException('请先登录');
     const activity = await this.requireActivity(merchantId);
     this.assertActivityOpen(activity);
-    if (!Number.isFinite(memberCount) || memberCount < 2) {
-      throw new BadRequestException('队伍人数至少 2 人');
+    if (!TEAM_TIER_SIZES.includes(memberCount as 3 | 5 | 10)) {
+      throw new BadRequestException('队伍人数仅支持 3 人 / 5 人 / 10 人三档');
     }
     const rewards = await this.listRewards(activity.id);
-    const tierRewards = rewards.filter((item) => item.member_count === memberCount);
+    const tierRewards = rewards.filter((item) => item.member_count === memberCount && item.enabled);
     if (!tierRewards.length) throw new BadRequestException('该人数档位暂未配置奖池');
 
-    // 同一活动同一用户仅一次参与机会：已有未结束队伍直接返回
-    const { data: existingMembers } = await this.client
-      .from('team_coupon_members')
-      .select('team_id')
-      .eq('user_id', userId);
-    const memberTeamIds = ((existingMembers as Array<{ team_id: string }>) || []).map(
-      (item) => item.team_id,
-    );
-    if (memberTeamIds.length) {
-      const { data: existingTeams } = await this.client
-        .from('team_coupon_teams')
-        .select('*')
-        .in('id', memberTeamIds)
-        .eq('activity_id', activity.id);
-      const active = ((existingTeams as TeamRow[]) || []).find((team) => {
-        if (team.status === 'terminated') return false;
-        const deadline =
-          team.status === 'ready' ? team.claim_deadline : team.expires_at;
-        return !deadline || new Date(deadline).getTime() > Date.now();
-      });
-      if (active) {
-        const view = await this.buildTeamView(active, userId);
+    // 每个组别每人每天 1 次参与机会：今天在该档位已有队伍时不再重复创建
+    const todayTeam = await this.findTodayTeam(userId, activity.id, memberCount);
+    if (todayTeam) {
+      if (!this.isTeamClosed(todayTeam)) {
+        const view = await this.buildTeamView(todayTeam, userId);
         return { team: view, already_existed: true };
       }
+      throw new ConflictException(`今天 ${memberCount} 人组的机会已用完，明天再来`);
     }
 
     const ttlMs = activity.team_ttl_hours * 3600 * 1000;
@@ -510,6 +517,48 @@ export class TeamCouponService {
 
     const view = await this.buildTeamView(team, userId);
     return { team: view, already_existed: false };
+  }
+
+  /** 北京时间自然日 key（yyyy-mm-dd），用于「每天一次」判定 */
+  private beijingDayKey(value: string | Date | null | undefined): string {
+    if (!value) return '';
+    const time = value instanceof Date ? value.getTime() : new Date(value).getTime();
+    if (!Number.isFinite(time)) return '';
+    return new Date(time + 8 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+
+  /** 队伍是否已失效（终止 / 招募超时 / 领奖超时） */
+  private isTeamClosed(team: TeamRow): boolean {
+    if (team.status === 'terminated') return true;
+    const deadline = team.status === 'ready' ? team.claim_deadline : team.expires_at;
+    return !!deadline && new Date(deadline).getTime() <= Date.now();
+  }
+
+  /** 用户在某活动某人数档位下、北京时间「今天」参与过的队伍 */
+  private async findTodayTeam(
+    userId: string,
+    activityId: string,
+    memberCount: number,
+  ): Promise<TeamRow | null> {
+    const { data: mine } = await this.client
+      .from('team_coupon_members')
+      .select('team_id,joined_at')
+      .eq('user_id', userId);
+    const today = this.beijingDayKey(new Date());
+    const rows = (mine as Array<{ team_id: string; joined_at: string }> | null) || [];
+    const ids = rows
+      .filter((item) => this.beijingDayKey(item.joined_at) === today)
+      .map((item) => item.team_id);
+    if (!ids.length) return null;
+    const { data: teams } = await this.client
+      .from('team_coupon_teams')
+      .select('*')
+      .in('id', ids)
+      .eq('activity_id', activityId)
+      .eq('member_count', memberCount)
+      .order('created_at', { ascending: false });
+    const list = (teams as TeamRow[]) || [];
+    return list[0] || null;
   }
 
   private async getUserProfile(userId: string) {
@@ -570,10 +619,18 @@ export class TeamCouponService {
       return { team: view, already_member: true };
     }
 
+    // 每个组别每人每天 1 次参与机会：今天已在同档位参与过其他队伍则不能再加入
+    const todayTeam = await this.findTodayTeam(userId, team.activity_id, team.member_count);
+    if (todayTeam && todayTeam.id !== team.id) {
+      throw new ConflictException(`今天 ${team.member_count} 人组的机会已用完，明天再来`);
+    }
+
     const profile = await this.getUserProfile(userId);
-    const { error: insertError } = await this.client.from('team_coupon_members').insert({
-      team_id: team.id,
-      user_id: userId,
+    const { error: insertError } = await this.client
+      .from('team_coupon_members')
+      .insert({
+        team_id: team.id,
+        user_id: userId,
       nickname: profile?.nick_name || '',
       avatar_url: profile?.avatar_url || '',
       role: 'member',
@@ -849,28 +906,31 @@ export class TeamCouponService {
     }
 
     const rewards = (await this.listRewards(activity.id)).filter(
-      (item) => item.member_count === team.member_count,
+      (item) => item.member_count === team.member_count && item.enabled,
     );
-    const totalWeight = rewards.reduce((sum, item) => sum + Math.max(item.weight, 0), 0);
+    // 中奖概率按后台配置的百分比发放：每个奖品 weight 即中奖概率(%)，档位总概率 ≤ 100，
+    // 未覆盖的部分为「未中奖」（30 秒内最多中 max_wins 个）
+    const totalWinRate = rewards.reduce((sum, item) => sum + Math.max(item.weight, 0), 0);
     const seq = session.attempt_count + 1;
 
     let wonReward: RewardRow | null = null;
-    if (totalWeight > 0 && session.won_count < activity.max_wins) {
+    if (totalWinRate > 0 && session.won_count < activity.max_wins) {
       // 最多重试 6 次，避免库存竞争导致虚假中奖
       for (let attempt = 0; attempt < 6; attempt += 1) {
         const candidates = rewards.filter((item) => item.remaining_stock > 0 && item.weight > 0);
         if (!candidates.length) break;
-        const candidateWeight = candidates.reduce((sum, item) => sum + item.weight, 0);
-        let ticket = crypto.randomInt(0, Math.max(candidateWeight, 1));
+        // 百分位随机数 0.00 ~ 99.99，逐个扣减概率区间
+        let roll = crypto.randomInt(0, 10000) / 100;
         let picked: RewardRow | null = null;
         for (const item of candidates) {
-          if (ticket < item.weight) {
+          if (roll < item.weight) {
             picked = item;
             break;
           }
-          ticket -= item.weight;
+          roll -= item.weight;
         }
-        if (!picked) picked = candidates[candidates.length - 1];
+        // 落在总概率之外 → 本次未中奖
+        if (!picked) break;
         const { data: updated, error } = await this.client
           .from('team_coupon_rewards')
           .update({ remaining_stock: picked.remaining_stock - 1, updated_at: this.nowIso() })
@@ -1207,19 +1267,19 @@ export class TeamCouponService {
           session_seconds: 30,
           draw_interval_ms: 800,
           max_attempts: 30,
-          max_wins: 10,
+          max_wins: DEFAULT_MAX_WINS,
           shake_threshold: 1.2,
           version_no: 0,
           terminated_at: null,
           created_at: null,
           updated_at: null,
         },
-        tiers: [2, 3, 5].map((count) => ({ member_count: count, rewards: [] })),
+        tiers: TEAM_TIER_SIZES.map((count) => ({ member_count: count, rewards: [] })),
         needs_init: true,
       };
     }
     const rewards = await this.listRewards(activity.id);
-    const tiers = Array.from(new Set([2, 3, 5, ...rewards.map((r) => r.member_count)]))
+    const tiers = Array.from(new Set<number>([...TEAM_TIER_SIZES, ...rewards.map((r) => r.member_count)]))
       .sort((a, b) => a - b)
       .map((count) => ({
         member_count: count,
@@ -1259,7 +1319,7 @@ export class TeamCouponService {
       session_seconds: dto.session_seconds ?? existing?.session_seconds ?? 30,
       draw_interval_ms: dto.draw_interval_ms ?? existing?.draw_interval_ms ?? 800,
       max_attempts: dto.max_attempts ?? existing?.max_attempts ?? 30,
-      max_wins: dto.max_wins ?? existing?.max_wins ?? 10,
+      max_wins: dto.max_wins ?? existing?.max_wins ?? DEFAULT_MAX_WINS,
       shake_threshold: dto.shake_threshold ?? existing?.shake_threshold ?? 1.2,
       updated_at: this.nowIso(),
     };
@@ -1282,8 +1342,26 @@ export class TeamCouponService {
     }
 
     if (dto.rewards) {
+      // 同一档位的中奖概率合计不能超过 100%，剩余部分自动为「未中奖」
+      const rateMap = new Map<number, number>();
+      dto.rewards.forEach((item) => {
+        if (item.enabled === false || !item.title?.trim()) return;
+        const count = Number(item.member_count);
+        if (!TEAM_TIER_SIZES.includes(count as 3 | 5 | 10)) return;
+        const rate = Math.min(100, Math.max(1, Math.round(Number(item.weight || 1))));
+        rateMap.set(count, (rateMap.get(count) || 0) + rate);
+      });
+      for (const [count, rate] of rateMap.entries()) {
+        if (rate > 100) {
+          throw new BadRequestException(`${count} 人池中奖概率合计 ${rate}%，不能超过 100%`);
+        }
+      }
       const memberCounts = Array.from(
-        new Set(dto.rewards.map((item) => Number(item.member_count)).filter((n) => n >= 2)),
+        new Set(
+          dto.rewards
+            .map((item) => Number(item.member_count))
+            .filter((n) => TEAM_TIER_SIZES.includes(n as 3 | 5 | 10)),
+        ),
       );
       if (memberCounts.length) {
         const { data: olds } = await this.client
@@ -1296,7 +1374,10 @@ export class TeamCouponService {
         }
       }
       const rows = dto.rewards
-        .filter((item) => item.title?.trim() && Number(item.member_count) >= 2)
+        .filter(
+          (item) =>
+            item.title?.trim() && TEAM_TIER_SIZES.includes(Number(item.member_count) as 3 | 5 | 10),
+        )
         .map((item, index) => ({
           activity_id: activityId,
           member_count: Number(item.member_count),
@@ -1315,7 +1396,7 @@ export class TeamCouponService {
             0,
             Math.round(Number(item.remaining_stock ?? item.initial_stock ?? 0)),
           ),
-          weight: Math.max(1, Math.round(Number(item.weight || 1))),
+          weight: Math.min(100, Math.max(1, Math.round(Number(item.weight || 1)))),
           user_limit: Math.max(1, Math.round(Number(item.user_limit || 1))),
           sort_order: index,
           enabled: item.enabled !== false,
@@ -1370,7 +1451,7 @@ export class TeamCouponService {
           session_seconds: 30,
           draw_interval_ms: 800,
           max_attempts: 30,
-          max_wins: 10,
+          max_wins: DEFAULT_MAX_WINS,
           status: 'draft',
           enabled: true,
           updated_at: this.nowIso(),
