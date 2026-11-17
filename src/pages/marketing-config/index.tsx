@@ -118,7 +118,7 @@ const DEFAULT_DISTRIBUTION: DistributionConfig = {
   pool_rate: 20,
   platform_rate: 10,
   cooling_days: 7,
-  min_withdraw: 1,
+  min_withdraw: 0,
   bind_expire_days: 0,
 }
 
@@ -1249,6 +1249,7 @@ export default function MarketingConfigPage() {
 
                   <View className="mb-4">
                     <Text className="block text-sm font-medium text-gray-800 mb-2">最低提现金额（元）</Text>
+                    <Text className="block text-xs text-gray-400 mb-2">填 0 表示不设提现门槛（推荐，平台规范要求余额全额可提）</Text>
                     <View className="bg-gray-50 rounded-xl px-4 py-3">
                       <Input
                         className="w-full bg-transparent border-0 focus-visible:ring-0 p-0"

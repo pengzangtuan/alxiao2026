@@ -197,10 +197,10 @@ export default function MerchantBalancePage() {
             </View>
             <View className="flex flex-col">
               {[
-                ['可提现额度', '账户可提现余额全额可提，单笔最低 ¥1'],
+                ['可提现额度', '账户可提现余额全额可提，无最低金额限制'],
                 ['每日提现次数', '每个自然日限申请 1 次'],
                 ['提现受理时间', '全天可提交申请，平台工作日（周一至周五 9:00-18:00）审核处理'],
-                ['到账时间', '审核通过后 T+7 个工作日内转入您绑定的银行账户'],
+                ['到账时间', '审核通过后 1-3 个工作日内转入您绑定的银行账户'],
                 ['手续费', '平台不收取提现手续费'],
               ].map(([label, value]) => (
                 <View key={label} className="flex py-2 border-b border-gray-100 last:border-b-0">

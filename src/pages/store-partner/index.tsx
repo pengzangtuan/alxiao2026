@@ -491,7 +491,7 @@ export default function StorePartnerPage() {
       await loadSummary(userId)
     } catch (error) {
       console.error('[StorePartner] withdrawal error', error)
-      PopAlert.show({ title: '暂时提不了', content: '检查可提现余额、最低门槛和收款方式。', type: 'error' })
+      PopAlert.show({ title: '暂时提不了', content: '检查可提现余额和收款方式，确认无误后重新提交。', type: 'error' })
     }
   }
 

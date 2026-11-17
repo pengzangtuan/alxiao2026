@@ -230,29 +230,10 @@ export class StorePartnerPayoutService {
       .maybeSingle();
     if (!account || account.user_id !== userId) throw new BadRequestException('收款方式无效，请重新选择');
 
-    // 最低提现门槛取用户所有绑定门店中的最小门槛，避免多店场景无法提现
+    // 微信合规要求：提现不得设置门槛，仅校验金额大于 0 与不超过可提现余额
     const summary = await this.getRewardsSummary(userId);
     const availableCents = this.toCents(summary.available_amount);
     if (cents > availableCents) throw new BadRequestException('提现金额超过可提现余额');
-
-    const { data: stores } = await supabase
-      .from('distribution_store_members')
-      .select('merchant_id')
-      .eq('user_id', userId)
-      .eq('status', 'active');
-    const merchantIds = (stores || []).map((s: any) => Number(s.merchant_id)).filter((v) => Number.isInteger(v) && v > 0);
-    let minWithdraw = 20;
-    if (merchantIds.length > 0) {
-      const { data: configs } = await supabase
-        .from('distribution_store_configs')
-        .select('min_withdraw_amount')
-        .in('merchant_id', merchantIds);
-      const values = (configs || []).map((c: any) => Number(c.min_withdraw_amount)).filter((v) => Number.isFinite(v) && v >= 0);
-      if (values.length > 0) minWithdraw = Math.min(...values);
-    }
-    if (this.toCents(amount) < this.toCents(minWithdraw)) {
-      throw new BadRequestException(`最低提现 ￥${minWithdraw.toFixed(2)}`);
-    }
 
     const { data, error } = await supabase
       .from('distribution_withdrawals_v2')

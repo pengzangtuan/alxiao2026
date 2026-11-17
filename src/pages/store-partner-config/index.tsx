@@ -72,7 +72,7 @@ export default function StorePartnerConfigPage() {
   const [merchantId, setMerchantId] = useState('')
   const [level1Rate, setLevel1Rate] = useState('8')
   const [level2Rate, setLevel2Rate] = useState('2')
-  const [minAmount, setMinAmount] = useState('20')
+  const [minAmount, setMinAmount] = useState('0')
   const [settlementDays, setSettlementDays] = useState('7')
   const [enabled, setEnabled] = useState(true)
   const [loading, setLoading] = useState(false)
@@ -188,7 +188,7 @@ export default function StorePartnerConfigPage() {
       const res = await Network.request({ url: `/api/distribution/store/config?merchant_id=${id}`, method: 'GET' })
       console.log('[StorePartnerConfig] response', res)
       const config = res?.data?.data || {}
-      setLevel1Rate(String(config.level1_rate ?? 8)); setLevel2Rate(String(config.level2_rate ?? 2)); setMinAmount(String(config.min_withdraw_amount ?? 20)); setSettlementDays(String(config.settlement_days ?? 7)); setEnabled(config.enabled !== false)
+      setLevel1Rate(String(config.level1_rate ?? 8)); setLevel2Rate(String(config.level2_rate ?? 2)); setMinAmount(String(config.min_withdraw_amount ?? 0)); setSettlementDays(String(config.settlement_days ?? 7)); setEnabled(config.enabled !== false)
       setPartnerCode(config.invite_code || '')
       await loadQrCode(id)
       void loadOverview(id)

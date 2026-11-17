@@ -539,10 +539,7 @@ export class DistributionService {
     const num = Math.round(Number(amount) * 100) / 100;
     if (!num || num <= 0) throw new BadRequestException('提现金额无效');
 
-    const config = await this.getConfig();
-    if (num < config.min_withdraw) {
-      throw new BadRequestException(`提现金额不能低于 ¥${config.min_withdraw}`);
-    }
+    // 微信合规要求：提现不得设置门槛，仅校验金额大于 0 与不超过可提现余额
 
     const member = await this.ensureMember(userId);
     const available = Number(member?.available_commission || 0);

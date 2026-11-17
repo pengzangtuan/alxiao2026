@@ -84,7 +84,7 @@ export class StorePartnerService {
   async getStoreConfig(merchantId: number | string) {
     const normalized = Number(merchantId);
     if (!Number.isInteger(normalized) || normalized <= 0) {
-      return { merchant_id: null, enabled: false, level1_rate: 8, level2_rate: 2, min_withdraw_amount: 20, settlement_days: 7, invite_code: '' };
+      return { merchant_id: null, enabled: false, level1_rate: 8, level2_rate: 2, min_withdraw_amount: 0, settlement_days: 7, invite_code: '' };
     }
     const supabase = getSupabaseClient();
     const { data, error } = await supabase
@@ -98,7 +98,7 @@ export class StorePartnerService {
       enabled: data?.enabled === true,
       level1_rate: Number(data?.level1_rate ?? 8),
       level2_rate: Number(data?.level2_rate ?? 2),
-      min_withdraw_amount: Number(data?.min_withdraw_amount ?? 20),
+      min_withdraw_amount: Number(data?.min_withdraw_amount ?? 0),
       settlement_days: Number(data?.settlement_days ?? 7),
       invite_code: data?.invite_code || '',
     };
@@ -146,7 +146,7 @@ export class StorePartnerService {
       enabled: body.enabled === undefined ? current.enabled : body.enabled === true,
       level1_rate: l1,
       level2_rate: l2,
-      min_withdraw_amount: Number.isFinite(minWithdraw) && minWithdraw >= 0 ? minWithdraw : 20,
+      min_withdraw_amount: Number.isFinite(minWithdraw) && minWithdraw >= 0 ? minWithdraw : 0,
       settlement_days: Number.isFinite(settlementDays) && settlementDays >= 0 ? Math.floor(settlementDays) : 7,
       updated_at: new Date().toISOString(),
     };

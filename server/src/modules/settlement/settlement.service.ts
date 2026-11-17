@@ -399,11 +399,7 @@ export class SettlementService {
       throw new BadRequestException('提现金额必须大于0');
     }
 
-    // 单笔最低起提金额（与前端公示的提现规则一致）
-    const MIN_WITHDRAW_AMOUNT = 1;
-    if (amount < MIN_WITHDRAW_AMOUNT) {
-      throw new BadRequestException(`单笔提现金额不能低于 ¥${MIN_WITHDRAW_AMOUNT}`);
-    }
+    // 微信合规要求：提现不得设置门槛，仅限制必须大于 0（与前端公示规则一致）
 
     // 每个自然日限提 1 次（与前端公示的提现规则一致）
     const today = new Date();

@@ -196,8 +196,8 @@ export default function DistributionCenter() {
 
   const handleWithdraw = () => {
     if (!overview) return
-    if (overview.available_commission < overview.min_withdraw) {
-      Taro.showToast({ title: `满 ¥${overview.min_withdraw} 就能提现`, icon: 'none' })
+    if (overview.available_commission <= 0) {
+      Taro.showToast({ title: '可提现余额为 0，先去赚佣金吧', icon: 'none' })
       return
     }
     PopAlert.confirm({
@@ -330,7 +330,7 @@ export default function DistributionCenter() {
           </View>
         </View>
         <Text className="block text-center text-xs mt-2" style={{ color: 'rgba(233,213,255,0.45)' }}>
-          满 ¥{overview?.min_withdraw ?? 1} 可提现 · 好友下单你赚佣金
+          余额全额可提现 · 好友下单你赚佣金
         </Text>
 
         {/* 带货攻略 */}
@@ -388,7 +388,7 @@ export default function DistributionCenter() {
             <View className="mt-3 rounded-xl p-3" style={{ background: 'rgba(52,211,153,0.06)', border: '1px solid rgba(52,211,153,0.18)' }}>
               <Text className="block text-xs font-semibold mb-2" style={{ color: '#6EE7B7' }}>提现规则</Text>
               <Text className="block text-xs leading-5" style={{ color: 'rgba(233,213,255,0.6)' }}>
-                1. 提现额度：满 ¥{overview?.min_withdraw ?? 1} 即可提现，单笔最高不超过可提现余额；{'\n'}
+                1. 提现额度：可提现余额全额可提，无最低金额限制，单笔最高不超过可提现余额；{'\n'}
                 2. 提现次数：每日限提 1 次，当日已提需次日再提；{'\n'}
                 3. 受理时间：每日 9:00-21:00，其余时间提交将于下一时段处理；{'\n'}
                 4. 到账时间：申请提交后 1-3 个工作日内到账微信零钱；{'\n'}
