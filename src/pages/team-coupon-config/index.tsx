@@ -55,6 +55,7 @@ interface ConfigData {
   merchant: { id: number; name: string }
   activity: ActivityConfig | null
   tiers: TierData[]
+  needs_init?: boolean
 }
 
 const KIND_LABEL: Record<string, string> = {
@@ -141,8 +142,8 @@ export default function TeamCouponConfigPage() {
       if (d?.activity) {
         setTitle(d.activity.title || '')
         setSubtitle(d.activity.subtitle || '')
-        setStartAt(toInputDate(d.activity.start_at))
-        setEndAt(toInputDate(d.activity.end_at))
+        setStartAt(toInputDate(d.activity.start_at) || '2026-01-01 00:00')
+        setEndAt(toInputDate(d.activity.end_at) || '2030-12-31 23:59')
         setSessionSeconds(`${d.activity.session_seconds || 30}`)
         setTeamTtl(`${d.activity.team_ttl_hours || 24}`)
         setClaimTtl(`${d.activity.claim_ttl_hours || 24}`)
@@ -274,6 +275,7 @@ export default function TeamCouponConfigPage() {
       })
       setData((d) => (d && d.activity ? { ...d, activity: { ...d.activity, enabled } } : d))
       Taro.showToast({ title: enabled ? '已开启' : '已关闭', icon: 'none' })
+      await load(merchantId)
     } catch (e) {
       const msg = (e as { data?: { message?: string } })?.data?.message || '操作失败'
       Taro.showToast({ title: msg, icon: 'none' })
@@ -330,9 +332,15 @@ export default function TeamCouponConfigPage() {
             </Badge>
           )}
         </View>
-        <Text className="block text-xs text-muted-foreground mt-2 mb-4">
+        <Text className="block text-xs text-muted-foreground mt-2 mb-1">
           {data?.merchant?.name ? `当前门店：${data.merchant.name}` : '未获取到门店名称'}
         </Text>
+        {data?.needs_init && (
+          <Text className="block text-xs text-primary mb-3">
+            该门店还没有组队摇券配置，编辑后点击「保存并发布」即可创建
+          </Text>
+        )}
+        {!data?.needs_init && <View className="mb-3" />}
 
         {/* 模块开关 */}
         <Card className="mb-4">
@@ -344,7 +352,11 @@ export default function TeamCouponConfigPage() {
               </Text>
             </View>
             <View className="shrink-0">
-              <Switch checked={!!activity?.enabled} onCheckedChange={handleToggle} />
+              <Switch
+                key={`switch-${activity?.enabled ? 'on' : 'off'}-${activity?.id || 'new'}`}
+                checked={!!activity?.enabled}
+                onCheckedChange={handleToggle}
+              />
             </View>
           </CardContent>
         </Card>

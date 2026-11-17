@@ -13,9 +13,8 @@ import './index.css'
 
 interface TierInfo {
   member_count: number
-  name: string
+  total_stock: number
   rewards: RewardInfo[]
-  remaining_total: number
 }
 
 interface RewardInfo {
@@ -612,7 +611,9 @@ export default function TeamCouponPage() {
                       {t.member_count}
                       <Text className="text-xs font-normal text-gray-400"> 人</Text>
                     </Text>
-                    <Text className="block text-center text-xs text-gray-400 mt-1">{t.name}</Text>
+                    <Text className="block text-center text-xs text-gray-400 mt-1">
+                      {t.total_stock || 0} 份奖品
+                    </Text>
                   </View>
                 ))}
               </View>
@@ -624,21 +625,25 @@ export default function TeamCouponPage() {
                     <Text className="text-sm font-bold text-gray-900">
                       {status.tiers[selectedTier].member_count}人奖池
                     </Text>
-                    <Text className="text-xs text-gray-400">
-                      剩余 {status.tiers[selectedTier].remaining_total} 份
+                    <Text className="text-xs text-gray-400 shrink-0">
+                      共 {status.tiers[selectedTier].total_stock || 0} 份
                     </Text>
                   </View>
                   <View className="flex flex-col gap-2">
                     {status.tiers[selectedTier].rewards.slice(0, 4).map((r) => (
                       <View key={r.id} className="flex flex-row items-center gap-2">
-                        <View className="w-8 h-8 rounded-full bg-[#FFF1F3] items-center justify-center">
+                        <View className="w-8 h-8 rounded-full bg-[#FFF1F3] items-center justify-center shrink-0">
                           <Ticket size={15} color="#FF4757" />
                         </View>
-                        <View className="flex-1">
+                        <View className="flex-1 min-w-0">
                           <Text className="block text-sm font-semibold text-gray-800">{r.title}</Text>
-                          <Text className="block text-xs text-gray-400">{rewardDesc(r)}</Text>
+                          <Text className="block text-xs text-gray-400">
+                            {rewardDesc(r)} · {rewardTag(r)}
+                          </Text>
                         </View>
-                        <Text className="text-xs text-gray-300">{rewardTag(r)}</Text>
+                        <Text className="text-xs text-gray-300 shrink-0">
+                          剩 {r.remaining_stock ?? 0} 份
+                        </Text>
                       </View>
                     ))}
                   </View>

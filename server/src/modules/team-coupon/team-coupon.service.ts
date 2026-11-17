@@ -1111,10 +1111,31 @@ export class TeamCouponService {
     const merchant = await this.getMerchantName(merchantId);
     const activity = await this.findActivity(merchantId);
     if (!activity) {
+      // 门店尚未配置时返回默认骨架，便于管理端直接编辑并首次保存
       return {
         merchant,
-        activity: null,
+        activity: {
+          id: '',
+          merchant_id: merchantId,
+          enabled: false,
+          status: 'draft',
+          title: '好券，热乎出炉',
+          subtitle: '组队摇一摇，券券到手',
+          start_at: null,
+          end_at: null,
+          team_ttl_hours: 24,
+          claim_ttl_hours: 24,
+          session_seconds: 30,
+          draw_interval_ms: 800,
+          max_attempts: 30,
+          max_wins: 10,
+          version_no: 0,
+          terminated_at: null,
+          created_at: null,
+          updated_at: null,
+        },
         tiers: [2, 3, 5].map((count) => ({ member_count: count, rewards: [] })),
+        needs_init: true,
       };
     }
     const rewards = await this.listRewards(activity.id);
@@ -1250,14 +1271,42 @@ export class TeamCouponService {
 
   /** 管理端：营销模块开关（普通关闭保留已成团队伍，仅阻止新队） */
   async toggle(merchantId: number, enabled: boolean) {
-    const activity = await this.requireActivity(merchantId);
+    const existing = await this.findActivity(merchantId);
+    if (!existing) {
+      if (!enabled) {
+        await this.syncMarketingFeature(merchantId, false);
+        return { enabled: false, status: 'draft' };
+      }
+      // 未配置门店首次开启：自动创建默认活动，避免开关点了没反应
+      const { data, error } = await this.client
+        .from('team_coupon_activities')
+        .insert({
+          merchant_id: merchantId,
+          title: '好券，热乎出炉',
+          subtitle: '组队摇一摇，券券到手',
+          team_ttl_hours: 24,
+          claim_ttl_hours: 24,
+          session_seconds: 30,
+          draw_interval_ms: 800,
+          max_attempts: 30,
+          max_wins: 10,
+          status: 'draft',
+          enabled: true,
+          updated_at: this.nowIso(),
+        })
+        .select('*')
+        .single();
+      if (error || !data) throw new BadRequestException(error?.message || '创建活动失败');
+      await this.syncMarketingFeature(merchantId, true);
+      return { enabled: true, status: (data as ActivityRow).status };
+    }
     const { error } = await this.client
       .from('team_coupon_activities')
       .update({ enabled, updated_at: this.nowIso() })
-      .eq('id', activity.id);
+      .eq('id', existing.id);
     if (error) throw new BadRequestException(error.message);
     await this.syncMarketingFeature(merchantId, enabled);
-    return { enabled, status: activity.status };
+    return { enabled, status: existing.status };
   }
 
   /** 管理端：紧急终止，停止新抽取，已发券仍有效 */
