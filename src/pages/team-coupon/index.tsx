@@ -364,7 +364,19 @@ export default function TeamCouponPage() {
       const data = (res as { data?: { data?: { team: TeamView } } })?.data?.data
       if (data?.team) {
         applyTeam(data.team)
-        Taro.showToast({ title: '队伍已创建', icon: 'none' })
+        console.log('[TeamCoupon] team created, share_code =', data.team.share_code)
+        const shareCode = data.team.share_code || ''
+        // 双保险：把邀请码写进页面地址，即使走平台默认转发也会带上 code
+        if (shareCode) {
+          try {
+            await Taro.redirectTo({
+              url: `/pages/team-coupon/index?merchant_id=${merchantId}&code=${encodeURIComponent(shareCode)}`,
+            })
+          } catch (redirectError) {
+            console.log('[TeamCoupon] redirectTo failed, keep inline team', redirectError)
+          }
+        }
+        Taro.showToast({ title: '队伍已创建，快邀请好友', icon: 'none' })
       }
     } catch (e) {
       const msg = (e as { data?: { message?: string } })?.data?.message || '创建失败'
@@ -686,6 +698,12 @@ export default function TeamCouponPage() {
                 </Text>
               </Badge>
             </View>
+            {team.share_code && (
+              <View className="bg-[#FFF9F9] rounded-xl px-3 py-2 mb-3 flex flex-row items-center justify-between gap-2">
+                <Text className="block text-xs text-gray-400">邀请码</Text>
+                <Text className="block text-sm font-bold text-primary">{team.share_code}</Text>
+              </View>
+            )}
             {!!countdownText && (
               <View className="flex flex-row items-center gap-1 mb-3">
                 <Clock3 size={13} color="#8E8E9A" />
