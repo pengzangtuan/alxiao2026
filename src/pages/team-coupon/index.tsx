@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Taro, { useRouter, useShareAppMessage, useLoad, useDidShow } from '@tarojs/taro'
-import { View, Text, ScrollView } from '@tarojs/components'
+import { View, Text, ScrollView, Image } from '@tarojs/components'
 import { Network } from '@/network'
 import { goLoginPage } from '@/utils/login-redirect'
 import { Button } from '@/components/ui/button'
@@ -717,14 +717,22 @@ export default function TeamCouponPage() {
             <View className="flex flex-row flex-wrap gap-3 my-2">
               {team.members.map((m, i) => (
                 <View key={m.user_id || i} className="items-center w-14">
-                  <View
-                    className="w-12 h-12 rounded-full items-center justify-center"
-                    style={{ backgroundColor: CAPSULE_COLORS[i % CAPSULE_COLORS.length] }}
-                  >
-                    <Text className="text-base font-bold text-white">
-                      {(m.nickname || '友').slice(0, 1)}
-                    </Text>
-                  </View>
+                  {m.avatar_url ? (
+                    <Image
+                      src={m.avatar_url}
+                      className="w-12 h-12 rounded-full"
+                      mode="aspectFill"
+                    />
+                  ) : (
+                    <View
+                      className="w-12 h-12 rounded-full items-center justify-center"
+                      style={{ backgroundColor: CAPSULE_COLORS[i % CAPSULE_COLORS.length] }}
+                    >
+                      <Text className="text-base font-bold text-white">
+                        {(m.nickname || '友').slice(0, 1)}
+                      </Text>
+                    </View>
+                  )}
                   <Text className="block text-center text-xs text-gray-500 mt-1" numberOfLines={1}>
                     {m.role === 'leader' ? '团长' : m.nickname || '队友'}
                   </Text>
