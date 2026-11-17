@@ -207,7 +207,7 @@ export class OrchardService {
       try {
         const url = await this.storage.generatePresignedUrl({
           key,
-          expireTime: 7 * 24 * 3600,
+          expireTime: 315360000,
         });
         this.treeImageUrlCache.set(key, { url, expireAt: now + 7 * 24 * 3600_000 });
         urls.push(url);

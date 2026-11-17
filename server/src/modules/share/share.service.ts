@@ -109,7 +109,7 @@ export class ShareService {
     if (cached && cached.expiresAt > Date.now() + 24 * 3600 * 1000) {
       return cached.url;
     }
-    const url = await this.storage.generatePresignedUrl({ key, expireTime: 6 * 24 * 3600 });
+    const url = await this.storage.generatePresignedUrl({ key, expireTime: 315360000 });
     if (typeof url === 'string' && url.startsWith('http')) {
       this.coverUrlCache.set(key, { url, expiresAt: Date.now() + 5 * 24 * 3600 * 1000 });
       return url;
@@ -132,7 +132,7 @@ export class ShareService {
     }
     const buf = await this.storage.readFile({ fileKey: s });
     if (!ShareService.looksLikeImage(buf)) return null;
-    const url = await this.storage.generatePresignedUrl({ key: s, expireTime: 6 * 24 * 3600 });
+    const url = await this.storage.generatePresignedUrl({ key: s, expireTime: 315360000 });
     return typeof url === 'string' && url.startsWith('http') ? url : null;
   }
 
@@ -263,7 +263,7 @@ export class ShareService {
       fileName: `qrcode-${Date.now()}.png`,
       contentType: 'image/png',
     });
-    const url = await this.storage.generatePresignedUrl({ key, expireTime: 2592000 });
+    const url = await this.storage.generatePresignedUrl({ key, expireTime: 315360000 });
 
     this.qrCache.set(cacheKey, { url, expiresAt: Date.now() + 24 * 60 * 60 * 1000 });
     this.logger.log(`太阳码已生成: page=${page} scene=${scene}`);
@@ -330,7 +330,7 @@ export class ShareService {
         fileName: `qrcode-fallback-${Date.now()}.png`,
         contentType: 'image/png',
       });
-      const url = await this.storage.generatePresignedUrl({ key, expireTime: 2592000 });
+      const url = await this.storage.generatePresignedUrl({ key, expireTime: 315360000 });
       this.logger.log(`普通二维码已生成: code=${code} url=${url}`);
       return { url, code };
     }

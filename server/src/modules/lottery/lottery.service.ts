@@ -1080,7 +1080,7 @@ export class LotteryService {
     });
     return this.storage.generatePresignedUrl({
       key,
-      expireTime: 2592000, // 30 天
+      expireTime: 315360000, // 10 年长期有效
     });
   }
 
@@ -1787,7 +1787,7 @@ export class LotteryService {
 
     const url = await this.storage.generatePresignedUrl({
       key,
-      expireTime: 2592000, // 30 天有效期
+      expireTime: 315360000, // 10 年长期有效
     });
 
     return { url };
