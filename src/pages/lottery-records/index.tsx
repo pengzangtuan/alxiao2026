@@ -188,7 +188,7 @@ export default function LotteryRecordsPage() {
       return
     }
     if (hidesPrizeRedemption(record)) {
-      Taro.showToast({ title: '霸王餐中奖已返现，无需核销', icon: 'none' })
+      Taro.showToast({ title: '霸王餐已返现，无需核销', icon: 'none' })
       return
     }
     setCurrentRecord(record)
@@ -297,7 +297,7 @@ export default function LotteryRecordsPage() {
       const status = (res.data as any)?.data
       if (status?.participated) {
         Taro.showToast({
-          title: status.type === 'team' ? '该订单已参与组队抽奖' : '该订单已参与普通抽奖',
+          title: status.type === 'team' ? '该订单已参与组队领券' : '该订单已参与普通领券',
           icon: 'none',
         })
         const uid = Taro.getStorageSync('user_id') || Taro.getStorageSync('userInfo')?.user_id || ''
@@ -437,7 +437,7 @@ export default function LotteryRecordsPage() {
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v)}>
           <TabsList className="w-full bg-white rounded-2xl p-1 shadow-[0_6rpx_20rpx_rgba(255,71,87,0.12)] border border-rose-100">
             <TabsTrigger value="records" className="flex-1 rounded-xl data-[state=active]:bg-rose-50">
-              <Text className="block text-sm font-bold">抽奖记录 ({records.length})</Text>
+              <Text className="block text-sm font-bold">领券记录 ({records.length})</Text>
             </TabsTrigger>
             <TabsTrigger value="unparticipated" className="flex-1 rounded-xl data-[state=active]:bg-rose-50">
               <Text className="block text-sm font-bold">
@@ -643,7 +643,7 @@ export default function LotteryRecordsPage() {
               <View className="flex flex-col items-center justify-center py-16">
                 <Package size={48} color="#ffc4cb" />
                 <Text className="block text-[#a08a8d] text-sm mt-4 font-bold">没有待抽的奖励</Text>
-                <Text className="block text-[#c4aeb1] text-xs mt-2">买个套餐，或去消消乐闯关都能解锁抽奖</Text>
+                <Text className="block text-[#c4aeb1] text-xs mt-2">买个套餐，或去消消乐闯关都能解锁领奖</Text>
               </View>
             ) : null}
 
@@ -837,7 +837,7 @@ export default function LotteryRecordsPage() {
                   <Gift size={18} color="#ffffff" />
                 </View>
                 <View className="flex-1 min-w-0">
-                  <Text className="block text-sm font-black text-white">自己抽 · 秒开奖</Text>
+                  <Text className="block text-sm font-black text-white">自己领 · 秒到账</Text>
                   <Text className="block text-xs mt-1 leading-5" style={{ color: 'rgba(255,255,255,0.72)' }}>不用等人，付完立刻开盒，结果马上揭晓</Text>
                 </View>
               </View>

@@ -78,7 +78,6 @@ export default function MatchGameLobbyPage() {
   const inboundRef = useRef(false)
   // 分享待领取标记：微信 onShareAppMessage 在点击转发按钮时就触发（不代表已转发成功），
   // 因此这里只打标记，等分享面板关闭、页面重新可见（useDidShow）后再发放奖励
-  const pendingShareRewardRef = useRef(false)
 
   /** 根据分享参数决定登录后的回跳目标：带助力参数回助力页，否则回大厅 */
   const buildLoginRedirect = useCallback(() => {
@@ -145,32 +144,6 @@ export default function MatchGameLobbyPage() {
       setLoading(false)
     }
   }, [buildLoginRedirect])
-
-  /** 分享成功后领取奖励：好友无需点进，仅校验真的分享了出去（每次分享 +1，每天上限 3 次） */
-  const claimShareReward = useCallback(async () => {
-    const uid = myIdRef.current || readCachedUserId()
-    if (!uid) return
-    try {
-      const res = await Network.request({
-        url: '/api/match-game/share-reward',
-        method: 'POST',
-        data: { user_id: uid },
-      })
-      console.log('[MatchGame] 分享奖励响应:', res.data)
-      const rewardData = res.data?.data
-      if (rewardData?.added) {
-        Taro.showToast({ title: '分享成功，可玩次数 +1', icon: 'none' })
-      } else if (rewardData?.reason === 'full') {
-        Taro.showToast({ title: '今日分享奖励已领满', icon: 'none' })
-      } else if (rewardData?.reason === 'repeat') {
-        Taro.showToast({ title: rewardData?.message || '操作太快了，请稍后再分享', icon: 'none' })
-      }
-      load()
-    } catch (error) {
-      console.error('[MatchGame] 分享奖励领取失败:', error)
-      Taro.showToast({ title: '分享次数领取失败，请稍后重试', icon: 'none' })
-    }
-  }, [load])
 
   useEffect(
     () => () => {
@@ -247,7 +220,6 @@ export default function MatchGameLobbyPage() {
   useShareAppMessage(() => {
     // 注意：微信 onShareAppMessage 在用户点击转发按钮时触发（不代表已转发成功），
     // 因此这里只打标记，等分享面板关闭、页面重新可见（useDidShow）后再发放奖励
-    pendingShareRewardRef.current = true
     // 优先用预生成的路径（进入页面时就已算好），保证卡片 100% 带 token / sharer_id
     let path = sharePathRef.current
     if (!path) {
@@ -287,12 +259,6 @@ export default function MatchGameLobbyPage() {
       return
     }
     setNeedLogin(false)
-    // 刚发起过分享、分享面板已关闭：发放分享奖励（好友无需点进，每天最多 +3 次）
-    if (pendingShareRewardRef.current) {
-      pendingShareRewardRef.current = false
-      void claimShareReward()
-      return
-    }
     // 已登录：带助力参数则跳助力页，否则正常加载大厅
     if (token || sharerId) {
       gotoAssist(token, sharerId)
@@ -336,7 +302,7 @@ export default function MatchGameLobbyPage() {
     console.log('[MatchGame] 复制助力链接:', url)
     Taro.setClipboardData({
       data: url,
-      success: () => { void claimShareReward() },
+      success: () => { Taro.showToast({ title: '邀请链接已复制，发给好友即可助力', icon: 'none' }) },
     })
   }
 
@@ -539,7 +505,7 @@ export default function MatchGameLobbyPage() {
                   textOverflow: 'ellipsis',
                 }}
               >
-                过关免次数续关 · 失败可重试或结束本轮去抽盲盒
+                过关免次数续关 · 失败可重试或结束本轮去开盲盒
               </Text>
               <View
                 className="flex flex-row items-center justify-between mt-3"
@@ -793,7 +759,7 @@ export default function MatchGameLobbyPage() {
             {[
               '选一家门店开始挑战，消耗 1 次今日机会',
               '限步数内交换相邻团子，三连即消除、连锁有加成',
-              '达成收集目标即通关，过关得盲盒抽奖机会'
+              '达成收集目标即通关，过关得盲盒领奖机会'
             ].map((text, index) => (
               <View key={text} className="flex flex-row items-start mb-2">
                 <View
@@ -831,9 +797,9 @@ export default function MatchGameLobbyPage() {
             {[
               `每人每天最多挑战 ${data?.config.dailyPlayLimit || 3} 次，单店次数由商家配置`,
               '达成收集目标即通关，过关直接进入下一关、不消耗次数',
-              '某一关失败可以继续挑战这一关，也可以结束本轮去抽盲盒',
-              '每天最多领 1 次奖：前 4 关通关抽盲盒，第 5 关通关直领必得奖品',
-              '次数用完后点「邀请好友助力」，分享成功即为你 +1 次，每天最多 +3 次',
+              '某一关失败可以继续挑战这一关，也可以结束本轮去开盲盒',
+              '每天最多领 1 次奖：前 4 关通关开盲盒，第 5 关通关直领必得奖品',
+              '次数用完后可邀请好友点开助力，好友助力成功 +1 次，每天最多 +3 次',
               '奖品需到店出示券码核销，优惠券自动进入券包'
             ].map(text => (
               <View key={text} className="flex flex-row items-start mb-2">

@@ -82,7 +82,7 @@ const GAMES: GameItem[] = [
     id: 'match3',
     name: '消消乐',
     tagline: '限步消除团子，5 关闯关通关赢门店奖品',
-    reward: '盲盒抽奖 · 第 5 关必得奖',
+    reward: '盲盒领奖 · 第 5 关必得奖',
     status: 'open',
     gradient: 'linear-gradient(135deg,#FFD36E 0%,#FF9F1C 100%)',
     softColor: '#FFF6E4',
@@ -93,9 +93,9 @@ const GAMES: GameItem[] = [
         '选一家门店开始闯关，每轮从第 1 关打起，共 5 关越来越难',
         '在限定步数内交换相邻团子，三个同色连成一线即消除，连锁有加成',
         '过关直接进入下一关、不额外消耗次数；任一关失败则本轮结束，下次从第 1 关重来',
-        '第 1-4 关通关得盲盒抽奖机会，第 5 关通关直领必得奖品，到店出示券码核销'
+        '第 1-4 关通关得盲盒领奖机会，第 5 关通关直领必得奖品，到店出示券码核销'
       ],
-      rewards: ['第 1-4 关通关获得盲盒抽奖机会', '第 5 关通关可直接领取必得奖品'],
+      rewards: ['第 1-4 关通关获得盲盒领奖机会', '第 5 关通关可直接领取必得奖品'],
       notes: [
         '每人每天可玩次数由平台统一设置，单店次数由商家配置',
         '奖品到店出示券码核销，优惠券直接进入券包',
@@ -107,7 +107,7 @@ const GAMES: GameItem[] = [
     id: 'rescue',
     name: '解救团团',
     tagline: '开走小车补弹，炮台自动开火击退巨龙',
-    reward: '通关积分 · 抽奖机会',
+    reward: '通关积分 · 领奖机会',
     status: 'open',
     gradient: 'linear-gradient(135deg,#4CA8FF 0%,#2E90FA 100%)',
     softColor: '#EAF4FF',
@@ -118,9 +118,9 @@ const GAMES: GameItem[] = [
         '进入关卡后炮台自动开火，击退一步步逼近的巨龙',
         '点击带箭头的小车开走补弹，同色优先补满对应炮台',
         '龙血打空即胜利；巨龙爬到团团面前则失败',
-        '共 5 关越来越难，通关可领积分与抽奖机会'
+        '共 5 关越来越难，通关可领积分与领奖机会'
       ],
-      rewards: ['通关积分 +50', '抽奖机会 +1'],
+      rewards: ['通关积分 +50', '领奖机会 +1'],
       notes: [
         '无步数限制，看谁守得最久',
         '看广告可解锁全炮台火力',
@@ -592,7 +592,7 @@ export default function GameHallPage() {
         <View className="flex flex-row mt-3">
           {[
             { name: '幸运转盘', icon: <CircleDot size={18} color="#FF4757" /> },
-            { name: '集卡抽奖', icon: <Ticket size={18} color="#FF4757" /> }
+            { name: '集卡领奖', icon: <Ticket size={18} color="#FF4757" /> }
           ].map((item, index) => (
             <View
               key={item.name}
@@ -626,7 +626,7 @@ export default function GameHallPage() {
             </Text>
           </View>
           <Text className="block text-xs mt-2 leading-5" style={{ color: '#A39699' }}>
-            转盘、拼团、集卡等营销玩法会陆续加入游戏大厅，玩得越多攒得越多，霸王餐中奖机会也越大。
+            转盘、拼团、集卡等营销玩法会陆续加入游戏大厅，玩得越多攒得越多，霸王餐领奖机会也越大。
           </Text>
         </View>
       </View>
@@ -830,7 +830,7 @@ export default function GameHallPage() {
               }}
             >
               <Text className="block text-sm font-black" style={{ color: '#fff' }}>
-                去看看我的抽奖记录
+                去看看我的领券记录
               </Text>
             </Button>
           </View>

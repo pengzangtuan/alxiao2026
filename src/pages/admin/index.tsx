@@ -257,9 +257,9 @@ const AdminPage = () => {
             { icon: 'scan', label: '验券及退款', color: '#FF4757', bg: '#fef2f2', page: '/pages/verification/index', adminOnly: false, merchantOnly: true },
             { icon: 'package', label: '商品管理', color: '#8b5cf6', bg: '#f5f3ff', page: '/pages/product-manage/index', adminOnly: false },
             { icon: 'gift', label: '奖品管理', color: '#f59e0b', bg: '#fffbeb', page: '/pages/prize-manage/index', adminOnly: false },
-            { icon: 'trophy', label: '抽奖记录', color: '#06b6d4', bg: '#ecfeff', page: '/pages/admin-lottery-records/index', adminOnly: false },
+            { icon: 'trophy', label: '发券记录', color: '#06b6d4', bg: '#ecfeff', page: '/pages/admin-lottery-records/index', adminOnly: false },
             { icon: 'store', label: '商家管理', color: '#10b981', bg: '#ecfdf5', page: '/pages/merchant-admin/index', adminOnly: true },
-            { icon: 'settings', label: '抽奖设置', color: '#ec4899', bg: '#fdf2f8', page: '/pages/lottery-settings/index', adminOnly: true },
+            { icon: 'settings', label: '发券设置', color: '#ec4899', bg: '#fdf2f8', page: '/pages/lottery-settings/index', adminOnly: true },
             { icon: 'wallet', label: '平台佣金', color: '#f59e0b', bg: '#fffbeb', page: '/pages/platform-commission/index', adminOnly: true },
             { icon: 'banknote', label: '提现审核', color: '#0ea5e9', bg: '#f0f9ff', page: '/pages/withdrawal-review/index', adminOnly: true },
             { icon: 'bell', label: '消息模板', color: '#6366f1', bg: '#eef2ff', page: '/pages/notify-template-config/index', adminOnly: true },
@@ -432,12 +432,12 @@ const AdminPage = () => {
             <Text className="block text-xs text-green-400 mt-1">{merchantStats.rangeVerifiedCount}份</Text>
           </View>
         </View>
-        {/* 第二行：抽奖数据 */}
+        {/* 第二行：发券数据 */}
         <View className="flex flex-row gap-3 mt-3">
           <View className="flex-1 bg-purple-50 rounded-xl p-3">
             <View className="flex flex-row items-center gap-2 mb-1">
               <Users size={14} color="#8b5cf6" />
-              <Text className="block text-xs text-purple-600">抽奖人数</Text>
+              <Text className="block text-xs text-purple-600">领券人数</Text>
             </View>
             <Text className="block text-lg font-bold text-purple-600">{merchantStats.rangeLotteryUsers}</Text>
             <Text className="block text-xs text-purple-300 mt-1">人</Text>
@@ -453,7 +453,7 @@ const AdminPage = () => {
           <View className="flex-1 bg-orange-50 rounded-xl p-3">
             <View className="flex flex-row items-center gap-2 mb-1">
               <UtensilsCrossed size={14} color="#f97316" />
-              <Text className="block text-xs text-orange-600">霸王餐中奖</Text>
+              <Text className="block text-xs text-orange-600">霸王餐发放</Text>
             </View>
             <Text className="block text-lg font-bold text-orange-600">{merchantStats.rangeFreeMealWinners}</Text>
             <Text className="block text-xs text-orange-300 mt-1">人</Text>

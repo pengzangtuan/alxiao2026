@@ -120,6 +120,19 @@ export class LotteryController {
     return { code: 200, msg: 'success', data };
   }
 
+  /**
+   * 好友点开助力：好友打开分享落地页时调用，给发起人 +1 次助力（合规：分享动作本身不加分）
+   * 带 token 时优先信任 req.user 身份；body.helper_id 兜底（与现有接口风格一致）
+   */
+  @Post('assist/:inviterId')
+  @HttpCode(200)
+  async assistInviter(@Param('inviterId') inviterId: string, @Body('helper_id') helperId: string, @Req() req: Request) {
+    const authedId = String((req as any).user?.id ?? '').trim();
+    const helper = authedId || String(helperId || '').trim();
+    const data = await this.lotteryService.assistInviter(inviterId, helper);
+    return { code: 200, msg: 'success', data };
+  }
+
   /** 用户分享次数+1 */
   @Post('share/:userId')
   @HttpCode(200)

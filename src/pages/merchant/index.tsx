@@ -413,7 +413,7 @@ export default function MerchantPage() {
               <View className="flex flex-row flex-wrap items-center gap-2 mt-3">
                 <View className="flex flex-row items-center gap-1 bg-amber-50 rounded-md px-2 py-1">
                   <PartyPopper size={12} color="#d97706" />
-                  <Text className="text-xs text-amber-600 font-medium">累计中奖 {winStats.totalWins} 次</Text>
+                  <Text className="text-xs text-amber-600 font-medium">累计领奖 {winStats.totalWins} 次</Text>
                 </View>
                 <View className="flex flex-row items-center gap-1 bg-amber-50 rounded-md px-2 py-1">
                   <Trophy size={12} color="#d97706" />
@@ -449,7 +449,7 @@ export default function MerchantPage() {
                               </Avatar>
                               <Text className="flex-1 text-xs text-gray-700 truncate">
                                 {winner.nick_name || '匿名用户'}
-                                <Text className="text-pink-500"> 抽中 </Text>
+                                <Text className="text-pink-500"> 获得 </Text>
                                 {winner.prize_name}
                               </Text>
                               <Text className="text-xs text-gray-400 shrink-0">
@@ -670,7 +670,7 @@ export default function MerchantPage() {
                   <Ticket size={17} color="#FF4757" />
                   <Text className="text-base font-bold text-gray-900">团购套餐</Text>
                 </View>
-                <Text className="text-xs text-gray-400">下单即可参与抽奖</Text>
+                <Text className="text-xs text-gray-400">下单即可参与领券</Text>
               </View>
 
               {packages.length === 0 ? (

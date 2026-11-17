@@ -210,10 +210,10 @@ export default function PlatformCommissionPage() {
                         <Text className="block text-xs text-gray-500">佣金率</Text>
                         <Text className="block text-sm text-gray-600">{record.commission_rate}%</Text>
                       </View>
-                      {/* 中奖返现：已从商家应得中扣除（消费者中奖后平台即时返还） */}
+                      {/* 领券返现：已从商家应得中扣除（消费者领券后平台即时返还） */}
                       {Number(record.rebate_amount ?? 0) > 0 && (
                         <View className="flex justify-between">
-                          <Text className="block text-xs text-orange-500">中奖返现</Text>
+                          <Text className="block text-xs text-orange-500">领券返现</Text>
                           <Text className={`block text-sm ${isRevoked ? 'text-gray-400' : 'text-orange-500'}`}>
                             -¥{Number(record.rebate_amount).toFixed(2)}
                           </Text>

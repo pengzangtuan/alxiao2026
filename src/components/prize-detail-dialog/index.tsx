@@ -60,7 +60,7 @@ const PrizeDetailDialog = ({ prize, open, onOpenChange }: PrizeDetailDialogProps
 
   const rows: InfoRowProps[] = []
   if (prize) {
-    rows.push({ label: '中奖概率', value: `${probability}%`, highlight: true })
+    rows.push({ label: '发放概率', value: `${probability}%`, highlight: true })
     if (typeof prize.stock === 'number') rows.push({ label: '剩余库存', value: `${prize.stock} 份` })
     if (prize.product_name) rows.push({ label: '商品名称', value: prize.product_name })
     if (toNum(prize.coupon_amount) > 0) rows.push({ label: '券面金额', value: `¥${toNum(prize.coupon_amount)}` })
@@ -68,7 +68,7 @@ const PrizeDetailDialog = ({ prize, open, onOpenChange }: PrizeDetailDialogProps
     if (toNum(prize.discount_cap) > 0) rows.push({ label: '单笔最高优惠', value: `¥${toNum(prize.discount_cap)}` })
     if (toNum(prize.coupon_min_spend) > 0) rows.push({ label: '使用门槛', value: `满 ¥${toNum(prize.coupon_min_spend)} 可用` })
     if (typeof prize.validity_hours === 'number' && prize.validity_hours > 0) {
-      rows.push({ label: '有效期', value: `中奖后 ${prize.validity_hours} 小时内有效` })
+      rows.push({ label: '有效期', value: `领取后 ${prize.validity_hours} 小时内有效` })
     }
   }
 

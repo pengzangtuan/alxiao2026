@@ -610,7 +610,7 @@ export default function TeamCouponConfigPage() {
                 />
               </View>
               <View className="flex-1 min-w-0">
-                <Text className="block text-xs text-muted-foreground mb-1">抽中权重</Text>
+                <Text className="block text-xs text-muted-foreground mb-1">领取权重</Text>
                 <Input
                   className="w-full"
                   type="number"

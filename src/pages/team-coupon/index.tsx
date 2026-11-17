@@ -459,7 +459,7 @@ export default function TeamCouponPage() {
       })?.data?.data
       if (data) {
         setWins((w) => [
-          { seq: (w[w.length - 1]?.seq || 0) + 1, result: data.result, title: data.voucher?.title || '未中奖', kind: data.voucher?.kind },
+          { seq: (w[w.length - 1]?.seq || 0) + 1, result: data.result, title: data.voucher?.title || '未获得', kind: data.voucher?.kind },
           ...w,
         ].slice(0, 20))
         if (data.session) {

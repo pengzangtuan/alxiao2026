@@ -632,7 +632,7 @@ const IndexPage = () => {
           <View className="px-4 mt-5 mb-6">
             {/* 标题栏 */}
             <View className="flex flex-row items-center gap-2 mb-3 px-1">
-              <Text className="block text-base font-bold text-gray-800">往期中奖名单</Text>
+              <Text className="block text-base font-bold text-gray-800">往期获奖名单</Text>
               <View className="bg-gradient-to-r from-pink-100 to-purple-100 rounded-full px-2 py-1">
                 <Text className="block text-xs text-pink-500">🍀 好运接力中</Text>
               </View>
@@ -663,7 +663,7 @@ const IndexPage = () => {
                           </Avatar>
                           <Text className="block text-xs text-gray-600 ml-2">
                             {w.nick_name}
-                            <Text className="text-pink-500"> 抽中 </Text>
+                            <Text className="text-pink-500"> 获得 </Text>
                             <Text className="text-gray-800 font-semibold">{w.prize_name}</Text>
                           </Text>
                         </View>

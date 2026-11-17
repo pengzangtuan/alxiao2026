@@ -173,10 +173,10 @@ export default function SettlementRecordsPage() {
                           : '未使用'}
                       </Text>
                     </View>
-                    {/* 中奖返现：消费者中奖后平台已即时返还的金额，从商家应得中扣除 */}
+                    {/* 领券返现：消费者中奖后平台已即时返还的金额，从商家应得中扣除 */}
                     {Number(record.rebate_amount ?? 0) > 0 && (
                       <View className="flex justify-between">
-                        <Text className="block text-xs text-orange-500">中奖返现</Text>
+                        <Text className="block text-xs text-orange-500">领券返现</Text>
                         <Text className="block text-sm text-orange-500">-¥{Number(record.rebate_amount).toFixed(2)}</Text>
                       </View>
                     )}
@@ -220,14 +220,14 @@ export default function SettlementRecordsPage() {
                         </Text>
                       </View>
                     ))}
-                    {/* 商家应得金额来源备注（含中奖返现扣减链路） */}
+                    {/* 商家应得金额来源备注（含领券返现扣减链路） */}
                     <Text className="block text-xs text-gray-400 leading-relaxed">
                       {(() => {
                         const orderAmt = Number(record.order_amount) || 0;
                         const rebate = Number(record.rebate_amount) || 0;
                         const commission = Number(record.commission_amount) || 0;
                         const parts: string[] = [`订单金额 ¥${orderAmt.toFixed(2)}`];
-                        if (rebate > 0) parts.push(`中奖返现 ¥${rebate.toFixed(2)}`);
+                        if (rebate > 0) parts.push(`领券返现 ¥${rebate.toFixed(2)}`);
                         if (commission > 0) {
                           const base = Math.max(orderAmt - rebate, 0.01);
                           parts.push(`平台佣金 ¥${commission.toFixed(2)}（抽佣 ${(commission / base * 100).toFixed(1).replace(/\.0$/, '')}%）`);

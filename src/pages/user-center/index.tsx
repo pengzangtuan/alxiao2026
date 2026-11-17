@@ -208,8 +208,8 @@ const UserCenterPage = () => {
     }] : []),
     {
       icon: <Trophy size={20} color="#6B7280" />,
-      label: '抽奖记录',
-      desc: '历史中奖 & 未参与订单',
+      label: '领券记录',
+      desc: '历史领券 & 未参与订单',
       onClick: goToLotteryRecords
     },
     {
@@ -281,7 +281,7 @@ const UserCenterPage = () => {
           />
           <Text className="block text-white text-xl font-bold mt-4">登录膨胀团</Text>
           <Text className="block text-white text-sm mt-2" style={{ opacity: 0.8 }}>
-            团购下单、抽奖免单、种树领券，一个账号全搞定
+            团购下单、组队领券、种树领券，一个账号全搞定
           </Text>
         </View>
         <View className="mx-4 -mt-6 bg-white rounded-2xl p-5 shadow-sm">
@@ -328,7 +328,7 @@ const UserCenterPage = () => {
           <View className="flex flex-col">
             {[
               { icon: <ShoppingBag size={18} color="#FF4757" />, text: '查看订单与团购券，到店扫码核销' },
-              { icon: <Ticket size={18} color="#F97316" />, text: '参与霸王餐抽奖，中奖免单' },
+              { icon: <Ticket size={18} color="#F97316" />, text: '参与霸王餐活动，下单即领' },
               { icon: <Sprout size={18} color="#22C55E" />, text: '每日浇水种树，收获兑换优惠券' },
             ].map((it) => (
               <View key={it.text} className="flex items-center py-2">
@@ -463,10 +463,10 @@ const UserCenterPage = () => {
           <View className="flex-1 py-4 flex flex-col items-center border-r border-gray-50" onClick={goToLotteryRecords}>
             <View className="flex items-center mb-1">
               <Trophy size={16} color="#F97316" />
-              <Text className="text-xs text-gray-500 ml-1">抽奖记录</Text>
+              <Text className="text-xs text-gray-500 ml-1">领券记录</Text>
             </View>
             <Text className="text-xl font-bold text-gray-800 block">
-              {lotteryCount}<Text className="text-sm"> 次中奖</Text>
+              {lotteryCount}<Text className="text-sm"> 次领券</Text>
             </Text>
           </View>
           <View className="flex-1 py-4 flex flex-col items-center" onClick={goToLotteryRecords}>
@@ -515,7 +515,7 @@ const UserCenterPage = () => {
           onClick={() => {
             PopAlert.confirm({
               title: '要退出登录吗？',
-              content: '退出后就得重新登录才能下单抽奖啦',
+              content: '退出后就得重新登录才能下单领券啦',
               confirmText: '退出',
               cancelText: '再想想',
               onConfirm: () => {

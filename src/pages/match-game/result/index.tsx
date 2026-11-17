@@ -64,7 +64,7 @@ export default function MatchGameResultPage() {
   const [blindbox, setBlindbox] = useState<PrizeItem[]>([])
   const [loading, setLoading] = useState(true)
   const [drawing, setDrawing] = useState<'guaranteed' | 'blindbox' | ''>('')
-  /** 今日是否还有抽奖机会（抽完或从盲盒页返回后置为 false） */
+  /** 今日是否还有领奖机会（用完或从盲盒页返回后置为 false) */
   const [chanceOpen, setChanceOpen] = useState(true)
   const [result] = useState<DrawResult | null>(null)
   const [ads, setAds] = useState<{ merchant: MatchGameAd[]; platform: MatchGameAd[] }>({ merchant: [], platform: [] })
@@ -250,7 +250,7 @@ export default function MatchGameResultPage() {
       ? '今日奖品已领'
       : won && isMaxLevel
         ? '领取必得奖品'
-        : '抽盲盒奖品'
+        : '开盲盒领奖'
   const drawButtonEnabled = !result && canDraw && chanceOpen && !drawing
 
   const handleDrawTap = () => {
@@ -259,7 +259,7 @@ export default function MatchGameResultPage() {
       return
     }
     if (!canDraw) {
-      Taro.showToast({ title: '今日抽奖机会已用完，明天再来', icon: 'none' })
+      Taro.showToast({ title: '今日领奖机会已用完，明天再来', icon: 'none' })
       return
     }
     if (drawing) return
@@ -325,10 +325,10 @@ export default function MatchGameResultPage() {
                 }}
               >
                 {!won
-                  ? `本轮闯关结束，可用今日抽奖机会抽一次盲盒${canDraw ? '' : '（今日奖品已领）'}`
+                  ? `本轮闯关结束，可用今日领奖机会开一次盲盒${canDraw ? '' : '（今日奖品已领）'}`
                   : isMaxLevel
                     ? '五关全通，可直接领取必得奖品'
-                    : '第 1-4 关通关获得盲盒抽奖机会，通关第 5 关可直领必得奖品'}
+                    : '第 1-4 关通关获得盲盒领奖机会，通关第 5 关可直领必得奖品'}
               </Text>
             </View>
           ) : null}
@@ -406,7 +406,7 @@ export default function MatchGameResultPage() {
                           </Text>
                         </View>
                         <Text className="block text-[#3D2B2B] font-semibold ml-2" style={{ fontSize: 15 }}>
-                          获得 1 次盲盒抽奖机会
+                          获得 1 次盲盒领奖机会
                         </Text>
                       </View>
                       <Text className="block text-[#9A8F8F] mt-1" style={{ fontSize: 11 }}>
@@ -426,7 +426,7 @@ export default function MatchGameResultPage() {
                   <Text className="block text-[#9A8F8F] mt-1 text-center" style={{ fontSize: 12 }}>
                     {isMaxLevel
                       ? '本次奖品池已发完，去其他门店试试或等商家补充'
-                      : '本关抽奖资格已记录，去其他门店继续闯关吧'}
+                      : '本关领奖资格已记录，去其他门店继续闯关吧'}
                   </Text>
                 </View>
               ) : null}
@@ -439,7 +439,7 @@ export default function MatchGameResultPage() {
             </View>
           ) : null}
 
-          {/* 中奖结果 */}
+          {/* 领奖结果 */}
           {result ? (
             <View
               className="bg-white px-4 py-6 mt-6 flex flex-col items-center"
@@ -525,7 +525,7 @@ export default function MatchGameResultPage() {
                   目标没收集完，本关未通过
                 </Text>
                 <Text className="block text-[#9A8F8F] mt-1 text-center" style={{ fontSize: 12 }}>
-                  回大厅可继续挑战第 {level || 1} 关，也可以用今日抽奖机会抽一次盲盒
+                  回大厅可继续挑战第 {level || 1} 关，也可以用今日领奖机会开一次盲盒
                 </Text>
               </View>
             </View>

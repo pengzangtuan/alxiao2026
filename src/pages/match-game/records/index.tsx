@@ -87,7 +87,7 @@ export default function MatchGameRecordsPage() {
                 <Gift size={28} color="#FF4757" />
               </View>
               <Text className="block text-[#3D2B2B] font-semibold" style={{ fontSize: 15 }}>
-                还没有中奖记录
+                还没有领奖记录
               </Text>
               <Text className="block text-[#9A8F8F] mt-1 text-center" style={{ fontSize: 12 }}>
                 去游戏大厅挑一家门店，通关就能领奖品

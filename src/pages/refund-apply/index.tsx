@@ -94,12 +94,12 @@ export default function RefundApplyPage() {
     const lines: string[] = []
     if (isFullRefund && rebate_amount > 0) {
       lines.push(`实付 ¥${pay_amount.toFixed(2)} − 已返还折扣 ¥${rebate_amount.toFixed(2)}${already_refunded > 0 ? ` − 此前已退 ¥${already_refunded.toFixed(2)}` : ''}`)
-      lines.push('中奖金额已退至原账户，全额退款时扣除')
-      lines.push('中奖折扣权益随退款作废，不可恢复')
+      lines.push('领券金额已退至原账户，全额退款时扣除')
+      lines.push('领券折扣权益随退款作废，不可恢复')
     } else {
       if (rebate_amount > 0) {
-        lines.push(`按实际出资均价退款：¥${unit_pay.toFixed(2)} × ${refundQty} 份（实付 ¥${pay_amount.toFixed(2)} − 中奖返现 ¥${rebate_amount.toFixed(2)} 均摊）`)
-        lines.push('中奖折扣权益随退款作废，不可恢复')
+        lines.push(`按实际出资均价退款：¥${unit_pay.toFixed(2)} × ${refundQty} 份（实付 ¥${pay_amount.toFixed(2)} − 领券返现 ¥${rebate_amount.toFixed(2)} 均摊）`)
+        lines.push('领券折扣权益随退款作废，不可恢复')
       } else {
         lines.push(`按实付均价退款：¥${unit_pay.toFixed(2)} × ${refundQty} 份`)
       }

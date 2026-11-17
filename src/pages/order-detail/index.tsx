@@ -228,7 +228,7 @@ export default function OrderDetail() {
   const [leaderPrizeName, setLeaderPrizeName] = useState('')
   /** 团长加码奖概率（>0 时文案提示团长还能抽加码） */
   const [leaderBonusRate, setLeaderBonusRate] = useState(0)
-  /** 当前订单的抽奖参与状态：null=未参与, normal=已普通抽奖, team=已组队 */
+  /** 当前订单的抽奖参与状态：null=未参与, normal=已普通领券, team=已组队 */
   const [orderLotteryStatus, setOrderLotteryStatus] = useState<'normal' | 'team' | null>(null)
   const countdownRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
@@ -474,7 +474,7 @@ export default function OrderDetail() {
       setLeaderPrizeName(String(status.leader_prize?.name || '').trim())
       setLeaderBonusRate(Number(status.leader_bonus_rate || 0))
     } catch (err) {
-      console.warn('[OrderDetail] 加载组队抽奖状态失败:', err)
+      console.warn('[OrderDetail] 加载组队领券状态失败:', err)
     }
   }
 
@@ -504,7 +504,7 @@ export default function OrderDetail() {
     }
   }, [order?.status, id])
 
-  /** 打开组队抽奖：已参与普通抽奖的订单不允许再组队 */
+  /** 打开组队领券：已参与普通领券的订单不允许再组队 */
   const openTeamLottery = () => {
     setShowPaySuccess(false)
     const merchantId = packageInfo?.merchant_id || order?.merchant_id
@@ -512,7 +512,7 @@ export default function OrderDetail() {
     if (orderLotteryStatus === 'normal') {
       PopAlert.show({
         title: '这单已经抽过啦',
-        content: '同一订单只能选一种抽奖方式，这单已经参加过普通抽奖咯',
+        content: '同一订单只能选一种参与方式，这单已经参加过普通下单领券咯',
         type: 'info',
       })
       return
@@ -520,13 +520,13 @@ export default function OrderDetail() {
     Taro.navigateTo({ url: `/pages/team-lottery/index?merchant_id=${merchantId}&package_id=${packageId}&order_id=${order?.id || id || ''}` })
   }
 
-  /** 打开普通抽奖：已参与组队抽奖的订单不允许再普通抽奖 */
+  /** 打开普通领券：已参与组队领券的订单不允许再普通领券 */
   const openNormalLottery = () => {
     setShowPaySuccess(false)
     if (orderLotteryStatus === 'team') {
       PopAlert.show({
         title: '这单已经抽过啦',
-        content: '同一订单只能选一种抽奖方式，这单已经参加过组队抽奖咯',
+        content: '同一订单只能选一种参与方式，这单已经参加过组队领券咯',
         type: 'info',
       })
       return
@@ -993,8 +993,8 @@ export default function OrderDetail() {
 
   /** 组队玩法说明：团长必得团长奖（可按概率升到加码奖），队员进队人人有奖 */
   const teamLotteryBenefit = leaderPrizeName
-    ? `当团长必得「${leaderPrizeName}」${leaderBonusRate > 0 ? '，还有概率升加码奖' : ''}；队友进队人人有奖`
-    : `当团长必得专属团长奖${leaderBonusRate > 0 ? '，还有概率升加码奖' : ''}；队友进队人人有奖`
+    ? `当团长必得「${leaderPrizeName}」${leaderBonusRate > 0 ? '，还可能升加码奖' : ''}；队友进队人人有奖`
+    : `当团长必得专属团长奖${leaderBonusRate > 0 ? '，还可能升加码奖' : ''}；队友进队人人有奖`
 
   return (
     <View className="flex flex-col h-screen bg-gray-100">
@@ -1054,7 +1054,7 @@ export default function OrderDetail() {
                   <Separator />
                   <View className="flex flex-row justify-between items-center py-2">
                     <Text className="block text-sm text-gray-400">
-                      {prepayInfo?.discount_name || '抽奖优惠抵扣'}
+                      {prepayInfo?.discount_name || '下单领券优惠抵扣'}
                     </Text>
                     <Text className="block text-sm font-semibold text-[#52C41A]">
                       -¥{discountAmount.toFixed(2)}
@@ -1151,8 +1151,8 @@ export default function OrderDetail() {
             >
               <Sparkles size={18} color="#FF9F43" />
               <View className="flex-1">
-                <Text className="block text-xs font-semibold text-[#B88230]">支付成功后即可抽奖，赢霸王餐/优惠券/商品券</Text>
-                <Text className="block text-xs text-[#D6A95C] mt-1">中奖优惠券或霸王餐，中奖金额自动退还原账户</Text>
+                <Text className="block text-xs font-semibold text-[#B88230]">支付成功后即可参与，领霸王餐券/优惠券/商品券</Text>
+                <Text className="block text-xs text-[#D6A95C] mt-1">领到的优惠券或霸王餐券，相关金额自动退还原账户</Text>
               </View>
             </View>
 
@@ -1407,7 +1407,7 @@ export default function OrderDetail() {
                   <>
                     <Separator />
                     <View className="flex flex-row justify-between items-center py-2">
-                      <Text className="block text-sm text-gray-400">优惠抵扣（抽奖/果园券）</Text>
+                      <Text className="block text-sm text-gray-400">优惠抵扣（下单领券/果园券）</Text>
                       <Text className="block text-sm font-semibold text-[#52C41A]">-¥{toAmount(order.discount_amount).toFixed(2)}</Text>
                     </View>
                   </>
@@ -1489,7 +1489,7 @@ export default function OrderDetail() {
                   >
                     <View className="flex flex-row items-center gap-1">
                       <Users size={16} color="#FFFFFF" />
-                      <Text className="block text-sm font-semibold text-white">组队抽奖</Text>
+                      <Text className="block text-sm font-semibold text-white">组队领券</Text>
                     </View>
                   </Button>
                 </View>
@@ -1501,7 +1501,7 @@ export default function OrderDetail() {
                   >
                     <View className="flex flex-row items-center gap-1">
                       <Gift size={16} color="#FFFFFF" />
-                      <Text className="block text-sm font-semibold text-white">普通抽奖</Text>
+                      <Text className="block text-sm font-semibold text-white">普通领券</Text>
                     </View>
                   </Button>
                 </View>
@@ -1514,7 +1514,7 @@ export default function OrderDetail() {
               >
                 <View className="flex flex-row items-center gap-2">
                   <Gift size={16} color="#FFFFFF" />
-                  <Text className="block text-sm font-semibold text-white">去抽奖赢免单</Text>
+                  <Text className="block text-sm font-semibold text-white">去领霸王餐券</Text>
                 </View>
               </Button>
             )}
@@ -1613,7 +1613,7 @@ export default function OrderDetail() {
             {teamLotteryEnabled ? (
               <Text className="block text-sm text-gray-500 mt-2 text-center">当团长必得奖，自己抽秒开盒</Text>
             ) : (
-              <Text className="block text-sm text-gray-500 mt-2 text-center">好运已到账，快去抽奖赢霸王餐吧</Text>
+              <Text className="block text-sm text-gray-500 mt-2 text-center">好运已到账，快去领取霸王餐券吧</Text>
             )}
 
             {/* 按钮组 */}
@@ -1630,7 +1630,7 @@ export default function OrderDetail() {
                     </View>
                     <View className="flex-1 min-w-0">
                       <View className="flex flex-row items-center">
-                        <Text className="block text-base font-semibold text-white">组队抽奖</Text>
+                        <Text className="block text-base font-semibold text-white">组队领券</Text>
                         <View className="ml-2 rounded-full px-2 py-1" style={{ backgroundColor: 'rgba(255,255,255,0.25)' }}>
                           <Text className="block text-xs text-white">团长必得</Text>
                         </View>
@@ -1651,9 +1651,9 @@ export default function OrderDetail() {
                     </View>
                     <View className="flex-1 min-w-0">
                       <View className="flex flex-row items-center">
-                        <Text className="block text-base font-semibold text-white">普通抽奖</Text>
+                        <Text className="block text-base font-semibold text-white">普通领券</Text>
                         <View className="ml-2 rounded-full px-2 py-1" style={{ backgroundColor: 'rgba(255,255,255,0.25)' }}>
-                          <Text className="block text-xs text-white">秒开奖</Text>
+                          <Text className="block text-xs text-white">秒到账</Text>
                         </View>
                       </View>
                       <Text className="block text-xs leading-5 mt-1" style={{ color: 'rgba(255,255,255,0.86)' }}>不用等人，付完立刻开盒，结果马上揭晓</Text>
@@ -1672,7 +1672,7 @@ export default function OrderDetail() {
               >
                 <View className="flex flex-row items-center gap-2">
                   <Gift size={18} color="#FFFFFF" />
-                  <Text className="block text-base font-semibold text-white">去抽奖赢免单</Text>
+                  <Text className="block text-base font-semibold text-white">去领霸王餐券</Text>
                 </View>
               </Button>
             )}

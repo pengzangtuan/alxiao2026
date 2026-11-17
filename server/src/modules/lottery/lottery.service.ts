@@ -1998,6 +1998,57 @@ export class LotteryService {
     return data || [];
   }
 
+  /**
+   * 好友点开助力：被分享的好友实际打开落地页后，给发起人 +1 次助力（霸王餐权重 +0.5/人，上限由权重计算截断）
+   * 合规要求：分享动作本身不加分，只有好友真实进入页面才算；同一好友每天对同一发起人仅可助力 1 次
+   */
+  async assistInviter(inviterId: string, helperId: string) {
+    const inviter = String(inviterId || '').trim();
+    const helper = String(helperId || '').trim();
+    if (!inviter || !helper) throw new BadRequestException('参数不完整');
+    if (inviter === helper) throw new BadRequestException('不能给自己助力');
+
+    // 双方账号必须真实存在
+    const { data: helperUser, error: helperErr } = await this.client
+      .from('users')
+      .select('user_id')
+      .eq('user_id', helper)
+      .maybeSingle();
+    if (helperErr) throw new Error(`查询用户失败: ${helperErr.message}`);
+    if (!helperUser) throw new BadRequestException('助力账号不存在');
+
+    // 同一好友每天对同一发起人限 1 次（唯一索引兜底）
+    const today = new Date().toISOString().slice(0, 10);
+    const { data: existed } = await this.client
+      .from('lottery_assists')
+      .select('id')
+      .eq('inviter_id', inviter)
+      .eq('helper_id', helper)
+      .eq('assist_date', today)
+      .maybeSingle();
+    if (existed) return { assisted: false, msg: '今天已助力过啦' };
+
+    const { error: insertErr } = await this.client
+      .from('lottery_assists')
+      .insert({ inviter_id: inviter, helper_id: helper, assist_date: today });
+    if (insertErr) {
+      // 并发撞唯一索引：视为已助力
+      if (String(insertErr.message || '').includes('duplicate')) return { assisted: false, msg: '今天已助力过啦' };
+      throw new Error(`记录助力失败: ${insertErr.message}`);
+    }
+
+    // 发起人助力数 +1（权重计算时按上限截断）
+    const { data: user } = await this.client
+      .from('users')
+      .select('share_count')
+      .eq('user_id', inviter)
+      .maybeSingle();
+    const newCount = ((user as any)?.share_count || 0) + 1;
+    await this.client.from('users').update({ share_count: newCount }).eq('user_id', inviter);
+
+    return { assisted: true, assist_count: newCount };
+  }
+
   /** 更新用户分享次数 */
   async incrementShareCount(userId: string) {
     const { data: user } = await this.client

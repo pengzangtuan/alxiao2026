@@ -79,23 +79,23 @@ const DEFAULT_TEAM_LOTTERY: TeamLotteryConfig = {
   leader_bonus_prize_ids: [],
   leader_bonus_rate: 0,
   share_title: '组队抽大奖',
-  share_desc: '我组了个队，快来一起免费抽奖',
+  share_desc: '我组了个队，快来一起免费领券',
   share_image_url: null,
   logo_image_url: null,
 }
 
 /** 系统内置分享话术（与后端 share-copy.ts 一致，仅用于后台预览展示） */
 const SHARE_COPY_POOL: { title: string; desc: string }[] = [
-  { title: '火锅我先吃了，奖品留你一份', desc: '三个人就成团，满员立马开奖，一分钱不花' },
-  { title: '就差你一个了，进来就开奖', desc: '队里还空着一个位置，手快有手慢无' },
-  { title: '这顿我请，奖品你拿', desc: '免费组队抽奖，中奖直接抵扣这单' },
-  { title: '刚抽中，替你试过水了', desc: '组队抽奖必中奖，就差你凑齐这一队' },
-  { title: '别刷了，进来抽个奖再说', desc: '三步组队，满员开奖，中奖立减' },
+  { title: '火锅我先吃了，奖励留你一份', desc: '三个人就成团，满员立马发券，一分钱不花' },
+  { title: '就差你一个了，进来就发券', desc: '队里还空着一个位置，手快有手慢无' },
+  { title: '这顿我请，奖励你拿', desc: '免费组队领券，领到的奖励直接抵扣这单' },
+  { title: '替你试过了，稳', desc: '组队领券人人有份，就差你凑齐这一队' },
+  { title: '别刷了，进来领个券再说', desc: '三步组队，满员发券，奖励立减' },
   { title: '手气一般的也能中，试试', desc: '每个位置都有奖，不玩虚的' },
-  { title: '帮你占了个位置，别浪费', desc: '满员就开奖，中奖率 100%' },
-  { title: '白吃一顿的机会，就剩这个', desc: '免费抽奖，中奖当单直接减' },
-  { title: '我把名额留给你了，速来', desc: '组队差一人，成团立刻开奖' },
-  { title: '来抽个奖，中了请你喝奶茶', desc: '免费组队，成团即开，不中也不亏' },
+  { title: '帮你占了个位置，别浪费', desc: '满员就发券，人人有份' },
+  { title: '白吃一顿的机会，就剩这个', desc: '免费领券，领到当单直接减' },
+  { title: '我把名额留给你了，速来', desc: '组队差一人，成团立刻发券' },
+  { title: '来组个队，奖励请你喝奶茶', desc: '免费组队，成团即发，人人有份' },
 ]
 
 interface DistributionConfig {
@@ -125,7 +125,7 @@ const DEFAULT_DISTRIBUTION: DistributionConfig = {
 const MODULE_META: Record<string, { name: string; icon: typeof Wifi; color: string }> = {
   wifi: { name: '门店WiFi链接模块', icon: Wifi, color: '#ef4444' },
   community: { name: '社群营销配置', icon: Users, color: '#ef4444' },
-  team_lottery: { name: '组队抽奖营销配置', icon: Gift, color: '#ef4444' },
+  team_lottery: { name: '组队领券营销配置', icon: Gift, color: '#ef4444' },
   distribution: { name: '门店分销参数', icon: Share2, color: '#ef4444' },
 }
 
@@ -651,20 +651,20 @@ export default function MarketingConfigPage() {
                   <View className="bg-red-50 rounded-xl p-3 mb-4">
                     <View className="flex flex-row items-center mb-1">
                       <Gift size={16} color="#ef4444" />
-                      <Text className="block text-sm font-medium text-gray-800 ml-1">组队抽奖营销</Text>
+                      <Text className="block text-sm font-medium text-gray-800 ml-1">组队领券营销</Text>
                       <View className="ml-2 px-2 py-1 bg-red-500 rounded">
                         <Text className="text-xs font-bold text-white">NEW</Text>
                       </View>
                     </View>
                     <Text className="block text-xs text-gray-500 leading-relaxed">
-                      消费者下单支付成功后可发起组队，邀请好友加入，满员后所有成员（含团长）均可免费抽奖，团长必中团长奖品
+                      消费者下单支付成功后可发起组队，邀请好友加入，满员后所有成员（含团长）均可免费领券，团长必得团长奖品
                     </Text>
                   </View>
 
                   <View className="mb-4">
-                    <Text className="block text-sm font-medium text-gray-800 mb-2">启用组队抽奖</Text>
+                    <Text className="block text-sm font-medium text-gray-800 mb-2">启用组队领券</Text>
                     <View className="flex items-center justify-between bg-gray-50 rounded-xl px-4 py-3">
-                      <Text className="text-sm text-gray-600">在套餐详情页展示组队抽奖入口</Text>
+                      <Text className="text-sm text-gray-600">在套餐详情页展示组队领券入口</Text>
                       <Switch
                         checked={teamLotteryConfig.enabled}
                         onCheckedChange={(checked) => {
@@ -744,7 +744,7 @@ export default function MarketingConfigPage() {
 
                   <View className="mb-4">
                     <Text className="block text-sm font-medium text-gray-800 mb-2">团长奖品（必得）</Text>
-                    <Text className="block text-xs text-gray-400 mb-2">团长抽奖时的保底奖品（若配置加码奖品，先按概率抽加码奖品，未中必得该奖品）</Text>
+                    <Text className="block text-xs text-gray-400 mb-2">团长领券时的保底奖品（若配置加码奖品，优先发放加码奖品，未配置则必得该奖品）</Text>
                     <View className="border border-gray-100 rounded-xl">
                       {teamLotteryPrizes.length === 0 ? (
                         <View className="p-4">
@@ -827,7 +827,7 @@ export default function MarketingConfigPage() {
                             <Text className="block text-xs text-gray-400 mt-1">
                               {teamLotteryConfig.leader_prize_stock === null
                                 ? '当前为不限量，无需自动补充'
-                                : '按周/按月把团长奖库存重置为固定份数，重置后会自动重新开启组队抽奖入口'}
+                                : '按周/按月把团长奖库存重置为固定份数，重置后会自动重新开启组队领券入口'}
                             </Text>
                           </View>
                           <Switch
@@ -945,7 +945,7 @@ export default function MarketingConfigPage() {
 
                   <View className="mb-4">
                     <Text className="block text-sm font-medium text-gray-800 mb-2">团长加码奖品（可选）</Text>
-                    <Text className="block text-xs text-gray-400 mb-2">配置更高价值奖品（如霸王餐），团长抽奖时有概率获得，未抽中仍必得团长奖品</Text>
+                    <Text className="block text-xs text-gray-400 mb-2">配置更高价值奖品（如霸王餐），团长领券时有概率获得，未触发仍必得团长奖品</Text>
                     <View className="border border-gray-100 rounded-xl">
                       {teamLotteryPrizes.length === 0 ? (
                         <View className="p-4">
@@ -999,8 +999,8 @@ export default function MarketingConfigPage() {
                   </View>
 
                   <View className="mb-4">
-                    <Text className="block text-sm font-medium text-gray-800 mb-2">加码中奖概率</Text>
-                    <Text className="block text-xs text-gray-400 mb-2">团长抽奖时抽中加码奖品的概率，0 表示不开启加码</Text>
+                    <Text className="block text-sm font-medium text-gray-800 mb-2">加码发放概率</Text>
+                    <Text className="block text-xs text-gray-400 mb-2">团长领券时获得加码奖品的概率，0 表示不开启加码</Text>
                     <View className="flex flex-row items-center bg-gray-50 rounded-xl px-4 py-3">
                       <Input
                         className="flex-1 bg-transparent border-0 focus-visible:ring-0 p-0"
@@ -1047,7 +1047,7 @@ export default function MarketingConfigPage() {
 
                   <View className="mb-4">
                     <Text className="block text-sm font-medium text-gray-800 mb-1">页面 Logo 图</Text>
-                    <Text className="block text-xs text-gray-400 mb-3">建议上传正方形 Logo，展示在组队抽奖页面顶部</Text>
+                    <Text className="block text-xs text-gray-400 mb-3">建议上传正方形 Logo，展示在组队领券页面顶部</Text>
                     <View className="flex flex-row items-center gap-4">
                       {teamLotteryConfig.logo_image_url ? (
                         <View className="rounded-xl overflow-hidden bg-gray-50 p-2 border border-gray-100">

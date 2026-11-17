@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { View, Text, Image } from '@tarojs/components'
-import Taro, { useReady, useRouter, useShareAppMessage, useLoad, useDidShow } from '@tarojs/taro'
+import Taro, { useReady, useRouter, useShareAppMessage, useLoad } from '@tarojs/taro'
 import { ChevronLeft, Info, Flame, Timer, Sparkles, Hand, Gift } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent } from '@/components/ui/dialog'
@@ -78,7 +78,6 @@ export default function MatchGamePlayPage() {
   const shareTokenRef = useRef(getCachedShareToken())
   // 分享待领取标记：微信 onShareAppMessage 在点击转发按钮时就触发（不代表已转发成功），
   // 因此这里只打标记，等分享面板关闭、页面重新可见（useDidShow）后再发放奖励
-  const pendingShareRewardRef = useRef(false)
   const env = Taro.getEnv()
   const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
 
@@ -143,37 +142,9 @@ export default function MatchGamePlayPage() {
     }
   }, [merchantId, requestLevel])
 
-  /** 分享成功后领取奖励：好友无需点进，每次分享 +1，每天上限 3 次 */
-  const claimShareReward = useCallback(async () => {
-    const userId = uidRef.current || readCachedUserId()
-    if (!userId) return
-    try {
-      const res = await Network.request({
-        url: '/api/match-game/share-reward',
-        method: 'POST',
-        data: { user_id: userId },
-      })
-      console.log('[MatchGame] 分享奖励响应:', res.data)
-      const rewardData = res.data?.data
-      if (rewardData?.added) {
-        bonusTodayRef.current = Number(rewardData.bonus) || bonusTodayRef.current
-        setFailInfo(prev => (prev ? { ...prev, remainPlay: prev.remainPlay + 1 } : prev))
-        Taro.showToast({ title: '分享成功，可玩次数 +1', icon: 'none' })
-      } else if (rewardData?.reason === 'full') {
-        Taro.showToast({ title: '今日分享奖励已领满', icon: 'none' })
-      } else if (rewardData?.reason === 'repeat') {
-        Taro.showToast({ title: rewardData?.message || '操作太快了，请稍后再分享', icon: 'none' })
-      }
-    } catch (error) {
-      console.error('[MatchGame] 分享奖励领取失败:', error)
-      Taro.showToast({ title: '分享次数领取失败，请稍后重试', icon: 'none' })
-    }
-  }, [])
-
   useShareAppMessage(() => {
-    // 注意：微信 onShareAppMessage 在点击转发按钮时触发（不代表已转发成功），
-    // 因此这里只打标记，等分享面板关闭、页面重新可见（useDidShow）后再发放奖励
-    pendingShareRewardRef.current = true
+    // 注意：微信 onShareAppMessage 在点击转发按钮时触发（不代表已转发成功）。
+    // 次数奖励只走「好友点开助力」通道（assist 接口），不做分享即得
     // 优先用预生成的路径（进入页面时就已算好），保证卡片 100% 带 token / sharer_id
     let path = sharePathRef.current
     if (!path) {
@@ -219,14 +190,6 @@ export default function MatchGamePlayPage() {
       requireLoginAuth({
         redirectTo: `/pages/match-game/play/index?merchantId=${merchantId}&merchantName=${encodeURIComponent(merchantName)}`,
       })
-    }
-  })
-
-  // 分享面板关闭回到页面：若刚才发起过分享，则发放分享奖励
-  useDidShow(() => {
-    if (pendingShareRewardRef.current) {
-      pendingShareRewardRef.current = false
-      void claimShareReward()
     }
   })
 
@@ -767,13 +730,13 @@ export default function MatchGamePlayPage() {
               textOverflow: 'ellipsis',
             }}
           >
-            前 4 关过关得盲盒抽奖机会，通关第 5 关直领必得奖品
+            前 4 关过关得盲盒领奖机会，通关第 5 关直领必得奖品
           </Text>
           <Gift size={16} color="#FF8A3D" />
         </View>
       </View>
 
-      {/* 闯关失败：继续这一关 或 放弃闯关去抽奖 */}
+      {/* 闯关失败：继续这一关 或 放弃闯关去领奖 */}
       <Dialog open={!!failInfo} onOpenChange={() => undefined}>
         <DialogContent className="bg-white" style={{ borderRadius: 24, width: '86%' }}>
           <View className="flex flex-col items-center">
@@ -793,7 +756,7 @@ export default function MatchGamePlayPage() {
 
           <View className="mt-4 px-1">
             <Text className="block text-[#6B5B5B]" style={{ fontSize: 12, lineHeight: '19px' }}>
-              继续玩会消耗 1 次游玩机会，重试这一关；结束本轮则去抽盲盒，明日再来闯
+              继续玩会消耗 1 次游玩机会，重试这一关；结束本轮则去开盲盒，明日再来闯
             </Text>
           </View>
 
@@ -859,7 +822,7 @@ export default function MatchGamePlayPage() {
             onClick={quitAndDraw}
           >
             <Text className="block text-[#6B5B5B]" style={{ fontSize: 14 }}>
-              {failInfo?.canDraw ? '去抽盲盒，结束本轮闯关' : '结束本轮闯关，去抽盲盒'}
+              {failInfo?.canDraw ? '去开盲盒，结束本轮闯关' : '结束本轮闯关，去开盲盒'}
             </Text>
           </Button>
         </DialogContent>

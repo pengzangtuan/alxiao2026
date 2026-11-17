@@ -609,7 +609,7 @@ export default function PackageDetail() {
                               )}
                             </View>
 
-                            {/* 顶部图层：类型 + 概率胶囊 */}
+                            {/* 顶部图层：类型 + 份数胶囊 */}
                             <View className="absolute top-2 left-2 right-2 flex flex-row items-center justify-between">
                               <View className="flex flex-row items-center gap-1 rounded-full pl-1 pr-2 py-1" style={{ background: typeMeta.badgeBg }}>
                                 {prize.prize_type === 'free_meal' ? (
@@ -622,7 +622,7 @@ export default function PackageDetail() {
                                 <Text className="text-xs font-bold" style={{ color: typeMeta.badgeColor }}>{typeMeta.label}</Text>
                               </View>
                               <View className="flex flex-row items-center gap-0.5 rounded-full px-2 py-1" style={{ background: 'rgba(255,255,255,0.94)' }}>
-                                <Text className="text-xs font-medium" style={{ color: '#4A4A4A' }}>概率</Text>
+                                <Text className="text-xs font-medium" style={{ color: '#4A4A4A' }}>份数</Text>
                                 <Text className="text-sm font-black" style={{ color: typeMeta.accent }}>{probability}%</Text>
                               </View>
                             </View>
@@ -958,7 +958,7 @@ export default function PackageDetail() {
                   <Text className="block text-xs font-bold text-white">3</Text>
                 </View>
               </View>
-              <Text className="block text-xs font-bold text-gray-800 mt-1">抽奖领奖品</Text>
+              <Text className="block text-xs font-bold text-gray-800 mt-1">下单领奖品</Text>
               <Text className="block text-xs text-[#FF4757]">100%有礼</Text>
             </View>
             <View className="flex items-center justify-center pt-3 px-1">

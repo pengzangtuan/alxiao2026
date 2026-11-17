@@ -8,12 +8,12 @@ export default function AgreementPage() {
       <Text className="block text-sm text-gray-500 mb-4">更新时间：2026年9月28日</Text>
 
       <Text className="block text-sm text-gray-700 leading-relaxed mb-4">
-        欢迎使用膨胀团小程序（以下简称「本小程序」）。本小程序由膨胀团运营方（以下简称「我们」）为用户提供团购、抽奖、优惠券等本地生活服务。在您使用本小程序前，请仔细阅读本协议。一旦您使用本小程序，即视为您已充分阅读、理解并同意接受本协议全部内容。
+        欢迎使用膨胀团小程序（以下简称「本小程序」）。本小程序由膨胀团运营方（以下简称「我们」）为用户提供团购、组队领券、优惠券等本地生活服务。在您使用本小程序前，请仔细阅读本协议。一旦您使用本小程序，即视为您已充分阅读、理解并同意接受本协议全部内容。
       </Text>
 
       <Text className="block text-base font-semibold text-gray-900 mt-4 mb-2">一、服务范围</Text>
       <Text className="block text-sm text-gray-700 leading-relaxed mb-3">
-        1.1 本小程序为用户提供商家团购套餐展示、在线下单、订单查询、到店核销、霸王餐抽奖、果园任务及优惠券领取等服务。
+        1.1 本小程序为用户提供商家团购套餐展示、在线下单、订单查询、到店核销、霸王餐活动、果园任务及优惠券领取等服务。
       </Text>
       <Text className="block text-sm text-gray-700 leading-relaxed mb-3">
         1.2 我们可能会根据业务发展需要对服务内容进行调整，调整后的内容将在本小程序内公布，恕不另行通知。

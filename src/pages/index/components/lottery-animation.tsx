@@ -73,7 +73,7 @@ const LotteryAnimation = ({ visible, isWinner, prizeName, prizeType, discountCap
                 <Image src={LOGO_URL} className="logo" mode="aspectFill" />
               </View>
             </View>
-            <Text className="block text-2xl font-bold lottery-text-white mt-6">开奖中...</Text>
+            <Text className="block text-2xl font-bold lottery-text-white mt-6">发放中...</Text>
             <View className="flex flex-row gap-2 mt-3">
               {[0, 1, 2].map((i) => (
                 <View key={i} className="lottery-dot" style={{ animationDelay: `${i * 0.2}s` }} />
@@ -116,7 +116,7 @@ const LotteryAnimation = ({ visible, isWinner, prizeName, prizeType, discountCap
 
             {/* 结果标题 */}
             <Text className="block text-2xl font-bold mt-5 lottery-text-white">
-              {isWinner ? '🎉 恭喜中奖！' : '😅 再接再厉'}
+              {isWinner ? '🎉 恭喜获得！' : '😅 再接再厉'}
             </Text>
 
             {/* 中奖奖品名 */}

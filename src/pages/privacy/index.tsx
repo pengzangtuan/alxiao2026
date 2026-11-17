@@ -16,7 +16,7 @@ export default function PrivacyPage() {
         1.1 为向您提供服务，在您授权登录时，我们可能会收集您的微信昵称、头像、OpenID 等公开信息。
       </Text>
       <Text className="block text-sm text-gray-700 leading-relaxed mb-3">
-        1.2 在您下单、核销、参与抽奖或领取优惠券时，我们可能会收集您的订单信息、手机号（如填写）、位置信息（如您主动使用附近门店功能）等。
+        1.2 在您下单、核销、参与活动或领取优惠券时，我们可能会收集您的订单信息、手机号（如填写）、位置信息（如您主动使用附近门店功能）等。
       </Text>
       <Text className="block text-sm text-gray-700 leading-relaxed mb-3">
         1.3 为改进产品体验，我们可能会收集您在本小程序中的操作日志、设备信息（如设备型号、操作系统版本）及崩溃日志。

@@ -119,13 +119,13 @@ export default function LotterySettingsPage() {
   return (
     <View className="min-h-screen bg-gray-50">
       <ScrollView scrollY className="px-4 pt-3 pb-20">
-        {/* 加权抽奖开关 */}
+        {/* 加权发放开关 */}
         <Card className="mb-3">
           <CardContent className="p-4">
             <View className="flex flex-row items-center justify-between py-2">
               <View>
-                <Text className="block text-sm font-medium text-black">启用加权抽奖</Text>
-                <Text className="block text-xs text-gray-400 mt-1">开启后按用户权重影响中奖概率</Text>
+                <Text className="block text-sm font-medium text-black">启用加权发放</Text>
+                <Text className="block text-xs text-gray-400 mt-1">开启后按用户权重影响发券顺序</Text>
               </View>
               <Switch checked={lotterySettings.weight_enabled === 'true'} onCheckedChange={() => toggleSetting('weight_enabled')} />
             </View>
@@ -198,7 +198,7 @@ export default function LotterySettingsPage() {
               </View>
               <Text className="text-xs text-gray-400">小时</Text>
             </View>
-            <Text className="block text-xs text-gray-400 mt-2">中奖后需在此时间内到店核销，过期后无法兑奖</Text>
+            <Text className="block text-xs text-gray-400 mt-2">领取后需在此时间内到店核销，过期后无法使用</Text>
           </CardContent>
         </Card>
       </ScrollView>

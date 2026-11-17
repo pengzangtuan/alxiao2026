@@ -166,7 +166,7 @@ export default function Lottery() {
     []
   )
 
-  // 转发给朋友：点「炫耀一下」时走 win 场景（奖品名+庆祝底图），其余走 boost 助力场景（权重+0.5 钩子）
+  // 转发给朋友：点「炫耀一下」时走 win 场景（奖品名+庆祝底图），其余走 boost 助力场景（好友点开落地页助力 +0.5）
   // 微信分享回调是页面级单例，用同步 storage 标志区分触发来源（按钮 onClick 先于回调执行）
   useShareAppMessage(() => {
     const winFlag = Taro.getStorageSync('lottery_win_share_flag')
@@ -184,14 +184,15 @@ export default function Lottery() {
     const name = Taro.getStorageSync('nick_name') || '好友'
     const share = buildBoostShare(name, orderId || recordId || 'box', 'share')
     trackShare('boost', orderId || recordId || '', { page: 'pages/lottery/index', template: share.title })
+    const inviterQuery = stateRef.current.userId ? `&inviter=${stateRef.current.userId}` : ''
     return {
       title: share.title,
-      path: `/pages/lottery/index?recordId=${recordId}`,
+      path: `/pages/lottery/index?recordId=${recordId}${inviterQuery}`,
       imageUrl: share.imageUrl,
     }
   })
 
-  // 分享到朋友圈：boost 场景文案（朋友圈无法由页面按钮拉起，用户从右上角「···」进入）
+  // 分享到朋友圈：boost 助力文案（朋友圈无法由页面按钮拉起，用户从右上角「···」进入）
   useShareTimeline(() => {
     const name = Taro.getStorageSync('nick_name') || '好友'
     const share = buildBoostShare(name, orderId || recordId || 'box', 'square')
@@ -352,6 +353,20 @@ export default function Lottery() {
     const init = async () => {
       const uid = Taro.getStorageSync('user_id') || ''
       setUserId(uid)
+      // 好友助力：落地页带 inviter 参数时给发起人 +1（合规：好友真实点开才生效，同一好友每天限 1 次，后端幂等）
+      const inviterId = String(router.params?.inviter || '').trim()
+      if (inviterId && uid && inviterId !== uid) {
+        try {
+          const res = await Network.request({ url: `/api/lottery/assist/${inviterId}`, method: 'POST', data: { helper_id: uid } })
+          console.log('[Lottery] 好友助力响应', res.statusCode, res.data)
+          const envelope = res.data as any
+          if (envelope?.code === 200 && envelope?.data?.assisted) {
+            Taro.showToast({ title: '助力成功，好友概率已提升', icon: 'none' })
+          }
+        } catch (err: any) {
+          console.log('[Lottery] 助力失败（可能今日已助力）:', err?.message)
+        }
+      }
       void fetchPrizePool()
       // 组队抽奖模式：不需要订单/记录校验，直接进入选盒阶段
       if (isTeamDraw) {
@@ -415,30 +430,20 @@ export default function Lottery() {
 
   const markOrderShared = async () => {
     console.log('[Lottery] 标记订单已分享', { url: `/api/orders/${orderId}/share`, method: 'POST' })
-    let firstShared = false
     try {
       const res = await Network.request({ url: `/api/orders/${orderId}/share`, method: 'POST' })
       console.log('[Lottery] 标记分享响应', res.statusCode, res.data)
-      firstShared = res.statusCode === 200
     } catch (err: any) {
       // 已分享过会报 400，不重复累计分享次数
       console.log('[Lottery] 标记分享异常（可能已分享过）:', err?.message)
     }
-    // 首次分享成功 → 分享次数+1（每位霸王餐权重+0.5，最多计入10位）
-    if (firstShared && userId) {
-      try {
-        const shareRes = await Network.request({ url: `/api/lottery/share/${userId}`, method: 'POST' })
-        console.log('[Lottery] 分享次数+1 响应', shareRes.statusCode, shareRes.data)
-      } catch (err: any) {
-        console.log('[Lottery] 分享次数累加失败:', err?.message)
-      }
-    }
+    // 合规：分享动作本身不加分，霸王餐权重加成只走「好友点开助力」通道（POST /api/lottery/assist/:inviterId）
   }
 
   const handleShareDone = async () => {
     setNeedShare(false)
     await markOrderShared()
-    Taro.showToast({ title: '分享成功，霸王餐概率提升', icon: 'none' })
+    Taro.showToast({ title: '邀请已发出，好友助力后概率提升', icon: 'none' })
   }
 
   // H5 端：点击按钮直接完成"分享"
@@ -447,7 +452,7 @@ export default function Lottery() {
     await markOrderShared()
     Taro.hideLoading()
     setNeedShare(false)
-    Taro.showToast({ title: '分享成功，霸王餐概率提升', icon: 'none' })
+    Taro.showToast({ title: '邀请已发出，好友助力后概率提升', icon: 'none' })
   }
 
   // 点击盲盒直接开奖（分享仅用于提升霸王餐概率，不再强制）
@@ -531,11 +536,11 @@ export default function Lottery() {
           await fetchRecord(false)
         }
       } else {
-        throw new Error(envelope?.msg || '抽奖失败')
+        throw new Error(envelope?.msg || '领券失败')
       }
     } catch (err: any) {
       console.error('[Lottery] 抽奖失败:', err)
-      const msg = err?.data?.msg || err?.message || '抽奖失败，请重试'
+      const msg = err?.data?.msg || err?.message || '领券失败，请重试'
       // 已抽过奖：普通抽奖拉记录；组队抽奖也尝试刷新队伍详情展示团长奖/已有结果
       if (String(msg).includes('已抽过奖') || String(msg).includes('无需再抽')) {
         try {
@@ -776,7 +781,7 @@ export default function Lottery() {
             className="block text-lg font-black text-white"
             style={{ textShadow: '0 2px 4px rgba(180, 80, 10, 0.35)' }}
           >
-            {stage === 'opening' ? '正在打开惊喜' : drawResult?.is_winner ? '恭喜中奖！' : '差一点点'}
+            {stage === 'opening' ? '正在打开惊喜' : drawResult?.is_winner ? '恭喜获得！' : '差一点点'}
           </Text>
           <Text
             className="block text-xs font-bold text-white mt-1"
@@ -997,7 +1002,7 @@ export default function Lottery() {
               <>
                 {/* 标题组（透明背景上） */}
                 <View className="win-popup-header">
-                  <Text className="win-popup-title">恭喜中奖</Text>
+                  <Text className="win-popup-title">恭喜获得</Text>
                   <Text className="block win-popup-subtitle">膨胀团为你送上惊喜福利</Text>
                   <Text className="block win-popup-freemeal">— 抢免单 —</Text>
                 </View>
@@ -1068,7 +1073,7 @@ export default function Lottery() {
                 {renderPrizeExtra()}
                 <View className="win-popup-qr-actions">
                   <Button className="win-popup-qr-btn border-none" onClick={goRecords}>
-                    <Text className="win-popup-qr-btn-text">查看抽奖记录</Text>
+                    <Text className="win-popup-qr-btn-text">查看领券记录</Text>
                   </Button>
                   <Text className="block win-popup-qr-back" onClick={() => setShowQrView(false)}>
                     返回结果
@@ -1123,8 +1128,8 @@ export default function Lottery() {
           {stage === 'select' && (
             <View className="clay-card mx-4 mb-3 px-4 py-3 flex flex-row items-center gap-3">
               <View style={{ flex: 1 }}>
-                <Text className="block text-sm font-black text-amber-900">分享提升霸王餐中奖概率</Text>
-                <Text className="block text-xs text-amber-700 mt-1">分享一位好友，霸王餐权重 +0.5，最高可分享 10 位</Text>
+                <Text className="block text-sm font-black text-amber-900">喊好友助力，霸王餐概率更高</Text>
+                <Text className="block text-xs text-amber-700 mt-1">每位好友点开助力成功，霸王餐权重 +0.5，最多 10 位</Text>
               </View>
               {/* openType=share 直接拉起转发面板（useShareAppMessage 回调走 boost 助力场景文案） */}
               <Button className="border-none clay-btn h-10 px-5" openType="share" onClick={() => setSharePending(true)}>
@@ -1168,12 +1173,12 @@ export default function Lottery() {
             <View className="bg-white rounded-full p-2" style={{ boxShadow: '0 6px 14px rgba(200, 100, 30, 0.25)' }}>
               <Image src={LOGO_URL} className="w-16 h-16 rounded-full" mode="aspectFill" />
             </View>
-            <Text className="block text-xl font-black text-amber-900 mt-4">分享提升霸王餐中奖概率</Text>
+            <Text className="block text-xl font-black text-amber-900 mt-4">喊好友助力，霸王餐概率更高</Text>
             <Text className="block text-sm text-amber-700 mt-2 text-center">
-              不分享也可以直接点击盲盒开奖{'\n'}分享给好友可提升霸王餐的中奖概率
+              不助力也可以直接点击盲盒开盒{'\n'}好友点开你的邀请即可助力提升概率
             </Text>
             <View className="bg-amber-50 rounded-xl px-4 py-3 mt-3 w-full">
-              <Text className="block text-xs text-amber-700 text-center">规则：分享一位好友，霸王餐权重 +0.5{'\n'}最高可分享 10 位（+5.0）</Text>
+              <Text className="block text-xs text-amber-700 text-center">规则：每位好友点开助力，霸王餐权重 +0.5{'\n'}最多 10 位好友助力（+5.0）</Text>
             </View>
             <View className="flex flex-col gap-3 w-full mt-6">
               {isMiniApp ? (
@@ -1184,14 +1189,14 @@ export default function Lottery() {
                 >
                   <View className="flex flex-row items-center gap-2">
                     <Share2 size={18} color="#fff" />
-                    <Text className="text-base font-black text-white">喊好友助力，立即开奖</Text>
+                    <Text className="text-base font-black text-white">喊好友助力，提升概率</Text>
                   </View>
                 </Button>
               ) : (
                 <Button className="w-full h-12 border-none clay-btn" onClick={handleH5Share}>
                   <View className="flex flex-row items-center gap-2">
                     <Share2 size={18} color="#fff" />
-                    <Text className="text-base font-black text-white">分享给好友，立即开奖</Text>
+                    <Text className="text-base font-black text-white">分享给好友，请求助力</Text>
                   </View>
                 </Button>
               )}
@@ -1199,7 +1204,7 @@ export default function Lottery() {
                 className="w-full rounded-full bg-amber-50 h-12 border-none"
                 onClick={() => setNeedShare(false)}
               >
-                <Text className="text-base font-bold text-amber-700">暂不分享，直接开奖</Text>
+                <Text className="text-base font-bold text-amber-700">暂不助力，直接开盒</Text>
               </Button>
             </View>
           </View>

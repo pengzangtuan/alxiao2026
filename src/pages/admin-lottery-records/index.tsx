@@ -41,8 +41,8 @@ type LotteryTypeFilterKey = 'all' | 'normal' | 'team';
 
 const STATUS_FILTER_TABS: { key: StatusFilterKey; label: string }[] = [
   { key: 'all', label: '全部' },
-  { key: 'winner', label: '已中奖' },
-  { key: 'loser', label: '未中奖' },
+  { key: 'winner', label: '已发放' },
+  { key: 'loser', label: '未发放' },
   { key: 'pending', label: '待核销' },
   { key: 'redeemed', label: '已核销' },
   { key: 'refunded', label: '已返现' },
@@ -52,8 +52,8 @@ const STATUS_FILTER_TABS: { key: StatusFilterKey; label: string }[] = [
 
 const LOTTERY_TYPE_TABS: { key: LotteryTypeFilterKey; label: string }[] = [
   { key: 'all', label: '全部类型' },
-  { key: 'normal', label: '普通抽奖' },
-  { key: 'team', label: '组队抽奖' },
+  { key: 'normal', label: '普通领券' },
+  { key: 'team', label: '组队领券' },
 ];
 
 const AdminLotteryRecordsPage = () => {
@@ -77,7 +77,7 @@ const AdminLotteryRecordsPage = () => {
       if (Array.isArray(list)) setRecords(list);
     } catch (e) {
       console.error('[AdminLotteryRecords] 获取失败:', e);
-      Taro.showToast({ title: '获取抽奖记录失败', icon: 'none' });
+      Taro.showToast({ title: '获取领券记录失败', icon: 'none' });
     } finally {
       setLoading(false);
     }
@@ -99,7 +99,7 @@ const AdminLotteryRecordsPage = () => {
   };
 
   const getRecordStatus = (record: LotteryRecord): { key: StatusFilterKey; label: string; color: string } => {
-    if (!record.is_winner) return { key: 'loser', label: '未中奖', color: 'text-gray-500' };
+    if (!record.is_winner) return { key: 'loser', label: '未发放', color: 'text-gray-500' };
     if (record.refund_status === 'voided') return { key: 'voided', label: '已作废', color: 'text-gray-500' };
     if (
       record.refund_status === 'refunded' ||
@@ -178,7 +178,7 @@ const AdminLotteryRecordsPage = () => {
       if (Taro.getEnv() === Taro.ENV_TYPE.WEB) {
         const link = document.createElement('a');
         link.href = url;
-        link.download = `抽奖记录_${new Date().toISOString().slice(0, 10)}.csv`;
+        link.download = `领券记录_${new Date().toISOString().slice(0, 10)}.csv`;
         link.target = '_blank';
         document.body.appendChild(link);
         link.click();
@@ -207,14 +207,14 @@ const AdminLotteryRecordsPage = () => {
           <View className="flex-1 items-center">
             <View className="flex flex-row items-center justify-center gap-1 mb-1">
               <Users size={14} color="#fecaca" />
-              <Text className="block text-red-100 text-xs">总抽奖次数</Text>
+              <Text className="block text-red-100 text-xs">总领券次数</Text>
             </View>
             <Text className="block text-white text-2xl font-bold text-center w-full">{stats.total}</Text>
           </View>
           <View className="flex-1 items-center">
             <View className="flex flex-row items-center justify-center gap-1 mb-1">
               <Trophy size={14} color="#fecaca" />
-              <Text className="block text-red-100 text-xs">中奖次数</Text>
+              <Text className="block text-red-100 text-xs">发放次数</Text>
             </View>
             <Text className="block text-white text-2xl font-bold text-center w-full">{stats.winnerCount}</Text>
           </View>
@@ -238,14 +238,14 @@ const AdminLotteryRecordsPage = () => {
           <View className="flex-1 items-center">
             <View className="flex flex-row items-center justify-center gap-1 mb-1">
               <Gift size={14} color="#fecaca" />
-              <Text className="block text-red-100 text-xs">组队中奖</Text>
+              <Text className="block text-red-100 text-xs">组队发放</Text>
             </View>
             <Text className="block text-white text-2xl font-bold text-center w-full">{stats.teamWinnerCount}</Text>
           </View>
           <View className="flex-1 items-center">
             <View className="flex flex-row items-center justify-center gap-1 mb-1">
               <Users size={14} color="#fecaca" />
-              <Text className="block text-red-100 text-xs">中奖率</Text>
+              <Text className="block text-red-100 text-xs">发放率</Text>
             </View>
             <Text className="block text-white text-2xl font-bold text-center w-full">{stats.total ? Math.round((stats.winnerCount / stats.total) * 100) : 0}%</Text>
           </View>
@@ -295,7 +295,7 @@ const AdminLotteryRecordsPage = () => {
         ) : filteredRecords.length === 0 ? (
           <View className="py-16 items-center">
             <Gift size={40} color="#d1d5db" />
-            <Text className="block text-center text-gray-400 text-sm mt-3">暂无抽奖记录</Text>
+            <Text className="block text-center text-gray-400 text-sm mt-3">暂无领券记录</Text>
           </View>
         ) : (
           filteredRecords.map((record) => {
@@ -305,7 +305,7 @@ const AdminLotteryRecordsPage = () => {
                 {/* 奖品 + 状态 */}
                 <View className="flex flex-row items-center justify-between mb-2">
                   <View className="flex flex-row items-center flex-1 mr-2">
-                    <Text className="block text-base font-semibold text-gray-800">{record.is_winner ? record.prize_name : '未中奖'}</Text>
+                    <Text className="block text-base font-semibold text-gray-800">{record.is_winner ? record.prize_name : '未发放'}</Text>
                     {record.lottery_type === 'team' && (
                       <Badge className="ml-2 border-0 bg-purple-50 text-purple-600">组队</Badge>
                     )}

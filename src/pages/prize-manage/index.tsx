@@ -360,11 +360,11 @@ export default function PrizeManagePage() {
           {merchantId ? (
             <Text className="block text-xs text-[#FF4757]">
               总概率: <Text className="font-bold">{prizes.filter(p => p.is_active && !p.is_fallback).reduce((s, p) => s + parseFloat(p.probability || '0'), 0)}%</Text>
-              （低于 100% 的差额由兜底奖候补；未设兜底奖则可能出现未中奖）
+              （低于 100% 的差额由兜底奖候补；未设兜底奖则可能出现未发放）
             </Text>
           ) : (
             <Text className="block text-xs text-[#FF4757]">
-              中奖率按商家维度独立控制：每个门店（含「全部门店通用」）奖品概率合计不超过 100%；低于 100% 的差额由该维度兜底奖候补
+              发放率按商家维度独立控制：每个门店（含「全部门店通用」）奖品概率合计不超过 100%；低于 100% 的差额由该维度兜底奖候补
             </Text>
           )}
         </View>
@@ -456,7 +456,7 @@ export default function PrizeManagePage() {
                 <View className="flex flex-row flex-wrap items-center gap-x-4 gap-y-1 mt-2">
                   {prize.is_fallback ? (
                     <Text className="block text-xs text-gray-400">
-                      兜底奖 <Text className="text-amber-600 font-semibold">候补必中 · 不限量</Text>
+                      兜底奖 <Text className="text-amber-600 font-semibold">候补兜底 · 不限量</Text>
                     </Text>
                   ) : (
                     <>
@@ -547,7 +547,7 @@ export default function PrizeManagePage() {
                   <ShieldCheck size={18} color={prizeForm.is_fallback ? '#d97706' : '#9ca3af'} />
                   <View className="flex-1 min-w-0">
                     <Text className={`block text-sm ${prizeForm.is_fallback ? 'text-amber-700 font-semibold' : 'text-gray-700'}`}>兜底奖</Text>
-                    <Text className="block text-xs text-gray-400">不设概率只管候补，未中其他奖品时必中此奖</Text>
+                    <Text className="block text-xs text-gray-400">不设概率只管候补，未发放其他奖品时兜底发放此奖</Text>
                   </View>
                   <View className={`w-5 h-5 rounded-full border flex items-center justify-center ${prizeForm.is_fallback ? 'bg-amber-500 border-amber-500' : 'border-gray-300'}`}>
                     {prizeForm.is_fallback && <Check size={12} color="#ffffff" />}
@@ -559,7 +559,7 @@ export default function PrizeManagePage() {
                   <View className="bg-white rounded-xl px-3 py-2 border border-gray-200">
                     <Input className="w-full" style={{ backgroundColor: 'transparent' }} value={prizeForm.validity_hours} placeholder="如 72，留空使用全局默认有效期" onInput={(e) => setPrizeForm({ ...prizeForm, validity_hours: e.detail.value })} />
                   </View>
-                  <Text className="block text-xs text-gray-400 mt-1">中奖后需在有效期内核销，过期无法兑奖；留空则使用抽奖设置中的全局有效期</Text>
+                  <Text className="block text-xs text-gray-400 mt-1">领取后需在有效期内核销，过期无法使用；留空则使用发券设置中的全局有效期</Text>
                 </View>
                 {/* 奖品图片 */}
                 <View>
@@ -625,7 +625,7 @@ export default function PrizeManagePage() {
                       </Text>
                     </View>
                     <View className="bg-orange-50 rounded-xl px-3 py-2">
-                      <Text className="block text-xs text-orange-600">中奖后按订单金额自动返还折扣差额（如8.5折返还15%），超过单笔最高优惠按上限返还；返还即时到账并直接核销，订单退款时将从退款中扣除已返还金额。用户用这张券下单抵扣时，同样按这里的折扣与门槛校验。</Text>
+                      <Text className="block text-xs text-orange-600">领取后按订单金额自动返还折扣差额（如8.5折返还15%），超过单笔最高优惠按上限返还；返还即时到账并直接核销，订单退款时将从退款中扣除已返还金额。用户用这张券下单抵扣时，同样按这里的折扣与门槛校验。</Text>
                     </View>
                   </>
                 )}
@@ -652,7 +652,7 @@ export default function PrizeManagePage() {
                 ) : (
                   <View className="flex flex-row gap-3">
                     <View className="flex-1 min-w-0">
-                      <Text className="block text-sm text-gray-700 font-medium mb-1">中奖概率（%）</Text>
+                      <Text className="block text-sm text-gray-700 font-medium mb-1">发放概率（%）</Text>
                       <View className="bg-white rounded-xl px-3 py-2 border border-gray-200">
                         <Input className="w-full" style={{ backgroundColor: 'transparent' }} value={prizeForm.probability} placeholder="如 10" onInput={(e) => setPrizeForm({ ...prizeForm, probability: e.detail.value })} />
                       </View>
@@ -755,7 +755,7 @@ export default function PrizeManagePage() {
           <View className="bg-white rounded-2xl w-4/5 max-w-sm overflow-hidden" onClick={(e) => e.stopPropagation()}>
             <View className="px-5 pt-5 pb-3 border-b border-gray-100">
               <Text className="block text-base font-bold text-black">选择可用门店</Text>
-              <Text className="block text-xs text-gray-400 mt-1">中奖用户仅可在所选门店核销该奖品</Text>
+              <Text className="block text-xs text-gray-400 mt-1">领到的券仅可在所选门店核销</Text>
             </View>
             <ScrollView scrollY style={{ maxHeight: 300 }}>
               <View className="px-5 pt-2 pb-4">

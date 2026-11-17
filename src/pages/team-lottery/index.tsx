@@ -280,7 +280,7 @@ export default function TeamLotteryPage() {
     const index = nextShareIndex(variants.length)
     const copy = getShareCopy(index, variants)
     const imageUrl = getShareCover(index, covers) || teamStatus?.share_image_url || undefined
-    const title = copy.title || teamStatus?.share_title || '快来组队抽盲盒，满员即开奖！'
+    const title = copy.title || teamStatus?.share_title || '快来组队开盲盒，满员即发券！'
     console.log('[TeamLottery] onShareAppMessage', { path, title, imageUrl })
     return { title, path, imageUrl }
   })
@@ -531,7 +531,7 @@ export default function TeamLotteryPage() {
 
   // 满员后队员点"立即开盲盒"：跳转到膨胀盲盒页，复用盲盒动画
   const onStartDraw = () => {
-    if (!requireLogin('登录后才能抽奖')) return
+    if (!requireLogin('登录后才能领券')) return
     if (!group) return
     const me = group.members.find((m) => m.user_id === userId)
     if (!me) {
@@ -539,11 +539,11 @@ export default function TeamLotteryPage() {
       return
     }
     if (me.drew_at || me.prize_id) {
-      showToast('你已完成抽奖，可在抽奖记录查看')
+      showToast('你已完成领取，可在领券记录查看')
       return
     }
     if (group.is_leader) {
-      showToast('团长奖励已自动发放，可在抽奖记录查看')
+      showToast('团长奖励已自动发放，可在领券记录查看')
       return
     }
     if (group.status !== 'full') {
@@ -712,7 +712,7 @@ export default function TeamLotteryPage() {
             <Text className="pop-prize-name font-black">{prizeHeadline(member)}</Text>
           </View>
         ) : (
-          <Text className="block pop-prize-empty">奖品已自动到账，「抽奖记录」里可以看</Text>
+          <Text className="block pop-prize-empty">奖品已自动到账，「领券记录」里可以看</Text>
         )}
       </View>
       {member?.prize_name ? renderPrizeContent(member) : null}
@@ -809,7 +809,7 @@ export default function TeamLotteryPage() {
           <View className="pop-card w-full max-w-sm p-6">
             <Text className="block text-center text-lg font-black text-[#2b1417] mb-2">先登录一下呗</Text>
             <Text className="block text-center text-sm text-[#8a6a6e] mb-5 leading-6">
-              {loginTip || '登录后就能开团、入队、抽盲盒啦'}
+              {loginTip || '登录后就能开团、入队、开盲盒啦'}
             </Text>
             <Button onClick={goLogin} className="w-full pop-btn h-12 border-0">
               微信一键登录
@@ -1016,7 +1016,7 @@ export default function TeamLotteryPage() {
                   renderPrizeCard('👑 队伍凑齐啦，队长奖已到账', me)
                 ) : alreadyDrewPrize ? (
                   alreadyDrewPrize.is_winner ? (
-                    renderPrizeCard('🎉 手气不错，你抽中了', alreadyDrewPrize)
+                    renderPrizeCard('🎉 手气不错，你获得了', alreadyDrewPrize)
                   ) : (
                     <View className="bg-zinc-100 rounded-3xl px-5 py-6">
                       <Text className="block text-base font-black text-zinc-500 text-center">

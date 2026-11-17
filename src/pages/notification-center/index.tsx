@@ -152,7 +152,7 @@ export default function NotificationCenterPage() {
         <View className="flex flex-col items-center justify-center py-24">
           <BellOff size={48} color="#d1d5db" />
           <Text className="block text-sm text-gray-400 mt-4">暂无消息通知</Text>
-          <Text className="block text-xs text-gray-300 mt-1">下单、中奖、退款等消息会在这里提醒你</Text>
+          <Text className="block text-xs text-gray-300 mt-1">下单、领券、退款等消息会在这里提醒你</Text>
         </View>
       ) : (
         <View className="px-3 pt-3">
