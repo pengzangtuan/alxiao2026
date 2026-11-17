@@ -425,7 +425,7 @@ export default function MerchantPage() {
               {winners.length > 0 && (
                 <View
                   className="mt-3 rounded-2xl px-2 py-2 overflow-hidden"
-                  style={{ background: 'linear-gradient(135deg, #FFF0F5 0%, #F3E8FF 50%, #EFF6FF 100%)' }}
+                  style={{ background: 'linear-gradient(135deg, #FFF0F5 0%, #FFE4EA 50%, #FFF5F7 100%)' }}
                 >
                   <Swiper
                     vertical

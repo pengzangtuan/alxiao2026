@@ -368,7 +368,7 @@ const IndexPage = () => {
           <View className="px-4 mt-2">
             <View
               className="rounded-3xl overflow-hidden px-3 py-3"
-              style={{ background: 'linear-gradient(135deg, #FFE5EC 0%, #F3E8FF 50%, #E0F2FE 100%)' }}
+              style={{ background: 'linear-gradient(135deg, #FFE5EC 0%, #FFDCE6 50%, #FFE9EE 100%)' }}
             >
               {/* 标题栏 */}
               <View className="flex flex-row items-center gap-2 mb-3 px-1">
@@ -633,14 +633,14 @@ const IndexPage = () => {
             {/* 标题栏 */}
             <View className="flex flex-row items-center gap-2 mb-3 px-1">
               <Text className="block text-base font-bold text-gray-800">往期获奖名单</Text>
-              <View className="bg-gradient-to-r from-pink-100 to-purple-100 rounded-full px-2 py-1">
+              <View className="bg-gradient-to-r from-pink-100 to-rose-100 rounded-full px-2 py-1">
                 <Text className="block text-xs text-pink-500">🍀 好运接力中</Text>
               </View>
             </View>
             {/* 渐变背景容器 */}
             <View
               className="rounded-2xl px-2 py-2 overflow-hidden"
-              style={{ background: 'linear-gradient(135deg, #FFF0F5 0%, #F3E8FF 50%, #EFF6FF 100%)' }}
+              style={{ background: 'linear-gradient(135deg, #FFF0F5 0%, #FFE4EA 50%, #FFF5F7 100%)' }}
             >
               <Swiper
                 className="h-52"
