@@ -361,23 +361,33 @@ export default function TeamCouponPage() {
         method: 'POST',
         data: { merchant_id: merchantId, member_count: tier.member_count },
       })
-      const data = (res as { data?: { data?: { team: TeamView } } })?.data?.data
-      if (data?.team) {
-        applyTeam(data.team)
-        console.log('[TeamCoupon] team created, share_code =', data.team.share_code)
-        const shareCode = data.team.share_code || ''
-        // 双保险：把邀请码写进页面地址，即使走平台默认转发也会带上 code
-        if (shareCode) {
-          try {
-            await Taro.redirectTo({
-              url: `/pages/team-coupon/index?merchant_id=${merchantId}&code=${encodeURIComponent(shareCode)}`,
-            })
-          } catch (redirectError) {
-            console.log('[TeamCoupon] redirectTo failed, keep inline team', redirectError)
-          }
-        }
-        Taro.showToast({ title: '队伍已创建，快邀请好友', icon: 'none' })
+      console.log('[TeamCoupon] create response', res.statusCode, res.data)
+      if (res.statusCode === 401) {
+        Taro.showToast({ title: '登录已过期，请重新登录', icon: 'none' })
+        goLoginPage(`/pages/team-coupon/index?merchant_id=${merchantId}`)
+        return
       }
+      const data = (res as { data?: { data?: { team: TeamView } } })?.data?.data
+      if (!data?.team) {
+        const body = res.data as { message?: string; msg?: string }
+        Taro.showToast({ title: body?.message || body?.msg || '创建失败', icon: 'none' })
+        return
+      }
+      const created = data.team
+      applyTeam(created)
+      console.log('[TeamCoupon] team created, share_code =', created.share_code)
+      const shareCode = created.share_code || ''
+      // 双保险：把邀请码写进页面地址，即使走平台默认转发也会带上 code
+      if (shareCode) {
+        try {
+          await Taro.redirectTo({
+            url: `/pages/team-coupon/index?merchant_id=${merchantId}&code=${encodeURIComponent(shareCode)}`,
+          })
+        } catch (redirectError) {
+          console.log('[TeamCoupon] redirectTo failed, keep inline team', redirectError)
+        }
+      }
+      Taro.showToast({ title: '队伍已创建，快邀请好友', icon: 'none' })
     } catch (e) {
       const msg = (e as { data?: { message?: string } })?.data?.message || '创建失败'
       Taro.showToast({ title: msg, icon: 'none' })
@@ -417,11 +427,21 @@ export default function TeamCouponPage() {
     setBusy(true)
     try {
       const res = await Network.request({ url: `/api/team-coupon/teams/${team.id}/start`, method: 'POST' })
+      console.log('[TeamCoupon] start response', res.statusCode, res.data)
+      if (res.statusCode === 401) {
+        Taro.showToast({ title: '登录已过期，请重新登录', icon: 'none' })
+        const code = team.share_code || params.code || ''
+        goLoginPage(`/pages/team-coupon/index?merchant_id=${merchantId}&code=${encodeURIComponent(code)}`)
+        return
+      }
       const data = (res as { data?: { data?: { session: SessionView } } })?.data?.data
       if (data?.session) {
         setTeam((t) => (t ? { ...t, my_session: data.session } : t))
         setWins([])
         setView('shake')
+      } else {
+        const body = res.data as { message?: string; msg?: string }
+        Taro.showToast({ title: body?.message || body?.msg || '开始失败', icon: 'none' })
       }
     } catch (e) {
       const msg = (e as { data?: { message?: string } })?.data?.message || '开始失败'
@@ -457,6 +477,10 @@ export default function TeamCouponPage() {
           }
         }
       })?.data?.data
+      if (res.statusCode === 401) {
+        Taro.showToast({ title: '登录已过期，请重新登录', icon: 'none' })
+        return
+      }
       if (data) {
         setWins((w) => [
           { seq: (w[w.length - 1]?.seq || 0) + 1, result: data.result, title: data.voucher?.title || '未获得', kind: data.voucher?.kind },

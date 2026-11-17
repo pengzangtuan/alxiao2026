@@ -600,13 +600,27 @@ export class TeamCouponService {
       .maybeSingle();
     if (existSession) {
       const session = existSession as SessionRow;
+      const expired = new Date(session.ends_at).getTime() <= Date.now();
+      if (!expired) {
+        return { session: this.toSessionView(session), replayed: true, server_time: this.nowIso() };
+      }
+      // 会话已过期：
+      // 1) 已摇过 → 直接引导查看结果
+      // 2) 从未摇过（历史前端结构不匹配导致机会被浪费）→ 重置同长窗口，允许重新开始
+      if ((session.attempt_count || 0) > 0) {
+        throw new GoneException('本次摇券已结束，请查看领取结果');
+      }
+      const duration = Math.max(1000, new Date(session.ends_at).getTime() - new Date(session.started_at).getTime());
+      const startedAt = new Date();
+      const endsAt = new Date(startedAt.getTime() + duration);
+      const { error: resetErr } = await this.client
+        .from('team_coupon_sessions')
+        .update({ started_at: startedAt.toISOString(), ends_at: endsAt.toISOString(), status: 'running' })
+        .eq('id', session.id);
+      if (resetErr) throw new BadRequestException(resetErr.message);
       return {
-        session_id: session.id,
-        started_at: session.started_at,
-        ends_at: session.ends_at,
-        attempt_count: session.attempt_count,
-        won_count: session.won_count,
-        replayed: true,
+        session: this.toSessionView({ ...session, started_at: startedAt.toISOString(), ends_at: endsAt.toISOString(), status: 'running' }),
+        replayed: false,
         server_time: this.nowIso(),
       };
     }
@@ -649,25 +663,21 @@ export class TeamCouponService {
         .eq('member_id', me.id)
         .maybeSingle();
       const session = again as SessionRow;
-      return {
-        session_id: session.id,
-        started_at: session.started_at,
-        ends_at: session.ends_at,
-        attempt_count: session.attempt_count,
-        won_count: session.won_count,
-        replayed: true,
-        server_time: this.nowIso(),
-      };
+      return { session: this.toSessionView(session), replayed: true, server_time: this.nowIso() };
     }
     const session = created as SessionRow;
+    return { session: this.toSessionView(session), replayed: false, server_time: this.nowIso() };
+  }
+
+  /** 会话视图：与 status 接口 my_session 结构一致，前端 SessionView 直接消费 */
+  private toSessionView(session: SessionRow) {
     return {
-      session_id: session.id,
+      id: session.id,
+      status: session.status,
       started_at: session.started_at,
       ends_at: session.ends_at,
-      attempt_count: 0,
-      won_count: 0,
-      replayed: false,
-      server_time: this.nowIso(),
+      attempt_count: session.attempt_count,
+      won_count: session.won_count,
     };
   }
 
@@ -931,6 +941,7 @@ export class TeamCouponService {
       attempt_count: session?.attempt_count || 0,
       won_count: session?.won_count || 0,
       ends_at: session?.ends_at || null,
+      session: session ? this.toSessionView(session) : null,
       server_time: this.nowIso(),
       replayed: true,
     };
