@@ -83,7 +83,7 @@ export default defineAppConfig({
   window: {
     backgroundTextStyle: 'light',
     navigationBarBackgroundColor: '#FF4757',
-    navigationBarTitleText: '有奖销售',
+    navigationBarTitleText: '膨胀团',
     navigationBarTextStyle: 'white'
   },
   tabBar: {
