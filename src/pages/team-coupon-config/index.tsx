@@ -581,9 +581,9 @@ export default function TeamCouponConfigPage() {
                 <View
                   key={k}
                   onClick={() => setDraft((d) => ({ ...d, kind: k }))}
-                  className={`flex-1 rounded-full py-2 items-center ${draft.kind === k ? 'bg-primary' : 'bg-muted'}`}
+                  className={`flex-1 h-9 flex flex-row items-center justify-center rounded-full ${draft.kind === k ? 'bg-primary' : 'bg-muted'}`}
                 >
-                  <Text className={`text-xs font-semibold ${draft.kind === k ? 'text-white' : 'text-foreground'}`}>
+                  <Text className={`block text-xs font-semibold leading-none text-center ${draft.kind === k ? 'text-white' : 'text-foreground'}`}>
                     {KIND_LABEL[k]}
                   </Text>
                 </View>
