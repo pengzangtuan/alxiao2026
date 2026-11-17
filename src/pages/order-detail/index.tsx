@@ -1239,7 +1239,7 @@ export default function OrderDetail() {
         {order.status === 'used' && (
           <View className="mx-4 rounded-2xl bg-white overflow-hidden">
             <View className="flex flex-col items-center px-6 py-6">
-              <CircleCheck size={56} color="#FF4757" />
+              <CircleCheck size={56} color="#52C41A" />
               <Text className="block text-lg font-bold text-gray-900 mt-3">已完成核销</Text>
               {order.verified_at && (
                 <Text className="block text-sm text-gray-400 mt-1">
