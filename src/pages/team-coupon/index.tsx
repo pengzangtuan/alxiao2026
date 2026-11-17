@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import Taro, { useRouter, useShareAppMessage } from '@tarojs/taro'
+import Taro, { useRouter, useShareAppMessage, useLoad, useDidShow } from '@tarojs/taro'
 import { View, Text, ScrollView } from '@tarojs/components'
 import { Network } from '@/network'
+import { goLoginPage } from '@/utils/login-redirect'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -182,7 +183,27 @@ function GachaMachine({ shaking, capsules }: { shaking: boolean; capsules: numbe
 
 export default function TeamCouponPage() {
   const router = useRouter()
-  const params = router.params as { merchant_id?: string; code?: string; team?: string }
+  const [params, setParams] = useState<Record<string, string>>(router.params as Record<string, string>)
+  const [refreshKey, setRefreshKey] = useState(0)
+  const [inviteError, setInviteError] = useState('')
+  const readParams = (raw: Record<string, unknown>) => {
+    const code = String(raw.code || raw.share_code || raw.invite_code || '')
+    const mid = String(raw.merchant_id || raw.merchantId || '')
+    setParams((previous) => ({
+      ...previous,
+      ...(code ? { code } : {}),
+      ...(mid ? { merchant_id: mid } : {}),
+    }))
+  }
+  useLoad((options) => {
+    let query: Record<string, unknown> = {}
+    try { query = Taro.getEnterOptionsSync().query || {} } catch { /* H5 uses router params */ }
+    readParams({ ...query, ...router.params, ...options })
+  })
+  useDidShow(() => {
+    readParams(router.params)
+    setRefreshKey((value) => value + 1)
+  })
   /** 小程序端（微信/抖音）才支持 openType="share" 原生转发，H5 降级为复制链接 */
   const env = Taro.getEnv()
   const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
@@ -264,16 +285,17 @@ export default function TeamCouponPage() {
   const loadShareTeam = useCallback(
     async (code: string) => {
       try {
+        setInviteError('')
         console.log('[TeamCoupon] GET /api/team-coupon/share', code)
         const res = await Network.request({ url: `/api/team-coupon/share/${code}`, method: 'GET' })
         console.log('[TeamCoupon] share resp', res?.data)
         const data = (res as { data?: { data?: TeamView } })?.data?.data
-        if (!data) throw new Error('empty team data')
+        if (!data?.id) throw new Error((res.data as { message?: string; msg?: string })?.message || (res.data as { msg?: string })?.msg || '队伍链接已失效')
         applyTeam(data)
         // 分享进入时没有 merchant_id：用队伍上的门店补拉活动信息（静默，不覆盖当前队伍态）
         if (data.merchant_id) void loadStatus(data.merchant_id, true)
       } catch (e) {
-        Taro.showToast({ title: '队伍链接已失效', icon: 'none' })
+        setInviteError(e instanceof Error ? e.message : '队伍加载失败，请重试')
         console.log('[TeamCoupon] load share team failed', e)
       } finally {
         setLoading(false)
@@ -288,7 +310,18 @@ export default function TeamCouponPage() {
     } else {
       void loadStatus()
     }
-  }, [params.code, loadShareTeam, loadStatus])
+  }, [params.code, loadShareTeam, loadStatus, refreshKey])
+
+  useEffect(() => {
+    if (!team?.id || team.status !== 'recruiting') return
+    const timer = setInterval(() => {
+      void Network.request({ url: `/api/team-coupon/teams/${team.id}`, method: 'GET' })
+        .then((response) => {
+          if (response.data?.data?.id) applyTeam(response.data.data)
+        }).catch((error) => console.log('[TeamCoupon] refresh team failed', error))
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [team?.id, team?.status, applyTeam])
 
   const loadResultVouchers = async () => {
     try {
@@ -300,9 +333,22 @@ export default function TeamCouponPage() {
     }
   }
 
+  const requireLogin = () => {
+    if (Taro.getStorageSync('is_logged_in') && Taro.getStorageSync('auth_token')) return true
+    const code = team?.share_code || params.code || ''
+    const path = `/pages/team-coupon/index?merchant_id=${merchantId}${code ? `&code=${encodeURIComponent(code)}` : ''}`
+    void Taro.showModal({
+      title: '登录后加入小队',
+      content: '登录后会回到当前邀请队伍，再点击加入即可。',
+      confirmText: '去登录',
+    }).then((result) => { if (result.confirm) goLoginPage(path) })
+    return false
+  }
+
   // ================= 动作 =================
 
   const handleCreate = async () => {
+    if (!requireLogin()) return
     if (!status?.enabled || !status.activity) {
       Taro.showToast({ title: '活动暂未开启', icon: 'none' })
       return
@@ -330,17 +376,25 @@ export default function TeamCouponPage() {
   }
 
   const handleJoin = async () => {
-    if (!team) return
+    if (!team || !requireLogin()) return
     setBusy(true)
     try {
       const res = await Network.request({ url: `/api/team-coupon/teams/${team.id}/join`, method: 'POST' })
       const data = (res as { data?: { data?: { team: TeamView } } })?.data?.data
-      if (data?.team) {
-        applyTeam(data.team)
-        Taro.showToast({ title: '已加入队伍', icon: 'none' })
+      console.log('[TeamCoupon] join response', res.statusCode, res.data)
+      if (res.statusCode === 401) {
+        const code = team.share_code || params.code || ''
+        goLoginPage(`/pages/team-coupon/index?merchant_id=${merchantId}&code=${encodeURIComponent(code)}`)
+        return
       }
+      if (!data?.team) {
+        const body = res.data as { message?: string; msg?: string }
+        throw new Error(body?.message || body?.msg || '加入失败，请重试')
+      }
+      applyTeam(data.team)
+      Taro.showToast({ title: '已加入队伍', icon: 'none' })
     } catch (e) {
-      const msg = (e as { data?: { message?: string } })?.data?.message || '加入失败'
+      const msg = e instanceof Error ? e.message : '加入失败，请重试'
       Taro.showToast({ title: msg, icon: 'none' })
     } finally {
       setBusy(false)
@@ -348,7 +402,7 @@ export default function TeamCouponPage() {
   }
 
   const handleStart = async () => {
-    if (!team) return
+    if (!team || !requireLogin()) return
     setBusy(true)
     try {
       const res = await Network.request({ url: `/api/team-coupon/teams/${team.id}/start`, method: 'POST' })
@@ -424,17 +478,18 @@ export default function TeamCouponPage() {
 
   // ================= 分享 =================
 
+  // 与组队抽奖一致：分享回调从 ref 读取，避免首次渲染的空队伍被闭包捕获。
+  const shareDataRef = useRef({ code: '', merchantId: 0, title: '' })
+  shareDataRef.current = {
+    code: team?.share_code || params.code || '',
+    merchantId: team?.merchant_id || merchantId,
+    title: status?.activity?.title || '快来组队，一起摇好券！',
+  }
   useShareAppMessage(() => {
-    const code = team?.share_code || ''
-    const mid = team?.merchant_id || merchantId || 0
-    const path = code
-      ? `/pages/team-coupon/index?code=${code}&merchant_id=${mid}`
-      : `/pages/team-coupon/index?merchant_id=${mid}`
+    const latest = shareDataRef.current
+    const path = `/pages/team-coupon/index?merchant_id=${latest.merchantId}${latest.code ? `&code=${encodeURIComponent(latest.code)}` : ''}`
     console.log('[TeamCoupon] share path', path)
-    return {
-      title: status?.activity?.title || '快来组队，一起摇好券！',
-      path,
-    }
+    return { title: latest.title, path }
   })
 
   /** H5 端不支持 openType=share：降级为复制邀请链接 */
@@ -456,7 +511,7 @@ export default function TeamCouponPage() {
 
   const session = team?.my_session || null
   const secondsLeft = session ? Math.max(0, Math.ceil((new Date(session.ends_at).getTime() - now) / 1000)) : 0
-  const isMember = !!team?.my_role
+  const isMember = !!(Taro.getStorageSync('is_logged_in') && team?.my_role)
   const teamReady = team?.status === 'ready'
 
   const countdownText = useMemo(() => {
@@ -475,6 +530,16 @@ export default function TeamCouponPage() {
   }, [team, now])
 
   // ================= 渲染 =================
+
+  if (inviteError) {
+    return (
+      <View className="min-h-screen bg-background p-5">
+        <Text className="block text-base font-semibold">暂时无法进入队伍</Text>
+        <Text className="block text-sm text-muted-foreground mt-2">{inviteError}</Text>
+        <Button className="mt-4 w-full" onClick={() => { setLoading(true); void loadShareTeam(params.code) }}>重新加载队伍</Button>
+      </View>
+    )
+  }
 
   if (loading) {
     return (
