@@ -1,13 +1,13 @@
 export default typeof definePageConfig === 'function'
   ? definePageConfig({
       navigationBarTitleText: '附近热点',
-      navigationBarBackgroundColor: '#FFFFFF',
+      navigationBarBackgroundColor: '#FFF3F4',
       navigationBarTextStyle: 'black',
-      backgroundColor: '#F9FAFB',
+      backgroundColor: '#FFF3F4',
     })
   : {
       navigationBarTitleText: '附近热点',
-      navigationBarBackgroundColor: '#FFFFFF',
+      navigationBarBackgroundColor: '#FFF3F4',
       navigationBarTextStyle: 'black',
-      backgroundColor: '#F9FAFB',
+      backgroundColor: '#FFF3F4',
     }

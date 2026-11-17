@@ -194,7 +194,7 @@ export default function WifiPage() {
   // ============ 连接中 ============
   if (phase === 'connecting') {
     return (
-      <View className="min-h-screen flex flex-col items-center justify-center px-8" style={{ background: 'linear-gradient(180deg, #FFFFFF 0%, #FFF3F4 18%, #FF4757 52%, #FF6B6B 100%)' }}>
+      <View className="min-h-screen flex flex-col items-center justify-center px-8" style={{ background: 'linear-gradient(180deg, #FFF3F4 0%, #FFF5F6 20%, #FF4757 54%, #FF6B6B 100%)' }}>
         <View style={{ position: 'relative', width: 150, height: 150, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <View className="wifi-wave-ring" style={{ width: 150, height: 150 }} />
           <View className="wifi-wave-ring" style={{ width: 150, height: 150, animationDelay: '0.55s' }} />
@@ -304,7 +304,7 @@ export default function WifiPage() {
   return (
     <View className="min-h-screen pb-32" style={{ backgroundColor: '#F7F8FA' }}>
       {/* 顶部 */}
-      <View className="px-6 pt-10 pb-9" style={{ background: 'linear-gradient(180deg, #FFF3F4 0%, #F7F8FA 100%)' }}>
+      <View className="px-6 pt-10 pb-9" style={{ background: 'linear-gradient(180deg, #FFF3F4 0%, #FFF4F5 46%, #F7F8FA 100%)' }}>
         <Text className="block text-2xl font-black" style={{ color: '#1F2937' }}>一键连WiFi</Text>
         <Text className="block text-sm mt-2 font-medium" style={{ color: '#6B7280' }}>
           {displayName ? `${displayName} · 到店免密直连` : '到店免密，一秒上网'}

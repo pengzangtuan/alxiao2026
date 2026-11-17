@@ -149,7 +149,7 @@ export default function WifiNearbyPage() {
   return (
     <View className="min-h-screen pb-32" style={{ backgroundColor: '#F7F8FA' }}>
       {/* 头部：标题 + 搜索 */}
-      <View className="relative overflow-hidden px-5 pt-10 pb-8" style={{ background: 'linear-gradient(180deg, #FFF3F4 0%, #F7F8FA 100%)' }}>
+      <View className="relative overflow-hidden px-5 pt-10 pb-8" style={{ background: 'linear-gradient(180deg, #FFF3F4 0%, #FFF4F5 46%, #F7F8FA 100%)' }}>
         <View className="wifi-blob absolute rounded-full" style={{ width: 100, height: 100, top: -26, right: -20, background: 'rgba(255,71,87,0.08)' }} />
         <View className="wifi-pop-in flex flex-row items-center justify-between relative">
           <View className="flex flex-row items-center gap-2">
