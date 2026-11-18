@@ -108,7 +108,6 @@ interface VoucherItem {
 const SHAKE_SUBSCRIBE_TMPL_IDS: string[] = ['', '']
 
 const CREAM = '#FBF3E3'
-const MACHINE_YELLOW = '#F2D49C'
 const CAPSULE_COLORS = ['#FF8FB3', '#CDE7D5', '#F5CBA5', '#F2C2CC', '#CDE0EE']
 
 function fen(v?: number) {
@@ -131,57 +130,132 @@ function rewardTag(r: RewardInfo) {
   return '折扣券'
 }
 
-// ================= 扭蛋机（CSS 图形） =================
+// ================= 摇杆抽奖机（CSS 图形） =================
 
-function GachaMachine({ shaking, capsules }: { shaking: boolean; capsules: number }) {
-  const balls = useMemo(() => {
-    const arr: { c: string; l: number; b: number; s: number; r: number }[] = []
-    const layout = [
-      { l: 8, b: 22, s: 56, r: -12 },
-      { l: 62, b: 6, s: 60, r: 14 },
-      { l: 118, b: 20, s: 58, r: 45 },
-      { l: 44, b: 64, s: 54, r: 12 },
-      { l: 104, b: 70, s: 52, r: -14 },
-      { l: 12, b: 76, s: 48, r: 28 },
-      { l: 84, b: 40, s: 44, r: -30 },
-    ]
-    layout.forEach((it, i) => {
-      if (i < capsules) arr.push({ c: CAPSULE_COLORS[i % CAPSULE_COLORS.length], ...it })
-    })
-    return arr
-  }, [capsules])
+function prizeIcon(kind?: string) {
+  if (kind === 'goods') return '🍱'
+  if (kind === 'item_discount') return '🎟️'
+  return '🎫'
+}
+
+function prizeLabel(title?: string) {
+  if (!title) return '好礼'
+  return title.length > 5 ? `${title.slice(0, 5)}…` : title
+}
+
+interface JoystickMachineProps {
+  rewards: RewardInfo[]
+  power: number
+  shaking: boolean
+  winIndex: number
+  interactive: boolean
+  onLaunch: () => void
+  onTouchStart?: (e: unknown) => void
+  onTouchMove?: (e: unknown) => void
+  onTouchEnd?: () => void
+}
+
+function JoystickMachine({
+  rewards,
+  power,
+  shaking,
+  winIndex,
+  interactive,
+  onLaunch,
+  onTouchStart,
+  onTouchMove,
+  onTouchEnd,
+}: JoystickMachineProps) {
+  const list = (rewards || []).slice(0, 3)
+  const p = Math.max(0, Math.min(100, Math.round(power)))
+  const angle = (-(p / 100) * 18).toFixed(1)
+  const screenText = shaking ? '摇一摇中…' : p > 0 ? `蓄力 ${p}%` : '推一下摇杆'
 
   return (
-    <View className={`gacha-machine ${shaking ? 'gacha-shake' : ''}`}>
-      {/* 透明球仓 */}
-      <View className="gacha-dome">
-        <View className="gacha-glare" />
-        {balls.map((b, i) => (
-          <View
-            key={i}
-            className="gacha-ball"
-            style={{
-              left: `${b.l}px`,
-              bottom: `${b.b}px`,
-              width: `${b.s}px`,
-              height: `${b.s}px`,
-              backgroundColor: b.c,
-              transform: `rotate(${b.r}deg)`,
-            }}
-          >
-            <View className="gacha-ball-line" />
+    <View className="jm-wrap">
+      <View className="jm-badge">
+        <Text className="jm-badge-text">100%有礼</Text>
+      </View>
+      <Text className="jm-coin jm-coin-1">🪙</Text>
+      <Text className="jm-coin jm-coin-2">✨</Text>
+      <Text className="jm-coin jm-coin-3">🪙</Text>
+      <Text className="jm-coin jm-coin-4">✨</Text>
+
+      <View className="jm-body">
+        <View className="jm-slot" />
+
+        <View className="jm-frame">
+          <View className="jm-screen">
+            <Text className="jm-screen-text">{screenText}</Text>
           </View>
-        ))}
-      </View>
-      {/* 机身 */}
-      <View className="gacha-body" style={{ backgroundColor: MACHINE_YELLOW }}>
-        <View className="gacha-outlet" />
-        <View className="gacha-knob">
-          <View className="gacha-knob-bar" />
+
+          <View
+            className="jm-window"
+            onTouchStart={onTouchStart}
+            onTouchMove={onTouchMove}
+            onTouchEnd={onTouchEnd}
+            onTouchCancel={onTouchEnd}
+          >
+            <View className={`jm-halo ${p > 0 || shaking ? 'jm-halo-on' : ''}`} />
+            <View className="jm-joy-anchor">
+              <View className={`jm-joystick ${p > 0 ? 'jm-joystick-charging' : ''}`} style={{ transform: `rotate(${angle}deg)` }}>
+                <View className="jm-rod" />
+                <View className="jm-ball">
+                  <View className="jm-ball-glare" />
+                </View>
+              </View>
+            </View>
+            <View className="jm-base" />
+          </View>
+
+          <View className="jm-gauge">
+            <Text className="jm-gauge-label">蓄力中</Text>
+            <View className="jm-gauge-track">
+              <View className="jm-gauge-fill" style={{ height: `${p}%` }} />
+            </View>
+            <View className="jm-gauge-bubble">
+              <Text className="jm-gauge-num">{p}%</Text>
+            </View>
+          </View>
         </View>
+
+        <View className={`jm-prizes ${shaking ? 'jm-prizes-rolling' : ''}`}>
+          {shaking && (
+            <>
+              <View className="jm-speedline jm-speedline-1" />
+              <View className="jm-speedline jm-speedline-2" />
+            </>
+          )}
+          <View className="jm-prize-row">
+            {list.length > 0
+              ? list.map((r, i) => (
+                  <View
+                    key={r.id || i}
+                    className={`jm-prize ${winIndex === i ? 'jm-prize-hit' : ''} ${winIndex >= 0 && winIndex !== i ? 'jm-prize-dim' : ''}`}
+                  >
+                    <Text className="jm-prize-icon">{prizeIcon(r.kind)}</Text>
+                    <Text className="jm-prize-name">{prizeLabel(r.title)}</Text>
+                  </View>
+                ))
+              : [0, 1, 2].map((i) => (
+                  <View key={i} className="jm-prize">
+                    <Text className="jm-prize-icon">🎁</Text>
+                    <Text className="jm-prize-name">敬请期待</Text>
+                  </View>
+                ))}
+          </View>
+        </View>
+
+        <Button
+          variant="ghost"
+          hoverClass="none"
+          disabled={!interactive}
+          className={`jm-btn ${shaking ? 'jm-btn-active' : ''} ${!interactive ? 'jm-btn-disabled' : ''}`}
+          onClick={onLaunch}
+        >
+          <Text className="jm-btn-text">{shaking ? '开奖中…' : '立即开奖'}</Text>
+        </Button>
       </View>
-      <View className="gacha-foot gacha-foot-l" style={{ backgroundColor: MACHINE_YELLOW }} />
-      <View className="gacha-foot gacha-foot-r" style={{ backgroundColor: MACHINE_YELLOW }} />
     </View>
   )
 }
@@ -227,6 +301,13 @@ export default function TeamCouponPage() {
   const [resultVouchers, setResultVouchers] = useState<VoucherItem[]>([])
   const [winModal, setWinModal] = useState<{ title: string; kind?: string } | null>(null)
   const [missModal, setMissModal] = useState<{ title: string; subtitle: string } | null>(null)
+  /** 摇杆蓄力进度 0-100（仅视觉，不影响中奖概率） */
+  const [power, setPower] = useState(0)
+  /** 中奖定格高亮下标，-1 表示未定格 */
+  const [winIndex, setWinIndex] = useState(-1)
+  const powerRef = useRef(0)
+  const powerTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const chargeStartYRef = useRef(0)
 
   const merchantId = useMemo(() => {
     const fromParam = Number(params.merchant_id || 0)
@@ -463,6 +544,12 @@ export default function TeamCouponPage() {
     }
   }
 
+  // 摇杆机展示的奖池（取当前小队对应档位的奖品）
+  const machineRewards = useMemo<RewardInfo[]>(() => {
+    const tier = status?.tiers?.find((t) => t.member_count === (team?.member_count || 3))
+    return tier?.rewards || status?.tiers?.[0]?.rewards || []
+  }, [status, team])
+
   const drawLock = useRef(false)
   const handleShakeRef = useRef<() => void>(() => {})
   const shakeThresholdRef = useRef(1.2)
@@ -477,7 +564,8 @@ export default function TeamCouponPage() {
     }
     drawLock.current = true
     setShaking(true)
-    setTimeout(() => setShaking(false), 620)
+    setWinIndex(-1)
+    setTimeout(() => setShaking(false), 900)
     try {
       const res = await Network.request({
         url: `/api/team-coupon/sessions/${session.id}/draw`,
@@ -502,8 +590,12 @@ export default function TeamCouponPage() {
       if (data) {
         if (data.result === 'won') {
           setWinModal({ title: data.voucher?.title || '好券', kind: data.voucher?.kind })
+          const wonTitle = data.voucher?.title || ''
+          const hitIndex = machineRewards.slice(0, 3).findIndex((r) => r.title === wonTitle)
+          setWinIndex(hitIndex >= 0 ? hitIndex : 0)
           subscribeShakeMessages()
         } else {
+          setWinIndex(-1)
           setMissModal({
             title: data.miss_title || '再接再厉',
             subtitle: data.miss_subtitle || '这次差一点点，继续摇，好券马上来！',
@@ -525,6 +617,53 @@ export default function TeamCouponPage() {
     }
   }
   handleShakeRef.current = handleShake
+
+  // ============ 摇杆蓄力（推杆蓄力，松手开奖） ============
+
+  const clearChargeTimer = () => {
+    if (powerTimerRef.current) {
+      clearInterval(powerTimerRef.current)
+      powerTimerRef.current = null
+    }
+  }
+
+  const chargeTouchY = (e: unknown) => {
+    const ev = e as { touches?: { clientY?: number; pageY?: number; y?: number }[] }
+    const t = ev?.touches?.[0]
+    return t?.clientY ?? t?.pageY ?? t?.y ?? 0
+  }
+
+  const setCharge = (value: number) => {
+    const next = Math.max(0, Math.min(100, Math.round(value)))
+    powerRef.current = next
+    setPower(next)
+  }
+
+  const handleChargeStart = (e: unknown) => {
+    const s = team?.my_session
+    if (!s || drawLock.current || new Date(s.ends_at).getTime() <= Date.now()) return
+    chargeStartYRef.current = chargeTouchY(e)
+    setCharge(Math.max(powerRef.current, 5))
+    clearChargeTimer()
+    powerTimerRef.current = setInterval(() => {
+      setCharge(powerRef.current >= 100 ? 100 : powerRef.current + 7)
+    }, 42)
+  }
+
+  const handleChargeMove = (e: unknown) => {
+    const s = team?.my_session
+    if (!s || drawLock.current) return
+    const dy = Math.abs(chargeTouchY(e) - chargeStartYRef.current)
+    if (dy > 20) setCharge(Math.max(powerRef.current, Math.min(100, dy)))
+  }
+
+  const handleChargeEnd = () => {
+    clearChargeTimer()
+    const finalPower = powerRef.current
+    setCharge(0)
+    // 蓄力不足视为误触，只回弹不抽奖
+    if (finalPower >= 15) handleShakeRef.current()
+  }
 
   // ============ 加速计摇一摇（重力感应） ============
 
@@ -556,8 +695,8 @@ export default function TeamCouponPage() {
       accelHandlerRef.current = handler
       Taro.onAccelerometerChange(handler)
     } catch (e) {
-      // 传感器调用失败 / 微信版本过低：友好降级，仍可点按扭蛋机
-      Taro.showToast({ title: '当前环境不支持摇一摇，请点按扭蛋机', icon: 'none' })
+      // 传感器调用失败 / 微信版本过低：使用摇杆触摸或按钮开奖
+      Taro.showToast({ title: '当前环境不支持摇一摇，请推动摇杆或点击开奖', icon: 'none' })
     }
   }, [])
 
@@ -593,10 +732,16 @@ export default function TeamCouponPage() {
   }, [view, team?.my_session, startAccelerometer, stopAccelerometer])
 
   // 页面隐藏 / 卸载时关闭传感器，避免后台持续耗电
-  useDidHide(() => { stopAccelerometer() })
-  useUnload(() => { stopAccelerometer() })
+  useDidHide(() => { stopAccelerometer(); clearChargeTimer(); setCharge(0) })
+  useUnload(() => { stopAccelerometer(); clearChargeTimer() })
 
   const finishShake = useCallback(() => {
+    if (powerTimerRef.current) {
+      clearInterval(powerTimerRef.current)
+      powerTimerRef.current = null
+    }
+    powerRef.current = 0
+    setPower(0)
     setView('result')
     void loadResultVouchers()
   }, [])
@@ -707,11 +852,18 @@ export default function TeamCouponPage() {
       {/* ============ 发起 ============ */}
       {view === 'launch' && (
         <ScrollView scrollY className="mt-2">
-          <View className="items-center mt-4 mb-2">
-            <GachaMachine shaking={false} capsules={6} />
+          <View className="items-center mt-3 mb-1">
+            <JoystickMachine
+              rewards={machineRewards}
+              power={0}
+              shaking={false}
+              winIndex={-1}
+              interactive
+              onLaunch={() => Taro.showToast({ title: '先组队，成团后即可摇奖', icon: 'none' })}
+            />
           </View>
           <Text className="block text-center text-xs text-gray-500 mt-1">
-            叫上饭搭子，扭一扭，券券到手
+            叫上饭搭子组队，推杆摇一摇，券券到手
           </Text>
 
           {!status ? (
@@ -935,10 +1087,10 @@ export default function TeamCouponPage() {
             <View className="w-24 h-24 rounded-full bg-white items-center justify-center ring-4 ring-[#F5CBA5]">
               <Text className="block text-3xl font-black text-primary">{secondsLeft}</Text>
             </View>
-            <Text className="block text-xs text-gray-500 mt-2">秒 · 疯狂点按扭蛋机</Text>
+            <Text className="block text-xs text-gray-500 mt-2">秒 · 推动摇杆蓄力，松手开奖</Text>
           </View>
 
-          <View className="items-center mt-3 relative" onClick={handleShake}>
+          <View className="items-center mt-3 relative">
             {shaking && (
               <View className="confetti-wrap">
                 {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
@@ -946,7 +1098,17 @@ export default function TeamCouponPage() {
                 ))}
               </View>
             )}
-            <GachaMachine shaking={shaking} capsules={6} />
+            <JoystickMachine
+              rewards={machineRewards}
+              power={power}
+              shaking={shaking}
+              winIndex={winIndex}
+              interactive
+              onLaunch={() => void handleShake()}
+              onTouchStart={handleChargeStart}
+              onTouchMove={handleChargeMove}
+              onTouchEnd={handleChargeEnd}
+            />
           </View>
 
           <View className="flex flex-row justify-center gap-4 mt-2">
@@ -960,7 +1122,7 @@ export default function TeamCouponPage() {
               {wins.length === 0 && (
                 <View className="bg-white rounded-2xl p-4 items-center ring-1 ring-gray-100">
                   <Sparkles size={20} color="#D8CDBD" />
-                  <Text className="block text-xs text-gray-400 mt-2">点按扭蛋机，胶囊马上滚出来</Text>
+                  <Text className="block text-xs text-gray-400 mt-2">推一下摇杆，好礼马上滚出来</Text>
                 </View>
               )}
               {wins.map((w) => (
@@ -974,7 +1136,7 @@ export default function TeamCouponPage() {
                     <Gift size={18} color="#CFC8BF" />
                   )}
                   <Text className={`text-sm ${w.result === 'won' ? 'font-bold text-gray-900' : 'text-gray-400'}`}>
-                    {w.result === 'won' ? `摇到「${w.title}」` : '这颗是空胶囊，再来！'}
+                    {w.result === 'won' ? `摇到「${w.title}」` : '这次空手，再来一把！'}
                   </Text>
                 </View>
               ))}
@@ -1043,22 +1205,45 @@ export default function TeamCouponPage() {
         </View>
       )}
 
-      {/* 中奖弹窗 */}
+      {/* 中奖弹窗：贴纸风 + 弹性缩放 + 彩带漂浮 */}
       <Dialog open={!!winModal} onOpenChange={(open) => { if (!open) setWinModal(null) }}>
-        <DialogContent className="items-center text-center rounded-3xl">
-          <View className="w-20 h-20 rounded-full items-center justify-center mx-auto mt-2 bg-gradient-to-b from-[#FF8FB3] to-[#FF4757]">
+        <DialogContent className="jm-win-dialog items-center text-center rounded-3xl">
+          <View className="jm-ribbon-field">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <View key={i} className={`jm-ribbon jm-ribbon-${i}`} />
+            ))}
+          </View>
+          <View className="jm-win-medal">
             <PartyPopper size={36} color="#ffffff" />
           </View>
-          <Text className="block text-xl font-black text-gray-900 mt-4">恭喜摇中！</Text>
-          <Text className="block text-sm text-gray-600 mt-2">{winModal?.title}</Text>
-          {winModal?.kind === 'goods' && (
-            <Text className="block text-xs text-gray-400 mt-1">已存入「我的优惠券」，到店出示核销码即可</Text>
-          )}
+          <Text className="block text-xl font-black text-gray-900 mt-4">恭喜中奖！</Text>
+          <View className="jm-win-prize">
+            <Text className="jm-win-prize-icon">{prizeIcon(winModal?.kind)}</Text>
+            <Text className="block text-base font-bold text-gray-900 mt-1">{winModal?.title}</Text>
+          </View>
+          <Text className="block text-xs text-gray-400 mt-2">
+            {winModal?.kind === 'goods'
+              ? '已生成订单与核销码，到店出示即可核销'
+              : winModal?.kind === 'item_discount'
+                ? '已存入「我的优惠券」，指定商品下单自动抵扣'
+                : '已存入「我的优惠券」，本店下单直接抵扣'}
+          </Text>
           <Button
-            className="w-full mt-5 h-11 rounded-full bg-primary text-white text-sm font-bold"
+            className="w-full mt-4 h-11 rounded-full bg-primary text-white text-sm font-bold"
+            onClick={() => {
+              setWinModal(null)
+              void Taro.navigateTo({
+                url: winModal?.kind === 'goods' ? '/pages/order-list/index' : '/pages/coupons/index',
+              }).catch(() => Taro.navigateTo({ url: '/pages/coupons/index' }))
+            }}
+          >
+            立即使用
+          </Button>
+          <Button
+            className="w-full mt-2 h-10 rounded-full bg-white text-gray-500 border border-gray-200 text-xs"
             onClick={() => setWinModal(null)}
           >
-            开心收下
+            继续摇，再来一张
           </Button>
         </DialogContent>
       </Dialog>
