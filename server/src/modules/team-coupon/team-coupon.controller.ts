@@ -107,6 +107,19 @@ export class TeamCouponController {
     return { code: 200, msg: 'success', data };
   }
 
+  /** 按 requestId 查询抽奖结果：断网/锁屏恢复时只查询，不重新抽 */
+  @Authenticated()
+  @Get('sessions/:id/draws/by-request/:requestId')
+  @HttpCode(HttpStatus.OK)
+  async drawByRequest(
+    @CurrentUser() user: RequestUser | null,
+    @Param('id') id: string,
+    @Param('requestId') requestId: string,
+  ) {
+    const data = await this.service.getDrawByRequestId(user!.userId, id, requestId);
+    return { code: 200, msg: 'success', data };
+  }
+
   /** 我的券包 */
   @Authenticated()
   @Get('vouchers')

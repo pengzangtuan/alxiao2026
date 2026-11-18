@@ -1163,6 +1163,38 @@ export class TeamCouponService {
     return false;
   }
 
+  /**
+   * 按 requestId 查询抽奖结果（网络异常恢复专用）。
+   * 只查询，不重新抽取；查不到记录时返回 NOTFOUND，由客户端决定回到可摇状态。
+   */
+  async getDrawByRequestId(userId: string, sessionId: string, requestId: string) {
+    if (!userId) throw new ForbiddenException('请先登录');
+    if (!requestId) throw new BadRequestException('缺少请求标识');
+    const { data: sessionData } = await this.client
+      .from('team_coupon_sessions')
+      .select('*')
+      .eq('id', sessionId)
+      .maybeSingle();
+    if (!sessionData) throw new NotFoundException('摇券记录不存在');
+    const session = sessionData as SessionRow;
+    if (session.user_id !== userId) throw new ForbiddenException('无权操作他人摇券记录');
+
+    const { data: draw } = await this.client
+      .from('team_coupon_draws')
+      .select('*')
+      .eq('session_id', sessionId)
+      .eq('request_id', requestId)
+      .maybeSingle();
+    if (!draw) {
+      return { status: 'NOTFOUND', data: null, server_time: this.nowIso() };
+    }
+    const result = await this.buildDrawResult(
+      sessionId,
+      draw as { id: string; result: string; reward_id: string | null },
+    );
+    return { status: 'COMPLETED', data: result, server_time: this.nowIso() };
+  }
+
   private async buildDrawResult(
     sessionId: string,
     draw: { id: string; result: string; reward_id: string | null },

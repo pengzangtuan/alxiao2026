@@ -1,371 +1,3 @@
-/* ============ 摇杆抽奖机（贴纸风） ============ */
-
-.jm-wrap {
-  position: relative;
-  width: 100%;
-  max-width: 340px;
-  padding: 10px 0 4px;
-}
-
-/* 金币 / 星星装饰 */
-.jm-coin {
-  position: absolute;
-  z-index: 6;
-  pointer-events: none;
-  animation: jm-float 3.2s ease-in-out infinite;
-}
-.jm-coin-1 { top: 18px; left: -6px; animation-delay: 0s; }
-.jm-coin-2 { top: 46%; right: -10px; animation-delay: 0.6s; }
-.jm-coin-3 { top: 62%; left: -12px; animation-delay: 1.2s; }
-.jm-coin-4 { bottom: 56px; right: 4px; animation-delay: 1.8s; }
-
-@keyframes jm-float {
-  0%, 100% { transform: translateY(0) rotate(-6deg); opacity: 0.95; }
-  50% { transform: translateY(-10px) rotate(8deg); opacity: 1; }
-}
-
-/* 100%有礼 贴纸 */
-.jm-badge {
-  position: absolute;
-  top: 6px;
-  right: 4px;
-  z-index: 7;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: #fff;
-  box-shadow: 0 3px 0 rgba(180, 20, 30, 0.35);
-  transform: rotate(4deg);
-}
-.jm-badge-text {
-  font-size: 12px;
-  font-weight: 900;
-  color: #E8262F;
-  letter-spacing: 0.5px;
-}
-
-/* 机身 */
-.jm-body {
-  position: relative;
-  z-index: 3;
-  border-radius: 36px;
-  padding: 14px 14px 14px;
-  background: linear-gradient(180deg, #FFF9F4 0%, #FFE9DF 100%);
-  box-shadow:
-    0 10px 0 #C4161F,
-    0 20px 34px rgba(120, 0, 12, 0.42),
-    inset 0 2px 0 rgba(255, 255, 255, 0.95),
-    inset 0 -8px 14px rgba(214, 150, 120, 0.25);
-}
-
-.jm-slot {
-  width: 56px;
-  height: 7px;
-  border-radius: 999px;
-  margin: 0 auto 10px;
-  background: #EFD6C6;
-  box-shadow: inset 0 1px 2px rgba(160, 110, 80, 0.4);
-}
-
-/* 红色内框 */
-.jm-frame {
-  position: relative;
-  border-radius: 26px;
-  padding: 11px 44px 12px 11px;
-  background: linear-gradient(180deg, #FF6157 0%, #F0212C 62%, #DC1622 100%);
-  box-shadow:
-    inset 0 3px 0 rgba(255, 255, 255, 0.35),
-    inset 0 -7px 12px rgba(140, 0, 12, 0.4),
-    0 4px 0 rgba(160, 10, 20, 0.25);
-}
-
-/* 状态屏 */
-.jm-screen {
-  height: 40px;
-  border-radius: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(180deg, #FFFCF4 0%, #FFF0D6 100%);
-  box-shadow: inset 0 2px 5px rgba(170, 100, 40, 0.22);
-}
-.jm-screen-text {
-  font-size: 17px;
-  font-weight: 900;
-  color: #C22B10;
-  letter-spacing: 1px;
-}
-.jm-screen-sub {
-  font-size: 10px;
-  font-weight: 700;
-  color: #B9603F;
-  margin-top: 1px;
-}
-
-/* 摇杆窗口 */
-.jm-window {
-  position: relative;
-  margin-top: 9px;
-  height: 146px;
-  border-radius: 14px;
-  overflow: hidden;
-  background: radial-gradient(circle at 50% 62%, #8E3F26 0%, #6E2A18 58%, #571F12 100%);
-  box-shadow: inset 0 5px 12px rgba(0, 0, 0, 0.38);
-}
-
-/* 光环 */
-.jm-halo {
-  position: absolute;
-  left: 50%;
-  top: 58%;
-  width: 130px;
-  height: 40px;
-  margin-left: -65px;
-  margin-top: -20px;
-  border-radius: 999px;
-  border: 3px solid rgba(255, 214, 90, 0.85);
-  box-shadow: 0 0 16px rgba(255, 196, 60, 0.8);
-  opacity: 0;
-  transition: opacity 0.2s ease;
-}
-.jm-halo-on {
-  opacity: 1;
-  animation: jm-halo-spin 0.9s linear infinite;
-}
-@keyframes jm-halo-spin {
-  0% { transform: scale(0.86) rotate(0deg); opacity: 0.35; }
-  50% { transform: scale(1.04) rotate(180deg); opacity: 0.95; }
-  100% { transform: scale(0.86) rotate(360deg); opacity: 0.35; }
-}
-
-/* 摇杆 */
-.jm-joy-anchor {
-  position: absolute;
-  left: 50%;
-  bottom: 30px;
-  width: 0;
-  height: 0;
-}
-.jm-joystick {
-  position: absolute;
-  left: -13px;
-  bottom: 0;
-  width: 26px;
-  height: 104px;
-  transform-origin: 50% 100%;
-  /* 松手弹性回弹 */
-  transition: transform 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-.jm-joystick-charging {
-  transition: transform 0.1s linear;
-}
-.jm-rod {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 13px;
-  height: 78px;
-  margin-left: -6.5px;
-  border-radius: 8px;
-  background: linear-gradient(90deg, #6B6B6B 0%, #9A9A9A 32%, #CFCFCF 46%, #8A8A8A 62%, #4F4F4F 100%);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
-}
-.jm-ball {
-  position: absolute;
-  left: 50%;
-  top: -16px;
-  width: 62px;
-  height: 62px;
-  margin-left: -31px;
-  border-radius: 999px;
-  background: radial-gradient(circle at 34% 28%, #FFB199 0%, #FF7A4D 26%, #F0441C 62%, #C82C0C 100%);
-  box-shadow:
-    0 6px 12px rgba(120, 20, 0, 0.45),
-    inset -6px -8px 14px rgba(150, 20, 0, 0.45),
-    inset 5px 6px 12px rgba(255, 200, 170, 0.5);
-}
-.jm-ball-glare {
-  position: absolute;
-  top: 9px;
-  left: 12px;
-  width: 16px;
-  height: 12px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.75);
-  transform: rotate(-24deg);
-}
-
-/* 底座 */
-.jm-base {
-  position: absolute;
-  left: 50%;
-  bottom: 8px;
-  width: 66px;
-  height: 22px;
-  margin-left: -33px;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #555 0%, #2E2E2E 100%);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.4), inset 0 2px 0 rgba(255, 255, 255, 0.25);
-}
-
-/* 蓄力条 */
-.jm-gauge {
-  position: absolute;
-  top: 11px;
-  right: 8px;
-  bottom: 12px;
-  width: 30px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.jm-gauge-label {
-  font-size: 10px;
-  font-weight: 900;
-  color: #FFE0B0;
-  letter-spacing: 1px;
-  margin-bottom: 4px;
-}
-.jm-gauge-track {
-  position: relative;
-  flex: 1;
-  width: 15px;
-  border-radius: 999px;
-  background: #FFF6EC;
-  box-shadow: inset 0 2px 4px rgba(160, 100, 60, 0.35), 0 2px 0 rgba(255, 255, 255, 0.6);
-  overflow: hidden;
-}
-.jm-gauge-fill {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  border-radius: 999px;
-  background: linear-gradient(180deg, #FFDD66 0%, #FFA733 55%, #FF7A18 100%);
-  box-shadow: 0 0 10px rgba(255, 170, 40, 0.9);
-  transition: height 0.12s linear;
-}
-.jm-gauge-bubble {
-  margin-top: 5px;
-  min-width: 30px;
-  height: 22px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 2px 0 rgba(190, 30, 40, 0.3);
-}
-.jm-gauge-num {
-  font-size: 10px;
-  font-weight: 900;
-  color: #E0202A;
-}
-
-/* 奖品区 */
-.jm-prizes {
-  position: relative;
-  margin-top: 12px;
-  padding: 8px 6px;
-  border-radius: 20px;
-  background: linear-gradient(180deg, #FFFDF6 0%, #FFF3DC 100%);
-  box-shadow: inset 0 0 0 2px #F7DCB4, 0 3px 0 rgba(200, 160, 110, 0.22);
-}
-.jm-prize-row {
-  display: flex;
-  flex-direction: row;
-  gap: 6px;
-}
-.jm-prize {
-  flex: 1;
-  border-radius: 12px;
-  padding: 7px 3px 5px;
-  align-items: center;
-  background: linear-gradient(180deg, #FFFBEF 0%, #FFEAC6 100%);
-  box-shadow: inset 0 0 0 1.5px #F3D6A4;
-  transition: transform 0.16s ease, box-shadow 0.16s ease;
-}
-.jm-prize-icon {
-  font-size: 26px;
-  line-height: 1;
-}
-.jm-prize-name {
-  margin-top: 4px;
-  font-size: 11px;
-  font-weight: 800;
-  color: #7B2A12;
-  text-align: center;
-}
-.jm-prize-hit {
-  transform: scale(1.05);
-  box-shadow: inset 0 0 0 2.5px #FFC53D, 0 0 16px rgba(255, 190, 60, 0.85);
-}
-.jm-prize-dim {
-  opacity: 0.45;
-}
-
-/* 滚动拖影 */
-.jm-prizes-rolling .jm-prize-row {
-  animation: jm-prize-shake 0.24s linear infinite;
-}
-@keyframes jm-prize-shake {
-  0% { transform: translateX(-5px); }
-  50% { transform: translateX(5px); }
-  100% { transform: translateX(-5px); }
-}
-.jm-speedline {
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  height: 2px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.9), transparent);
-  animation: jm-speed 0.42s linear infinite;
-}
-.jm-speedline-1 { top: 34%; animation-delay: 0s; }
-.jm-speedline-2 { top: 66%; animation-delay: 0.2s; }
-@keyframes jm-speed {
-  0% { opacity: 0; transform: translateX(-24px); }
-  40% { opacity: 0.95; }
-  100% { opacity: 0; transform: translateX(24px); }
-}
-
-/* 开奖按钮（优先级高于 Button 组件默认工具类） */
-.jm-body .jm-btn {
-  margin-top: 12px;
-  height: 50px;
-  padding: 0;
-  border: none;
-  border-radius: 999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(180deg, #FFA83F 0%, #FF6A2A 52%, #F8431F 100%);
-  box-shadow:
-    0 0 0 3px #FFD65A,
-    0 0 18px rgba(255, 160, 40, 0.85),
-    0 6px 14px rgba(220, 60, 20, 0.45),
-    inset 0 2px 0 rgba(255, 255, 255, 0.55);
-}
-.jm-btn-active {
-  animation: jm-btn-pulse 0.9s ease-in-out infinite;
-}
-@keyframes jm-btn-pulse {
-  0%, 100% { box-shadow: 0 0 0 3px #FFD65A, 0 0 18px rgba(255, 160, 40, 0.85), 0 6px 14px rgba(220, 60, 20, 0.45); }
-  50% { box-shadow: 0 0 0 4px #FFE58C, 0 0 30px rgba(255, 190, 70, 1), 0 8px 18px rgba(220, 60, 20, 0.5); }
-}
-.jm-btn-text {
-  font-size: 19px;
-  font-weight: 900;
-  color: #fff;
-  letter-spacing: 3px;
-  text-shadow: 0 2px 0 #C93A12, 0 0 8px rgba(255, 220, 140, 0.8);
-}
-.jm-btn-disabled {
-  opacity: 0.55;
-}
-
-/* 中奖礼花 */
 .confetti-wrap {
   position: absolute;
   top: 42%;
@@ -480,3 +112,236 @@
   0%, 100% { transform: translateY(0) rotate(0deg); opacity: 0.55; }
   50% { transform: translateY(-12px) rotate(28deg); opacity: 1; }
 }
+
+/* ============ 真实摇一摇（手机摇动示意，无摇杆 / 无扭蛋机） ============ */
+
+.sp-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 20px 0;
+}
+
+.sp-prizes {
+  display: flex;
+  flex-direction: row;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.sp-prize {
+  flex: 1;
+  max-width: 108px;
+  background: #fffdf7;
+  border: 1px solid #f7e3c2;
+  border-radius: 16px;
+  padding: 10px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: 0 4px 10px rgba(214, 158, 46, 0.08);
+}
+
+.sp-prize-icon { font-size: 26px; line-height: 1.2; }
+.sp-prize-name { font-size: 11px; color: #8a6a3b; margin-top: 4px; }
+.sp-prize-empty { font-size: 12px; color: #b3a48c; padding: 12px 0; }
+
+.sp-stage {
+  position: relative;
+  width: 260px;
+  height: 230px;
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sp-ripple {
+  position: absolute;
+  width: 150px;
+  height: 150px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 71, 87, 0.35);
+  opacity: 0;
+}
+
+.sp-ripple-show { animation: sp-ripple 1.4s ease-out infinite; }
+.sp-ripple-late { animation-delay: 0.7s; }
+
+@keyframes sp-ripple {
+  0% { transform: scale(0.7); opacity: 0.55; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+
+.sp-phone {
+  position: relative;
+  width: 96px;
+  height: 176px;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #fff7ef 0%, #ffe9d9 100%);
+  border: 3px solid #ff4757;
+  box-shadow: 0 10px 24px rgba(255, 71, 87, 0.25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 2;
+}
+
+.sp-phone-shake { animation: sp-phone-sway 0.42s ease-in-out infinite; }
+
+@keyframes sp-phone-sway {
+  0%, 100% { transform: rotate(-11deg) translateX(-4px); }
+  50% { transform: rotate(11deg) translateX(4px); }
+}
+
+.sp-phone-speaker {
+  width: 34px;
+  height: 5px;
+  border-radius: 999px;
+  background: #ffd3c2;
+  margin-top: 10px;
+}
+
+.sp-phone-screen {
+  flex: 1;
+  width: 78px;
+  margin: 10px 0;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #ff6b7a 0%, #ff4757 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.sp-phone-emoji { font-size: 34px; }
+.sp-phone-text { font-size: 12px; color: #fff; font-weight: 700; margin-top: 6px; }
+
+.sp-phone-home {
+  width: 26px;
+  height: 5px;
+  border-radius: 999px;
+  background: #ffd3c2;
+  margin-bottom: 10px;
+}
+
+.sp-motion {
+  position: absolute;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  z-index: 1;
+}
+
+.sp-motion-left { left: 6px; transform: translateY(-50%); }
+.sp-motion-right { right: 6px; transform: translateY(-50%); }
+
+.sp-motion-line {
+  width: 34px;
+  height: 4px;
+  border-radius: 999px;
+  background: #ffc53d;
+  opacity: 0.75;
+}
+
+.sp-motion-line-short { width: 22px; opacity: 0.45; }
+
+.sp-stage-active .sp-motion-line { animation: sp-motion 0.42s ease-in-out infinite; }
+
+@keyframes sp-motion {
+  0%, 100% { transform: translateX(0); opacity: 0.35; }
+  50% { transform: translateX(6px); opacity: 1; }
+}
+
+.sp-badge {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: #fff3e2;
+  margin-top: 2px;
+}
+
+.sp-badge-dot { width: 7px; height: 7px; border-radius: 999px; background: #ff9f43; }
+.sp-badge-text { font-size: 12px; color: #b9710f; font-weight: 600; }
+
+.sp-badge-ready, .sp-badge-swinging { background: #e8f8ee; }
+.sp-badge-ready .sp-badge-dot, .sp-badge-swinging .sp-badge-dot { background: #22c55e; }
+.sp-badge-ready .sp-badge-text, .sp-badge-swinging .sp-badge-text { color: #15803d; }
+
+.sp-badge-submitting, .sp-badge-unknown { background: #fff3e2; }
+.sp-badge-submitting .sp-badge-dot, .sp-badge-unknown .sp-badge-dot { background: #ff4757; }
+.sp-badge-submitting .sp-badge-text, .sp-badge-unknown .sp-badge-text { color: #d63347; }
+
+.sp-badge-exhausted, .sp-badge-sensor-error { background: #f1f1f4; }
+.sp-badge-exhausted .sp-badge-dot, .sp-badge-sensor-error .sp-badge-dot { background: #9a9aa5; }
+.sp-badge-exhausted .sp-badge-text, .sp-badge-sensor-error .sp-badge-text { color: #6b6b76; }
+
+.sp-message { font-size: 20px; font-weight: 800; color: #2d2a26; margin-top: 12px; }
+.sp-detail { font-size: 12px; color: #8d8578; margin-top: 6px; text-align: center; }
+.sp-swings { font-size: 12px; color: #ff6b2a; margin-top: 4px; font-weight: 600; }
+
+.sp-meta {
+  display: flex;
+  flex-direction: row;
+  gap: 18px;
+  margin-top: 10px;
+}
+
+.sp-meta-text { font-size: 12px; color: #8d8578; }
+
+.sp-button {
+  margin-top: 14px;
+  height: 46px;
+  padding: 0 34px;
+  border-radius: 999px;
+  border: none;
+  background: linear-gradient(180deg, #ff6b7a 0%, #ff4757 100%);
+  box-shadow: 0 6px 16px rgba(255, 71, 87, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sp-button-text { color: #fff; font-size: 15px; font-weight: 700; }
+.sp-button-disabled { background: #e5e0d8; box-shadow: none; }
+.sp-button-disabled .sp-button-text { color: #a49c90; }
+
+.sp-tip { font-size: 10px; color: #b0a698; margin-top: 10px; text-align: center; }
+
+/* 发起页装饰：与摇奖页同一套视觉语言 */
+.sp-launch { display: flex; flex-direction: column; align-items: center; width: 100%; }
+
+.sp-launch-hero {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sp-launch-emoji { font-size: 64px; animation: sp-launch-sway 2.4s ease-in-out infinite; }
+
+@keyframes sp-launch-sway {
+  0%, 100% { transform: rotate(-8deg); }
+  50% { transform: rotate(8deg); }
+}
+
+.sp-launch-wave {
+  position: absolute;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 197, 61, 0.55);
+  width: 110px;
+  height: 110px;
+  animation: sp-ripple 2.4s ease-out infinite;
+}
+
+.sp-launch-wave-b { animation-delay: 1.2s; }
+
+.sp-launch-title { font-size: 15px; font-weight: 700; color: #4a3a28; margin: 6px 0 12px; }
+.sp-prizes-launch { padding: 0 24px; }
