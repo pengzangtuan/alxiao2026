@@ -127,12 +127,16 @@ export default function CouponsPage() {
     if (userId) load()
   }, [userId, load])
 
-  const filtered = list.filter((c) => {
-    if (filter === 'all') return true
-    if (filter === 'unused') return c.status === 'unused' || c.status === 'locked'
-    if (filter === 'used') return c.status === 'used'
-    return c.status === 'expired'
-  })
+  // 组队摇券的券在 discount_coupons 与 team_coupon_vouchers 各有一份记录，
+  // 这里排除前者，统一由下方「组队摇券」分区的 TeamVoucherCard 展示，避免同一张券出现两次
+  const filtered = list
+    .filter((c) => c.source !== 'team_coupon')
+    .filter((c) => {
+      if (filter === 'all') return true
+      if (filter === 'unused') return c.status === 'unused' || c.status === 'locked'
+      if (filter === 'used') return c.status === 'used'
+      return c.status === 'expired'
+    })
 
   const filteredTeam = teamVouchers.filter((v) => {
     if (filter === 'all') return true

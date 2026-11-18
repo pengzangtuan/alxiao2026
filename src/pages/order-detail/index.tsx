@@ -91,6 +91,7 @@ interface PrepayCouponOption {
   code: string
   title: string
   merchant_id: number
+  amount?: number
   discount_rate: number
   discount_cap: number
   min_spend: number
@@ -132,9 +133,11 @@ type CouponOption = {
   code: string
   title: string
   merchant_id: number
+  amount?: string | number
   discount_rate: string | number
   discount_cap: string | number
   min_spend: string | number
+  package_id?: string | null
   expire_at?: string | null
   status?: string
 }
@@ -346,11 +349,14 @@ export default function OrderDetail() {
       const now = Date.now()
       // 门槛与后端一致：按订单原始金额判断（order.original_amount 优先，其次单价×数量）
       const orderAmount = toAmount(order.original_amount) || toAmount(order.price) * (order.quantity || 1)
+      const orderPackageId = order.package_id || null
       const merchantCoupons = data.filter((c) => {
         const availableStatus = c.status === 'unused' || (c.status === 'locked' && c.used_order_id === order.id)
         const belongsToMerchant = Number(c.merchant_id) === merchantId
         const notExpired = !c.expire_at || new Date(c.expire_at).getTime() > now
-        return availableStatus && belongsToMerchant && notExpired
+        // 指定商品券只在本单对应商品上可用，避免兜底列表把不适用的券列出来
+        const belongsToPackage = !c.package_id || (!!orderPackageId && c.package_id === orderPackageId)
+        return availableStatus && belongsToMerchant && notExpired && belongsToPackage
       })
       // 用 toCouponNumber 兜底：字段若是异常格式也不会出现「两边都不命中」导致券凭空消失
       const usable = merchantCoupons.filter((c) => toCouponNumber(c.min_spend) <= orderAmount)
@@ -382,9 +388,12 @@ export default function OrderDetail() {
   /** 粗略估算抵扣金额，用于把更划算的券排前面 */
   const estimateDiscountAmount = (c: CouponOption) => {
     const amount = orderOriginalAmount()
+    // 现金券按面额立减：现金券的 discount_rate 默认 10，若按折扣率算会被误估成整单抵扣
+    const cashAmount = toCouponNumber(c.amount)
+    if (cashAmount > 0) return Math.min(cashAmount, Math.max(amount - 0.01, 0))
     const rate = toCouponNumber(c.discount_rate)
     const cap = toCouponNumber(c.discount_cap)
-    let discount = rate > 0 && rate < 10 ? (amount * (10 - rate)) / 10 : amount
+    let discount = rate > 0 && rate < 10 ? (amount * (10 - rate)) / 10 : 0
     if (cap > 0 && discount > cap) discount = cap
     return Math.min(discount, amount)
   }
@@ -1115,8 +1124,10 @@ export default function OrderDetail() {
                     <Text className="block text-sm font-semibold text-[#FF4757]">
                       {(() => {
                         const c = discountCoupons.find((x) => x.code === selectedDiscountCoupon)
+                        const cash = c ? toCouponNumber(c.amount) : 0
+                        if (cash > 0) return `¥${cash}`
                         const rate = c ? toCouponNumber(c.discount_rate) : 0
-                        return rate > 0 ? `${rate}折` : '已选 1 张'
+                        return rate > 0 && rate < 10 ? `${rate}折` : '已选 1 张'
                       })()}
                     </Text>
                   ) : discountCoupons.length > 0 ? (

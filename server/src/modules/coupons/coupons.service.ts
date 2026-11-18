@@ -298,19 +298,50 @@ export class CouponsService {
   /** 支付成功核销：locked → used */
   async redeemCoupon(code: string, orderId: string) {
     const now = new Date().toISOString();
-    await this.client
+    const { data } = await this.client
       .from('discount_coupons')
       .update({ status: 'used', used_at: now, used_order_id: orderId })
       .eq('code', code)
-      .eq('status', 'locked');
+      .eq('status', 'locked')
+      .select('id');
+    await this.syncTeamVoucherStatus(
+      (data || []).map((c: { id: string }) => c.id),
+      'used',
+      now,
+    );
   }
 
   /** 订单超时/取消时解锁其锁定的优惠券 */
   async unlockCouponsByOrder(orderId: string) {
-    await this.client
+    const { data } = await this.client
       .from('discount_coupons')
       .update({ status: 'unused', used_order_id: null, locked_at: null })
       .eq('used_order_id', orderId)
-      .eq('status', 'locked');
+      .eq('status', 'locked')
+      .select('id');
+    await this.syncTeamVoucherStatus(
+      (data || []).map((c: { id: string }) => c.id),
+      'unused',
+      null,
+    );
+  }
+
+  /**
+   * 组队摇券的奖品同时写入了 discount_coupons（用于下单抵扣）和 team_coupon_vouchers（中奖凭证）。
+   * 券被使用/退回时必须同步回写凭证，否则「我的优惠券」里已用掉的券仍显示可使用。
+   */
+  private async syncTeamVoucherStatus(
+    couponIds: string[],
+    status: 'used' | 'unused',
+    usedAt: string | null,
+  ) {
+    const voucherIds = couponIds
+      .filter((id) => typeof id === 'string' && id.startsWith('tc_'))
+      .map((id) => id.slice(3));
+    if (voucherIds.length === 0) return;
+    await this.client
+      .from('team_coupon_vouchers')
+      .update({ status, used_at: usedAt })
+      .in('id', voucherIds);
   }
 }

@@ -868,6 +868,16 @@ export class OrderService {
       throw new BadRequestException('该订单核销状态已变更（可能被并发核销或退款），请刷新后重试');
     }
 
+    // 组队摇券发放的商品券：整单核销完成后同步回写中奖凭证，
+    // 否则「我的优惠券」里该商品券仍显示未使用，与订单状态不一致
+    const sourceRefId = (order as { source_ref_id?: string | null }).source_ref_id;
+    if (isAllVerified && sourceRefId) {
+      await this.client
+        .from('team_coupon_vouchers')
+        .update({ status: 'used', used_at: new Date().toISOString() })
+        .eq('id', sourceRefId);
+    }
+
     // 通知7：订单核销成功通知
     let verifyMerchantId: number | null = null;
     try {
@@ -1192,6 +1202,18 @@ export class OrderService {
     if (error) throw new Error(`撤销核销失败: ${error.message}`);
     if (!data) {
       throw new BadRequestException('该订单核销状态已变更（可能被并发操作），请刷新后重试');
+    }
+
+    // 组队摇券商品券订单：撤销核销时同步中奖凭证状态，避免"我的优惠券"一直显示已使用
+    const sourceRefId = (order as any).source_ref_id;
+    if (sourceRefId) {
+      await this.client
+        .from('team_coupon_vouchers')
+        .update({
+          status: newVerifiedCount > 0 ? 'used' : 'unused',
+          used_at: newVerifiedCount > 0 ? (order as any).verified_at || new Date().toISOString() : null,
+        })
+        .eq('id', sourceRefId);
     }
 
     // 回滚该订单的结算记录与商家余额（全部撤销：记录作废全额回滚；部分撤销：按份数比例回滚；容错，不影响撤销主流程）
