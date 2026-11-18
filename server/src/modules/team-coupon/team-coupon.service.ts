@@ -640,7 +640,25 @@ export class TeamCouponService {
       .eq('share_code', shareCode)
       .maybeSingle();
     if (!data) throw new NotFoundException('队伍不存在或分享链接已失效');
-    return this.buildTeamView(data as TeamRow, userId);
+    const team = data as TeamRow;
+    // 队伍已组队完成 / 招募超时：只有原队员可以查看，其他人不再允许进入组队
+    const joinable = team.status === 'recruiting' && new Date(team.expires_at).getTime() > Date.now();
+    if (!joinable) {
+      let isMember = false;
+      if (userId) {
+        const { data: mine } = await this.client
+          .from('team_coupon_members')
+          .select('id')
+          .eq('team_id', team.id)
+          .eq('user_id', userId)
+          .maybeSingle();
+        isMember = !!mine;
+      }
+      if (!isMember) {
+        throw new GoneException(`今日 ${team.member_count} 人组已组队完成，不可再组队，明天再来`);
+      }
+    }
+    return this.buildTeamView(team, userId);
   }
 
   /** 好友：参团（必须在 recruiting 且未超时，最后一个席位只成功一次） */
@@ -662,12 +680,18 @@ export class TeamCouponService {
         .update({ status: 'expired', updated_at: this.nowIso() })
         .eq('id', team.id)
         .eq('status', 'recruiting');
-      throw new GoneException('队伍已过期，请重新发起');
+      throw new GoneException(
+        `今日 ${team.member_count} 人组已组队完成，不可再组队，明天再来`,
+      );
     }
     if (team.status !== 'recruiting') {
       const view = await this.buildTeamView(team, userId);
       const joined = view.members.some((m) => m.user_id === userId);
-      if (!joined) throw new ConflictException('队伍已满员');
+      if (!joined) {
+        throw new ConflictException(
+          `今日 ${team.member_count} 人组已组队完成，不可再组队，明天再来`,
+        );
+      }
       return { team: view, already_member: true };
     }
 

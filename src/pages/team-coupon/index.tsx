@@ -343,10 +343,11 @@ export default function TeamCouponPage() {
       } else if (tv.status === 'ready' && session && session.status === 'finished') {
         setView('result')
         void loadResultVouchers()
-      } else if (options?.keepLaunchWhenRecruiting && tv.status !== 'terminated' && tv.status !== 'expired') {
-        // 招募中 / 已满员未开摇的队伍不抢占档位选择页：今天还能参加其它人数档位
+      } else if (options?.keepLaunchWhenRecruiting && tv.status === 'recruiting') {
+        // 招募中的队伍保留档位选择页：今天还能参加其它人数档位
         setView('launch')
       } else {
+        // 已满员 / 已结束 / 已过期的队伍：进入队伍页，展示「今日已组队完成」提示
         setView('team')
       }
     },
@@ -765,23 +766,64 @@ export default function TeamCouponPage() {
 
   // ================= 分享 =================
 
+  /** 当前队伍是否还能继续邀请好友：招募中且未过期 */
+  const canInvite =
+    !!team &&
+    team.status === 'recruiting' &&
+    new Date(team.expires_at).getTime() > Date.now() &&
+    team.members.length < team.target_size
+
   // 与组队抽奖一致：分享回调从 ref 读取，避免首次渲染的空队伍被闭包捕获。
-  const shareDataRef = useRef({ code: '', merchantId: 0, title: '' })
+  const shareDataRef = useRef({ code: '', merchantId: 0, title: '', canInvite: true })
   shareDataRef.current = {
     code: team?.share_code || params.code || '',
     merchantId: team?.merchant_id || merchantId,
     title: status?.activity?.title || '快来组队，一起摇好券！',
+    canInvite,
   }
   useShareAppMessage(() => {
     const latest = shareDataRef.current
+    if (!latest.canInvite) {
+      // 队伍已完成组队：不再把失效邀请码传出去，落到门店组队页
+      console.log('[TeamCoupon] share blocked, team not invitable')
+      return {
+        title: '组队摇券 · 今天该组别已组队完成',
+        path: `/pages/team-coupon/index?merchant_id=${latest.merchantId}`,
+      }
+    }
     const path = `/pages/team-coupon/index?merchant_id=${latest.merchantId}${latest.code ? `&code=${encodeURIComponent(latest.code)}` : ''}`
     console.log('[TeamCoupon] share path', path)
     return { title: latest.title, path }
   })
 
+  // 组队完成后隐藏右上角转发入口，避免继续扩散失效链接
+  useEffect(() => {
+    if (!isMiniApp) return
+    const canShare = view === 'team' && canInvite
+    try {
+      if (canShare) Taro.showShareMenu({ withShareTicket: true })
+      else Taro.hideShareMenu()
+    } catch (e) {
+      console.log('[TeamCoupon] share menu toggle failed', e)
+    }
+  }, [view, canInvite])
+
+  /** 组别今日已组队完成时的统一提示 */
+  const notifyTierFinished = useCallback((tier: number) => {
+    Taro.showToast({
+      title: `今日 ${tier} 人组已组队完成，明天再来`,
+      icon: 'none',
+      duration: 2200,
+    })
+  }, [])
+
   /** H5 端不支持 openType=share：降级为复制邀请链接 */
   const handleCopyInvite = () => {
     const code = team?.share_code || ''
+    if (!canInvite) {
+      if (team) notifyTierFinished(team.member_count)
+      return
+    }
     if (!code) {
       Taro.showToast({ title: '队伍信息同步中，请稍后重试', icon: 'none' })
       return
@@ -803,11 +845,14 @@ export default function TeamCouponPage() {
   /** 当前选中的档位今天是否已经用过（每个组别每人每天 1 次） */
   const selectedTierUsedToday =
     status?.today_used_tiers?.includes(status?.tiers?.[selectedTier]?.member_count ?? -1) ?? false
-  /** 当前选中档位对应的、今天仍在招募中的队伍（可继续邀请好友） */
   const selectedTierRecruitingTeam =
     team && team.status === 'recruiting' && team.member_count === (status?.tiers?.[selectedTier]?.member_count ?? -1)
       ? team
       : null
+  const selectedTierAlreadyCompleted =
+    !!team &&
+    team.member_count === (status?.tiers?.[selectedTier]?.member_count ?? -1) &&
+    ['ready', 'completed', 'expired', 'cancelled'].includes(team.status)
   /** 今天还可以参与的档位数量 */
   const availableTierCount = (status?.tiers || []).filter(
     (tier) => !(status?.today_used_tiers || []).includes(tier.member_count)
@@ -831,11 +876,17 @@ export default function TeamCouponPage() {
   // ================= 渲染 =================
 
   if (inviteError) {
+    const teamFinished = /过期|满员|用完|结束|失效|不存在/.test(inviteError)
     return (
       <View className="min-h-screen bg-background p-5">
-        <Text className="block text-base font-semibold">暂时无法进入队伍</Text>
-        <Text className="block text-sm text-muted-foreground mt-2">{inviteError}</Text>
+        <Text className="block text-base font-semibold">
+          {teamFinished ? '该组别今天已组队完成' : '暂时无法进入队伍'}
+        </Text>
+        <Text className="block text-sm text-muted-foreground mt-2">
+          {teamFinished ? '今日该组别已组队完成，不可再组队，明天 0 点后再来' : inviteError}
+        </Text>
         <Button className="mt-4 w-full" onClick={() => { setLoading(true); void loadShareTeam(params.code) }}>重新加载队伍</Button>
+        <Button className="mt-3 w-full bg-primary text-white" onClick={() => Taro.reLaunch({ url: `/pages/team-coupon/index?merchant_id=${merchantId}` })}>去发起新的组队</Button>
       </View>
     )
   }
@@ -969,6 +1020,13 @@ export default function TeamCouponPage() {
                 >
                   返回 {selectedTierRecruitingTeam.member_count} 人队伍，继续邀请好友
                 </Button>
+              ) : selectedTierAlreadyCompleted ? (
+                <Button
+                  className="w-full mt-6 h-12 rounded-full bg-gray-300 text-white text-base font-bold"
+                  onClick={() => notifyTierFinished(status.tiers[selectedTier]?.member_count || team?.member_count || 3)}
+                >
+                  今日该组别已组队完成，明天再来
+                </Button>
               ) : (
                 <Button
                   className={`w-full mt-6 h-12 rounded-full text-white text-base font-bold ${selectedTierUsedToday ? 'bg-gray-300' : 'bg-primary'}`}
@@ -1070,7 +1128,7 @@ export default function TeamCouponPage() {
                 {busy ? '加入中…' : '加入小队'}
               </Button>
             )}
-            {isMember && !teamReady && (
+            {isMember && !teamReady && canInvite && (
               <View className="mt-3">
                 {isMiniApp ? (
                   <Button
@@ -1091,6 +1149,19 @@ export default function TeamCouponPage() {
                   {isMiniApp
                     ? `还差 ${team.target_size - team.members.length} 人成团，点按钮或右上角「···」转发给好友`
                     : `还差 ${team.target_size - team.members.length} 人成团，复制链接发给好友即可加入`}
+                </Text>
+              </View>
+            )}
+            {isMember && !teamReady && !canInvite && (
+              <View className="mt-3">
+                <Button
+                  className="w-full h-12 rounded-full bg-gray-300 text-white text-base font-bold"
+                  onClick={() => notifyTierFinished(team.member_count)}
+                >
+                  今日 {team.member_count} 人组已组队完成
+                </Button>
+                <Text className="block text-center text-xs text-gray-400 mt-2">
+                  该组别今天的机会已经用完，明天 0 点后可以再次组队
                 </Text>
               </View>
             )}
