@@ -282,7 +282,7 @@ export class SettlementService {
       .from('settlement_records')
       .select(`
         *,
-        orders:order_id (id, order_no, created_at, verification_code, verified_at, quantity, price, refunded_quantity),
+        orders:order_id (id, order_no, created_at, verification_code, verified_at, quantity, price, refunded_quantity, source, source_label),
         packages:package_id (id, name, price, cover_image)
       `, { count: 'exact' })
       .order('created_at', { ascending: false });

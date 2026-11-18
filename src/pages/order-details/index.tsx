@@ -14,6 +14,9 @@ const isMiniApp = [Taro.ENV_TYPE.WEAPP as string, Taro.ENV_TYPE.TT as string].in
 interface OrderItem {
   id: string;
   package_name: string;
+  /** 订单来源：direct=直接下单，team_coupon=组队摇券中奖 */
+  source?: string;
+  source_label?: string;
   price: string;
   quantity: number;
   status: string;
@@ -310,7 +313,16 @@ export default function OrderDetailsPage() {
                   </View>
                   <View className="flex flex-row items-center gap-3">
                     <View className="flex-1">
-                      <Text className="block text-base font-semibold text-gray-800">{order.package_name}</Text>
+                      <View className="flex flex-row items-center">
+                        <Text className="block text-base font-semibold text-gray-800">{order.package_name}</Text>
+                        {order.source === 'team_coupon' && (
+                          <View className="ml-2 px-2 h-5 flex flex-row items-center justify-center rounded-full bg-[#FFF0F2]">
+                            <Text className="block text-xs leading-none text-[#FF4757]">
+                              {order.source_label || '组队摇券'}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
                       <Text className="block text-xs text-gray-500 mt-1">
                         用户：{order.nick_name || '匿名用户'} · {order.quantity || 1}份
                       </Text>

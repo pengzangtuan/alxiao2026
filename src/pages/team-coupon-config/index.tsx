@@ -8,7 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Egg, Plus, Trash2, Send, Power, CircleStop } from 'lucide-react-taro'
+import { Egg, Plus, Trash2, Send, Power, CircleStop, ChevronRight, Check } from 'lucide-react-taro'
+import { Dialog, DialogContent } from '@/components/ui/dialog'
 
 // ============ 类型 ============
 
@@ -21,6 +22,7 @@ interface RewardDraft {
   min_spend_cent?: number
   discount_bps?: number
   discount_cap_cent?: number
+  product_ids?: string[]
   product_names?: string[]
   validity_days?: number
   initial_stock?: number
@@ -85,9 +87,16 @@ function yuanToCent(v: string) {
   return Math.round(n * 100)
 }
 
-function centToYuan(v?: number) {
-  if (!v) return ''
-  return (v / 100).toFixed(v % 100 === 0 ? 0 : 2)
+/** 后端金额（分）→ 表单金额（元，数值） */
+function centToYuanNum(v?: number) {
+  return Math.round(Number(v || 0)) / 100
+}
+
+/** 表单金额（元）→ 展示文本（整数不带小数） */
+function yuanText(v?: number) {
+  const n = Number(v || 0)
+  if (!n) return ''
+  return Number.isInteger(n) ? `${n}` : n.toFixed(2)
 }
 
 function toInputDate(iso: string | null | undefined) {
@@ -105,16 +114,16 @@ function bpsToZhe(bps?: number) {
   return `${Number.isInteger(zhe) ? zhe : zhe.toFixed(1)}`
 }
 
-/** 奖品规格描述（金额均为分，展示时转元） */
+/** 奖品规格描述（表单金额均为元，直接展示） */
 function rewardSpec(r: RewardDraft) {
   if (r.kind === 'cash') {
-    const amount = centToYuan(r.amount_cent) || '0'
-    const min = centToYuan(r.min_spend_cent)
+    const amount = yuanText(r.amount_cent) || '0'
+    const min = yuanText(r.min_spend_cent)
     return min && min !== '0' ? `满 ${min} 元减 ${amount} 元` : `无门槛立减 ${amount} 元`
   }
   if (r.kind === 'goods') return '到店出示核销码使用'
   const names = (r.product_names || []).slice(0, 2).join('、')
-  const cap = centToYuan(r.discount_cap_cent)
+  const cap = yuanText(r.discount_cap_cent)
   return `${names || '指定商品'} ${bpsToZhe(r.discount_bps)} 折${cap ? ` · 最高减 ${cap} 元` : ''}`
 }
 
@@ -166,6 +175,12 @@ export default function TeamCouponConfigPage() {
     validity_days: 7,
   })
 
+  // 门店已上架商品（商品券 / 指定商品折扣券都从这里挑）
+  const [products, setProducts] = useState<
+    Array<{ id: string; name: string; price: string | number }>
+  >([])
+  const [pickerOpen, setPickerOpen] = useState(false)
+
   const load = useCallback(async (mid: number) => {
     try {
       const res = await Network.request({ url: `/api/team-coupon/admin/config/${mid}`, method: 'GET' })
@@ -189,11 +204,18 @@ export default function TeamCouponConfigPage() {
         5: defaultThanks(),
         10: defaultThanks(),
       }
+      // 后端金额字段为分，表单统一转为元，保存时再转回分，避免「加载→保存」被重复放大
+      const toYuanReward = (r: RewardDraft): RewardDraft => ({
+        ...r,
+        amount_cent: centToYuanNum(r.amount_cent),
+        min_spend_cent: centToYuanNum(r.min_spend_cent),
+        discount_cap_cent: centToYuanNum(r.discount_cap_cent),
+      })
       d?.tiers?.forEach((t) => {
         const list = t.rewards || []
-        map[t.member_count] = list.filter((r) => !r.is_fallback)
+        map[t.member_count] = list.filter((r) => !r.is_fallback).map(toYuanReward)
         const fb = list.find((r) => r.is_fallback)
-        if (fb) fbMap[t.member_count] = fb
+        if (fb) fbMap[t.member_count] = toYuanReward(fb)
       })
       setRewards(map)
       setFallbacks(fbMap)
@@ -222,6 +244,31 @@ export default function TeamCouponConfigPage() {
       Taro.showToast({ title: '未找到门店信息，请从商家后台进入', icon: 'none' })
     }
   }, [routeMerchantId, load])
+
+  // 拉取门店已上架商品，作为商品券 / 指定商品折扣券的候选
+  useEffect(() => {
+    if (!merchantId) return
+    let alive = true
+    Network.request({ url: `/api/packages?merchant_id=${merchantId}`, method: 'GET' })
+      .then((res) => {
+        type Row = { id: string; name: string; price: string | number; is_active?: boolean }
+        const arr = ((res as { data?: Row[] })?.data || []).filter((p) => p.is_active !== false)
+        if (!alive) return
+        setProducts(
+          arr.map((p) => ({
+            id: String(p.id),
+            name: p.name || '未命名商品',
+            price: p.price ?? 0,
+          }))
+        )
+      })
+      .catch(() => {
+        if (alive) setProducts([])
+      })
+    return () => {
+      alive = false
+    }
+  }, [merchantId])
 
   const totalStock = useMemo(
     () =>
@@ -274,6 +321,23 @@ export default function TeamCouponConfigPage() {
     setRewards((r) => ({ ...r, [tier]: r[tier].filter((_, i) => i !== idx) }))
   }
 
+  /** 勾选/取消勾选门店商品（商品券单选一个，指定商品折扣券可多选） */
+  const toggleProduct = (p: { id: string; name: string }) => {
+    setDraft((d) => {
+      const ids = d.product_ids || []
+      const names = d.product_names || []
+      const pid = String(p.id)
+      if (ids.includes(pid)) {
+        return {
+          ...d,
+          product_ids: ids.filter((i) => i !== pid),
+          product_names: names.filter((n) => n !== p.name),
+        }
+      }
+      return { ...d, product_ids: [...ids, pid], product_names: [...names, p.name] }
+    })
+  }
+
   const buildPayload = () => {
     const all: (RewardDraft & { member_count: number })[] = []
     Object.entries(rewards).forEach(([k, list]) => {
@@ -300,6 +364,7 @@ export default function TeamCouponConfigPage() {
           min_spend_cent: yuanToCent(`${r.min_spend_cent}`),
           discount_bps: r.discount_bps || 0,
           discount_cap_cent: yuanToCent(`${r.discount_cap_cent}`),
+          product_ids: r.product_ids || [],
           product_names: r.product_names || [],
           validity_days: r.validity_days || 7,
           initial_stock: r.initial_stock || 0,
@@ -726,23 +791,24 @@ export default function TeamCouponConfigPage() {
               </View>
             )}
 
-            {draft.kind === 'item_discount' && (
+            {(draft.kind === 'goods' || draft.kind === 'item_discount') && (
               <View className="mb-3">
-                <Text className="block text-xs text-muted-foreground mb-1">指定商品（用顿号分隔）</Text>
-                <Input
-                  className="w-full"
-                  value={(draft.product_names || []).join('、')}
-                  onInput={(e) =>
-                    setDraft((d) => ({
-                      ...d,
-                      product_names: e.detail.value
-                        .split(/[、,，]/)
-                        .map((s) => s.trim())
-                        .filter(Boolean),
-                    }))
-                  }
-                  placeholder="如：酸汤肥牛、烤鱼"
-                />
+                <Text className="block text-xs text-muted-foreground mb-1">
+                  {draft.kind === 'goods'
+                    ? '中奖商品（从门店已上架商品中选择，中奖后自动生成核销订单）'
+                    : '指定商品（从门店已上架商品中选择，仅该商品下单可用）'}
+                </Text>
+                <View
+                  onClick={() => setPickerOpen(true)}
+                  className="flex flex-row items-center justify-between bg-muted rounded-xl px-3 h-10"
+                >
+                  <Text
+                    className={`block text-sm truncate ${(draft.product_names || []).length ? 'text-foreground' : 'text-muted-foreground'}`}
+                  >
+                    {(draft.product_names || []).join('、') || '点击选择商品'}
+                  </Text>
+                  <ChevronRight size={16} color="#9CA3AF" />
+                </View>
               </View>
             )}
 
@@ -916,6 +982,45 @@ export default function TeamCouponConfigPage() {
           </Button>
         )}
       </View>
+
+      {/* 商品选择弹层：候选全部来自门店已上架商品 */}
+      <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>
+        <DialogContent className="rounded-3xl">
+          <Text className="block text-base font-bold text-foreground mb-1">选择商品</Text>
+          <Text className="block text-xs text-muted-foreground mb-2">
+            列表来自门店已上架商品，中奖后按此商品发放
+          </Text>
+          <ScrollView scrollY className="max-h-72">
+            {products.length === 0 ? (
+              <Text className="block text-sm text-muted-foreground text-center py-6">
+                门店还没有上架商品，先去「商品管理」上架吧
+              </Text>
+            ) : (
+              products.map((p) => {
+                const picked = (draft.product_ids || []).includes(p.id)
+                return (
+                  <View
+                    key={p.id}
+                    onClick={() => toggleProduct(p)}
+                    className="flex flex-row items-center justify-between py-3 border-b border-border"
+                  >
+                    <View className="flex-1 min-w-0 mr-2">
+                      <Text className="block text-sm text-foreground truncate">{p.name}</Text>
+                      <Text className="block text-xs text-muted-foreground mt-1">
+                        ¥{Number(p.price || 0).toFixed(2)}
+                      </Text>
+                    </View>
+                    {picked && <Check size={18} color="#FF4757" />}
+                  </View>
+                )
+              })
+            )}
+          </ScrollView>
+          <Button className="w-full rounded-full bg-primary h-11 mt-3" onClick={() => setPickerOpen(false)}>
+            <Text className="text-white text-sm font-bold">确定</Text>
+          </Button>
+        </DialogContent>
+      </Dialog>
     </ScrollView>
   )
 }

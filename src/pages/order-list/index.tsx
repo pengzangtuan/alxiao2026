@@ -12,6 +12,9 @@ interface Order {
   user_id: string
   nick_name: string | null
   package_name: string
+  /** 订单来源：direct=直接下单，team_coupon=组队摇券中奖 */
+  source?: string
+  source_label?: string
   price: string
   original_price: string | null
   status: string
@@ -141,9 +144,18 @@ export default function OrderList() {
                   {/* 套餐信息 */}
                   <View className="flex flex-row items-center justify-between">
                     <View className="flex-1 mr-3">
-                      <Text className="block text-base font-medium text-gray-900 mb-1">
-                        {order.package_name}
-                      </Text>
+                      <View className="flex flex-row items-center mb-1">
+                        <Text className="block text-base font-medium text-gray-900">
+                          {order.package_name}
+                        </Text>
+                        {order.source === 'team_coupon' && (
+                          <View className="ml-2 px-2 h-5 flex flex-row items-center justify-center rounded-full bg-[#FFF0F2]">
+                            <Text className="block text-xs leading-none text-[#FF4757]">
+                              {order.source_label || '组队摇券'}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
                       <Text className="block text-xs text-gray-500">
                         下单时间：{formatDate(order.created_at)}
                       </Text>

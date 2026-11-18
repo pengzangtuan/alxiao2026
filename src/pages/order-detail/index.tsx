@@ -17,6 +17,9 @@ interface Order {
   nick_name: string | null
   package_id: string | null
   package_name: string
+  /** 订单来源：direct=直接下单，team_coupon=组队摇券中奖 */
+  source?: string
+  source_label?: string
   price: string
   original_price: string | null
   status: string
@@ -1283,6 +1286,13 @@ export default function OrderDetail() {
               <Text className="block text-sm font-medium text-gray-900 leading-5" style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                 {order.package_name}
               </Text>
+              {order.source === 'team_coupon' && (
+                <View className="mt-1 px-2 h-5 self-start flex flex-row items-center justify-center rounded-full bg-[#FFF0F2]">
+                  <Text className="block text-xs leading-none text-[#FF4757]">
+                    {order.source_label || '组队摇券'} · 中奖免单
+                  </Text>
+                </View>
+              )}
               <View className="flex flex-row items-baseline gap-2 mt-1">
                 <Text className="block text-lg font-bold text-[#FF4757]">
                   ¥{formatPrice(order.price)}

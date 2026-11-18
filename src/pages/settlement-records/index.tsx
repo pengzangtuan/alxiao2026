@@ -137,9 +137,18 @@ export default function SettlementRecordsPage() {
               {records.map((record) => (
                 <View key={record.id} className="bg-white rounded-2xl p-4 shadow-sm">
                   <View className="flex items-center justify-between mb-3">
-                    <Text className="block text-sm font-semibold text-gray-800">
-                      订单号：{record.order_id.slice(0, 8)}...
-                    </Text>
+                    <View className="flex flex-row items-center flex-1 min-w-0 mr-2">
+                      <Text className="block text-sm font-semibold text-gray-800">
+                        订单号：{record.order_id.slice(0, 8)}...
+                      </Text>
+                      {record.orders?.source === 'team_coupon' && (
+                        <View className="ml-2 px-2 h-5 flex flex-row items-center justify-center rounded-full bg-[#FFF0F2]">
+                          <Text className="block text-xs leading-none text-[#FF4757]">
+                            {record.orders?.source_label || '组队摇券'}
+                          </Text>
+                        </View>
+                      )}
+                    </View>
                     <Text className={`block text-xs font-medium ${getStatusColor(record.status)}`}>
                       {getStatusText(record.status)}
                     </Text>

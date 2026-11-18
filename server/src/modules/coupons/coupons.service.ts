@@ -8,6 +8,8 @@ export interface DiscountCoupon {
   merchant_id: number;
   package_id: string | null;
   title: string;
+  /** 现金券立减面额（元），0 表示非现金券 */
+  amount: string;
   discount_rate: string;
   discount_cap: string;
   min_spend: string;
@@ -155,11 +157,13 @@ export class CouponsService {
     merchantId: number,
     orderAmount: number,
     orderId?: string,
+    packageId?: string,
   ): Promise<
     Array<{
       code: string;
       title: string;
       merchant_id: number;
+      amount: number;
       discount_rate: number;
       discount_cap: number;
       min_spend: number;
@@ -175,7 +179,10 @@ export class CouponsService {
         const availableStatus =
           c.status === 'unused' ||
           (c.status === 'locked' && (!c.used_order_id || c.used_order_id === orderId));
-        return availableStatus && Number(c.merchant_id) === Number(merchantId);
+        if (!availableStatus || Number(c.merchant_id) !== Number(merchantId)) return false;
+        // 指定商品券：只在该商品下单时可用
+        if (c.package_id) return !!packageId && c.package_id === packageId;
+        return true;
       })
       .map((c) => {
         const minSpend = Number(c.min_spend || 0);
@@ -183,6 +190,7 @@ export class CouponsService {
           code: c.code,
           title: c.title,
           merchant_id: Number(c.merchant_id),
+          amount: Number(c.amount || 0),
           discount_rate: Number(c.discount_rate || 0),
           discount_cap: Number(c.discount_cap || 0),
           min_spend: minSpend,
@@ -201,6 +209,7 @@ export class CouponsService {
     merchantId: number,
     orderAmount: number,
     orderId?: string,
+    packageId?: string,
   ): Promise<DiscountCoupon> {
     const { data: c } = await this.client
       .from('discount_coupons')
@@ -211,6 +220,10 @@ export class CouponsService {
     if (c.user_id !== userId) throw new BadRequestException('无权使用该优惠券');
     if (Number(c.merchant_id) !== Number(merchantId)) {
       throw new BadRequestException('该优惠券仅限指定门店使用');
+    }
+    // 指定商品折扣券：只允许在对应商品下单时使用
+    if (c.package_id && (!packageId || c.package_id !== packageId)) {
+      throw new BadRequestException('该优惠券仅限指定商品使用');
     }
     if (c.status === 'locked') {
       // 本单已锁定的券：幂等复用
@@ -243,8 +256,13 @@ export class CouponsService {
     return c as DiscountCoupon;
   }
 
-  /** 计算优惠券抵扣金额：原价 × (10 - 折扣率) / 10，受封顶金额与实付下限约束 */
+  /** 计算优惠券抵扣金额：现金券按面额立减；折扣券按 原价 × (10 - 折扣率) / 10，受封顶金额与实付下限约束 */
   calculateDiscount(coupon: DiscountCoupon, orderAmount: number): number {
+    const amount = parseFloat(coupon.amount || '0');
+    if (amount > 0) {
+      // 现金券：直接立减，最多减到 0.01 元
+      return Math.round(Math.min(amount, Math.max(orderAmount - 0.01, 0)) * 100) / 100;
+    }
     const rate = parseFloat(coupon.discount_rate || '0');
     const cap = parseFloat(coupon.discount_cap || '0');
     let discount = Math.round((orderAmount * (10 - rate) / 10) * 100) / 100;

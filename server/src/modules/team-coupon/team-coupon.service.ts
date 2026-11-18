@@ -1046,6 +1046,8 @@ export class TeamCouponService {
         throw new BadRequestException(voucherError.message);
       }
       voucher = voucherData as VoucherRow;
+      // 奖品落地：商品券生成待核销订单、现金券/折扣券写入「我的优惠券」，并打上来源标签
+      await this.grantRewardSideEffects(voucher, activity);
       // 中奖：推送微信订阅消息「恭喜中奖」
       void this.notifyPrizeWon(userId, wonReward.title);
     }
@@ -1159,6 +1161,109 @@ export class TeamCouponService {
       server_time: this.nowIso(),
       replayed: true,
     };
+  }
+
+  /**
+   * 奖品落地：中奖后把奖品同步到对应业务单据，并打上「组队摇券」来源标签，便于后续查询核对
+   * - 商品券 goods：直接生成一笔待核销订单（带核销码），在我的订单可查、到店扫码核销
+   * - 现金券 cash / 指定商品折扣券 item_discount：写入「我的优惠券」，下单时可用
+   */
+  private async grantRewardSideEffects(voucher: VoucherRow, activity: ActivityRow): Promise<void> {
+    try {
+      const nowIso = this.nowIso();
+      const productIds = Array.isArray(voucher.product_ids) ? voucher.product_ids : [];
+      if (voucher.kind === 'goods') {
+        const productId = productIds.length ? String(productIds[0]) : null;
+        let packageName = voucher.title;
+        let packagePrice = 0;
+        if (productId) {
+          const { data: pkg } = await this.client
+            .from('packages')
+            .select('name,price')
+            .eq('id', productId)
+            .maybeSingle();
+          const p = pkg as { name?: string; price?: number | string } | null;
+          if (p) {
+            packageName = p.name || packageName;
+            packagePrice = Number(p.price) || 0;
+          }
+        }
+        const { data: merchant } = await this.client
+          .from('merchants')
+          .select('name')
+          .eq('id', activity.merchant_id)
+          .maybeSingle();
+        const shopName = (merchant as { name?: string } | null)?.name || null;
+        const randDigits = (len: number): string => {
+          let s = String(Math.floor(1 + Math.random() * 9));
+          for (let i = 1; i < len; i += 1) s += String(Math.floor(Math.random() * 10));
+          return s;
+        };
+        const d = new Date();
+        const dateStr = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+        const { error: orderError } = await this.client.from('orders').insert({
+          id: `tc_${voucher.id}`,
+          user_id: voucher.owner_id,
+          package_id: productId,
+          package_name: packageName,
+          price: '0',
+          original_price: String(packagePrice),
+          quantity: 1,
+          verified_count: 0,
+          refunded_quantity: 0,
+          points_awarded: 0,
+          verification_code: voucher.code,
+          shop_name: shopName,
+          order_no: `${randDigits(6)}${dateStr}${randDigits(5)}`,
+          status: 'paid',
+          original_amount: packagePrice.toFixed(2),
+          discount_amount: packagePrice.toFixed(2),
+          pay_amount: '0.00',
+          expire_at: voucher.expires_at,
+          paid_at: nowIso,
+          source: 'team_coupon',
+          source_label: '组队摇券',
+          source_ref_id: voucher.id,
+        });
+        if (orderError) {
+          this.logger.error(
+            `[组队摇券] 订单创建失败 voucher=${voucher.id}: ${orderError.message} | ${orderError.details || ''} | ${orderError.hint || ''}`,
+          );
+        }
+        return;
+      }
+      if (voucher.kind === 'cash' || voucher.kind === 'item_discount') {
+        const isDiscount = voucher.kind === 'item_discount';
+        // 指定商品折扣券绑定具体商品，只在该商品下单时可用
+        const packageId = isDiscount && productIds.length ? String(productIds[0]) : null;
+        const bps = Number(voucher.discount_bps || 0);
+        const discountRate = isDiscount && bps > 0 && bps < 10000 ? Number((bps / 1000).toFixed(1)) : 10;
+        const { error: couponError } = await this.client.from('discount_coupons').insert({
+          id: `tc_${voucher.id}`,
+          code: voucher.code,
+          user_id: voucher.owner_id,
+          merchant_id: activity.merchant_id,
+          package_id: packageId,
+          title: voucher.title,
+          amount: voucher.kind === 'cash' ? Number(voucher.amount_cent || 0) / 100 : 0,
+          discount_rate: discountRate,
+          discount_cap: isDiscount ? Number(voucher.discount_cap_cent || 0) / 100 : 0,
+          min_spend: Number(voucher.min_spend_cent || 0) / 100,
+          status: 'unused',
+          source: 'team_coupon',
+          expire_at: voucher.expires_at,
+        });
+        if (couponError) {
+          this.logger.error(
+            `[组队摇券] 优惠券创建失败 voucher=${voucher.id} kind=${voucher.kind}: ${couponError.message} | ${couponError.details || ''} | ${couponError.hint || ''}`,
+          );
+        }
+      }
+    } catch (err) {
+      this.logger.error(
+        `[组队摇券] 奖品落地失败 voucher=${voucher.id} kind=${voucher.kind}: ${(err as Error).message}`,
+      );
+    }
   }
 
   private toVoucherDto(v: VoucherRow) {
@@ -1380,6 +1485,7 @@ export class TeamCouponService {
             min_spend_cent: r.min_spend_cent,
             discount_bps: r.discount_bps,
             discount_cap_cent: r.discount_cap_cent,
+            product_ids: r.product_ids || [],
             product_names: r.product_names || [],
             validity_days: r.validity_days,
             initial_stock: r.initial_stock,

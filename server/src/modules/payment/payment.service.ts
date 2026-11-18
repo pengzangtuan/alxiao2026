@@ -240,6 +240,7 @@ export class PaymentService {
         orderMerchantId,
         originalAmountForThreshold,
         order.id,
+        order.package_id || undefined,
       );
     }
 
@@ -255,6 +256,7 @@ export class PaymentService {
           orderMerchantId,
           originalAmountForThreshold,
           order.id,
+          order.package_id || undefined,
         );
       } catch (err: any) {
         this.logger.warn(`优惠券清单查询失败（不影响支付）: ${err?.message}`);
