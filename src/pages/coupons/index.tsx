@@ -154,7 +154,7 @@ export default function CouponsPage() {
       {/* 头部 */}
       <View
         className="px-4 pt-12 pb-6"
-        style={{ background: 'linear-gradient(180deg, #FFE5EC 0%, #FFF1F2 60%, rgba(249,250,251,0) 100%)' }}
+        style={{ background: 'linear-gradient(180deg, #FFE5EC 0%, #FFE5EC 14%, #FFF1F2 58%, rgba(249,250,251,0) 100%)' }}
       >
         <Text className="block text-2xl font-black" style={{ color: '#1c1917' }}>我的优惠券</Text>
         <Text className="block text-xs mt-1" style={{ color: '#78716c' }}>优惠券 · 下单时自动抵扣</Text>
