@@ -491,13 +491,14 @@ export class TeamCouponService {
     if (!tierRewards.length) throw new BadRequestException('该人数档位暂未配置奖池');
 
     // 每个组别每人每天 1 次参与机会：今天在该档位已有队伍时不再重复创建
-    const todayTeam = await this.findTodayTeam(userId, activity.id, memberCount);
-    if (todayTeam) {
-      if (!this.isTeamClosed(todayTeam)) {
-        const view = await this.buildTeamView(todayTeam, userId);
-        return { team: view, already_existed: true };
+    const todayTeams = await this.findTodayTeams(userId, activity.id, memberCount);
+    const activeTeam = todayTeams.find((item) => !this.isTeamClosed(item));
+    if (activeTeam) {
+      if (activeTeam.status === 'ready') {
+        throw new ConflictException(`今天 ${memberCount} 人组的机会已用完，明天再来`);
       }
-      throw new ConflictException(`今天 ${memberCount} 人组的机会已用完，明天再来`);
+      const view = await this.buildTeamView(activeTeam, userId);
+      return { team: view, already_existed: true };
     }
 
     const ttlMs = activity.team_ttl_hours * 3600 * 1000;
@@ -589,11 +590,11 @@ export class TeamCouponService {
   }
 
   /** 用户在某活动某人数档位下、北京时间「今天」参与过的队伍 */
-  private async findTodayTeam(
+  private async findTodayTeams(
     userId: string,
     activityId: string,
     memberCount: number,
-  ): Promise<TeamRow | null> {
+  ): Promise<TeamRow[]> {
     const { data: mine } = await this.client
       .from('team_coupon_members')
       .select('team_id,joined_at')
@@ -601,7 +602,7 @@ export class TeamCouponService {
       .gte('joined_at', this.beijingDayStartIso());
     const rows = (mine as Array<{ team_id: string; joined_at: string }> | null) || [];
     const ids = Array.from(new Set(rows.map((item) => item.team_id)));
-    if (!ids.length) return null;
+    if (!ids.length) return [];
     const { data: teams } = await this.client
       .from('team_coupon_teams')
       .select('*')
@@ -609,8 +610,7 @@ export class TeamCouponService {
       .eq('activity_id', activityId)
       .eq('member_count', memberCount)
       .order('created_at', { ascending: false });
-    const list = (teams as TeamRow[]) || [];
-    return list[0] || null;
+    return (teams as TeamRow[]) || [];
   }
 
   private async getUserProfile(userId: string) {
@@ -695,10 +695,25 @@ export class TeamCouponService {
       return { team: view, already_member: true };
     }
 
-    // 每个组别每人每天 1 次参与机会：今天已在同档位参与过其他队伍则不能再加入
-    const todayTeam = await this.findTodayTeam(userId, team.activity_id, team.member_count);
-    if (todayTeam && todayTeam.id !== team.id) {
+    // 每个组别每人每天 1 次参与机会：已满员或已结束的同档队伍才算真正用完机会
+    const todayTeams = await this.findTodayTeams(userId, team.activity_id, team.member_count);
+    const blockingTeam = todayTeams.find(
+      (item) =>
+        item.id !== team.id &&
+        (item.status === 'ready' || item.status === 'terminated') &&
+        !this.isTeamClosed(item),
+    );
+    if (blockingTeam) {
       throw new ConflictException(`今天 ${team.member_count} 人组的机会已用完，明天再来`);
+    }
+    // 招募中且未开奖的旧队伍不消耗机会：自动退出旧队，避免同一人占两个名额
+    const staleTeam = todayTeams.find((item) => item.id !== team.id && item.status === 'recruiting');
+    if (staleTeam) {
+      await this.client
+        .from('team_coupon_members')
+        .delete()
+        .eq('team_id', staleTeam.id)
+        .eq('user_id', userId);
     }
 
     const profile = await this.getUserProfile(userId);
