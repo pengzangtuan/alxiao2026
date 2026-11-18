@@ -986,13 +986,6 @@ export default function TeamCouponPage() {
       {/* ============ 摇券 ============ */}
       {view === 'shake' && team && session && (
         <View className="mt-2">
-          <View className="items-center mt-2">
-            <View className="w-24 h-24 rounded-full bg-white items-center justify-center ring-4 ring-[#F5CBA5]">
-              <Text className="block text-3xl font-black text-primary">{secondsLeft}</Text>
-            </View>
-            <Text className="block text-xs text-gray-500 mt-2">秒 · 用力摇动手机，完成 2 次往返开奖</Text>
-          </View>
-
           <ShakePanel
             phase={shake.phase}
             message={shake.message}

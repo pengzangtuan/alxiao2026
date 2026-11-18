@@ -58,7 +58,54 @@ export function ShakePanel({
 
   return (
     <View className="sp-wrap">
-      {/* 奖品区：只展示真实奖池配置，不做滚动与假定格 */}
+      {/* 主体区：倒计时 + 状态 + 摇动舞台 + 主文案 */}
+      <View className="sp-hero">
+        <View className="sp-hero-top">
+          <View className="sp-countdown">
+            <Text className="sp-countdown-num">{Math.max(0, secondsLeft)}</Text>
+            <Text className="sp-countdown-unit">秒</Text>
+          </View>
+          <View className={`sp-badge sp-badge-${phase}`}>
+            <View className="sp-badge-dot" />
+            <Text className="sp-badge-text">{PHASE_BADGE[phase]}</Text>
+          </View>
+        </View>
+
+        <View className={`sp-stage ${shaking ? 'sp-stage-active' : ''}`}>
+          <View className={`sp-ripple ${showRipple ? 'sp-ripple-show' : ''}`} />
+          <View className={`sp-ripple sp-ripple-late ${showRipple ? 'sp-ripple-show' : ''}`} />
+          <View className="sp-motion sp-motion-left">
+            <View className="sp-motion-line" />
+            <View className="sp-motion-line sp-motion-line-short" />
+          </View>
+          <View className="sp-motion sp-motion-right">
+            <View className="sp-motion-line" />
+            <View className="sp-motion-line sp-motion-line-short" />
+          </View>
+          <View className={`sp-phone ${shaking ? 'sp-phone-shake' : ''}`}>
+            <View className="sp-phone-speaker" />
+            <View className="sp-phone-screen">
+              <Text className="sp-phone-emoji">{phase === 'submitting' ? '🎁' : '📱'}</Text>
+              <Text className="sp-phone-text">{phase === 'submitting' ? '开奖中' : '摇一摇'}</Text>
+            </View>
+            <View className="sp-phone-home" />
+          </View>
+        </View>
+
+        <View className="sp-progress">
+          {[0, 1].map((i) => (
+            <View key={i} className={`sp-progress-seg ${swings > i ? 'sp-progress-on' : ''}`} />
+          ))}
+        </View>
+
+        <Text className="sp-message">{message}</Text>
+        <Text className="sp-detail">
+          {detail || (isMiniApp ? '用力摇动手机，完成 2 次往返即可开奖' : 'H5 预览可点击下方按钮模拟开奖')}
+        </Text>
+        {swings > 0 && !busy && <Text className="sp-swings">已识别 {swings} 次有效往返</Text>}
+      </View>
+
+      {/* 奖池预览：只展示真实奖池配置，不做滚动与假定格 */}
       <View className="sp-prizes">
         {prizes.slice(0, 3).map((item) => (
           <View key={item.id} className="sp-prize">
@@ -68,38 +115,6 @@ export function ShakePanel({
         ))}
         {prizes.length === 0 && <Text className="sp-prize-empty">本档位奖品以实际开奖结果为准</Text>}
       </View>
-
-      <View className={`sp-stage ${shaking ? 'sp-stage-active' : ''}`}>
-        <View className={`sp-ripple ${showRipple ? 'sp-ripple-show' : ''}`} />
-        <View className={`sp-ripple sp-ripple-late ${showRipple ? 'sp-ripple-show' : ''}`} />
-        <View className="sp-motion sp-motion-left">
-          <View className="sp-motion-line" />
-          <View className="sp-motion-line sp-motion-line-short" />
-        </View>
-        <View className="sp-motion sp-motion-right">
-          <View className="sp-motion-line" />
-          <View className="sp-motion-line sp-motion-line-short" />
-        </View>
-        <View className={`sp-phone ${shaking ? 'sp-phone-shake' : ''}`}>
-          <View className="sp-phone-speaker" />
-          <View className="sp-phone-screen">
-            <Text className="sp-phone-emoji">{phase === 'submitting' ? '🎁' : '📱'}</Text>
-            <Text className="sp-phone-text">{phase === 'submitting' ? '开奖中' : '摇一摇'}</Text>
-          </View>
-          <View className="sp-phone-home" />
-        </View>
-      </View>
-
-      <View className={`sp-badge sp-badge-${phase}`}>
-        <View className="sp-badge-dot" />
-        <Text className="sp-badge-text">{PHASE_BADGE[phase]}</Text>
-      </View>
-
-      <Text className="sp-message">{message}</Text>
-      <Text className="sp-detail">
-        {detail || (isMiniApp ? '用力摇动手机，完成 2 次往返即可开奖' : 'H5 预览可点击下方按钮模拟开奖')}
-      </Text>
-      {swings > 0 && !busy && <Text className="sp-swings">已识别 {swings} 次有效往返</Text>}
 
       <View className="sp-meta">
         <Text className="sp-meta-text">剩余 {Math.max(0, remaining)} 次机会</Text>
