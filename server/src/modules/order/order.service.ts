@@ -400,8 +400,30 @@ export class OrderService {
       if (r.order_id) participatedIds.add(r.order_id);
     });
 
-    // 3. 过滤出未参与抽奖的订单
-    const unparticipated = allOrders.filter(o => !participatedIds.has(o.id));
+    // 3. 过滤出未参与抽奖的订单；
+    //    组队摇券来源订单不参与系统抽盲盒：
+    //    - 实物中奖单 source=team_coupon
+    //    - 指定商品折扣券下单 coupon_record_id 前缀 tc_ 且该券绑定指定商品
+    //      （现金券不绑定商品，仍可正常参与抽盲盒）
+    const tcCouponIds = allOrders
+      .map(o => o.coupon_record_id)
+      .filter((v): v is string => !!v && typeof v === 'string' && v.startsWith('tc_'));
+    const itemDiscountCouponIds = new Set<string>();
+    if (tcCouponIds.length > 0) {
+      const { data: discountCoupons } = await this.client
+        .from('discount_coupons')
+        .select('id, package_id')
+        .in('id', tcCouponIds);
+      (discountCoupons || []).forEach((c: any) => {
+        if (c.package_id) itemDiscountCouponIds.add(c.id);
+      });
+    }
+    const unparticipated = allOrders.filter(o => {
+      if (participatedIds.has(o.id)) return false;
+      if ((o as any).source === 'team_coupon') return false;
+      if (o.coupon_record_id && itemDiscountCouponIds.has(o.coupon_record_id)) return false;
+      return true;
+    });
     if (unparticipated.length === 0) return [];
 
     // 4. 联表补充套餐封面图、商家 id，计算订单总额
@@ -423,7 +445,7 @@ export class OrderService {
     }));
   }
 
-  async findOne(id: string): Promise<Order & { package_image?: string | null }> {
+  async findOne(id: string): Promise<Order & { package_image?: string | null; blind_box_excluded?: boolean }> {
     const { data, error } = await this.client
       .from('orders')
       .select('*')
@@ -454,7 +476,20 @@ export class OrderService {
       package_image = pkg?.cover_image || null;
     }
 
-    return { ...order, package_image };
+    // 组队摇券来源订单不参与系统抽盲盒：
+    //   实物中奖单 source=team_coupon；指定商品折扣券下单需联表确认绑定商品
+    //   （现金券不绑定商品，仍可正常参与抽盲盒）
+    let blind_box_excluded = (order as any).source === 'team_coupon';
+    if (!blind_box_excluded && order.coupon_record_id?.startsWith('tc_')) {
+      const { data: coupon } = await this.client
+        .from('discount_coupons')
+        .select('package_id')
+        .eq('id', order.coupon_record_id)
+        .maybeSingle();
+      if (coupon && (coupon as any).package_id) blind_box_excluded = true;
+    }
+
+    return { ...order, package_image, blind_box_excluded };
   }
 
   async create(body: {

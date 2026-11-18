@@ -20,6 +20,9 @@ interface Order {
   /** 订单来源：direct=直接下单，team_coupon=组队摇券中奖 */
   source?: string
   source_label?: string
+  coupon_record_id?: string | null
+  /** 后端判定：是否不参与系统抽盲盒（组队摇券实物/指定商品折扣券） */
+  blind_box_excluded?: boolean
   price: string
   original_price: string | null
   status: string
@@ -532,6 +535,23 @@ export default function OrderDetail() {
     Taro.navigateTo({ url: `/pages/team-lottery/index?merchant_id=${merchantId}&package_id=${packageId}&order_id=${order?.id || id || ''}` })
   }
 
+  /** 组队摇券来源的订单不参与系统抽盲盒（实物中奖单 / 指定商品折扣券下单），以后端判定为准 */
+  const excludedFromBlindBox =
+    order?.blind_box_excluded === true || order?.source === 'team_coupon'
+
+  /** 打开盲盒抽奖：组队摇券订单直接拦截提示 */
+  const openBlindBox = () => {
+    if (excludedFromBlindBox) {
+      PopAlert.show({
+        title: '本单不参与抽盲盒',
+        content: '组队摇券中奖的实物商品、指定商品折扣券订单不参与系统抽盲盒活动',
+        type: 'info',
+      })
+      return
+    }
+    Taro.navigateTo({ url: `/pages/lottery/index?orderId=${id}` })
+  }
+
   /** 打开普通领券：已参与组队领券的订单不允许再普通领券 */
   const openNormalLottery = () => {
     setShowPaySuccess(false)
@@ -543,7 +563,7 @@ export default function OrderDetail() {
       })
       return
     }
-    Taro.navigateTo({ url: `/pages/lottery/index?orderId=${id}` })
+    openBlindBox()
   }
 
   const loadCommunityConfig = async (merchantId?: number) => {
@@ -1531,7 +1551,7 @@ export default function OrderDetail() {
               <Button
                 className="w-full h-11 rounded-xl border-0"
                 style={{ background: 'linear-gradient(135deg, #FF4757 0%, #FF6B81 100%)' }}
-                onClick={() => Taro.navigateTo({ url: `/pages/lottery/index?orderId=${id}` })}
+                onClick={openBlindBox}
               >
                 <View className="flex flex-row items-center gap-2">
                   <Gift size={16} color="#FFFFFF" />
@@ -1688,7 +1708,7 @@ export default function OrderDetail() {
                 className="w-full h-12 rounded-full mt-6 bg-gradient-to-r from-[#FF4757] to-[#FF6B81] border-0 shadow-lg"
                 onClick={() => {
                   setShowPaySuccess(false)
-                  Taro.navigateTo({ url: `/pages/lottery/index?orderId=${id}` })
+                  openBlindBox()
                 }}
               >
                 <View className="flex flex-row items-center gap-2">

@@ -444,6 +444,25 @@ export class LotteryService {
       throw new BadRequestException('该订单已抽过奖，不能重复抽奖');
     }
 
+    // 3.4 组队摇券来源订单不参与系统抽盲盒：
+    //   - 实物商品奖直接生成的订单（orders.source = 'team_coupon'）
+    //   - 使用组队摇券「指定商品折扣券」支付的订单（coupon_record_id 前缀 tc_ 且绑定指定商品）
+    //     · 现金券不绑定商品（package_id 为空），仍可正常参与抽盲盒
+    if ((orderData as any).source === 'team_coupon') {
+      throw new BadRequestException('组队摇券中奖的实物商品订单不参与抽盲盒活动');
+    }
+    const couponRecordId = (orderData as any).coupon_record_id;
+    if (couponRecordId && typeof couponRecordId === 'string' && couponRecordId.startsWith('tc_')) {
+      const { data: discountCoupon } = await this.client
+        .from('discount_coupons')
+        .select('package_id')
+        .eq('id', couponRecordId)
+        .maybeSingle();
+      if (discountCoupon && (discountCoupon as any).package_id) {
+        throw new BadRequestException('使用组队摇券指定商品折扣券的订单不参与抽盲盒活动');
+      }
+    }
+
     // 3.5 资格互斥：订单已用于组队抽奖（开团或团员加入），不能再参与普通抽奖
     const { data: teamGroup } = await this.client
       .from('team_lottery_groups')
