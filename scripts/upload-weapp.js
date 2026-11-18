@@ -195,6 +195,16 @@ async function main() {
     console.log('');
     console.log(`🎉 上传成功！版本 ${version}`);
     console.log('请前往 微信公众平台 → 管理 → 版本管理 查看开发版本，可设为体验版');
+  } else if (String(errCode) === '-10008' && /invalid ip/i.test(result.errMsg || result.errmsg || '')) {
+    // IP 白名单拦截：给出可执行的解决指引，避免每次都去查文档
+    const ip = (result.errMsg || result.errmsg || '').match(/ip:\s*([\d.]+)/)?.[1] || '（见上方 errMsg）';
+    console.error('');
+    console.error(`上传失败: 微信平台「小程序代码上传 IP 白名单」未放行当前出口 IP ${ip}`);
+    console.error('解决方法（二选一）:');
+    console.error(`  1. 登录 mp.weixin.qq.com → 开发管理 → 开发设置 → 「IP 白名单」→ 添加 ${ip}`);
+    console.error('  2. 若环境出口 IP 会变化，可直接关闭「代码上传」的 IP 白名单开关');
+    console.error('完成后重新部署即可');
+    process.exit(1);
   } else {
     console.error(`上传失败: errCode=${errCode}, errMsg=${result.errMsg || result.errmsg}`);
     process.exit(1);
