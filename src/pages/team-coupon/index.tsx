@@ -322,7 +322,7 @@ export default function TeamCouponPage() {
   }, [])
 
   const applyTeam = useCallback(
-    (raw: TeamView | null) => {
+    (raw: TeamView | null, options?: { keepLaunchWhenRecruiting?: boolean }) => {
       // 防御：分享/接口异常时 members 可能缺失，避免渲染崩溃
       const tv = raw
         ? {
@@ -332,7 +332,10 @@ export default function TeamCouponPage() {
           }
         : null
       setTeam(tv)
-      if (!tv) return
+      if (!tv) {
+        setView('launch')
+        return
+      }
       const session = tv.my_session
       const running = session && session.status === 'running' && new Date(session.ends_at).getTime() > Date.now()
       if (running) {
@@ -340,6 +343,9 @@ export default function TeamCouponPage() {
       } else if (tv.status === 'ready' && session && session.status === 'finished') {
         setView('result')
         void loadResultVouchers()
+      } else if (options?.keepLaunchWhenRecruiting && tv.status !== 'terminated' && tv.status !== 'expired') {
+        // 招募中 / 已满员未开摇的队伍不抢占档位选择页：今天还能参加其它人数档位
+        setView('launch')
       } else {
         setView('team')
       }
@@ -362,7 +368,10 @@ export default function TeamCouponPage() {
         const data = (res as { data?: { data?: StatusData } })?.data?.data
         if (!data) return
         setStatus(data)
-        if (data.my_team && !silent) applyTeam(data.my_team)
+        if (!silent) {
+          if (data.my_team) applyTeam(data.my_team, { keepLaunchWhenRecruiting: true })
+          else applyTeam(null)
+        }
       } catch (e) {
         console.log('[TeamCoupon] load status failed', e)
       } finally {
@@ -794,6 +803,15 @@ export default function TeamCouponPage() {
   /** 当前选中的档位今天是否已经用过（每个组别每人每天 1 次） */
   const selectedTierUsedToday =
     status?.today_used_tiers?.includes(status?.tiers?.[selectedTier]?.member_count ?? -1) ?? false
+  /** 当前选中档位对应的、今天仍在招募中的队伍（可继续邀请好友） */
+  const selectedTierRecruitingTeam =
+    team && team.status === 'recruiting' && team.member_count === (status?.tiers?.[selectedTier]?.member_count ?? -1)
+      ? team
+      : null
+  /** 今天还可以参与的档位数量 */
+  const availableTierCount = (status?.tiers || []).filter(
+    (tier) => !(status?.today_used_tiers || []).includes(tier.member_count)
+  ).length
 
   const countdownText = useMemo(() => {
     if (!team) return ''
@@ -887,7 +905,7 @@ export default function TeamCouponPage() {
             <View className="px-5 mt-6">
               <View className="flex flex-row items-baseline justify-between mb-3">
                 <Text className="text-base font-bold text-gray-900">选择小队人数</Text>
-                <Text className="text-xs text-gray-400">含团长 · 每天每档 1 次</Text>
+                <Text className="text-xs text-gray-400">含团长 · 每天每档 1 次 · 今日还可参加 {availableTierCount} 档</Text>
               </View>
               <View className="flex flex-row gap-3">
                 {status.tiers.map((t, i) => {
@@ -944,13 +962,22 @@ export default function TeamCouponPage() {
                 </View>
               )}
 
-              <Button
-                className={`w-full mt-6 h-12 rounded-full text-white text-base font-bold ${selectedTierUsedToday ? 'bg-gray-300' : 'bg-primary'}`}
-                disabled={busy || selectedTierUsedToday}
-                onClick={handleCreate}
-              >
-                {busy ? '创建中…' : selectedTierUsedToday ? '今日该档位已参与，明天再来' : '发起组队，开摇！'}
-              </Button>
+              {selectedTierRecruitingTeam ? (
+                <Button
+                  className="w-full mt-6 h-12 rounded-full bg-primary text-white text-base font-bold"
+                  onClick={() => applyTeam(selectedTierRecruitingTeam)}
+                >
+                  返回 {selectedTierRecruitingTeam.member_count} 人队伍，继续邀请好友
+                </Button>
+              ) : (
+                <Button
+                  className={`w-full mt-6 h-12 rounded-full text-white text-base font-bold ${selectedTierUsedToday ? 'bg-gray-300' : 'bg-primary'}`}
+                  disabled={busy || selectedTierUsedToday}
+                  onClick={handleCreate}
+                >
+                  {busy ? '创建中…' : selectedTierUsedToday ? '今日该档位已参与，明天再来' : '发起组队，开摇！'}
+                </Button>
+              )}
               <Text className="block text-center text-xs text-gray-400 mt-3">
                 队伍满员后，每人有独立 30 秒摇券时间，最多可中 {status.activity.max_wins || 3} 份
               </Text>

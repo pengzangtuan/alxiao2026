@@ -359,34 +359,33 @@ export class TeamCouponService {
     let myTeam: unknown = null;
     let todayUsedTiers: number[] = [];
     if (userId) {
+      // 只取「今天（北京时间）」参与的队伍：跨天的历史队伍不再阻塞今天的档位选择
+      const dayStart = this.beijingDayStartIso();
       const { data: mine } = await this.client
         .from('team_coupon_members')
         .select('team_id,joined_at')
         .eq('user_id', userId)
-        .order('joined_at', { ascending: false })
-        .limit(20);
+        .gte('joined_at', dayStart)
+        .order('joined_at', { ascending: false });
       const rows = (mine as Array<{ team_id: string; joined_at: string }> | null) || [];
-      const teamIds = rows.map((item) => item.team_id);
-      if (teamIds.length) {
-        const { data: teams } = await this.client
-          .from('team_coupon_teams')
-          .select('*')
-          .in('id', teamIds)
-          .eq('activity_id', activity.id)
-          .neq('status', 'expired')
-          .order('created_at', { ascending: false });
-        const list = (teams as TeamRow[]) || [];
-        const latest = list[0];
-        if (latest) myTeam = await this.buildTeamView(latest, userId);
-        // 今天已参与过的档位（每个组别每人每天 1 次）
-        const today = this.beijingDayKey(new Date());
-        const todayIds = new Set(
-          rows.filter((item) => this.beijingDayKey(item.joined_at) === today).map((item) => item.team_id),
-        );
-        todayUsedTiers = Array.from(
-          new Set(list.filter((team) => todayIds.has(team.id)).map((team) => team.member_count)),
-        );
+      const teamIds = Array.from(new Set(rows.map((item) => item.team_id)));
+      const activityTeams = teamIds.length
+        ? await this.client
+            .from('team_coupon_teams')
+            .select('id,member_count,status,activity_id,expires_at,claim_deadline,created_at')
+            .in('id', teamIds)
+            .eq('activity_id', activity.id)
+            .order('created_at', { ascending: false })
+        : { data: [] };
+      const list = (activityTeams.data as Array<Pick<TeamRow, 'id' | 'member_count' | 'status' | 'activity_id' | 'expires_at' | 'claim_deadline'>> | null) || [];      const openTeams = list.filter((team) => !this.isTeamClosed(team));
+      const latestId = openTeams[0]?.id;
+      if (latestId) {
+        const { data: latest } = await this.client.from('team_coupon_teams').select('*').eq('id', latestId).maybeSingle();
+        if (latest) myTeam = await this.buildTeamView(latest as TeamRow, userId);
       }
+      // 每个档位分别统计今天是否使用，不受其它档位历史记录影响
+      todayUsedTiers = Array.from(new Set(list.map((team) => team.member_count))).sort((a, b) => a - b);
+      await this.closeStaleTeams(userId);
     }
 
     return {
@@ -547,10 +546,46 @@ export class TeamCouponService {
   }
 
   /** 队伍是否已失效（终止 / 招募超时 / 领奖超时） */
-  private isTeamClosed(team: TeamRow): boolean {
+  private isTeamClosed(team: Pick<TeamRow, 'status' | 'expires_at' | 'claim_deadline'>): boolean {
     if (team.status === 'terminated') return true;
     const deadline = team.status === 'ready' ? team.claim_deadline : team.expires_at;
     return !!deadline && new Date(deadline).getTime() <= Date.now();
+  }
+
+  /** 北京时间当天 00:00 对应的 UTC ISO 时间，用于数据库时间范围过滤 */
+  private beijingDayStartIso(value: Date = new Date()): string {
+    const shifted = new Date(value.getTime() + 8 * 3600 * 1000);
+    const date = shifted.toISOString().slice(0, 10);
+    return new Date(`${date}T00:00:00+08:00`).toISOString();
+  }
+
+  /** 关闭该用户参与过的过期招募队伍及过期领奖队伍，保留历史记录 */
+  private async closeStaleTeams(userId: string): Promise<void> {
+    const now = this.nowIso();
+    const { data: memberships } = await this.client
+      .from('team_coupon_members')
+      .select('team_id')
+      .eq('user_id', userId);
+    const ids = Array.from(new Set(((memberships as Array<{ team_id: string }> | null) || []).map((row) => row.team_id)));
+    if (!ids.length) return;
+    await this.client
+      .from('team_coupon_teams')
+      .update({ status: 'expired', updated_at: now })
+      .in('id', ids)
+      .eq('status', 'recruiting')
+      .lt('created_at', this.beijingDayStartIso());
+    await this.client
+      .from('team_coupon_teams')
+      .update({ status: 'expired', updated_at: now })
+      .in('id', ids)
+      .eq('status', 'recruiting')
+      .lt('created_at', this.beijingDayStartIso());
+    await this.client
+      .from('team_coupon_teams')
+      .update({ status: 'expired', updated_at: now })
+      .in('id', ids)
+      .eq('status', 'ready')
+      .lte('claim_deadline', now);
   }
 
   /** 用户在某活动某人数档位下、北京时间「今天」参与过的队伍 */
@@ -562,12 +597,10 @@ export class TeamCouponService {
     const { data: mine } = await this.client
       .from('team_coupon_members')
       .select('team_id,joined_at')
-      .eq('user_id', userId);
-    const today = this.beijingDayKey(new Date());
+      .eq('user_id', userId)
+      .gte('joined_at', this.beijingDayStartIso());
     const rows = (mine as Array<{ team_id: string; joined_at: string }> | null) || [];
-    const ids = rows
-      .filter((item) => this.beijingDayKey(item.joined_at) === today)
-      .map((item) => item.team_id);
+    const ids = Array.from(new Set(rows.map((item) => item.team_id)));
     if (!ids.length) return null;
     const { data: teams } = await this.client
       .from('team_coupon_teams')
