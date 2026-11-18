@@ -322,7 +322,7 @@ export default function TeamCouponPage() {
   }, [])
 
   const applyTeam = useCallback(
-    (raw: TeamView | null, options?: { keepLaunchWhenRecruiting?: boolean }) => {
+    (raw: TeamView | null, options?: { keepLaunch?: boolean }) => {
       // 防御：分享/接口异常时 members 可能缺失，避免渲染崩溃
       const tv = raw
         ? {
@@ -343,11 +343,11 @@ export default function TeamCouponPage() {
       } else if (tv.status === 'ready' && session && session.status === 'finished') {
         setView('result')
         void loadResultVouchers()
-      } else if (options?.keepLaunchWhenRecruiting && tv.status === 'recruiting') {
-        // 招募中的队伍保留档位选择页：今天还能参加其它人数档位
+      } else if (options?.keepLaunch) {
+        // 进入 / 刷新页面时始终停留在人数档位选择页：只有手动点击「我的队伍」才进入组队页
         setView('launch')
       } else {
-        // 已满员 / 已结束 / 已过期的队伍：进入队伍页，展示「今日已组队完成」提示
+        // 用户主动创建 / 加入 / 点击查看时，才进入队伍页
         setView('team')
       }
     },
@@ -370,7 +370,7 @@ export default function TeamCouponPage() {
         if (!data) return
         setStatus(data)
         if (!silent) {
-          if (data.my_team) applyTeam(data.my_team, { keepLaunchWhenRecruiting: true })
+          if (data.my_team) applyTeam(data.my_team, { keepLaunch: true })
           else applyTeam(null)
         }
       } catch (e) {
@@ -845,14 +845,19 @@ export default function TeamCouponPage() {
   /** 当前选中的档位今天是否已经用过（每个组别每人每天 1 次） */
   const selectedTierUsedToday =
     status?.today_used_tiers?.includes(status?.tiers?.[selectedTier]?.member_count ?? -1) ?? false
-  const selectedTierRecruitingTeam =
-    team && team.status === 'recruiting' && team.member_count === (status?.tiers?.[selectedTier]?.member_count ?? -1)
-      ? team
+  const selectedTierMemberCount = status?.tiers?.[selectedTier]?.member_count ?? -1
+  /** 当前选中档位今天已有的队伍（用于手动返回，不再自动跳转） */
+  const selectedTierTeam = team && team.member_count === selectedTierMemberCount ? team : null
+  const selectedTierRecruitingTeam = selectedTierTeam?.status === 'recruiting' ? selectedTierTeam : null
+  /** 已满员但还等着摇券的队伍，允许手动进入队伍页 */
+  const selectedTierLiveTeam =
+    selectedTierTeam?.status === 'ready' && selectedTierTeam.my_session?.status !== 'finished'
+      ? selectedTierTeam
       : null
   const selectedTierAlreadyCompleted =
-    !!team &&
-    team.member_count === (status?.tiers?.[selectedTier]?.member_count ?? -1) &&
-    ['ready', 'completed', 'expired', 'cancelled'].includes(team.status)
+    !!selectedTierTeam &&
+    (['completed', 'expired', 'cancelled'].includes(selectedTierTeam.status) ||
+      (selectedTierTeam.status === 'ready' && selectedTierTeam.my_session?.status === 'finished'))
   /** 今天还可以参与的档位数量 */
   const availableTierCount = (status?.tiers || []).filter(
     (tier) => !(status?.today_used_tiers || []).includes(tier.member_count)
@@ -1019,6 +1024,13 @@ export default function TeamCouponPage() {
                   onClick={() => applyTeam(selectedTierRecruitingTeam)}
                 >
                   返回 {selectedTierRecruitingTeam.member_count} 人队伍，继续邀请好友
+                </Button>
+              ) : selectedTierLiveTeam ? (
+                <Button
+                  className="w-full mt-6 h-12 rounded-full bg-primary text-white text-base font-bold"
+                  onClick={() => applyTeam(selectedTierLiveTeam)}
+                >
+                  进入 {selectedTierLiveTeam.member_count} 人队伍，去摇券
                 </Button>
               ) : selectedTierAlreadyCompleted ? (
                 <Button
