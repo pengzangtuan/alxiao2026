@@ -90,6 +90,7 @@ interface WinItem {
   result: 'won' | 'miss'
   title: string
   kind?: string
+  order_id?: string | null
 }
 
 interface VoucherItem {
@@ -188,7 +189,7 @@ export default function TeamCouponPage() {
   const [wins, setWins] = useState<WinItem[]>([])
   const [now, setNow] = useState(Date.now())
   const [resultVouchers, setResultVouchers] = useState<VoucherItem[]>([])
-  const [winModal, setWinModal] = useState<{ title: string; kind?: string } | null>(null)
+  const [winModal, setWinModal] = useState<{ title: string; kind?: string; order_id?: string | null } | null>(null)
   const [missModal, setMissModal] = useState<{ title: string; subtitle: string } | null>(null)
 
   const merchantId = useMemo(() => {
@@ -446,9 +447,9 @@ export default function TeamCouponPage() {
   const applyDrawResult = (data: ShakeDrawPayload) => {
     const result = data.result
     const outcome: 'won' | 'miss' = result === 'won' ? 'won' : 'miss'
-    const voucher = data.voucher as { title?: string; kind?: string } | undefined
+    const voucher = data.voucher as { title?: string; kind?: string; order_id?: string | null } | undefined
     if (result === 'won') {
-      setWinModal({ title: voucher?.title || '好券', kind: voucher?.kind })
+      setWinModal({ title: voucher?.title || '好券', kind: voucher?.kind, order_id: voucher?.order_id || null })
       subscribeShakeMessages()
     } else {
       setMissModal({
@@ -462,6 +463,7 @@ export default function TeamCouponPage() {
         result: outcome,
         title: voucher?.title || '未获得',
         kind: voucher?.kind,
+        order_id: voucher?.order_id || null,
       },
       ...w,
     ].slice(0, 20))
@@ -1002,6 +1004,12 @@ export default function TeamCouponPage() {
                 <View
                   key={w.seq}
                   className={`rounded-2xl px-4 py-3 flex flex-row items-center gap-3 ${w.result === 'won' ? 'bg-white ring-1 ring-[#F5CBA5]' : 'bg-[#F7EFE0]'}`}
+                  onClick={() => {
+                    // 摇到的商品券：点记录直达对应订单详情
+                    if (w.kind === 'goods' && w.order_id) {
+                      void Taro.navigateTo({ url: `/pages/order-detail/index?id=${w.order_id}` }).catch(() => {})
+                    }
+                  }}
                 >
                   {w.result === 'won' ? (
                     <PartyPopper size={18} color="#FF4757" />
@@ -1105,9 +1113,13 @@ export default function TeamCouponPage() {
             className="w-full mt-4 h-11 rounded-full bg-primary text-white text-sm font-bold"
             onClick={() => {
               setWinModal(null)
-              void Taro.navigateTo({
-                url: winModal?.kind === 'goods' ? '/pages/order-list/index' : '/pages/coupons/index',
-              }).catch(() => Taro.navigateTo({ url: '/pages/coupons/index' }))
+              // 商品券直达订单详情（核销码在订单页）；其余去优惠券页；异常时兜底订单列表
+              const target = winModal?.kind === 'goods'
+                ? (winModal.order_id
+                  ? `/pages/order-detail/index?id=${winModal.order_id}`
+                  : '/pages/order-list/index')
+                : '/pages/coupons/index'
+              void Taro.navigateTo({ url: target }).catch(() => Taro.navigateTo({ url: '/pages/coupons/index' }))
             }}
           >
             立即使用

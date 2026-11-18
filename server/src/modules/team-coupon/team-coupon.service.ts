@@ -1384,6 +1384,8 @@ export class TeamCouponService {
       discount_cap_cent: v.discount_cap_cent,
       product_ids: v.product_ids || [],
       product_names: v.product_names || [],
+      // 商品券发奖时会生成一笔订单（id = tc_<voucherId>），供前端直达订单详情
+      order_id: v.kind === 'goods' ? `tc_${v.id}` : null,
       status,
       code: status === 'unused' ? v.code : `${v.code.slice(0, 2)}****${v.code.slice(-2)}`,
       expires_at: v.expires_at,

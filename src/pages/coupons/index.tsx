@@ -21,6 +21,7 @@ interface TeamVoucher {
   discount_bps: number
   discount_cap_cent: number
   product_names: string[]
+  order_id?: string | null
   status: string
   code: string
   expires_at: string | null
@@ -258,9 +259,14 @@ function TeamVoucherCard({ voucher }: { voucher: TeamVoucher }) {
   const isGoods = voucher.kind === 'goods'
   const isCash = voucher.kind === 'cash'
   const zhe = voucher.discount_bps > 0 ? (voucher.discount_bps / 1000).toFixed(voucher.discount_bps % 1000 === 0 ? 0 : 1) : ''
+  // 商品券对应一笔组队摇券订单，点击卡片直达订单详情（核销码/门店信息都在订单页）
+  const openOrder = () => {
+    if (!isGoods || !voucher.order_id) return
+    Taro.navigateTo({ url: `/pages/order-detail/index?id=${voucher.order_id}` })
+  }
 
   return (
-    <Card className="mb-3 overflow-hidden">
+    <Card className="mb-3 overflow-hidden" onClick={openOrder}>
       <CardContent className="p-0">
         <View className="flex flex-row items-stretch">
           <View
@@ -308,6 +314,9 @@ function TeamVoucherCard({ voucher }: { voucher: TeamVoucher }) {
               <View className="mt-2 bg-gray-50 rounded-lg px-2 py-1">
                 <Text className="block text-xs" style={{ color: '#B45309' }}>
                   到店出示核销码：{voucher.code}
+                </Text>
+                <Text className="block text-xs mt-1" style={{ color: '#B45309' }}>
+                  点击卡片查看订单详情 →
                 </Text>
               </View>
             ) : (
