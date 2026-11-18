@@ -1,0 +1,84 @@
+/* ============ 中奖弹窗（年轻化票根风） ============ */
+
+.wm-sheet {
+  position: relative;
+  overflow: hidden;
+  background: #ffffff;
+  animation: wm-pop 0.44s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes wm-pop {
+  0% { transform: translateY(18px) scale(0.9); opacity: 0; }
+  64% { transform: translateY(0) scale(1.02); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+/* 顶部主视觉 */
+.wm-hero {
+  position: relative;
+  padding: 18px 20px 34px;
+  border-bottom-left-radius: 28px;
+  border-bottom-right-radius: 28px;
+  overflow: hidden;
+}
+
+.wm-hero-blob {
+  position: absolute;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.wm-hero-blob-a {
+  width: 120px;
+  height: 120px;
+  top: -30px;
+  left: -24px;
+}
+
+.wm-hero-blob-b {
+  width: 90px;
+  height: 90px;
+  bottom: -28px;
+  right: -18px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.wm-hero-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* 票根卡片：上移压住渐变头，形成层次 */
+.wm-body {
+  margin-top: -20px;
+  padding-bottom: 20px;
+}
+
+.wm-ticket {
+  background: #ffffff;
+  border-radius: 22px;
+  border: 1px solid #f2ece2;
+  box-shadow: 0 12px 28px rgba(28, 25, 23, 0.1);
+  padding-bottom: 2px;
+  overflow: hidden;
+}
+
+.wm-amount {
+  font-size: 44px;
+  line-height: 1.05;
+  font-weight: 900;
+  color: #1c1917;
+  letter-spacing: -1px;
+}
+
+/* 虚线撕口 */
+.wm-perf {
+  margin: 14px 20px 10px;
+  border-top: 2px dashed #f0e6d8;
+}

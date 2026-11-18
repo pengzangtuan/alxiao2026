@@ -10,6 +10,7 @@ import { Dialog, DialogContent } from '@/components/ui/dialog'
 import { Egg, Gift, Sparkles, Ticket, Users, Clock3, PartyPopper } from 'lucide-react-taro'
 import { ShakePanel } from './shake-panel'
 import { useShakeDraw, type ShakeDrawPayload } from './use-shake-draw'
+import { WinAwardModal, type WinAwardInfo } from './win-award-modal'
 import './index.css'
 
 // ================= 类型 =================
@@ -189,7 +190,7 @@ export default function TeamCouponPage() {
   const [wins, setWins] = useState<WinItem[]>([])
   const [now, setNow] = useState(Date.now())
   const [resultVouchers, setResultVouchers] = useState<VoucherItem[]>([])
-  const [winModal, setWinModal] = useState<{ title: string; kind?: string; order_id?: string | null } | null>(null)
+  const [winModal, setWinModal] = useState<WinAwardInfo | null>(null)
   const [missModal, setMissModal] = useState<{ title: string; subtitle: string } | null>(null)
 
   const merchantId = useMemo(() => {
@@ -447,9 +448,31 @@ export default function TeamCouponPage() {
   const applyDrawResult = (data: ShakeDrawPayload) => {
     const result = data.result
     const outcome: 'won' | 'miss' = result === 'won' ? 'won' : 'miss'
-    const voucher = data.voucher as { title?: string; kind?: string; order_id?: string | null } | undefined
+    const voucher = data.voucher as {
+      title?: string
+      kind?: string
+      order_id?: string | null
+      amount_cent?: number
+      min_spend_cent?: number
+      discount_bps?: number
+      discount_cap_cent?: number
+      product_names?: string[]
+      code?: string
+      expires_at?: string | null
+    } | undefined
     if (result === 'won') {
-      setWinModal({ title: voucher?.title || '好券', kind: voucher?.kind, order_id: voucher?.order_id || null })
+      setWinModal({
+        title: voucher?.title || '好券',
+        kind: voucher?.kind,
+        order_id: voucher?.order_id || null,
+        amount_cent: voucher?.amount_cent,
+        min_spend_cent: voucher?.min_spend_cent,
+        discount_bps: voucher?.discount_bps,
+        discount_cap_cent: voucher?.discount_cap_cent,
+        product_names: voucher?.product_names || [],
+        code: voucher?.code,
+        expires_at: voucher?.expires_at,
+      })
       subscribeShakeMessages()
     } else {
       setMissModal({
@@ -1086,52 +1109,19 @@ export default function TeamCouponPage() {
         </View>
       )}
 
-      {/* 中奖弹窗：贴纸风 + 弹性缩放 + 彩带漂浮 */}
-      <Dialog open={!!winModal} onOpenChange={(open) => { if (!open) setWinModal(null) }}>
-        <DialogContent className="jm-win-dialog items-center text-center rounded-3xl">
-          <View className="jm-ribbon-field">
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <View key={i} className={`jm-ribbon jm-ribbon-${i}`} />
-            ))}
-          </View>
-          <View className="jm-win-medal">
-            <PartyPopper size={36} color="#ffffff" />
-          </View>
-          <Text className="block text-xl font-black text-gray-900 mt-4">恭喜中奖！</Text>
-          <View className="jm-win-prize">
-            <Text className="jm-win-prize-icon">{prizeIcon(winModal?.kind)}</Text>
-            <Text className="block text-base font-bold text-gray-900 mt-1">{winModal?.title}</Text>
-          </View>
-          <Text className="block text-xs text-gray-400 mt-2">
-            {winModal?.kind === 'goods'
-              ? '已生成订单与核销码，到店出示即可核销'
-              : winModal?.kind === 'item_discount'
-                ? '已存入「我的优惠券」，指定商品下单自动抵扣'
-                : '已存入「我的优惠券」，本店下单直接抵扣'}
-          </Text>
-          <Button
-            className="w-full mt-4 h-11 rounded-full bg-primary text-white text-sm font-bold"
-            onClick={() => {
-              setWinModal(null)
-              // 商品券直达订单详情（核销码在订单页）；其余去优惠券页；异常时兜底订单列表
-              const target = winModal?.kind === 'goods'
-                ? (winModal.order_id
-                  ? `/pages/order-detail/index?id=${winModal.order_id}`
-                  : '/pages/order-list/index')
-                : '/pages/coupons/index'
-              void Taro.navigateTo({ url: target }).catch(() => Taro.navigateTo({ url: '/pages/coupons/index' }))
-            }}
-          >
-            立即使用
-          </Button>
-          <Button
-            className="w-full mt-2 h-10 rounded-full bg-white text-gray-500 border border-gray-200 text-xs"
-            onClick={() => setWinModal(null)}
-          >
-            继续摇，再来一张
-          </Button>
-        </DialogContent>
-      </Dialog>
+      <WinAwardModal
+        info={winModal}
+        merchantName={status?.merchant?.name}
+        onClose={() => setWinModal(null)}
+        onGoUse={() => {
+          const target = winModal?.kind === 'goods'
+            ? (winModal.order_id ? `/pages/order-detail/index?id=${winModal.order_id}` : '/pages/order-list/index')
+            : '/pages/coupons/index'
+          setWinModal(null)
+          void Taro.navigateTo({ url: target }).catch(() => Taro.navigateTo({ url: '/pages/coupons/index' }))
+        }}
+        onAgain={() => setWinModal(null)}
+      />
 
       {/* 再接再厉弹窗 */}
       <Dialog open={!!missModal} onOpenChange={(open) => { if (!open) setMissModal(null) }}>
