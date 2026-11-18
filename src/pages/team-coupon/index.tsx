@@ -179,6 +179,10 @@ export default function TeamCouponPage() {
   const [status, setStatus] = useState<StatusData | null>(null)
   const [team, setTeam] = useState<TeamView | null>(null)
   const [view, setView] = useState<'launch' | 'team' | 'shake' | 'result'>('launch')
+  const viewRef = useRef<'launch' | 'team' | 'shake' | 'result'>('launch')
+  useEffect(() => {
+    viewRef.current = view
+  }, [view])
   const [selectedTier, setSelectedTier] = useState(0)
   const [busy, setBusy] = useState(false)
   const [wins, setWins] = useState<WinItem[]>([])
@@ -221,8 +225,8 @@ export default function TeamCouponPage() {
       } else if (tv.status === 'ready' && session && session.status === 'finished') {
         setView('result')
         void loadResultVouchers()
-      } else if (options?.keepLaunch) {
-        // 进入 / 刷新页面时始终停留在人数档位选择页：只有手动点击「我的队伍」才进入组队页
+      } else if (options?.keepLaunch && viewRef.current === 'launch') {
+        // 仅当用户停留在人数档位选择页时保持不动：手动进入队伍页后不会被刷新弹回，也不会被动跳转
         setView('launch')
       } else {
         // 用户主动创建 / 加入 / 点击查看时，才进入队伍页
@@ -291,7 +295,7 @@ export default function TeamCouponPage() {
   }, [params.code, loadShareTeam, loadStatus, refreshKey])
 
   useEffect(() => {
-    if (!team?.id || team.status !== 'recruiting') return
+    if (!team?.id || team.status !== 'recruiting' || view !== 'team') return
     const timer = setInterval(() => {
       void Network.request({ url: `/api/team-coupon/teams/${team.id}`, method: 'GET' })
         .then((response) => {
@@ -299,7 +303,7 @@ export default function TeamCouponPage() {
         }).catch((error) => console.log('[TeamCoupon] refresh team failed', error))
     }, 5000)
     return () => clearInterval(timer)
-  }, [team?.id, team?.status, applyTeam])
+  }, [team?.id, team?.status, view, applyTeam])
 
   const loadResultVouchers = async () => {
     try {
