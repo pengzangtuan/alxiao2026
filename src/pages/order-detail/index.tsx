@@ -171,7 +171,7 @@ const STATUS_CONFIG: Record<string, { label: string; navColor: string; bgGradien
   paid: {
     label: '待使用',
     navColor: '#FF4757',
-    bgGradient: 'linear-gradient(180deg, #FF4757 0%, #FF7A45 50%, #FF9F43 100%)',
+    bgGradient: 'linear-gradient(180deg, #FF4757 0%, #FF4757 100%)',
   },
   used: {
     label: '已使用',
