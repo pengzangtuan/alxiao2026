@@ -62,7 +62,7 @@ export function ShakePanel({
       <View className="sp-hero">
         <View className="sp-hero-top">
           <View className="sp-countdown">
-            <Text className="sp-countdown-num">{Math.max(0, secondsLeft)}</Text>
+            <Text className="sp-countdown-num">{String(Math.max(0, secondsLeft)).padStart(2, '0')}</Text>
             <Text className="sp-countdown-unit">秒</Text>
           </View>
           <View className={`sp-badge sp-badge-${phase}`}>
