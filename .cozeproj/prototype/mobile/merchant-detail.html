@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1, user-scalable=no" />
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+  <style type="text/tailwindcss">
+    @theme {
+      --color-primary:#FF4757; --color-primary-container:#FFE3E6; --color-on-primary:#ffffff;
+      --color-background:#FFF8EA; --color-surface-container-lowest:#FFFFFF; --color-surface:#FFFCF5;
+      --color-surface-container:#FFF1D6; --color-surface-container-high:#FFE8C2; --color-surface-container-highest:#FFDDA9;
+      --color-on-surface:#1F2937; --color-on-surface-variant:#6B7280; --color-success:#22c55e;
+      --color-error:#ef4444; --color-warning:#f59e0b; --color-outline:#E5D8C4; --color-outline-variant:#F2E7D5;
+      --radius-sm:.5rem; --radius-md:.75rem; --radius-lg:1rem; --radius-xl:1.25rem; --radius-2xl:1.75rem; --radius-full:9999px;
+      --shadow-card:0 4px 12px rgba(75,52,25,.08); --shadow-float:0 10px 25px rgba(75,52,25,.14);
+      --shadow-dialog:0 25px 50px rgba(75,52,25,.2); --font-sans:system-ui,"Noto Sans SC",sans-serif;
+    }
+  </style>
+  <style>
+    body{min-height:100dvh;font-family:system-ui,"Noto Sans SC",sans-serif}
+    .no-scrollbar::-webkit-scrollbar{display:none}
+    #toast{transition:opacity .2s}
+  </style>
+</head>
+<body class="bg-background text-on-surface font-sans">
+<header class="sticky top-0 z-40 flex h-14 items-center justify-between bg-background/95 px-4 backdrop-blur">
+  <button id="btn-back" aria-label="返回" class="flex h-10 w-10 items-center justify-center rounded-full text-on-surface"><i data-lucide="arrow-left" class="h-5 w-5"></i></button>
+  <h1 class="text-base font-semibold">商家详情</h1>
+  <button id="btn-share" aria-label="分享商家" class="flex h-10 w-10 items-center justify-center rounded-full text-on-surface"><i data-lucide="share-2" class="h-5 w-5"></i></button>
+</header>
+<main class="pb-28">
+  <!-- M01 商家头图与身份 -->
+  <section class="relative h-[300px]">
+    <img src="https://images.unsplash.com/photo-1552566626-52f8b828add9?auto=format&fit=crop&w=1200&q=85" alt="暖光映照的现代融合菜餐厅用餐区" data-category="食物" class="absolute inset-0 h-full w-full object-cover" />
+    <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-black/20"></div>
+    <div class="absolute inset-x-4 bottom-4 flex items-end gap-3 text-white">
+      <img src="https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=240&q=80" alt="炙禾小馆招牌菜摆盘" data-category="食物" class="h-[76px] w-[76px] shrink-0 rounded-2xl object-cover ring-2 ring-white/80" />
+      <div class="min-w-0 flex-1">
+        <h2 class="text-xl font-bold leading-7">炙禾·炭火融合菜</h2>
+        <div class="mt-1 flex flex-wrap gap-1.5 text-xs"><span class="rounded bg-white/20 px-2 py-1">融合菜</span><span class="rounded bg-white/20 px-2 py-1">到店核销</span><span class="rounded bg-white/20 px-2 py-1">支持预约</span></div>
+        <p class="mt-2 text-sm"><i data-lucide="star" class="mr-1 inline h-4 w-4 fill-amber-300 text-amber-300"></i><b>4.8</b><span class="ml-1 text-white/80">· 1,286条评价</span></p>
+        <p class="mt-1 text-xs text-amber-100">周末双人套餐限时立减，需提前预约</p>
+      </div>
+      <button id="btn-favorite" aria-label="收藏商家" aria-pressed="false" class="mb-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white/20 backdrop-blur"><i data-lucide="heart" class="h-6 w-6"></i></button>
+    </div>
+  </section>
+  <!-- M02 地址、营业信息、门店服务 -->
+  <section class="mx-4 -mt-1 rounded-2xl bg-surface p-4 shadow-card">
+    <div class="flex gap-3">
+      <i data-lucide="map-pin" class="mt-0.5 h-5 w-5 shrink-0 text-primary"></i>
+      <div class="min-w-0 flex-1"><p class="text-sm font-semibold">杭州市拱墅区湖墅南路 488 号运河天地 1F</p><p class="mt-1 text-xs text-on-surface-variant">距离未知 · 查看地图获取路线</p></div>
+      <button id="btn-route" aria-label="导航到商家" class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface-container text-primary"><i data-lucide="navigation" class="h-5 w-5"></i></button>
+    </div>
+    <div class="mt-3 flex gap-3 border-t border-outline-variant/30 pt-3">
+      <i data-lucide="clock-3" class="mt-0.5 h-5 w-5 shrink-0 text-on-surface-variant"></i><div class="min-w-0 flex-1"><p class="text-sm">营业时间</p><p class="mt-1 text-xs text-on-surface-variant">周一至周日 11:00–14:00，17:00–22:00</p></div>
+      <button id="btn-call" aria-label="联系商家" class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-surface-container text-on-surface"><i data-lucide="phone" class="h-5 w-5"></i></button>
+    </div>
+    <div class="mt-3 grid grid-cols-4 gap-2 border-t border-outline-variant/30 pt-3">
+      <button id="btn-service-route" class="flex min-h-12 items-center justify-center gap-1 rounded-full bg-surface-container px-2 text-xs"><i data-lucide="map" class="h-4 w-4 text-primary"></i>导航</button>
+      <button id="btn-service-call" class="flex min-h-12 items-center justify-center gap-1 rounded-full bg-surface-container px-2 text-xs"><i data-lucide="phone" class="h-4 w-4 text-primary"></i>联系</button>
+      <button id="btn-reservation" class="flex min-h-12 items-center justify-center gap-1 rounded-full bg-surface-container px-2 text-xs"><i data-lucide="calendar-days" class="h-4 w-4 text-primary"></i>预约</button>
+      <button id="btn-wifi" class="flex min-h-12 items-center justify-center gap-1 rounded-full bg-surface-container px-2 text-xs"><i data-lucide="wifi" class="h-4 w-4 text-primary"></i>Wi-Fi</button>
+    </div>
+  </section>
+  <!-- M03 双活动横幅 -->
+  <section class="mt-5 grid grid-cols-2 gap-3 px-4">
+    <button id="banner-team" class="relative flex min-h-[104px] items-center overflow-hidden rounded-2xl bg-primary p-3 text-left text-white">
+      <span class="absolute right-2 top-2 rounded-full bg-white/25 px-2 py-0.5 text-[10px] font-bold">HOT</span><div class="relative z-10"><p class="text-sm font-bold">组队摇好券</p><p class="mt-1 text-[11px] text-white/85">本店活动 · 一起解锁</p></div><i data-lucide="gift" class="absolute bottom-3 right-3 h-9 w-9 text-white/70"></i>
+    </button>
+    <button id="banner-group" class="relative flex min-h-[104px] items-center overflow-hidden rounded-2xl bg-amber-200 p-3 text-left text-amber-950">
+      <span class="absolute right-2 top-2 rounded-full bg-white/60 px-2 py-0.5 text-[10px] font-bold">专属福利</span><div class="relative z-10"><p class="text-sm font-bold">加入商家粉丝群</p><p class="mt-1 text-[11px] text-amber-900/75">查看门店群聊指引</p></div><i data-lucide="users-round" class="absolute bottom-3 right-3 h-9 w-9 text-amber-700/60"></i>
+    </button>
+  </section>
+  <!-- M04 三快捷入口 -->
+  <section class="mx-4 mt-5 grid grid-cols-3 divide-x divide-outline-variant/50 rounded-2xl bg-surface py-3 shadow-card">
+    <button id="entry-lottery" class="flex min-h-[76px] flex-col items-center justify-center gap-2"><i data-lucide="ticket" class="h-6 w-6 text-primary"></i><span class="text-xs font-medium">下单抽奖</span></button>
+    <button id="entry-checkin" class="flex min-h-[76px] flex-col items-center justify-center gap-2"><i data-lucide="calendar-check" class="h-6 w-6 text-amber-600"></i><span class="text-xs font-medium">签到领券</span></button>
+    <button id="entry-booking" class="flex min-h-[76px] flex-col items-center justify-center gap-2"><i data-lucide="utensils" class="h-6 w-6 text-emerald-600"></i><span class="text-xs font-medium">预约订位</span></button>
+  </section>
+  <!-- M05 抽奖专区 -->
+  <section class="mx-4 mt-6 rounded-2xl bg-surface p-4 shadow-card">
+    <div class="flex items-center justify-between"><div><h2 class="text-base font-bold">到店消费抽好礼</h2><p class="mt-1 text-xs text-on-surface-variant">炙禾春日回馈 · 订单完成后参与</p></div><span class="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">进行中</span></div>
+    <div class="mt-4 flex items-center gap-3 rounded-xl bg-[#FFF1D6] p-3">
+      <img src="https://images.unsplash.com/photo-1546549032-9571cd6b27df?auto=format&fit=crop&w=320&q=80" alt="炭火烤制的招牌牛肋条套餐" data-category="食物" class="h-24 w-24 shrink-0 rounded-xl object-cover" />
+      <div class="min-w-0 flex-1"><p class="font-semibold">招牌双人炭火套餐</p><p class="mt-1 text-xs leading-5 text-on-surface-variant">完成本店套餐核销，即可按活动规则参与抽奖。奖品与资格以活动页说明为准。</p><p class="mt-2 text-xs font-semibold text-primary">奖品：双人招牌菜体验券</p></div>
+    </div>
+    <button id="btn-lottery-detail" class="mt-4 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-semibold text-white"><i data-lucide="sparkles" class="h-4 w-4"></i>查看抽奖活动与规则</button>
+    <p class="mt-2 text-center text-[11px] text-on-surface-variant">活动资格、奖品库存及中奖结果以活动服务端信息为准</p>
+  </section>
+  <!-- M06 套餐列表 -->
+  <section class="mt-6">
+    <div class="flex items-end justify-between px-4"><div><h2 class="text-base font-bold">招牌套餐</h2><p class="mt-1 text-xs text-on-surface-variant">严选炭火风味，到店核销</p></div><button id="btn-all-packages" class="flex min-h-12 items-center text-xs text-on-surface-variant">全部套餐<i data-lucide="chevron-right" class="ml-1 h-4 w-4"></i></button></div>
+    <div id="package-list" class="no-scrollbar mt-3 flex gap-3 overflow-x-auto px-4 pb-2">
+      <!-- 套餐1 -->
+      <article class="w-[250px] shrink-0 overflow-hidden rounded-2xl bg-surface shadow-card"><img src="https://images.unsplash.com/photo-1546549032-9571cd6b27df?auto=format&fit=crop&w=640&q=80" alt="炭火牛肋条与时蔬双人套餐" data-category="食物" class="h-32 w-full object-cover"/><div class="p-3"><h3 class="font-semibold">炭火牛肋条双人餐</h3><p class="mt-1 text-xs text-on-surface-variant">招牌牛肋条 · 时蔬 · 主食2份</p><p class="mt-3 flex items-center justify-between"><span class="text-lg font-bold text-primary">¥198</span><span class="text-xs text-on-surface-variant">已售 326</span></p><button id="package-buy-1" class="mt-3 min-h-12 w-full rounded-xl bg-primary py-2 text-sm font-semibold text-white">查看套餐</button></div></article>
+      <!-- 套餐2 -->
+      <article class="w-[250px] shrink-0 overflow-hidden rounded-2xl bg-surface shadow-card"><img src="https://images.unsplash.com/photo-1515003197210-e0cd7184f8b5?auto=format&fit=crop&w=640&q=80" alt="香煎鸡腿与烤蔬菜双人套餐" data-category="食物" class="h-32 w-full object-cover"/><div class="p-3"><h3 class="font-semibold">香煎鸡腿轻享双人餐</h3><p class="mt-1 text-xs text-on-surface-variant">香煎鸡腿 · 烤时蔬 · 饮品2杯</p><p class="mt-3 flex items-center justify-between"><span class="text-lg font-bold text-primary">¥138</span><span class="text-xs text-on-surface-variant">已售 214</span></p><button id="package-buy-2" class="mt-3 min-h-12 w-full rounded-xl bg-primary py-2 text-sm font-semibold text-white">查看套餐</button></div></article>
+      <!-- 套餐3 -->
+      <article class="w-[250px] shrink-0 overflow-hidden rounded-2xl bg-surface shadow-card"><img src="https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=640&q=80" alt="炭烤时蔬与主厨精选分享套餐" data-category="食物" class="h-32 w-full object-cover"/><div class="p-3"><h3 class="font-semibold">主厨炭烤分享套餐</h3><p class="mt-1 text-xs text-on-surface-variant">炭烤时蔬 · 主厨精选 · 主食2份</p><p class="mt-3 flex items-center justify-between"><span class="text-lg font-bold text-primary">¥168</span><span class="text-xs text-on-surface-variant">已售 187</span></p><button id="package-buy-3" class="mt-3 min-h-12 w-full rounded-xl bg-primary py-2 text-sm font-semibold text-white">查看套餐</button></div></article>
+    </div>
+    <div class="mx-4 mt-4 rounded-xl bg-surface p-3"><p class="text-sm font-semibold">套餐简评</p><p class="mt-1 text-xs leading-5 text-on-surface-variant">“牛肋条炭香很足，分量适合两个人，店员也会提醒最佳烤制时间。”</p><p class="mt-1 text-[11px] text-on-surface-variant">顾客「阿木」 · 已核销消费</p></div>
+  </section>
+  <!-- M07 真实反馈 -->
+  <section class="mx-4 mt-6 rounded-2xl bg-surface p-4 shadow-card">
+    <div class="flex items-center justify-between"><div><h2 class="text-base font-bold">到店真实反馈</h2><p class="mt-1 text-xs text-on-surface-variant">来自已完成消费的顾客</p></div><button id="btn-more-reviews" class="flex min-h-12 items-center text-xs text-on-surface-variant">更多评价<i data-lucide="chevron-right" class="ml-1 h-4 w-4"></i></button></div>
+    <div id="review-carousel" class="no-scrollbar mt-3 flex gap-3 overflow-x-auto pb-2">
+      <!-- 评价1 -->
+      <article class="w-[220px] shrink-0 rounded-xl bg-background p-3"><div class="flex items-center gap-2"><span class="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">林</span><div><p class="text-sm font-semibold">林间有风</p><p class="text-[11px] text-on-surface-variant">已核销 · 2天前</p></div></div><p class="mt-3 text-xs leading-5">牛肋条外焦里嫩，烤蔬菜也很清爽。双人套餐份量够，周末建议预约。</p><div class="mt-2 flex text-amber-500"><i data-lucide="star" class="h-3.5 w-3.5 fill-current"></i><i data-lucide="star" class="h-3.5 w-3.5 fill-current"></i><i data-lucide="star" class="h-3.5 w-3.5 fill-current"></i><i data-lucide="star" class="h-3.5 w-3.5 fill-current"></i><i data-lucide="star" class="h-3.5 w-3.5 fill-current"></i></div></article>
+      <!-- 评价2 -->
+      <article class="w-[220px] shrink-0 rounded-xl bg-background p-3"><div class="flex items-center gap-2"><span class="flex h-9 w-9 items-center justify-center rounded-full bg-amber-100 text-sm font-bold text-amber-800">周</span><div><p class="text-sm font-semibold">周末食客</p><p class="text-[11px] text-on-surface-variant">已核销 · 5天前</p></div></div><p class="mt-3 text-xs leading-5">环境舒服，服务员会帮忙掌握火候。鸡腿套餐搭配很均衡，饮品不甜腻。</p><div class="mt-2 flex text-amber-500"><i data-lucide="star" class="h-3.5 w-3.5 fill-current"></i><i data-lucide="star" class="h-3.5 w-3.5 fill-current"></i><i data-lucide="star" class="h-3.5 w-3.5 fill-current"></i><i data-lucide="star" class="h-3.5 w-3.5 fill-current"></i><i data-lucide="star" class="h-3.5 w-3.5 fill-current"></i></div></article>
+      <!-- 评价3 -->
+      <article class="w-[220px] shrink-0 rounded-xl bg-background p-3"><div class="flex items-center gap-2"><span class="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-100 text-sm font-bold text-emerald-800">陈</span><div><p class="text-sm font-semibold">陈同学</p><p class="text-[11px] text-on-surface-variant">已核销 · 1周前</p></div></div><p class="mt-3 text-xs leading-5">订位流程方便，店内位置好找。主厨分享套餐适合朋友聚餐，会再来。</p><div class="mt-2 flex text-amber-500"><i data-lucide="star" class="h-3.5 w-3.5 fill-current"></i><i data-lucide="star" class="h-3.5 w-3.5 fill-current"></i><i data-lucide="star" class="h-3.5 w-3.5 fill-current"></i><i data-lucide="star" class="h-3.5 w-3.5 fill-current"></i><i data-lucide="star" class="h-3.5 w-3.5 fill-current"></i></div></article>
+    </div>
+  </section>
+  <!-- M08 规则与底部操作 -->
+  <section class="mx-4 mt-6 rounded-2xl bg-surface p-4 shadow-card">
+    <h2 class="text-base font-bold">到店服务与规则</h2>
+    <button id="rule-redemption" class="flex min-h-12 w-full items-center justify-between border-b border-outline-variant/30 text-left text-sm"><span>套餐核销说明</span><i data-lucide="chevron-right" class="h-4 w-4 text-on-surface-variant"></i></button>
+    <button id="rule-refund" class="flex min-h-12 w-full items-center justify-between border-b border-outline-variant/30 text-left text-sm"><span>退款与预约规则</span><i data-lucide="chevron-right" class="h-4 w-4 text-on-surface-variant"></i></button>
+    <button id="rule-parking" class="flex min-h-12 w-full items-center justify-between text-left text-sm"><span>停车与到店指引</span><i data-lucide="chevron-right" class="h-4 w-4 text-on-surface-variant"></i></button>
+  </section>
+</main>
+<footer class="fixed inset-x-0 bottom-0 z-30 border-t border-outline-variant/30 bg-surface/95 px-4 pb-[env(safe-area-inset-bottom)] pt-2 backdrop-blur">
+  <div class="mx-auto flex max-w-xl items-center gap-3">
+    <button id="footer-contact" aria-label="联系商家" class="flex h-12 w-12 shrink-0 flex-col items-center justify-center text-on-surface-variant"><i data-lucide="phone" class="h-5 w-5"></i><span class="mt-0.5 text-[10px]">联系</span></button>
+    <button id="footer-reserve" class="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-surface-container-high py-3 text-sm font-semibold text-on-surface"><i data-lucide="calendar-days" class="h-4 w-4"></i>预约到店</button>
+    <button id="footer-packages" class="flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-semibold text-white"><i data-lucide="shopping-bag" class="h-4 w-4"></i>查看套餐</button>
+  </div>
+</footer>
+<div id="toast" role="status" class="pointer-events-none fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-on-surface px-4 py-2 text-sm text-white opacity-0"></div>
+<script>
+function navPush(route){console.log(`[原型演示] PUSH 到: ${route}`);window.location.href=route}
+function navReplace(route){console.log(`[原型演示] REPLACE 为: ${route}`);window.location.replace(route)}
+function navReset(route){console.log(`[原型演示] RESET 到: ${route}`);window.location.href=route}
+function navBack(){console.log('[原型演示] BACK 返回上一页');if(window.history.length>1)window.history.back()}
+$(function(){
+  let toastTimer;
+  function showToast(message){$('#toast').text(message).removeClass('opacity-0');clearTimeout(toastTimer);toastTimer=setTimeout(function(){$('#toast').addClass('opacity-0')},2200)}
+  function openSection(selector,message){$(selector).get(0).scrollIntoView({behavior:'smooth',block:'start'});if(message)showToast(message)}
+  $('#btn-back').on('click',function(){navBack()});
+  $('#btn-share').on('click',function(){showToast('分享炙禾·炭火融合菜（商家ID：merchant-zh-028）')});
+  $('#btn-favorite').on('click',function(){const active=$(this).attr('aria-pressed')!=='true';$(this).attr('aria-pressed',String(active));$(this).find('i').toggleClass('fill-current text-primary',active).toggleClass('text-white',!active);showToast(active?'已收藏商家':'已取消收藏')});
+  $('#btn-route, #btn-service-route').on('click',function(){showToast('演示提示：实际导航需接入门店坐标与地图能力')});
+  $('#btn-call, #btn-service-call, #footer-contact').on('click',function(){showToast('联系商家：0571-8826-3018')});
+  $('#btn-reservation, #entry-booking, #footer-reserve').on('click',function(){showToast('预约流程待接入门店预约服务')});
+  $('#btn-wifi').on('click',function(){showToast('门店 Wi-Fi 信息暂未配置')});
+  $('#banner-team, #entry-lottery, #btn-lottery-detail').on('click',function(){showToast('活动详情待接入；抽奖资格以服务端规则为准')});
+  $('#banner-group').on('click',function(){showToast('门店粉丝群指引暂未配置')});
+  $('#entry-checkin').on('click',function(){showToast('签到领券服务待接入')});
+  $('#package-buy-1').on('click',function(){navPush('merchant-detail.html?merchantId=merchant-zh-028&packageId=pkg-beef-2p')});
+  $('#package-buy-2').on('click',function(){navPush('merchant-detail.html?merchantId=merchant-zh-028&packageId=pkg-chicken-2p')});
+  $('#package-buy-3').on('click',function(){navPush('merchant-detail.html?merchantId=merchant-zh-028&packageId=pkg-chef-share')});
+  $('#btn-all-packages, #footer-packages').on('click',function(){openSection('#package-list','套餐列表位于此处')});
+  $('#btn-more-reviews').on('click',function(){openSection('#review-carousel','左右滑动查看顾客反馈')});
+  $('#rule-redemption').on('click',function(){showToast('套餐核销以购买订单详情及门店适用范围为准')});
+  $('#rule-refund').on('click',function(){showToast('退款、预约规则以套餐详情页公示为准')});
+  $('#rule-parking').on('click',function(){showToast('停车信息请联系商家确认')});
+  $('#review-carousel').on('scroll',function(){});
+  lucide.createIcons();
+});
+</script>
+</body>
+</html>
