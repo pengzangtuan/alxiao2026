@@ -998,7 +998,6 @@ export default function TeamCouponPage() {
             prizes={machineRewards}
             prizeIcon={prizeIcon}
             prizeLabel={prizeLabel}
-            onManualDraw={shake.triggerByButton}
             onRetryRecovery={shake.retryRecovery}
           />
 

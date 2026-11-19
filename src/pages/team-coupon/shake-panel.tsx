@@ -1,5 +1,4 @@
 import { View, Text } from '@tarojs/components'
-import { Button } from '@/components/ui/button'
 import type { ShakePhase } from './use-shake-draw'
 
 export interface ShakePrizeItem {
@@ -20,7 +19,6 @@ interface ShakePanelProps {
   prizes: ShakePrizeItem[]
   prizeIcon: (kind?: string) => string
   prizeLabel: (title?: string) => string
-  onManualDraw: () => void
   onRetryRecovery: () => void
 }
 
@@ -33,7 +31,7 @@ const PHASE_BADGE: Record<ShakePhase, string> = {
   unknown: '结果确认中',
   result: '开奖完成',
   exhausted: '机会已用完',
-  'sensor-error': '手动开奖',
+  'sensor-error': '摇一摇不可用',
 }
 
 export function ShakePanel({
@@ -48,12 +46,10 @@ export function ShakePanel({
   prizes,
   prizeIcon,
   prizeLabel,
-  onManualDraw,
   onRetryRecovery,
 }: ShakePanelProps) {
   const busy = phase === 'submitting' || phase === 'unknown'
   const shaking = phase === 'swinging' || phase === 'submitting'
-  const exhausted = phase === 'exhausted' || remaining <= 0
   const showRipple = intensity > 0.25 || shaking
 
   return (
@@ -100,7 +96,7 @@ export function ShakePanel({
 
         <Text className="sp-message">{message}</Text>
         <Text className="sp-detail">
-          {detail || (isMiniApp ? '用力摇动手机，完成 2 次往返即可开奖' : 'H5 预览可点击下方按钮模拟开奖')}
+          {detail || (isMiniApp ? '拿稳手机，大幅摇动完成 2 次往返' : '请在微信或抖音小程序中开启摇一摇')}
         </Text>
         {swings > 0 && !busy && <Text className="sp-swings">已识别 {swings} 次有效往返</Text>}
       </View>
@@ -121,18 +117,11 @@ export function ShakePanel({
         <Text className="sp-meta-text">本场倒计时 {secondsLeft}s</Text>
       </View>
 
-      {phase === 'unknown' ? (
-        <Button className="sp-button" onClick={onRetryRecovery}>
-          <Text className="sp-button-text">重新查询开奖结果</Text>
-        </Button>
-      ) : (
-        <Button className={`sp-button ${exhausted || busy ? 'sp-button-disabled' : ''}`} onClick={onManualDraw}>
-          <Text className="sp-button-text">
-            {busy ? '开奖处理中' : exhausted ? '本场机会已用完' : isMiniApp ? '摇一摇 / 点我开奖' : '点我模拟摇一摇'}
-          </Text>
-        </Button>
+      {phase === 'unknown' && (
+        <View className="sp-recovery-action" onClick={onRetryRecovery}>
+          <Text className="sp-recovery-text">重新查询开奖结果</Text>
+        </View>
       )}
-      <Text className="sp-tip">每次有效摇动只提交一次，结果由服务端决定，网络异常不会重复扣次数</Text>
     </View>
   )
 }

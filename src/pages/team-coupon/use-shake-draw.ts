@@ -259,7 +259,7 @@ export function useShakeDraw({ sessionId, active, isMiniApp, sensitivity, onSett
       if (phaseRef.current === 'calibrating' && result.status === 'ARMED') {
         setSafePhase('ready')
         setMessage('可以摇动了')
-        setDetail('用力摇动手机，完成 2 次往返即可开奖')
+        setDetail('拿稳手机，大幅摇动完成 2 次往返即可开奖')
       }
       if (result.status === 'CANDIDATE' && phaseRef.current === 'ready') {
         setSafePhase('swinging')
@@ -275,12 +275,6 @@ export function useShakeDraw({ sessionId, active, isMiniApp, sensitivity, onSett
     },
     [setSafePhase, submit],
   )
-
-  /** 手动按钮：与摇动共用同一提交入口，同样具备幂等与恢复能力 */
-  const triggerByButton = useCallback(() => {
-    if (busyRef.current || phaseRef.current === 'exhausted') return
-    void submit()
-  }, [submit])
 
   const retryRecovery = useCallback(() => {
     const pending = readPending()
@@ -305,13 +299,13 @@ export function useShakeDraw({ sessionId, active, isMiniApp, sensitivity, onSett
     if (!isMiniApp) {
       setSafePhase('sensor-error')
       setMessage('请在小程序中摇一摇')
-      setDetail('H5 预览可使用下方按钮模拟开奖')
+      setDetail('请在微信或抖音小程序中打开本页面体验')
       return
     }
 
-    // 沿用后台灵敏度配置：1.2 为常用默认，数值越大需要摇得越用力
-    const peak = Math.min(3, Math.max(1.4, (sensitivity || 1.2) * 1.7))
-    const detector = new ShakeDetector({ peakThreshold: peak, minPeakDelta: peak * 0.5 })
+    // 沿用后台灵敏度配置：抬高判定门槛，需要明显的大幅摇动才会触发，避免轻微晃动误判
+    const peak = Math.min(3.6, Math.max(2.2, (sensitivity || 1.2) * 2.6))
+    const detector = new ShakeDetector({ peakThreshold: peak, minPeakDelta: peak * 0.55 })
     detector.reset(Date.now())
     detectorRef.current = detector
     busyRef.current = false
@@ -341,14 +335,14 @@ export function useShakeDraw({ sessionId, active, isMiniApp, sensitivity, onSett
           failed = true
           setSafePhase('sensor-error')
           setMessage('本机不支持摇一摇')
-          setDetail('可使用下方按钮手动开奖，结果同样有效')
+          setDetail('请重新进入页面再试，或联系门店工作人员')
         },
       })
     } catch {
       failed = true
       setSafePhase('sensor-error')
       setMessage('本机不支持摇一摇')
-      setDetail('可使用下方按钮手动开奖，结果同样有效')
+      setDetail('请重新进入页面再试，或联系门店工作人员')
     }
 
     return () => {
@@ -372,7 +366,7 @@ export function useShakeDraw({ sessionId, active, isMiniApp, sensitivity, onSett
       detectorRef.current?.release(Date.now())
       setSafePhase('ready')
       setMessage('可以摇动了')
-      setDetail('用力摇动手机，完成 2 次往返即可开奖')
+      setDetail('拿稳手机，大幅摇动完成 2 次往返即可开奖')
     }, 1600)
     return () => {
       if (settledTimerRef.current) clearTimeout(settledTimerRef.current)
@@ -397,7 +391,6 @@ export function useShakeDraw({ sessionId, active, isMiniApp, sensitivity, onSett
     swings,
     busy: phase === 'submitting' || phase === 'unknown',
     canShake: !busyRef.current && phase !== 'exhausted' && phase !== 'submitting' && phase !== 'unknown',
-    triggerByButton,
     retryRecovery,
   }
 }
