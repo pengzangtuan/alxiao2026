@@ -740,11 +740,6 @@ export default function TeamCouponPage() {
                         {t.member_count}
                         <Text className="text-xs font-normal text-gray-400"> 人</Text>
                       </Text>
-                      <Text
-                        className={`block text-center text-xs mt-1 ${usedToday ? 'text-primary font-semibold' : 'text-gray-400'}`}
-                      >
-                        {usedToday ? '今日已参与' : `${t.total_stock || 0} 份奖品`}
-                      </Text>
                     </View>
                   )
                 })}

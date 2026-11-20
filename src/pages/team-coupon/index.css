@@ -278,14 +278,14 @@
 
 .sp-launch-hero {
   position: relative;
-  width: 220px;
-  height: 220px;
+  width: 300px;
+  height: 300px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.sp-launch-emoji { font-size: 112px; animation: sp-launch-sway 2.4s ease-in-out infinite; }
+.sp-launch-emoji { font-size: 168px; animation: sp-launch-sway 2.4s ease-in-out infinite; }
 
 @keyframes sp-launch-sway {
   0%, 100% { transform: rotate(-8deg); }
@@ -296,11 +296,11 @@
   position: absolute;
   border-radius: 999px;
   border: 2px solid rgba(255, 197, 61, 0.55);
-  width: 168px;
-  height: 168px;
+  width: 236px;
+  height: 236px;
   animation: sp-ripple 2.4s ease-out infinite;
 }
 
 .sp-launch-wave-b { animation-delay: 1.2s; }
 
-.sp-launch-title { font-size: 20px; font-weight: 700; color: #4a3a28; margin: 8px 0 4px; }
+.sp-launch-title { font-size: 22px; font-weight: 700; color: #4a3a28; margin: 10px 0 4px; }
