@@ -301,16 +301,10 @@ export function useShakeDraw({ sessionId, active, isMiniApp, sensitivity, onSett
     recover(pending)
   }, [recover, setSafePhase])
 
-  // 传感器生命周期：仅摇奖视图可见时启用
+  // 传感器生命周期：仅摇奖视图可见时启用（小程序加速度计 / H5 devicemotion 双通道）
   useEffect(() => {
     if (!active || !sessionId) {
       stopSensor()
-      return
-    }
-    if (!isMiniApp) {
-      setSafePhase('sensor-error')
-      setMessage('请在小程序中摇一摇')
-      setDetail('请在微信或抖音小程序中打开本页面体验')
       return
     }
 
@@ -330,8 +324,8 @@ export function useShakeDraw({ sessionId, active, isMiniApp, sensitivity, onSett
     const capability = sensor.detect()
     if (!capability.supported) {
       setSafePhase('sensor-error')
-      setMessage('本机不支持摇一摇')
-      setDetail(capability.reason || '可使用下方按钮手动开奖')
+      setMessage('当前环境不支持摇一摇')
+      setDetail(capability.reason || '可点下方按钮手动开奖')
       return
     }
 
@@ -350,8 +344,8 @@ export function useShakeDraw({ sessionId, active, isMiniApp, sensitivity, onSett
       if (!mountedRef.current) return
       if (!started.ok) {
         setSafePhase('sensor-error')
-        setMessage('本机不支持摇一摇')
-        setDetail(started.reason || '可使用下方按钮手动开奖')
+        setMessage('当前环境不支持摇一摇')
+        setDetail(started.reason || '可点下方按钮手动开奖')
       }
     })
 
@@ -359,7 +353,7 @@ export function useShakeDraw({ sessionId, active, isMiniApp, sensitivity, onSett
       sensor.stop()
       detectorRef.current = null
     }
-  }, [active, sessionId, isMiniApp, sensitivity, handleSample, recover, setSafePhase, stopSensor])
+  }, [active, sessionId, sensitivity, handleSample, recover, setSafePhase, stopSensor])
 
   // 结果展示后回到可摇状态（次数未用完时）
   useEffect(() => {

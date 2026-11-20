@@ -50,8 +50,8 @@ export function ShakePanel({
   /** 悬念等待：抽奖请求已发出、结果未知，进入蓄力揭晓动画 */
   const conjuring = phase === 'submitting' || phase === 'unknown'
   const showRipple = intensity > 0.25 || swinging || conjuring
-  /** 降级入口：本机不支持摇一摇或非小程序环境时显示 */
-  const manualVisible = !busy && (phase === 'sensor-error' || !isMiniApp) && remaining > 0
+  /** 降级入口：当前环境摇一摇不可用时显示 */
+  const manualVisible = !busy && phase === 'sensor-error' && remaining > 0
 
   /** 实时摇动反馈：强度驱动手机倾斜与动效线亮度（hook 已做 120ms 节流） */
   const tilt = Math.min(1, intensity) * 12
