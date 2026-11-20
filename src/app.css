@@ -370,8 +370,7 @@ button[plain] {
 /* 卡片项：缓出（ease-out）入场动画，可用 style={{ animationDelay }} 做级联 */
 /* 位移更小、时长更长、带轻微缩放，呈现"柔和浮现"的过渡感 */
 .card-anim {
-  opacity: 0;
-  animation: card-ease-out 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: card-ease-out 0.72s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 @keyframes card-ease-out {
   0% {
