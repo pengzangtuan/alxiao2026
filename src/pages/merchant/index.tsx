@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import AppTabBar from '@/components/app-tab-bar'
 import SharePosterModal from '@/components/share-poster-modal'
 import { PrizeDetailDialog } from '@/components/prize-detail-dialog'
@@ -31,6 +32,17 @@ import {
   ImagePlus,
   Wifi,
   Egg,
+  CalendarCheck,
+  Utensils,
+  UsersRound,
+  ShoppingBag,
+  Star,
+  MessageCircle,
+  ScrollText,
+  RefreshCw,
+  ClipboardList,
+  Car,
+  Quote,
 } from 'lucide-react-taro'
 import './index.css'
 
@@ -124,6 +136,38 @@ export default function MerchantPage() {
   const [winners, setWinners] = useState<WinnerRecord[]>([])
   const [distanceText, setDistanceText] = useState('')
   const [locationDenied, setLocationDenied] = useState(false)
+  const [packagesExpanded, setPackagesExpanded] = useState(false)
+  const [openRule, setOpenRule] = useState<{ title: string; desc: string } | null>(null)
+
+  /** 门店通用规则（真实服务约定，无商家自定义内容时展示通用说明） */
+  const MERCHANT_RULES: Array<{ key: string; title: string; desc: string; icon: typeof Ticket }> = [
+    { key: 'redeem', icon: Ticket, title: '核销规则', desc: '到店出示券码或下单凭证，由门店工作人员核销使用；奖品以券面有效期为准，过期失效。' },
+    { key: 'refund', icon: RefreshCw, title: '退款说明', desc: '套餐商品未核销前支持申请退款，退款原路返回；核销后或已中奖的订单不支持退款。' },
+    { key: 'reserve', icon: ClipboardList, title: '预约须知', desc: '商家暂未开通在线预约，如需订位请直接拨打商家电话联系门店。' },
+    { key: 'parking', icon: Car, title: '停车指引', desc: '商家暂未配置停车信息，建议到店前电话咨询门店周边停车情况。' },
+  ]
+
+  /** 商家暂未开通在线预约：如实提示，不伪造成功 */
+  const handleReserve = () => {
+    Taro.showToast({ title: '商家暂未开通在线预约，可电话联系到店', icon: 'none' })
+  }
+
+  /** 商家粉丝群暂无运营能力：如实提示 */
+  const handleJoinFanGroup = () => {
+    Taro.showToast({ title: '商家粉丝群暂未开放，敬请期待', icon: 'none' })
+  }
+
+  /** 签到领券暂未上线：如实提示 */
+  const handleCheckinCoupon = () => {
+    Taro.showToast({ title: '签到领券暂未开放，敬请期待', icon: 'none' })
+  }
+
+  /** 快捷入口：滚动到抽奖主专区 */
+  const handleScrollToLottery = () => {
+    Taro.pageScrollTo({ selector: '#lottery-section', duration: 300 }).catch((e) =>
+      console.error('[Merchant] 滚动到抽奖区失败', e)
+    )
+  }
 
   const env = Taro.getEnv()
   const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
@@ -325,7 +369,7 @@ export default function MerchantPage() {
 
   return (
     <>
-      <View className="min-h-screen bg-gray-50 pb-8">
+      <View className="min-h-screen bg-[#FFF8EA] pb-8">
       {loading ? (
         <View>
           <Skeleton className="w-full h-64 rounded-none" />
@@ -346,10 +390,10 @@ export default function MerchantPage() {
       ) : (
         <View>
           {/* 顶部图集轮播：完整展示不裁切，深色底衬托，点击可放大预览 */}
-          <View className="relative w-full h-72 bg-gray-900">
+          <View className="relative w-full h-80 bg-[#2F3542]">
             {gallery.length > 0 ? (
               <Swiper
-                className="w-full h-72"
+                className="w-full h-80"
                 autoplay
                 circular
                 interval={4000}
@@ -359,7 +403,7 @@ export default function MerchantPage() {
                   <SwiperItem key={i}>
                     <SmartImage
                       src={url}
-                      className="w-full h-64"
+                      className="w-full h-80"
                       mode="aspectFill"
                       onPreview={() => Taro.previewImage({ current: url, urls: gallery })}
                     />
@@ -381,7 +425,7 @@ export default function MerchantPage() {
 
           {/* 商家信息卡 */}
           <View className="px-4 -mt-6 relative z-10">
-            <View className="bg-white rounded-2xl p-4 shadow-sm">
+              <View className="bg-[#FFFCF5] rounded-2xl p-4 shadow-card">
               <View className="relative">
                 <Text className="block text-xl font-bold text-gray-900 leading-7 pr-24">{merchant.name}</Text>
                 <View className="absolute top-0 right-0 w-20 h-8">
@@ -415,6 +459,13 @@ export default function MerchantPage() {
                     </View>
                   </Badge>
                 )}
+                {/* 评分槽：服务端暂无评分数据，如实展示不伪造 */}
+                <Badge className="bg-gray-100 text-gray-500 border-transparent rounded-md">
+                  <View className="flex flex-row items-center gap-1">
+                    <Star size={11} color="#9ca3af" />
+                    <Text className="text-xs">暂无评分</Text>
+                  </View>
+                </Badge>
               </View>
 
               {/* 中奖榜单标签（黄色榜单位） */}
@@ -478,10 +529,10 @@ export default function MerchantPage() {
                 <Text className={`text-sm ${status.open ? 'text-green-600' : 'text-gray-500'}`}>{status.text}</Text>
               </View>
 
-              {/* 分隔线 + 地址行（右侧导航/联系圆形按钮） */}
+              {/* 分隔线 + 地址行 */}
               {merchant.address && (
-                <View className="flex flex-row items-center mt-3 pt-3 border-t border-gray-100">
-                  <View className="flex-1 flex flex-row items-start gap-2 pr-3" onClick={handleNavigate}>
+                <View className="mt-3 pt-3 border-t border-gray-100">
+                  <View className="flex flex-row items-start gap-2" onClick={handleNavigate}>
                     <MapPin size={16} color="#FF4757" className="mt-1 shrink-0" />
                     <View className="flex-1">
                       <Text className="text-sm text-gray-900 leading-5">{merchant.address}</Text>
@@ -501,92 +552,136 @@ export default function MerchantPage() {
                       )}
                     </View>
                   </View>
-                  <View className="flex flex-row gap-4 shrink-0">
-                    {!!merchant.latitude && !!merchant.longitude && (
-                      <View className="flex flex-col items-center gap-1" onClick={handleNavigate}>
-                        <View className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center">
-                          <Navigation size={16} color="#374151" />
-                        </View>
-                        <Text className="text-xs text-gray-500">导航</Text>
-                      </View>
-                    )}
-                    {!!merchant.phone && (
-                      <View className="flex flex-col items-center gap-1" onClick={handleCall}>
-                        <View className="w-9 h-9 rounded-full bg-gray-100 flex items-center justify-center">
-                          <Phone size={16} color="#374151" />
-                        </View>
-                        <Text className="text-xs text-gray-500">联系商家</Text>
-                      </View>
-                    )}
-                  </View>
-                </View>
-              )}
 
-              {/* 链接店内WiFi 入口（商家已配置时展示，置于门店地址下方） */}
-              {!!(merchant?.wifi_enabled && merchant?.wifi_ssid) && (
-                <View
-                  className="flex flex-row items-center justify-between mt-3 rounded-2xl px-4 py-3"
-                  style={{ background: 'linear-gradient(135deg, #FF4757 0%, #FF7A59 55%, #FFA502 100%)', boxShadow: '0 8px 20px rgba(255,71,87,0.28)' }}
-                  onClick={() => {
-                    console.log('[Merchant] 进入店内WiFi模块', merchant.id)
-                    Taro.navigateTo({ url: `/pages/wifi/index?merchantId=${merchant.id}&name=${encodeURIComponent(merchant.name)}` })
-                      .catch((e) => console.error('[Merchant] 跳转WiFi页失败', e))
-                  }}
-                >
-                  <View className="flex flex-row items-center gap-3">
-                    <View className="rounded-full flex items-center justify-center" style={{ width: 38, height: 38, background: 'rgba(255,255,255,0.25)' }}>
-                      <Wifi size={20} color="#fff" strokeWidth={2.5} />
+                  {/* 四胶囊快捷操作：导航 / 联系商家 / 预约到店 / 一键连Wi-Fi */}
+                  <View className="flex flex-row gap-2 mt-3">
+                    <View
+                      className="flex-1 flex flex-col items-center gap-1"
+                      onClick={handleNavigate}
+                    >
+                      <View className="w-full h-9 rounded-full bg-white border border-gray-100 flex flex-row items-center justify-center gap-1">
+                        <Navigation size={13} color="#FF4757" />
+                        <Text className="text-xs text-gray-700">导航</Text>
+                      </View>
                     </View>
-                    <View>
-                      <View className="flex flex-row items-center gap-2">
-                        <Text className="text-base font-black text-white">链接店内WiFi</Text>
-                        <View className="px-2 py-1 rounded-full" style={{ backgroundColor: '#2ED573' }}>
-                          <Text className="text-xs font-bold" style={{ color: '#fff', lineHeight: 1 }}>FREE</Text>
+                    {!!merchant.phone && (
+                      <View
+                        className="flex-1 flex flex-col items-center gap-1"
+                        onClick={handleCall}
+                      >
+                        <View className="w-full h-9 rounded-full bg-white border border-gray-100 flex flex-row items-center justify-center gap-1">
+                          <Phone size={13} color="#FF4757" />
+                          <Text className="text-xs text-gray-700">联系商家</Text>
                         </View>
                       </View>
-                      <Text className="block text-xs mt-1" style={{ color: 'rgba(255,255,255,0.85)' }}>一键免费上网 · {merchant.wifi_ssid}</Text>
+                    )}
+                    <View
+                      className="flex-1 flex flex-col items-center gap-1"
+                      onClick={handleReserve}
+                    >
+                      <View className="w-full h-9 rounded-full bg-white border border-gray-100 flex flex-row items-center justify-center gap-1">
+                        <CalendarCheck size={13} color="#FF4757" />
+                        <Text className="text-xs text-gray-700">预约到店</Text>
+                      </View>
                     </View>
-                  </View>
-                  <ChevronRight size={18} color="rgba(255,255,255,0.9)" />
-                </View>
-              )}
-              {/* 组队摇券入口（门店活动开启时展示，置于WiFi入口下方） */}
-              {teamCouponOn && (
-                <View
-                  className="flex flex-row items-center justify-between mt-3 rounded-2xl px-4 py-3"
-                  style={{ background: 'linear-gradient(135deg, #FF8FB3 0%, #FF4757 55%, #FFB86B 100%)', boxShadow: '0 8px 20px rgba(255,71,87,0.25)' }}
-                  onClick={() => {
-                    Taro.navigateTo({ url: `/pages/team-coupon/index?merchant_id=${merchant.id}` })
-                      .catch((e) => console.error('[Merchant] 跳转组队摇券失败', e))
-                  }}
-                >
-                  <View className="flex flex-row items-center gap-3">
-                    <View className="rounded-full flex items-center justify-center" style={{ width: 38, height: 38, background: 'rgba(255,255,255,0.25)' }}>
-                      <Egg size={20} color="#fff" strokeWidth={2.5} />
-                    </View>
-                    <View>
-                      <View className="flex flex-row items-center gap-2">
-                        <Text className="text-base font-black text-white">组队摇好券</Text>
-                        <View className="px-2 py-1 rounded-full" style={{ backgroundColor: '#FDE68A' }}>
-                          <Text className="text-xs font-bold" style={{ color: '#92400E', lineHeight: 1 }}>HOT</Text>
+                    {!!(merchant?.wifi_enabled && merchant?.wifi_ssid) && (
+                      <View
+                        className="flex-1 flex flex-col items-center gap-1"
+                        onClick={() => {
+                          console.log('[Merchant] 进入店内WiFi模块', merchant.id)
+                          Taro.navigateTo({ url: `/pages/wifi/index?merchantId=${merchant.id}&name=${encodeURIComponent(merchant.name)}` })
+                            .catch((e) => console.error('[Merchant] 跳转WiFi页失败', e))
+                        }}
+                      >
+                        <View className="w-full h-9 rounded-full bg-white border border-gray-100 flex flex-row items-center justify-center gap-1">
+                          <Wifi size={13} color="#FF4757" />
+                          <Text className="text-xs text-gray-700">连Wi-Fi</Text>
                         </View>
                       </View>
-                      <Text className="block text-xs mt-1" style={{ color: 'rgba(255,255,255,0.85)' }}>喊好友组队 · 30秒摇一摇抢券</Text>
-                    </View>
+                    )}
                   </View>
-                  <ChevronRight size={18} color="rgba(255,255,255,0.9)" />
                 </View>
               )}
             </View>
           </View>
 
-          {/* 商家奖品：横向滑动卡片（下单抽奖，置于团购套餐上方） */}
-          <View className="mt-3 mx-5">
-            {/* 深色霓虹渐变容器：红橙金促销夜店感，酷炫高级 */}
+          {/* M03 双列运营横幅：组队摇好券 + 商家粉丝群 */}
+          <View className="px-4 mt-3 flex flex-row gap-3">
+            {teamCouponOn ? (
+              <View
+                className="flex-1 rounded-2xl px-3 py-3"
+                style={{ background: 'linear-gradient(135deg, #FF8FB3 0%, #FF4757 60%, #FFB86B 100%)', boxShadow: '0 6px 16px rgba(255,71,87,0.22)' }}
+                onClick={() => {
+                  Taro.navigateTo({ url: `/pages/team-coupon/index?merchant_id=${merchant.id}` })
+                    .catch((e) => console.error('[Merchant] 跳转组队摇券失败', e))
+                }}
+              >
+                <View className="flex flex-row items-center gap-2">
+                  <Egg size={16} color="#fff" strokeWidth={2.5} />
+                  <Text className="text-sm font-black text-white">组队摇好券</Text>
+                  <View className="px-2 py-1 rounded-full" style={{ backgroundColor: '#FDE68A' }}>
+                    <Text className="text-xs font-bold" style={{ color: '#92400E', lineHeight: 1 }}>HOT</Text>
+                  </View>
+                </View>
+                <Text className="block text-xs mt-2" style={{ color: 'rgba(255,255,255,0.9)' }}>喊好友组队 · 30秒摇一摇抢券</Text>
+              </View>
+            ) : (
+              <View className="flex-1 rounded-2xl px-3 py-3 border border-dashed border-gray-200" style={{ backgroundColor: 'rgba(255,255,255,0.7)' }}>
+                <View className="flex flex-row items-center gap-2">
+                  <Egg size={16} color="#9ca3af" strokeWidth={2.5} />
+                  <Text className="text-sm font-black text-gray-500">组队摇好券</Text>
+                </View>
+                <Text className="block text-xs mt-2 text-gray-400">门店活动暂未开启 · 敬请期待</Text>
+              </View>
+            )}
             <View
-              className="rounded-2xl pt-3 pb-4 px-3 bg-gray-50"
+              className="flex-1 rounded-2xl px-3 py-3"
+              style={{ background: 'linear-gradient(135deg, #FFB347 0%, #FF6B35 60%, #FF8FB3 100%)', boxShadow: '0 6px 16px rgba(255,107,53,0.22)' }}
+              onClick={handleJoinFanGroup}
             >
-              {/* 标题行：金色皇冠 + 礼盒图标 + 双色标题 */}
+              <View className="flex flex-row items-center gap-2">
+                <UsersRound size={16} color="#fff" strokeWidth={2.5} />
+                <Text className="text-sm font-black text-white">商家粉丝群</Text>
+                <View className="px-2 py-1 rounded-full" style={{ backgroundColor: 'rgba(255,255,255,0.3)' }}>
+                  <Text className="text-xs font-bold text-white" style={{ lineHeight: 1 }}>专属</Text>
+                </View>
+              </View>
+              <Text className="block text-xs mt-2" style={{ color: 'rgba(255,255,255,0.9)' }}>入群福利 · 暂未开放</Text>
+            </View>
+          </View>
+
+          {/* M04 三列快捷入口：下单抽奖 / 签到领券 / 预约订位 */}
+          <View className="px-4 mt-3">
+            <View className="bg-white rounded-2xl p-3 shadow-card flex flex-row items-stretch">
+              <View className="flex-1 flex flex-col items-center gap-2 py-1" onClick={handleScrollToLottery}>
+                <View className="w-10 h-10 rounded-full bg-[#FFF0F0] flex items-center justify-center">
+                  <ShoppingBag size={18} color="#FF4757" />
+                </View>
+                <Text className="text-xs font-medium text-gray-700">下单抽奖</Text>
+              </View>
+              <View className="w-px bg-gray-100 my-2" />
+              <View className="flex-1 flex flex-col items-center gap-2 py-1" onClick={handleCheckinCoupon}>
+                <View className="w-10 h-10 rounded-full bg-[#FFF6E9] flex items-center justify-center">
+                  <Gift size={18} color="#F59E0B" />
+                </View>
+                <Text className="text-xs font-medium text-gray-700">签到领券</Text>
+              </View>
+              <View className="w-px bg-gray-100 my-2" />
+              <View className="flex-1 flex flex-col items-center gap-2 py-1" onClick={handleReserve}>
+                <View className="w-10 h-10 rounded-full bg-[#EFF6FF] flex items-center justify-center">
+                  <Utensils size={18} color="#3B82F6" />
+                </View>
+                <Text className="text-xs font-medium text-gray-700">预约订位</Text>
+              </View>
+            </View>
+          </View>
+
+          {/* M05 抽奖主专区：标题图 + 主色描边内卡（奖品横滑）+ 浅底规则条 */}
+          <View className="mt-3 mx-5" id="lottery-section">
+            <View
+              className="rounded-2xl p-3 bg-[#FFFCF5] shadow-card"
+            >
+              {/* 标题行：奖品标题图 + 奖品总数 */}
               <View className="flex flex-row items-center justify-between mb-4 px-1">
                 <SmartImage src={prizeTitleImg} mode="widthFix" imgClass="block w-full" style={{ width: '62%' }} placeholderClass="bg-transparent" />
                 <View className="flex flex-row items-center gap-1 rounded-full pl-3 pr-2 py-1" style={{ background: 'linear-gradient(135deg, #FFF3E8 0%, #FFE0C7 100%)' }}>
@@ -596,11 +691,12 @@ export default function MerchantPage() {
               </View>
 
               {prizes.length === 0 ? (
-                <View className="flex flex-col items-center py-8">
+                <View className="flex flex-col items-center py-8 rounded-2xl border-2 border-dashed border-[#FFB3B9] bg-white">
                   <Gift size={36} color="rgba(255,71,87,0.5)" />
                   <Text className="block text-sm mt-3" style={{ color: '#9AA0A6' }}>商家正在筹备奖品，敬请期待</Text>
                 </View>
               ) : (
+                <View className="rounded-2xl border-2 border-[#FF4757] bg-white p-2">
                 <ScrollView
                   scrollX
                   enhanced
@@ -647,7 +743,7 @@ export default function MerchantPage() {
                                 )}
                                 <Text className="text-xs font-bold" style={{ color: typeMeta.badgeColor }}>{typeMeta.label}</Text>
                               </View>
-                              <View className="flex flex-row items-center gap-0.5 rounded-full px-2 py-1" style={{ background: 'rgba(255,255,255,0.94)' }}>
+                              <View className="flex flex-row items-center gap-1 rounded-full px-2 py-1" style={{ background: 'rgba(255,255,255,0.94)' }}>
                                 <Text className="text-xs font-medium" style={{ color: '#4A4A4A' }}>概率</Text>
                                 <Text className="text-sm font-black" style={{ color: typeMeta.accent }}>{probability}%</Text>
                               </View>
@@ -666,19 +762,47 @@ export default function MerchantPage() {
                     })}
                   </View>
                 </ScrollView>
+                </View>
               )}
+
+              {/* 抽奖规则条：真实服务约定 */}
+              <View className="mt-3 rounded-xl px-3 py-2 bg-[#FFF3EE]">
+                <View className="flex flex-row items-center gap-2">
+                  <Crown size={12} color="#FF4757" strokeWidth={2.5} />
+                  <Text className="text-xs text-gray-600">免费参与 · 下单成功自动获得抽奖机会</Text>
+                </View>
+                <View className="flex flex-row items-center gap-2 mt-1">
+                  <Sparkles size={12} color="#FF4757" strokeWidth={2.5} />
+                  <Text className="text-xs text-gray-600">结果由系统随机开奖 · 中奖后凭券到店核销</Text>
+                </View>
+                <View className="flex flex-row items-center gap-2 mt-1">
+                  <Ticket size={12} color="#FF4757" strokeWidth={2.5} />
+                  <Text className="text-xs text-gray-600">奖品限本店使用 · 有效期以券面为准</Text>
+                </View>
+              </View>
             </View>
           </View>
 
-          {/* 团购套餐 */}
+          {/* M06 其他套餐 */}
           <View className="px-4 mt-3">
             <View className="bg-white rounded-2xl p-4 shadow-sm">
               <View className="flex flex-row items-center justify-between">
                 <View className="flex flex-row items-center gap-2">
                   <Ticket size={17} color="#FF4757" />
-                  <Text className="text-base font-bold text-gray-900">团购套餐</Text>
+                  <View>
+                    <Text className="block text-base font-bold text-gray-900">其他套餐</Text>
+                    <Text className="block text-xs text-gray-400 mt-1">更多到店选择</Text>
+                  </View>
                 </View>
-                <Text className="text-xs text-gray-400">下单即可参与领券</Text>
+                {packages.length > 0 && (
+                  <View
+                    className="flex flex-row items-center gap-1"
+                    onClick={() => setPackagesExpanded(!packagesExpanded)}
+                  >
+                    <Text className="text-xs text-[#FF4757] font-medium">{packagesExpanded ? '收起' : '查看全部'}</Text>
+                    <ChevronRight size={13} color="#FF4757" style={{ transform: packagesExpanded ? 'rotate(90deg)' : 'none' }} />
+                  </View>
+                )}
               </View>
 
               {packages.length === 0 ? (
@@ -686,7 +810,7 @@ export default function MerchantPage() {
                   <Ticket size={40} color="#e5e7eb" />
                   <Text className="block text-sm text-gray-400 mt-3">暂无团购套餐，敬请期待</Text>
                 </View>
-              ) : (
+              ) : packagesExpanded ? (
                 <View className="flex flex-col gap-3 mt-3">
                   {packages.map((pkg) => (
                     <View
@@ -737,7 +861,110 @@ export default function MerchantPage() {
                     </View>
                   ))}
                 </View>
+              ) : (
+                <ScrollView
+                  scrollX
+                  enhanced
+                  showScrollbar={false}
+                  className="w-full whitespace-nowrap mt-3"
+                  style={{ whiteSpace: 'nowrap' }}
+                >
+                  <View className="flex flex-row gap-3">
+                    {packages.map((pkg) => (
+                      <View
+                        key={pkg.id}
+                        className="shrink-0 w-40 bg-gray-50 rounded-xl overflow-hidden"
+                        onClick={() => handleGoPackage(pkg.id)}
+                      >
+                        <View className="w-full h-32 bg-white">
+                          {pkg.cover_image ? (
+                            <SmartImage src={pkg.cover_image} className="w-full h-full" mode="aspectFill" />
+                          ) : (
+                            <View className="w-full h-full bg-gradient-to-br from-red-100 to-orange-100 flex items-center justify-center">
+                              <Ticket size={30} color="#FF4757" />
+                            </View>
+                          )}
+                        </View>
+                        <View className="p-3">
+                          <Text className="block text-sm font-semibold text-gray-900" numberOfLines={1}>{pkg.name}</Text>
+                          <View className="flex flex-row items-baseline gap-2 mt-2">
+                            <Text className="text-base font-bold text-[#FF4757]">¥{formatPrice(pkg.price)}</Text>
+                            {!!pkg.original_price && parseFloat(pkg.original_price) > parseFloat(pkg.price) && (
+                              <Text className="text-xs text-gray-400 line-through">¥{formatPrice(pkg.original_price)}</Text>
+                            )}
+                          </View>
+                          <View className="flex flex-row items-center justify-between mt-2">
+                            <View className="bg-[#FF4757] rounded-full px-3 py-1">
+                              <Text className="text-xs text-white font-medium">去购买</Text>
+                            </View>
+                            {!!pkg.badge && (
+                              <Text className="text-xs text-orange-500 font-medium">{pkg.badge}</Text>
+                            )}
+                          </View>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                </ScrollView>
               )}
+
+              {/* 套餐简评带：服务端暂无点评数据，如实空态 */}
+              <View className="mt-3 rounded-xl px-3 py-2 bg-[#FFF8F0]">
+                <View className="flex flex-row items-center gap-2">
+                  <MessageCircle size={12} color="#D97706" />
+                  <Text className="text-xs text-gray-500">暂无点评 · 欢迎到店体验后分享感受</Text>
+                </View>
+              </View>
+            </View>
+          </View>
+
+          {/* M07 群友真实反馈 */}
+          <View className="px-4 mt-3">
+            <View className="bg-white rounded-2xl p-4 shadow-sm">
+              <View className="flex flex-row items-center justify-between">
+                <View className="flex flex-row items-center gap-2">
+                  <MessageCircle size={17} color="#FF4757" />
+                  <Text className="text-base font-bold text-gray-900">群友真实反馈</Text>
+                </View>
+                <Text
+                  className="text-xs text-gray-400"
+                  onClick={() => Taro.showToast({ title: '暂无更多评价', icon: 'none' })}
+                >查看全部</Text>
+              </View>
+              {/* 服务端暂无评价数据：保留区块结构 + 空态，不伪造评价 */}
+              <View className="mt-4 rounded-xl border border-dashed border-gray-200 bg-gray-50 py-8 flex flex-col items-center">
+                <Quote size={24} color="#d1d5db" />
+                <Text className="block text-sm text-gray-400 mt-2">暂无评价，到店体验后欢迎分享</Text>
+              </View>
+            </View>
+          </View>
+
+          {/* M08 规则指引 */}
+          <View className="px-4 mt-3">
+            <View className="bg-white rounded-2xl p-4 shadow-sm">
+              <View className="grid grid-cols-2 gap-3">
+                {MERCHANT_RULES.map((rule) => {
+                  const RuleIcon = rule.icon
+                  return (
+                    <View
+                      key={rule.key}
+                      className="flex flex-row items-center justify-between bg-gray-50 rounded-xl px-3 py-3"
+                      onClick={() => setOpenRule({ title: rule.title, desc: rule.desc })}
+                    >
+                      <View className="flex flex-row items-center gap-2">
+                        <RuleIcon size={15} color="#FF4757" />
+                        <Text className="text-sm text-gray-700">{rule.title}</Text>
+                      </View>
+                      <ChevronRight size={13} color="#d1d5db" />
+                    </View>
+                  )
+                })}
+              </View>
+              {/* 核销规则长条：真实产品规则 */}
+              <View className="mt-3 rounded-xl px-3 py-2 bg-[#FFF6E9] flex flex-row items-start gap-2">
+                <ScrollText size={14} color="#D97706" className="mt-1 shrink-0" />
+                <Text className="text-xs text-gray-600 leading-5">核销规则：到店出示券码由门店工作人员核销；下单成功即自动获得 1 次抽奖机会，中奖后凭券到店使用。</Text>
+              </View>
             </View>
           </View>
 
@@ -790,6 +1017,18 @@ export default function MerchantPage() {
             open={!!detailPrize}
             onOpenChange={(open) => { if (!open) setDetailPrize(null) }}
           />
+
+          {/* 规则说明弹窗：商家未配置自定义规则时展示通用说明 */}
+          <Dialog open={!!openRule} onOpenChange={(open) => { if (!open) setOpenRule(null) }}>
+            <DialogContent className="rounded-2xl max-w-sm mx-auto">
+              <DialogHeader>
+                <DialogTitle className="text-left text-base font-bold text-gray-900">{openRule?.title || '规则说明'}</DialogTitle>
+                <DialogDescription className="text-left text-sm text-gray-600 leading-6">
+                  {openRule?.desc}
+                </DialogDescription>
+              </DialogHeader>
+            </DialogContent>
+          </Dialog>
 
           {/* 底部文案 */}
           <View className="py-4 text-center">
