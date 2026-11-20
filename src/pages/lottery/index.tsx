@@ -631,7 +631,7 @@ export default function Lottery() {
             <View className="w-full flex flex-col items-center gap-3 mt-1">
               {/* 过期提示 */}
               {drawResult.expired && (
-                <View className="bg-red-50 rounded-xl px-4 py-3 w-full flex flex-col items-center gap-1">
+                <View className="bg-red-50 rounded-xl px-4 py-3 w-full flex flex-col items-center gap-1 card-anim">
                   <Text className="block text-base font-bold text-red-600 text-center">兑奖已过期</Text>
                   <Text className="block text-xs text-red-400 text-center">
                     兑奖有效期为 {drawResult.expiry_hours} 小时，已于 {drawResult.expiry_date ? formatDateTime(drawResult.expiry_date) : ''} 过期
@@ -653,7 +653,7 @@ export default function Lottery() {
                       <Text className="block text-xs text-gray-400 mt-1">{drawResult.prize_type === 'coupon' ? '返现金额已原路退回' : '奖品已领取'}</Text>
                     </View>
                   ) : (
-                    <View className="bg-white rounded-2xl p-4 flex flex-col items-center" style={{ boxShadow: '0 4rpx 16rpx rgba(0,0,0,0.08)' }}>
+                    <View className="bg-white rounded-2xl p-4 flex flex-col items-center card-anim" style={{ boxShadow: '0 4rpx 16rpx rgba(0,0,0,0.08)', animationDelay: '120ms' }}>
                       {qrCodeUrl ? (
                         <Image
                           src={qrCodeUrl}
@@ -714,7 +714,7 @@ export default function Lottery() {
     // 兼容已抽记录（无 prize_type）
     if (drawResult.redemption_code) {
       return (
-        <View className="bg-amber-50 rounded-xl px-4 py-3 mt-3 w-full">
+        <View className="bg-amber-50 rounded-xl px-4 py-3 mt-3 w-full card-anim" style={{ animationDelay: '180ms' }}>
           <Text className="block text-xs text-amber-500 mb-1 text-center">兑换码（到店出示）</Text>
           <Text className="block text-base font-bold text-amber-800 tracking-wider text-center">
             {drawResult.redemption_code}
@@ -1106,7 +1106,7 @@ export default function Lottery() {
           </Text>
         </View>
         <View className="mx-6 mt-6 flex flex-col gap-3">
-          <Button className="w-full h-12 border-none clay-btn" onClick={goHome}>
+          <Button className="w-full h-12 border-none clay-btn btn-spring" hoverClass="btn-spring-hover" hoverStayTime={120} onClick={goHome}>
             <View className="flex flex-row items-center gap-2">
               <House size={18} color="#fff" />
               <Text className="text-base font-black text-white">返回首页</Text>
@@ -1137,7 +1137,7 @@ export default function Lottery() {
                 <Text className="block text-xs text-amber-700 mt-1">好友点开助力成功 +1 进度，集满 2 位你可获赠门店 95 折消费券</Text>
               </View>
               {/* openType=share 直接拉起转发面板（useShareAppMessage 回调走 boost 助力场景文案） */}
-              <Button className="border-none clay-btn h-10 px-5" openType="share" onClick={() => setSharePending(true)}>
+              <Button className="border-none clay-btn h-10 px-5 btn-spring" hoverClass="btn-spring-hover" hoverStayTime={120} openType="share" onClick={() => setSharePending(true)}>
                 <Text className="text-sm font-black text-white">去分享</Text>
               </Button>
             </View>

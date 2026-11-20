@@ -121,10 +121,10 @@ export default function OrderList() {
             <Text className="block text-gray-400 mt-4 text-sm">暂无订单</Text>
           </View>
         ) : (
-          filteredOrders.map(order => {
+          filteredOrders.map((order, oi) => {
             const statusInfo = STATUS_MAP[order.status] || STATUS_MAP.paid
             return (
-              <Card key={order.id} className="mb-3 overflow-hidden" onClick={() => handleOrderClick(order)}>
+              <Card key={order.id} className="mb-3 overflow-hidden card-anim" style={{ animationDelay: `${Math.min(oi, 8) * 60}ms` }} onClick={() => handleOrderClick(order)}>
                 <CardContent className="p-4">
                   {/* 店铺名 + 状态 */}
                   <View className="flex flex-row items-center justify-between mb-3">

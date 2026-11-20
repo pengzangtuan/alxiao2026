@@ -183,18 +183,18 @@ export default function CouponsPage() {
             <Ticket size={48} color="#D1D5DB" />
             <Text className="block text-sm text-gray-400 mt-3">暂无优惠券</Text>
             <Text className="block text-xs text-gray-300 mt-1">参与组队摇券，有机会获得优惠券</Text>
-            <Button className="mt-4" variant="secondary" size="sm" onClick={goShopping}>去逛逛</Button>
+            <Button className="mt-4 btn-spring" variant="secondary" size="sm" hoverClass="btn-spring-hover" hoverStayTime={120} onClick={goShopping}>去逛逛</Button>
           </View>
         ) : (
           <>
-            {filtered.map((c) => <CouponCard key={c.id} coupon={c} />)}
+            {filtered.map((c, ci) => <CouponCard key={c.id} coupon={c} delay={Math.min(ci, 8) * 60} />)}
             {filteredTeam.length > 0 && (
               <>
                 <View className="flex flex-row items-center gap-2 mt-2 mb-3">
                   <Egg size={16} color="#FF4757" />
                   <Text className="block text-sm font-bold text-gray-700">组队摇券</Text>
                 </View>
-                {filteredTeam.map((v) => <TeamVoucherCard key={v.id} voucher={v} />)}
+                {filteredTeam.map((v, vi) => <TeamVoucherCard key={v.id} voucher={v} delay={Math.min(vi, 8) * 60} />)}
               </>
             )}
           </>
@@ -204,14 +204,14 @@ export default function CouponsPage() {
   )
 }
 
-function CouponCard({ coupon }: { coupon: DiscountCoupon }) {
+function CouponCard({ coupon, delay }: { coupon: DiscountCoupon; delay?: number }) {
   const meta = statusMeta(coupon.status)
   const disabled = coupon.status === 'used' || coupon.status === 'expired'
   const rate = coupon.discount_rate ? String(parseFloat(coupon.discount_rate)) : '0'
   const cap = parseFloat(coupon.discount_cap || '0')
   const min = parseFloat(coupon.min_spend || '0')
   return (
-    <Card className="mb-3 overflow-hidden">
+    <Card className="mb-3 overflow-hidden card-anim" style={delay ? { animationDelay: `${delay}ms` } : undefined}>
       <CardContent className="p-0">
         <View className="flex flex-row items-stretch">
           <View
@@ -253,7 +253,7 @@ function CouponCard({ coupon }: { coupon: DiscountCoupon }) {
   )
 }
 /** 组队摇券券卡片：商品券突出核销码，现金券/折扣券展示面额 */
-function TeamVoucherCard({ voucher }: { voucher: TeamVoucher }) {
+function TeamVoucherCard({ voucher, delay }: { voucher: TeamVoucher; delay?: number }) {
   const meta = teamVoucherStatusMeta(voucher.status)
   const disabled = voucher.status !== 'unused'
   const isGoods = voucher.kind === 'goods'
@@ -266,7 +266,7 @@ function TeamVoucherCard({ voucher }: { voucher: TeamVoucher }) {
   }
 
   return (
-    <Card className="mb-3 overflow-hidden" onClick={openOrder}>
+    <Card className="mb-3 overflow-hidden card-anim" style={delay ? { animationDelay: `${delay}ms` } : undefined} onClick={openOrder}>
       <CardContent className="p-0">
         <View className="flex flex-row items-stretch">
           <View

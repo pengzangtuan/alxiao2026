@@ -425,7 +425,7 @@ export default function MerchantPage() {
 
           {/* 商家信息卡 */}
           <View className="px-4 -mt-6 relative z-10">
-              <View className="bg-[#FFFCF5] rounded-2xl p-4 shadow-card">
+              <View className="bg-[#FFFCF5] rounded-2xl p-4 shadow-card card-anim">
               <View className="relative">
                 <Text className="block text-xl font-bold text-gray-900 leading-7 pr-24">{merchant.name}</Text>
                 <View className="absolute top-0 right-0 w-20 h-8">
@@ -559,7 +559,7 @@ export default function MerchantPage() {
                       className="flex-1 flex flex-col items-center gap-1"
                       onClick={handleNavigate}
                     >
-                      <View className="w-full h-9 rounded-full bg-white border border-gray-100 flex flex-row items-center justify-center gap-1">
+                      <View className="w-full h-9 rounded-full bg-white border border-gray-100 flex flex-row items-center justify-center gap-1 btn-spring" hoverClass="btn-spring-hover" hoverStayTime={120}>
                         <Navigation size={13} color="#FF4757" />
                         <Text className="text-xs text-gray-700">导航</Text>
                       </View>
@@ -569,7 +569,7 @@ export default function MerchantPage() {
                         className="flex-1 flex flex-col items-center gap-1"
                         onClick={handleCall}
                       >
-                        <View className="w-full h-9 rounded-full bg-white border border-gray-100 flex flex-row items-center justify-center gap-1">
+                        <View className="w-full h-9 rounded-full bg-white border border-gray-100 flex flex-row items-center justify-center gap-1 btn-spring" hoverClass="btn-spring-hover" hoverStayTime={120}>
                           <Phone size={13} color="#FF4757" />
                           <Text className="text-xs text-gray-700">联系商家</Text>
                         </View>
@@ -579,7 +579,7 @@ export default function MerchantPage() {
                       className="flex-1 flex flex-col items-center gap-1"
                       onClick={handleReserve}
                     >
-                      <View className="w-full h-9 rounded-full bg-white border border-gray-100 flex flex-row items-center justify-center gap-1">
+                      <View className="w-full h-9 rounded-full bg-white border border-gray-100 flex flex-row items-center justify-center gap-1 btn-spring" hoverClass="btn-spring-hover" hoverStayTime={120}>
                         <CalendarCheck size={13} color="#FF4757" />
                         <Text className="text-xs text-gray-700">预约到店</Text>
                       </View>
@@ -593,7 +593,7 @@ export default function MerchantPage() {
                             .catch((e) => console.error('[Merchant] 跳转WiFi页失败', e))
                         }}
                       >
-                        <View className="w-full h-9 rounded-full bg-white border border-gray-100 flex flex-row items-center justify-center gap-1">
+                        <View className="w-full h-9 rounded-full bg-white border border-gray-100 flex flex-row items-center justify-center gap-1 btn-spring" hoverClass="btn-spring-hover" hoverStayTime={120}>
                           <Wifi size={13} color="#FF4757" />
                           <Text className="text-xs text-gray-700">连Wi-Fi</Text>
                         </View>
@@ -609,8 +609,10 @@ export default function MerchantPage() {
           <View className="px-4 mt-3 flex flex-row gap-3">
             {teamCouponOn ? (
               <View
-                className="flex-1 rounded-2xl px-3 py-3"
-                style={{ background: 'linear-gradient(135deg, #FF8FB3 0%, #FF4757 60%, #FFB86B 100%)', boxShadow: '0 6px 16px rgba(255,71,87,0.22)' }}
+                className="flex-1 rounded-2xl px-3 py-3 card-anim btn-spring"
+                hoverClass="btn-spring-hover"
+                hoverStayTime={120}
+                style={{ background: 'linear-gradient(135deg, #FF8FB3 0%, #FF4757 60%, #FFB86B 100%)', boxShadow: '0 6px 16px rgba(255,71,87,0.22)', animationDelay: '80ms' }}
                 onClick={() => {
                   Taro.navigateTo({ url: `/pages/team-coupon/index?merchant_id=${merchant.id}` })
                     .catch((e) => console.error('[Merchant] 跳转组队摇券失败', e))
@@ -626,7 +628,7 @@ export default function MerchantPage() {
                 <Text className="block text-xs mt-2" style={{ color: 'rgba(255,255,255,0.9)' }}>喊好友组队 · 30秒摇一摇抢券</Text>
               </View>
             ) : (
-              <View className="flex-1 rounded-2xl px-3 py-3 border border-dashed border-gray-200" style={{ backgroundColor: 'rgba(255,255,255,0.7)' }}>
+              <View className="flex-1 rounded-2xl px-3 py-3 border border-dashed border-gray-200 card-anim" style={{ backgroundColor: 'rgba(255,255,255,0.7)', animationDelay: '80ms' }}>
                 <View className="flex flex-row items-center gap-2">
                   <Egg size={16} color="#9ca3af" strokeWidth={2.5} />
                   <Text className="text-sm font-black text-gray-500">组队摇好券</Text>
@@ -635,8 +637,10 @@ export default function MerchantPage() {
               </View>
             )}
             <View
-              className="flex-1 rounded-2xl px-3 py-3"
-              style={{ background: 'linear-gradient(135deg, #FFB347 0%, #FF6B35 60%, #FF8FB3 100%)', boxShadow: '0 6px 16px rgba(255,107,53,0.22)' }}
+              className="flex-1 rounded-2xl px-3 py-3 card-anim btn-spring"
+              hoverClass="btn-spring-hover"
+              hoverStayTime={120}
+              style={{ background: 'linear-gradient(135deg, #FFB347 0%, #FF6B35 60%, #FF8FB3 100%)', boxShadow: '0 6px 16px rgba(255,107,53,0.22)', animationDelay: '140ms' }}
               onClick={handleJoinFanGroup}
             >
               <View className="flex flex-row items-center gap-2">
@@ -652,22 +656,22 @@ export default function MerchantPage() {
 
           {/* M04 三列快捷入口：下单抽奖 / 签到领券 / 预约订位 */}
           <View className="px-4 mt-3">
-            <View className="bg-white rounded-2xl p-3 shadow-card flex flex-row items-stretch">
-              <View className="flex-1 flex flex-col items-center gap-2 py-1" onClick={handleScrollToLottery}>
+            <View className="bg-white rounded-2xl p-3 shadow-card flex flex-row items-stretch card-anim" style={{ animationDelay: '160ms' }}>
+              <View className="flex-1 flex flex-col items-center gap-2 py-1 btn-spring" hoverClass="btn-spring-hover" hoverStayTime={120} onClick={handleScrollToLottery}>
                 <View className="w-10 h-10 rounded-full bg-[#FFF0F0] flex items-center justify-center">
                   <ShoppingBag size={18} color="#FF4757" />
                 </View>
                 <Text className="text-xs font-medium text-gray-700">下单抽奖</Text>
               </View>
               <View className="w-px bg-gray-100 my-2" />
-              <View className="flex-1 flex flex-col items-center gap-2 py-1" onClick={handleCheckinCoupon}>
+              <View className="flex-1 flex flex-col items-center gap-2 py-1 btn-spring" hoverClass="btn-spring-hover" hoverStayTime={120} onClick={handleCheckinCoupon}>
                 <View className="w-10 h-10 rounded-full bg-[#FFF6E9] flex items-center justify-center">
                   <Gift size={18} color="#F59E0B" />
                 </View>
                 <Text className="text-xs font-medium text-gray-700">签到领券</Text>
               </View>
               <View className="w-px bg-gray-100 my-2" />
-              <View className="flex-1 flex flex-col items-center gap-2 py-1" onClick={handleReserve}>
+              <View className="flex-1 flex flex-col items-center gap-2 py-1 btn-spring" hoverClass="btn-spring-hover" hoverStayTime={120} onClick={handleReserve}>
                 <View className="w-10 h-10 rounded-full bg-[#EFF6FF] flex items-center justify-center">
                   <Utensils size={18} color="#3B82F6" />
                 </View>
@@ -677,7 +681,7 @@ export default function MerchantPage() {
           </View>
 
           {/* M05 抽奖主专区：标题图 + 主色描边内卡（奖品横滑）+ 浅底规则条 */}
-          <View className="mt-3 mx-5" id="lottery-section">
+          <View className="mt-3 mx-5 card-anim" id="lottery-section" style={{ animationDelay: '200ms' }}>
             <View
               className="rounded-2xl p-3 bg-[#FFFCF5] shadow-card"
             >
@@ -785,7 +789,7 @@ export default function MerchantPage() {
 
           {/* M06 其他套餐 */}
           <View className="px-4 mt-3">
-            <View className="bg-white rounded-2xl p-4 shadow-sm">
+            <View className="bg-white rounded-2xl p-4 shadow-sm card-anim">
               <View className="flex flex-row items-center justify-between">
                 <View className="flex flex-row items-center gap-2">
                   <Ticket size={17} color="#FF4757" />
@@ -815,7 +819,9 @@ export default function MerchantPage() {
                   {packages.map((pkg) => (
                     <View
                       key={pkg.id}
-                      className="flex flex-row bg-gray-50 rounded-xl overflow-hidden"
+                      className="flex flex-row bg-gray-50 rounded-xl overflow-hidden btn-spring"
+                      hoverClass="btn-spring-hover"
+                      hoverStayTime={120}
                       onClick={() => handleGoPackage(pkg.id)}
                     >
                       {pkg.cover_image ? (
@@ -873,7 +879,9 @@ export default function MerchantPage() {
                     {packages.map((pkg) => (
                       <View
                         key={pkg.id}
-                        className="shrink-0 w-40 bg-gray-50 rounded-xl overflow-hidden"
+                        className="shrink-0 w-40 bg-gray-50 rounded-xl overflow-hidden card-anim btn-spring"
+                        hoverClass="btn-spring-hover"
+                        hoverStayTime={120}
                         onClick={() => handleGoPackage(pkg.id)}
                       >
                         <View className="w-full h-32 bg-white">
@@ -920,7 +928,7 @@ export default function MerchantPage() {
 
           {/* M07 群友真实反馈 */}
           <View className="px-4 mt-3">
-            <View className="bg-white rounded-2xl p-4 shadow-sm">
+            <View className="bg-white rounded-2xl p-4 shadow-sm card-anim">
               <View className="flex flex-row items-center justify-between">
                 <View className="flex flex-row items-center gap-2">
                   <MessageCircle size={17} color="#FF4757" />
@@ -941,14 +949,14 @@ export default function MerchantPage() {
 
           {/* M08 规则指引 */}
           <View className="px-4 mt-3">
-            <View className="bg-white rounded-2xl p-4 shadow-sm">
+            <View className="bg-white rounded-2xl p-4 shadow-sm card-anim">
               <View className="grid grid-cols-2 gap-3">
                 {MERCHANT_RULES.map((rule) => {
                   const RuleIcon = rule.icon
                   return (
                     <View
                       key={rule.key}
-                      className="flex flex-row items-center justify-between bg-gray-50 rounded-xl px-3 py-3"
+                      className="flex flex-row items-center justify-between bg-gray-50 rounded-xl px-3 py-3 btn-spring" hoverClass="btn-spring-hover" hoverStayTime={120}
                       onClick={() => setOpenRule({ title: rule.title, desc: rule.desc })}
                     >
                       <View className="flex flex-row items-center gap-2">
@@ -972,7 +980,7 @@ export default function MerchantPage() {
           <View className="px-4 mt-3">
             <View className="relative w-full h-12">
               {/* 年轻化大字报贴纸风：橙黄品牌渐变 + 双层描边贴纸感 */}
-              <View className="w-full h-12 rounded-full bg-gradient-to-r from-[#FFB347] to-[#FF6B35] flex flex-row items-center justify-center gap-2 shadow-md shadow-orange-300" style={{ border: '3px solid #FFF6E9' }}>
+              <View className="w-full h-12 rounded-full bg-gradient-to-r from-[#FFB347] to-[#FF6B35] flex flex-row items-center justify-center gap-2 shadow-md shadow-orange-300 btn-spring" hoverClass="btn-spring-hover" hoverStayTime={120} style={{ border: '3px solid #FFF6E9' }}>
                 <Share2 size={16} color="#FFFFFF" strokeWidth={2.5} />
                 <Text className="text-white text-base font-bold tracking-wide">分享好友 一起抽霸王餐</Text>
               </View>
@@ -986,7 +994,9 @@ export default function MerchantPage() {
             </View>
             {/* 生成分享海报 */}
             <View
-              className="w-full h-11 mt-2 bg-gradient-to-r from-[#FF6B81] to-[#FF4757] rounded-full flex flex-row items-center justify-center gap-2"
+              className="w-full h-11 mt-2 bg-gradient-to-r from-[#FF6B81] to-[#FF4757] rounded-full flex flex-row items-center justify-center gap-2 btn-spring"
+              hoverClass="btn-spring-hover"
+              hoverStayTime={120}
               onClick={() => {
                 if (!isMiniApp) {
                   Taro.showToast({ title: '请在小程序中生成分享海报', icon: 'none' })

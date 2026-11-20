@@ -261,7 +261,7 @@ export default function MerchantMarketingPage() {
             <View
               key={module.key}
               className={cn(
-                'bg-white rounded-2xl p-4 border border-gray-100 shadow-sm',
+                'bg-white rounded-2xl p-4 border border-gray-100 shadow-sm card-anim',
                 !enabled && 'opacity-70'
               )}
               onClick={() => handleCardClick(module.key)}

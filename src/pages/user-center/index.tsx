@@ -284,7 +284,7 @@ const UserCenterPage = () => {
             团购下单、组队领券、种树领券，一个账号全搞定
           </Text>
         </View>
-        <View className="mx-4 -mt-6 bg-white rounded-2xl p-5 shadow-sm">
+        <View className="mx-4 -mt-6 bg-white rounded-2xl p-5 shadow-sm card-anim">
           <Button className="w-full rounded-full h-12" style={{ backgroundColor: '#FF4757', color: '#fff' }} onClick={handleLogin}>
             立即登录
           </Button>
@@ -323,7 +323,7 @@ const UserCenterPage = () => {
             </Text>
           </View>
         </View>
-        <View className="mx-4 mt-4 bg-white rounded-2xl p-4">
+        <View className="mx-4 mt-4 bg-white rounded-2xl p-4 card-anim" style={{ animationDelay: '60ms' }}>
           <Text className="block text-sm font-semibold text-gray-700 mb-3">登录后可以</Text>
           <View className="flex flex-col">
             {[
@@ -417,7 +417,7 @@ const UserCenterPage = () => {
       </View>
 
       {/* 订单统计 */}
-      <View className="mx-4 -mt-4 bg-white rounded-2xl overflow-hidden shadow-sm">
+      <View className="mx-4 -mt-4 bg-white rounded-2xl overflow-hidden card-anim shadow-sm card-anim" style={{ animationDelay: '120ms' }}>
         <View className="flex flex-row">
           <View className="flex-1 py-4 flex flex-col items-center" onClick={() => goToOrderList('created')}>
             <View className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center mb-2">
@@ -458,7 +458,7 @@ const UserCenterPage = () => {
       </View>
 
       {/* 消费数据 */}
-      <View className="mx-4 mt-3 bg-white rounded-2xl overflow-hidden">
+      <View className="mx-4 mt-3 bg-white rounded-2xl overflow-hidden card-anim">
         <View className="flex flex-row">
           <View className="flex-1 py-4 flex flex-col items-center border-r border-gray-50" onClick={goToLotteryRecords}>
             <View className="flex items-center mb-1">
@@ -482,7 +482,7 @@ const UserCenterPage = () => {
       </View>
 
       {/* 功能菜单 */}
-      <View className="mx-4 mt-3 bg-white rounded-2xl overflow-hidden">
+      <View className="mx-4 mt-3 bg-white rounded-2xl overflow-hidden card-anim">
         {menuItems.map((item, index) => (
           <View key={item.label}>
             <View

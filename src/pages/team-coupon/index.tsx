@@ -734,7 +734,7 @@ export default function TeamCouponPage() {
           </Text>
 
           {!status ? (
-            <View className="mx-5 mt-8 bg-white rounded-3xl p-8 items-center ring-1 ring-gray-100">
+            <View className="mx-5 mt-8 bg-white rounded-3xl p-8 items-center ring-1 ring-gray-100 card-anim">
               <Egg size={40} color="#D8CDBD" />
               <Text className="block text-sm text-gray-500 mt-3">活动信息加载失败</Text>
               <Text className="block text-xs text-gray-400 mt-1 text-center">
@@ -763,7 +763,9 @@ export default function TeamCouponPage() {
                     <View
                       key={t.member_count}
                       onClick={() => setSelectedTier(i)}
-                      className={`flex-1 rounded-2xl p-3 items-center bg-white ${selectedTier === i ? 'ring-2 ring-primary' : 'ring-1 ring-gray-100'} ${usedToday ? 'opacity-50' : ''}`}
+                      className={`flex-1 rounded-2xl p-3 items-center bg-white btn-spring ${selectedTier === i ? 'ring-2 ring-primary' : 'ring-1 ring-gray-100'} ${usedToday ? 'opacity-50' : ''}`}
+                      hoverClass="btn-spring-hover"
+                      hoverStayTime={120}
                     >
                       <Text className="block text-center text-xl font-black text-gray-900">
                         {t.member_count}
@@ -781,7 +783,7 @@ export default function TeamCouponPage() {
 
               {/* 奖池预览 */}
               {status.tiers[selectedTier] && (
-                <View className="bg-white rounded-3xl p-4 mt-4 ring-1 ring-gray-100">
+                <View className="bg-white rounded-3xl p-4 mt-4 ring-1 ring-gray-100 card-anim">
                   <View className="flex flex-row items-center justify-between mb-3">
                     <Text className="text-sm font-bold text-gray-900">
                       {status.tiers[selectedTier].member_count}人奖池
@@ -849,7 +851,7 @@ export default function TeamCouponPage() {
               </Text>
             </View>
           ) : (
-            <View className="mx-5 mt-8 bg-white rounded-3xl p-8 items-center ring-1 ring-gray-100">
+            <View className="mx-5 mt-8 bg-white rounded-3xl p-8 items-center ring-1 ring-gray-100 card-anim">
               <Egg size={40} color="#D8CDBD" />
               <Text className="block text-sm text-gray-500 mt-3">本店暂未开启组队摇券活动</Text>
             </View>
@@ -860,7 +862,7 @@ export default function TeamCouponPage() {
       {/* ============ 队伍 ============ */}
       {view === 'team' && team && (
         <View className="px-5 mt-5">
-          <View className="bg-white rounded-3xl p-5 ring-1 ring-gray-100">
+          <View className="bg-white rounded-3xl p-5 ring-1 ring-gray-100 card-anim">
             <View className="flex flex-row items-center justify-between mb-1">
               <Text className="text-base font-bold text-gray-900">
                 {team.member_count}人小队 · {team.members.length}/{team.target_size}
@@ -1010,7 +1012,7 @@ export default function TeamCouponPage() {
           <ScrollView scrollY className="mx-5 mt-4" style={{ maxHeight: '220px' }}>
             <View className="flex flex-col gap-2 pb-4">
               {wins.length === 0 && (
-                <View className="bg-white rounded-2xl p-4 items-center ring-1 ring-gray-100">
+                <View className="bg-white rounded-2xl p-4 items-center ring-1 ring-gray-100 card-anim">
                   <Sparkles size={20} color="#D8CDBD" />
                   <Text className="block text-xs text-gray-400 mt-2">用力摇一摇手机，好礼马上来</Text>
                 </View>
@@ -1053,7 +1055,7 @@ export default function TeamCouponPage() {
       {/* ============ 结果 ============ */}
       {view === 'result' && (
         <View className="px-5 mt-5">
-          <View className="bg-white rounded-3xl p-5 ring-1 ring-gray-100 items-center">
+          <View className="bg-white rounded-3xl p-5 ring-1 ring-gray-100 items-center card-anim">
             <PartyPopper size={36} color="#FF4757" />
             <Text className="block text-lg font-black text-gray-900 mt-2">本轮摇券结束</Text>
             <Text className="block text-xs text-gray-400 mt-1">摇到的券已放入「我的优惠券」</Text>
@@ -1064,7 +1066,7 @@ export default function TeamCouponPage() {
               <Text className="block text-center text-xs text-gray-400 py-6">本次没有摇到券，下次手气更好</Text>
             )}
             {resultVouchers.map((v) => (
-              <View key={v.id} className="bg-white rounded-2xl p-4 ring-1 ring-gray-100 flex flex-row items-center gap-3">
+              <View key={v.id} className="bg-white rounded-2xl p-4 ring-1 ring-gray-100 flex flex-row items-center gap-3 card-anim btn-spring" hoverClass="btn-spring-hover" hoverStayTime={120}>
                 <View className="w-11 h-11 rounded-2xl bg-[#FFF1F3] items-center justify-center">
                   <Ticket size={20} color="#FF4757" />
                 </View>

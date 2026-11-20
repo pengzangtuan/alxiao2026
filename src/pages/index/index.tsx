@@ -367,7 +367,7 @@ const IndexPage = () => {
         {rankShops.length > 0 && (
           <View className="px-4 mt-2">
             <View
-              className="rounded-3xl overflow-hidden px-3 py-3"
+              className="rounded-3xl overflow-hidden px-3 py-3 card-anim"
               style={{ background: 'linear-gradient(135deg, #FFE5EC 0%, #F3E8FF 50%, #E0F2FE 100%)' }}
             >
               {/* 标题栏 */}
@@ -379,7 +379,9 @@ const IndexPage = () => {
 
               {/* 冠军卡 */}
               <View
-                className="bg-white rounded-2xl px-3 py-3 flex flex-row items-center gap-3 relative shadow-sm mb-2"
+                className="bg-white rounded-2xl px-3 py-3 flex flex-row items-center gap-3 relative shadow-sm mb-2 card-anim btn-spring"
+                hoverClass="btn-spring-hover"
+                hoverStayTime={120}
                 onClick={() => Taro.navigateTo({ url: `/pages/merchant/index?id=${rankShops[0].id}` })}
               >
                 <View className="absolute top-2 right-2 bg-gradient-to-r from-yellow-400 to-amber-500 rounded-full px-2 py-1">
@@ -424,7 +426,9 @@ const IndexPage = () => {
                       return (
                         <View
                           key={shop.id}
-                          className="flex-1 bg-white rounded-2xl px-2 py-2 flex flex-row items-center gap-2 shadow-sm"
+                          className="flex-1 bg-white rounded-2xl px-2 py-2 flex flex-row items-center gap-2 shadow-sm btn-spring"
+                          hoverClass="btn-spring-hover"
+                          hoverStayTime={120}
                           onClick={() => Taro.navigateTo({ url: `/pages/merchant/index?id=${shop.id}` })}
                         >
                           <View className="relative flex-shrink-0">
@@ -459,7 +463,10 @@ const IndexPage = () => {
 
         {/* ===== 行业分类导航（红色氛围区） ===== */}
         <View className="px-4 mt-5 mb-4">
-          <View className="bg-gradient-to-br from-[#FF4757] via-[#FF5C6C] to-[#FF8FA3] rounded-2xl shadow-lg px-3 py-3">
+          <View
+            className="bg-gradient-to-br from-[#FF4757] via-[#FF5C6C] to-[#FF8FA3] rounded-2xl shadow-lg px-3 py-3 card-anim"
+            style={{ animationDelay: '100ms' }}
+          >
             <View className="flex flex-row items-center gap-1 px-1 mb-2">
               <Text className="block text-sm">🧭</Text>
               <Text className="block text-sm font-bold text-white">逛一逛</Text>
@@ -472,7 +479,9 @@ const IndexPage = () => {
                   return (
                     <View
                       key={item.name}
-                      className={`flex flex-row items-center gap-1 px-3 py-2 rounded-full ${active ? 'bg-white' : 'bg-white'}`}
+                      className={`flex flex-row items-center gap-1 px-3 py-2 rounded-full btn-spring ${active ? 'bg-white' : 'bg-white'}`}
+                      hoverClass="btn-spring-hover"
+                      hoverStayTime={120}
                       style={active ? undefined : { opacity: 0.9, backgroundColor: 'rgba(255,255,255,0.22)' }}
                       onClick={() => setActiveIndustry(item.name)}
                     >
@@ -501,7 +510,7 @@ const IndexPage = () => {
               )}
             </View>
           ) : (
-            filteredPackages.map((pkg) => {
+            filteredPackages.map((pkg, pkgIdx) => {
               const features = parseFeatures(pkg.features);
               const today = new Date();
               today.setHours(0, 0, 0, 0);
@@ -521,7 +530,10 @@ const IndexPage = () => {
               return (
                 <View
                   key={pkg.id}
-                  className="bg-card rounded-3xl mb-4 overflow-hidden shadow-card ring-1 ring-white p-3"
+                  className="bg-card rounded-3xl mb-4 overflow-hidden shadow-card ring-1 ring-white p-3 card-anim btn-spring"
+                  hoverClass="btn-spring-hover"
+                  hoverStayTime={120}
+                  style={{ animationDelay: `${Math.min(pkgIdx, 8) * 60}ms` }}
                   onClick={() => Taro.navigateTo({ url: `/pages/package-detail/index?id=${pkg.id}` })}
                 >
                   {/* 果冻内框：白色渐变到淡粉 */}

@@ -365,3 +365,30 @@ button[plain] {
 .mg-spin {
   animation: mg-spin-glow 8s linear infinite;
 }
+
+/* ===== 全局动效规范 ===== */
+/* 卡片项：缓出（ease-out）入场动画，可用 style={{ animationDelay }} 做级联 */
+.card-anim {
+  opacity: 0;
+  animation: card-ease-out 0.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes card-ease-out {
+  0% {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* 参与活动按钮：弹簧效果（按下缩小，松手带回弹） */
+/* 用法：className 加 btn-spring，同时设置 hoverClass="btn-spring-hover" */
+.btn-spring {
+  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  will-change: transform;
+}
+.btn-spring-hover {
+  transform: scale(0.92);
+  transition: transform 0.12s ease-out;
+}

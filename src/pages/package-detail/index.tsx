@@ -566,7 +566,7 @@ export default function PackageDetail() {
           <View className="mt-3 mx-5">
             {/* 暖色光晕渐变容器：金色光斑 + 红色光斑 + 浅暖底，融入品牌浅色主题 */}
             <View
-              className="rounded-2xl pt-3 pb-4 px-3 bg-gray-50"
+              className="rounded-2xl pt-3 pb-4 px-3 bg-gray-50 card-anim"
             >
               {/* 标题行：金色皇冠 + 礼盒图标 + 双色标题 */}
               <View className="flex flex-row items-center justify-between mb-4 px-1">
@@ -698,7 +698,8 @@ export default function PackageDetail() {
               {detailImages.map((img: string, idx: number) => (
                 <View
                   key={`${idx}-${img}`}
-                  className="pkg-detail-card w-full rounded-2xl overflow-hidden bg-gray-50"
+                  className="pkg-detail-card w-full rounded-2xl overflow-hidden bg-gray-50 card-anim"
+                  style={{ animationDelay: `${Math.min(idx, 6) * 60}ms` }}
                 >
                   <SmartImage
                     src={img}
@@ -990,7 +991,9 @@ export default function PackageDetail() {
           <View className="bg-white mt-2 px-4 py-4 mb-4">
             <Text className="block text-base font-bold text-gray-800 mb-4">适用门店</Text>
             <View
-              className="flex flex-row items-start gap-3"
+              className="flex flex-row items-start gap-3 btn-spring"
+              hoverClass="btn-spring-hover"
+              hoverStayTime={120}
               onClick={() => {
                 Taro.navigateTo({ url: `/pages/merchant/index?id=${merchant.id}` })
               }}
@@ -1042,7 +1045,9 @@ export default function PackageDetail() {
         <View className="flex flex-row items-center gap-2">
           <View
             onClick={handleBuy}
-            className={`px-8 py-3 rounded-full ${buying ? 'bg-[#ffaab3]' : 'bg-[#FF4757]'}`}
+            className={`px-8 py-3 rounded-full btn-spring ${buying ? 'bg-[#ffaab3]' : 'bg-[#FF4757]'}`}
+            hoverClass="btn-spring-hover"
+            hoverStayTime={120}
           >
             <Text className="block text-base font-semibold text-white">
               {buying ? '购买中...' : '立即购买'}
@@ -1141,7 +1146,9 @@ export default function PackageDetail() {
               </View>
               <View
                 onClick={handleConfirmBuy}
-                className={`px-8 py-3 rounded-full ${buying || checking || (checkResult && !checkResult.can_buy) ? 'bg-gray-300' : 'bg-[#FF4757]'}`}
+                className={`px-8 py-3 rounded-full btn-spring ${buying || checking || (checkResult && !checkResult.can_buy) ? 'bg-gray-300' : 'bg-[#FF4757]'}`}
+                hoverClass="btn-spring-hover"
+                hoverStayTime={120}
               >
                 <Text className="block text-base font-semibold text-white">
                   {buying ? '提交中...' : checking ? '校验中...' : '确认购买'}
