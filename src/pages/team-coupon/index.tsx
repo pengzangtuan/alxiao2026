@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import Taro, { useRouter, useShareAppMessage, useLoad, useDidShow } from '@tarojs/taro'
+import Taro, { useRouter, useShareAppMessage, useLoad, useDidShow, useDidHide } from '@tarojs/taro'
 import { View, Text, ScrollView, Image } from '@tarojs/components'
 import { Network } from '@/network'
 import { goLoginPage } from '@/utils/login-redirect'
@@ -159,6 +159,10 @@ export default function TeamCouponPage() {
     readParams(router.params)
     setRefreshKey((value) => value + 1)
   })
+  /** 切后台 / 锁屏时暂停传感器监听，回到前台自动恢复 */
+  const [pageVisible, setPageVisible] = useState(true)
+  useDidShow(() => setPageVisible(true))
+  useDidHide(() => setPageVisible(false))
   /** 小程序端（微信/抖音）才支持 openType="share" 原生转发，H5 降级为复制链接 */
   const env = Taro.getEnv()
   const isMiniApp = env === Taro.ENV_TYPE.WEAPP || env === Taro.ENV_TYPE.TT
@@ -615,7 +619,8 @@ export default function TeamCouponPage() {
   /** 真实摇一摇：检测器 + 请求状态机 + 幂等 + 结果恢复 */
   const shake = useShakeDraw({
     sessionId: session?.id || null,
-    active: view === 'shake' && !!session && new Date(session.ends_at).getTime() > Date.now(),
+    active:
+      pageVisible && view === 'shake' && !!session && new Date(session.ends_at).getTime() > Date.now(),
     isMiniApp,
     sensitivity: status?.activity?.shake_threshold,
     onSettled: applyDrawResult,
@@ -962,6 +967,7 @@ export default function TeamCouponPage() {
             secondsLeft={secondsLeft}
             isMiniApp={isMiniApp}
             onRetryRecovery={shake.retryRecovery}
+            onManualDraw={shake.submit}
           />
 
           <View className="flex flex-row justify-center gap-4 mt-2">

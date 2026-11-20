@@ -158,6 +158,12 @@ export function WinAwardModal({ info, merchantName, onClose, onGoUse, onAgain }:
         <View className="wm-hero" style={{ background: theme.heroBg }}>
           <View className="wm-hero-blob wm-hero-blob-a" />
           <View className="wm-hero-blob wm-hero-blob-b" />
+          {/* 中奖彩带：纯 CSS 粒子，营造揭晓仪式感 */}
+          <View className="wm-confetti">
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => (
+              <View key={i} className={`wm-cp wm-cp-${i}`} />
+            ))}
+          </View>
           <View className="flex flex-row items-center justify-between relative">
             <View className="flex flex-row items-center rounded-full bg-white bg-opacity-20 px-3 py-1">
               <Text className="text-xs font-bold text-white">{theme.badgeText}</Text>
