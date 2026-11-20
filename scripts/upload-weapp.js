@@ -205,6 +205,19 @@ async function main() {
     console.error('  2. 若环境出口 IP 会变化，可直接关闭「代码上传」的 IP 白名单开关');
     console.error('完成后重新部署即可');
     process.exit(1);
+  } else if (/41001|access_token missing/i.test((result.errMsg || result.errmsg || ''))) {
+    // 41001：CI 密钥签名校验失败。getrandstr 已成功（说明 appid 存在），
+    // 但服务端用「小程序代码上传密钥」的公钥校验 ci.signature 失败 → 回退报 access_token missing。
+    console.error('');
+    console.error('上传失败: 41001 access_token missing —— CI 代码上传密钥校验未通过');
+    console.error('常见原因（按概率排序）:');
+    console.error('  1. mp.weixin.qq.com 后台「小程序代码上传密钥」未生成，或生成后被重置过，');
+    console.error(`     与本地 ci-keys/private.${APPID}.key 不匹配 → 请到 开发管理 → 开发设置 →`);
+    console.error('     「小程序代码上传密钥」重新生成，下载 .key 文件后替换本地 ci-keys/ 下的密钥文件');
+    console.error('  2. 该小程序为个人主体（不支持代码上传密钥通道）');
+    console.error('  3. 密钥文件内容被截断/损坏（可用 openssl rsa -in <key> -check -noout 验证）');
+    console.error('换好密钥后重新执行: pnpm upload:weapp <版本号> <描述>');
+    process.exit(1);
   } else {
     console.error(`上传失败: errCode=${errCode}, errMsg=${result.errMsg || result.errmsg}`);
     process.exit(1);
