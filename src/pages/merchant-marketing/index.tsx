@@ -34,7 +34,7 @@ const MODULES: MarketingModule[] = [
     key: 'team_lottery',
     name: '组队领券营销模块',
     tag: '组队领券',
-    description: '消费者下单后可发起组队，邀请好友加入，满员后所有成员（含团长）均可免费领券，团长必得团长奖品',
+    description: '消费者下单后可发起组队，邀请好友加入，满员后所有成员（含团长）均可免费领券，团长专享团长奖品',
     icon: Gift,
   },
   {

@@ -563,7 +563,7 @@ export class TeamLotteryService {
           return `${refundAmount}元返现`;
         })()
       : prize.prize_type === 'free_meal'
-        ? '霸王餐免单券'
+        ? '免单福利券'
         : prize.name;
 
     // 队员免费入队抽中优惠券：发放对应门店优惠券到个人中心（无订单=无返现）
@@ -610,7 +610,7 @@ export class TeamLotteryService {
     if ((prize.prize_type === 'coupon' || (prize.prize_type === 'free_meal' && ctx?.is_leader)) && refundAmount > 0 && memberOrder?.id) {
       const reason = prize.prize_type === 'coupon'
         ? `组队抽奖优惠券中奖返现（${prize.discount_rate}折）`
-        : '组队抽奖霸王餐中奖全额退款';
+        : '组队抽奖免单福利中奖全额退款';
       try {
         // 微信退款接口返回代表已受理，最终到账以回调/查询确认为准；保持处理中状态，避免提前展示已返现
         await this.autoRefund(memberOrder.id, refundAmount, reason);

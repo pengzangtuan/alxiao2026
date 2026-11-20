@@ -233,7 +233,7 @@ export default function OrderDetail() {
   const [communityConfig, setCommunityConfig] = useState<CommunityConfig | null>(null)
   const [communityLoading, setCommunityLoading] = useState(true)
   const [teamLotteryEnabled, setTeamLotteryEnabled] = useState(false)
-  /** 团长奖名称（用于支付成功弹窗讲清组队玩法：团长必得奖） */
+  /** 团长奖名称（用于支付成功弹窗讲清组队玩法：团长专享奖） */
   const [leaderPrizeName, setLeaderPrizeName] = useState('')
   /** 团长加码奖概率（>0 时文案提示团长还能抽加码） */
   const [leaderBonusRate, setLeaderBonusRate] = useState(0)
@@ -1023,10 +1023,10 @@ export default function OrderDetail() {
     ? prepayInfo.pay_amount
     : Math.max(originalAmount - discountAmount, 0.01)
 
-  /** 组队玩法说明：团长必得团长奖（可按概率升到加码奖），队员进队人人有奖 */
+  /** 组队玩法说明：团长专享团长奖（可按概率升到加码奖），队员进队队友也可领券 */
   const teamLotteryBenefit = leaderPrizeName
-    ? `当团长必得「${leaderPrizeName}」${leaderBonusRate > 0 ? '，还可能升加码奖' : ''}；队友进队人人有奖`
-    : `当团长必得专属团长奖${leaderBonusRate > 0 ? '，还可能升加码奖' : ''}；队友进队人人有奖`
+    ? `当团长专享「${leaderPrizeName}」${leaderBonusRate > 0 ? '，还可能升加码奖' : ''}；队友进队队友也可领券`
+    : `当团长专享专属团长奖${leaderBonusRate > 0 ? '，还可能升加码奖' : ''}；队友进队队友也可领券`
 
   return (
     <View className="flex flex-col h-screen bg-gray-100">
@@ -1185,8 +1185,8 @@ export default function OrderDetail() {
             >
               <Sparkles size={18} color="#FF9F43" />
               <View className="flex-1">
-                <Text className="block text-xs font-semibold text-[#B88230]">支付成功后即可参与，领霸王餐券/优惠券/商品券</Text>
-                <Text className="block text-xs text-[#D6A95C] mt-1">领到的优惠券或霸王餐券，相关金额自动退还原账户</Text>
+                <Text className="block text-xs font-semibold text-[#B88230]">支付成功后即可参与，领免单福利券/优惠券/商品券</Text>
+                <Text className="block text-xs text-[#D6A95C] mt-1">领到的优惠券或免单福利券，相关金额自动退还原账户</Text>
               </View>
             </View>
 
@@ -1555,7 +1555,7 @@ export default function OrderDetail() {
               >
                 <View className="flex flex-row items-center gap-2">
                   <Gift size={16} color="#FFFFFF" />
-                  <Text className="block text-sm font-semibold text-white">去领霸王餐券</Text>
+                  <Text className="block text-sm font-semibold text-white">去领免单福利券</Text>
                 </View>
               </Button>
             )}
@@ -1652,9 +1652,9 @@ export default function OrderDetail() {
             {/* 文案 */}
             <Text className="block text-xl font-bold text-gray-900 mt-5">支付成功啦</Text>
             {teamLotteryEnabled ? (
-              <Text className="block text-sm text-gray-500 mt-2 text-center">当团长必得奖，自己抽秒开盒</Text>
+              <Text className="block text-sm text-gray-500 mt-2 text-center">当团长专享奖，自己抽秒开盒</Text>
             ) : (
-              <Text className="block text-sm text-gray-500 mt-2 text-center">好运已到账，快去领取霸王餐券吧</Text>
+              <Text className="block text-sm text-gray-500 mt-2 text-center">好运已到账，快去领取免单福利券吧</Text>
             )}
 
             {/* 按钮组 */}
@@ -1673,7 +1673,7 @@ export default function OrderDetail() {
                       <View className="flex flex-row items-center">
                         <Text className="block text-base font-semibold text-white">组队领券</Text>
                         <View className="ml-2 rounded-full px-2 py-1" style={{ backgroundColor: 'rgba(255,255,255,0.25)' }}>
-                          <Text className="block text-xs text-white">团长必得</Text>
+                          <Text className="block text-xs text-white">团长专享</Text>
                         </View>
                       </View>
                       <Text className="block text-xs leading-5 mt-1" style={{ color: 'rgba(255,255,255,0.86)' }}>{teamLotteryBenefit}</Text>
@@ -1713,7 +1713,7 @@ export default function OrderDetail() {
               >
                 <View className="flex flex-row items-center gap-2">
                   <Gift size={18} color="#FFFFFF" />
-                  <Text className="block text-base font-semibold text-white">去领霸王餐券</Text>
+                  <Text className="block text-base font-semibold text-white">去领免单福利券</Text>
                 </View>
               </Button>
             )}

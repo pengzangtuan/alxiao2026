@@ -97,7 +97,7 @@ export default function TeamInviteShare() {
     <View className="page-canvas min-h-screen pb-10">
       <View className="brand-head px-5 pt-6 pb-10">
         <Text className="brand-title block">喊人来开盒</Text>
-        <Text className="brand-subtitle block mt-2">人齐就发券，奖励人人有份</Text>
+        <Text className="brand-subtitle block mt-2">人齐就发券，奖励组队成员均可领券</Text>
       </View>
 
       {/* 邀请主视觉 */}
@@ -109,7 +109,7 @@ export default function TeamInviteShare() {
           </View>
           <Text className="block text-sm text-[#8a6a70] leading-6 mt-3">
             点右上角「···」选「发送给朋友」，把队伍甩给小伙伴。{'\n'}
-            他一点开就能进队，人满自动发券，人人有份。
+            他一点开就能进队，人满自动发券，组队成员均可领券。
           </Text>
 
           {inviteCode ? (

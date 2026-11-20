@@ -370,7 +370,7 @@ export default function MatchGameLobbyPage() {
 
         <View className="mt-4">
           <Text className="block text-white font-bold" style={{ fontSize: 26, lineHeight: '34px' }}>
-            消完团子 赢霸王餐
+            消完团子 赢免单福利
           </Text>
           <Text className="block text-white mt-1" style={{ fontSize: 13, opacity: 0.9 }}>
             限步通关 · 第 5 关直领必得奖品

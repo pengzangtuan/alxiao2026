@@ -69,7 +69,7 @@ export const NOTIFICATION_TEMPLATES: Record<NotificationType, NotificationTempla
   },
   order_created: {
     title: '下单成功，快来抽奖',
-    render: (d) => `您已成功购买「${d.package_name ?? '套餐'}」，快去参与抽奖，霸王餐等你拿！`,
+    render: (d) => `您已成功购买「${d.package_name ?? '套餐'}」，快去参与门店摇奖活动。`,
     wechatTemplateId: '',
   },
   coupon_expiring: {

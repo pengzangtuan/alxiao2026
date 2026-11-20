@@ -537,7 +537,7 @@ export default function DistributionCenter() {
         coverUrl={null}
         title={posterMode === 'team' ? '膨胀团 · 邀请好友加入' : '膨胀团 · 分享今日爆款'}
         subtitle={posterMode === 'team' ? '扫码进店，一起发现附近好店' : '扫码下单，你我都有奖励'}
-        priceText="下单抽霸王餐"
+        priceText="下单抽免单福利"
         pageParams={{ inviter: userId }}
         page="pages/index/index"
       />

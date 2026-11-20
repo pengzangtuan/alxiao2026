@@ -185,7 +185,7 @@ export default function MerchantPage() {
         return
       }
       setMerchant(data.merchant)
-      // 奖品排序：霸王餐放第一位，其他随机
+      // 奖品排序：免单福利放第一位，其他随机
       const rawPrizes = Array.isArray(data.prizes) ? data.prizes : []
       const freeMeal = rawPrizes.filter(p => p.prize_type === 'free_meal')
       const others = rawPrizes.filter(p => p.prize_type !== 'free_meal')
@@ -300,7 +300,7 @@ export default function MerchantPage() {
     return pkg ? { id: String(pkg.id), cover_image: pkg.cover_image || '', category: pkg.category || '' } : null
   }
 
-  // 转发给朋友：merchant 场景文案引擎（商家名 + 霸王餐钩子轮换），封面头图优先/品类底图兜底
+  // 转发给朋友：merchant 场景文案引擎（商家名 + 免单福利钩子轮换），封面头图优先/品类底图兜底
   useShareAppMessage(() => {
     const featured = buildMerchantFeatured()
     const share = buildMerchantShare(merchant?.name, featured, 'share')
@@ -455,7 +455,7 @@ export default function MerchantPage() {
                   <Badge className="bg-amber-50 text-amber-600 border-amber-200 rounded-md">
                     <View className="flex flex-row items-center gap-1">
                       <Sparkles size={11} color="#d97706" />
-                      <Text className="text-xs">下单即可抽霸王餐</Text>
+                      <Text className="text-xs">下单即可抽免单福利</Text>
                     </View>
                   </Badge>
                 )}
@@ -476,7 +476,7 @@ export default function MerchantPage() {
                 </View>
                 <View className="flex flex-row items-center gap-1 bg-amber-50 rounded-md px-2 py-1">
                   <Trophy size={12} color="#d97706" />
-                  <Text className="text-xs text-amber-600 font-medium">中霸王餐 {winStats.freeMealWins} 次</Text>
+                  <Text className="text-xs text-amber-600 font-medium">中免单福利 {winStats.freeMealWins} 次</Text>
                 </View>
               </View>
 
@@ -625,7 +625,7 @@ export default function MerchantPage() {
                     <Text className="text-xs font-bold" style={{ color: '#92400E', lineHeight: 1 }}>HOT</Text>
                   </View>
                 </View>
-                <Text className="block text-xs mt-2" style={{ color: 'rgba(255,255,255,0.9)' }}>喊好友组队 · 30秒摇一摇抢券</Text>
+                <Text className="block text-xs mt-2" style={{ color: 'rgba(255,255,255,0.9)' }}>邀请好友组队 · 完成后摇奖领券</Text>
               </View>
             ) : (
               <View className="flex-1 rounded-2xl px-3 py-3 border border-dashed border-gray-200 card-anim" style={{ backgroundColor: 'rgba(255,255,255,0.7)', animationDelay: '80ms' }}>
@@ -711,7 +711,7 @@ export default function MerchantPage() {
                   <View className="flex flex-row gap-2 px-0">
                     {prizes.map((prize, idx) => {
                       const typeMeta = prize.prize_type === 'free_meal'
-                        ? { label: '霸王餐', badgeBg: 'linear-gradient(135deg, #FF9F2E 0%, #FF7A1A 100%)', badgeColor: '#FFF7E8', cardBg: 'linear-gradient(160deg, #FFE58A 0%, #FFC85A 46%, #FFB34D 100%)', accent: '#F08300', pillBg: '#FFF2C7', arrowBg: '#FFE2A6', arrowColor: '#E88712' }
+                        ? { label: '免单福利', badgeBg: 'linear-gradient(135deg, #FF9F2E 0%, #FF7A1A 100%)', badgeColor: '#FFF7E8', cardBg: 'linear-gradient(160deg, #FFE58A 0%, #FFC85A 46%, #FFB34D 100%)', accent: '#F08300', pillBg: '#FFF2C7', arrowBg: '#FFE2A6', arrowColor: '#E88712' }
                         : prize.prize_type === 'coupon'
                           ? { label: '优惠', badgeBg: 'linear-gradient(135deg, #3BC96F 0%, #24B653 100%)', badgeColor: '#F2FFF5', cardBg: 'linear-gradient(160deg, #B8F4B3 0%, #8FE7A8 48%, #78D99C 100%)', accent: '#21B55A', pillBg: '#F0FFD8', arrowBg: '#DDF7CF', arrowColor: '#21A55A' }
                           : { label: '实物', badgeBg: 'linear-gradient(135deg, #FF5A71 0%, #F43F5E 100%)', badgeColor: '#FFF2F4', cardBg: 'linear-gradient(160deg, #FFC1D0 0%, #FF9DAB 50%, #FF8FA5 100%)', accent: '#F04461', pillBg: '#FFE4E8', arrowBg: '#FFDCE2', arrowColor: '#E83A5A' }
@@ -847,7 +847,7 @@ export default function MerchantPage() {
                           {/* 抽奖提示（红色背景） */}
                           <View className="flex flex-row mt-1">
                             <View className="bg-[#FF4757] rounded-full px-3 py-1">
-                              <Text className="block text-xs text-white font-semibold">下单抽霸王餐</Text>
+                              <Text className="block text-xs text-white font-semibold">下单抽免单福利</Text>
                             </View>
                           </View>
                         </View>
@@ -982,7 +982,7 @@ export default function MerchantPage() {
               {/* 年轻化大字报贴纸风：橙黄品牌渐变 + 双层描边贴纸感 */}
               <View className="w-full h-12 rounded-full bg-gradient-to-r from-[#FFB347] to-[#FF6B35] flex flex-row items-center justify-center gap-2 shadow-md shadow-orange-300 btn-spring" hoverClass="btn-spring-hover" hoverStayTime={120} style={{ border: '3px solid #FFF6E9' }}>
                 <Share2 size={16} color="#FFFFFF" strokeWidth={2.5} />
-                <Text className="text-white text-base font-bold tracking-wide">分享好友 一起抽霸王餐</Text>
+                <Text className="text-white text-base font-bold tracking-wide">分享好友 一起抽免单福利</Text>
               </View>
               <Button
                 openType="share"

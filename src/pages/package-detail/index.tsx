@@ -188,7 +188,7 @@ export default function PackageDetail() {
       const data = res.data?.data || res.data
       if (data) {
         setMerchant(data.merchant)
-        // 奖品排序：霸王餐优先，其他随机
+        // 奖品排序：免单福利优先，其他随机
         const sortedPrizes = [...(data.prizes || [])].sort((a, b) => {
           const aIsFreeMeal = a.prize_type === 'free_meal' ? 1 : 0
           const bIsFreeMeal = b.prize_type === 'free_meal' ? 1 : 0
@@ -593,7 +593,7 @@ export default function PackageDetail() {
                 <View className="flex flex-row gap-2 px-0">
                   {prizes.map((prize, idx) => {
                       const typeMeta = prize.prize_type === 'free_meal'
-                        ? { label: '霸王餐', badgeBg: 'linear-gradient(135deg, #FF9F2E 0%, #FF7A1A 100%)', badgeColor: '#FFF7E8', cardBg: 'linear-gradient(160deg, #FFE58A 0%, #FFC85A 46%, #FFB34D 100%)', accent: '#F08300', arrowBg: '#FFE2A6', arrowColor: '#E88712' }
+                        ? { label: '免单福利', badgeBg: 'linear-gradient(135deg, #FF9F2E 0%, #FF7A1A 100%)', badgeColor: '#FFF7E8', cardBg: 'linear-gradient(160deg, #FFE58A 0%, #FFC85A 46%, #FFB34D 100%)', accent: '#F08300', arrowBg: '#FFE2A6', arrowColor: '#E88712' }
                         : prize.prize_type === 'coupon'
                           ? { label: '优惠', badgeBg: 'linear-gradient(135deg, #3BC96F 0%, #24B653 100%)', badgeColor: '#F2FFF5', cardBg: 'linear-gradient(160deg, #B8F4B3 0%, #8FE7A8 48%, #78D99C 100%)', accent: '#21B55A', arrowBg: '#DDF7CF', arrowColor: '#21A55A' }
                           : { label: '实物', badgeBg: 'linear-gradient(135deg, #FF5A71 0%, #F43F5E 100%)', badgeColor: '#FFF2F4', cardBg: 'linear-gradient(160deg, #FFC1D0 0%, #FF9DAB 50%, #FF8FA5 100%)', accent: '#F04461', arrowBg: '#FFDCE2', arrowColor: '#E83A5A' }

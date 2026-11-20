@@ -161,7 +161,7 @@ const LotteryAnimation = ({ visible, isWinner, prizeName, prizeType, discountCap
               </View>
             )}
 
-            {/* 霸王餐模式：显示退款信息 */}
+            {/* 免单福利模式：显示退款信息 */}
             {isWinner && prizeType === 'free_meal' && (
               <View className="mt-3 flex flex-col items-center">
                 <Text className="block text-sm lottery-text-white opacity-80">

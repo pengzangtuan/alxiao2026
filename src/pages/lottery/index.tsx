@@ -206,7 +206,7 @@ export default function Lottery() {
       })
   }, [])
 
-  // 中奖后获取核销二维码（商品/霸王餐等可核销类型）
+  // 中奖后获取核销二维码（商品/免单福利等可核销类型）
   useEffect(() => {
     preloadSubscribeTemplates()
   }, [])
@@ -590,7 +590,7 @@ export default function Lottery() {
     const color = POOL_ICON_COLORS[index % POOL_ICON_COLORS.length]
     const name = item.name || ''
     if (item.prize_type === 'coupon') return <Ticket size={22} color={color} />
-    if (name.includes('霸王餐') || name.includes('免单')) return <UtensilsCrossed size={22} color={color} />
+    if (name.includes('免单福利') || name.includes('免单')) return <UtensilsCrossed size={22} color={color} />
     if (name.includes('饮') || name.includes('茶') || name.includes('咖啡')) return <Coffee size={22} color={color} />
     if (name.includes('券')) return <Ticket size={22} color={color} />
     return <Gift size={22} color={color} />
@@ -619,7 +619,7 @@ export default function Lottery() {
         <View className="mt-3 w-full">
           {drawResult.product_name ? (
             <Text className={`block text-sm text-amber-700 mb-1 text-center ${isFreeMeal ? 'font-bold' : ''}`}>
-              {isFreeMeal ? `霸王餐商品：${drawResult.product_name}` : `奖品：${drawResult.product_name}`}
+              {isFreeMeal ? `免单福利商品：${drawResult.product_name}` : `奖品：${drawResult.product_name}`}
             </Text>
           ) : null}
           {isFreeMeal && (

@@ -6,7 +6,7 @@
  * - assist：好友助力（口语化、互动感，不承诺必得）
  * - brand：首页/通用（品牌文案 + 主推团购钩子）
  * - station：驿站页（独立分包）
- * - merchant：商家详情页（商家名 + 霸王餐活动钩子，如实描述活动规则）
+ * - merchant：商家详情页（商家名 + 组队摇奖活动钩子，如实描述活动规则）
  * - win：中奖炫耀（喜悦感、不夸大不吹牛、不提中奖概率）
  * - boost：盲盒好友助力领券（如实描述规则：助力集进度领券，不提概率不承诺必得）
  *
@@ -39,7 +39,7 @@ const TEMPLATES: Record<ShareScene, string[]> = {
   assist: [
     '帮{name}浇个水，TA的果树就能长一截',
     '动动手指，帮{name}把果树浇大一点',
-    '{name}的果树缺一瓢水，就差你了',
+    '{name}的果树正在等浇水，来看看',
     '来嘛，给{name}的小树苗搭把手',
     '点一下的事，{name}的果树谢谢你',
   ],
@@ -50,13 +50,13 @@ const TEMPLATES: Record<ShareScene, string[]> = {
     '{station}上新的团购有点意思：{name}',
     '查完件看看{name}，{station}取件顺手薅',
   ],
-  // 商家详情页：{merchant} 商家名（下单抽霸王餐为页面真实活动，如实描述不承诺结果）
+  // 商家详情页：{merchant} 商家名（如实描述页面活动：下单后可参与门店摇奖，不承诺结果）
   merchant: [
-    '{merchant}下单抽霸王餐，我在这蹲到了',
-    '安利{merchant}，吃完还能领霸王餐券',
-    '{merchant}安排上，说不定霸王餐就是你的',
-    '这顿{merchant}吃得值，领券白送的机会',
-    '{merchant}挺好吃的，抽霸王餐的活动也在这',
+    '{merchant}上线了门店摇奖活动，可以看看',
+    '在{merchant}下单后可参与门店摇奖领券',
+    '{merchant}的组队领券活动，分享给你',
+    '这顿{merchant}吃得值，领券还能抵扣',
+    '{merchant}挺好吃的，组队活动也在这',
   ],
   // 中奖炫耀：{prize} 奖品名（只描述事实与喜悦，不提概率不夸张）
   win: [
@@ -70,9 +70,9 @@ const TEMPLATES: Record<ShareScene, string[]> = {
   boost: [
     '帮{name}点一下，助力领奖励券',
     '点开帮{name}助力，帮 TA 领门店奖励券',
-    '{name}差你一个助力，集满就能领券',
+    '{name}的助力还差一点进度，来帮个忙',
     '帮{name}点开助力，奖励券轻松领',
-    '助力互助：{name}的奖励券就差你这一下',
+    '好友互助：帮{name}点一下完成助力',
   ],
   // 首页/通用：{name} 主推套餐名
   brand: [
@@ -89,7 +89,7 @@ const FALLBACK_TITLE: Record<ShareScene, string> = {
   assist: '来帮我浇浇水，一起种果树呀',
   brand: '膨胀团：好店好价，下单还能领券',
   station: '查快递顺手看团购，这个驿站有点东西',
-  merchant: '这家店下单能领券，霸王餐等你来领',
+  merchant: '这家店下单能领券，还有组队摇奖活动',
   win: '在膨胀团领到了好东西，来沾沾运气',
   boost: '帮朋友点开助力，帮 TA 领门店奖励券',
 }
@@ -277,7 +277,7 @@ export function buildStationShare(stationName: string, featuredName?: string, ra
   return { title, imageUrl: getBrandCoverUrl('play', ratio) }
 }
 
-/** 商家详情页分享：商家名 + 抽霸王餐钩子；封面 = 店铺/团购头图优先，无图按品类底图 */
+/** 商家详情页分享：商家名 + 组队摇奖活动钩子；封面 = 店铺/团购头图优先，无图按品类底图 */
 export function buildMerchantShare(merchantName: string | null | undefined, featured?: SharePackageInput | null, ratio: CoverRatio = 'share'): ShareContent {
   const seedKey = featured?.id || merchantName || 'merchant'
   const merchant = clipName(merchantName, 8)

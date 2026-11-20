@@ -102,7 +102,7 @@ export class PaymentService {
           Math.round((originalAmount - MIN_PAY_AMOUNT) * 100) / 100,
           0,
         );
-        discountName = prizeName || '霸王餐免单';
+        discountName = prizeName || '免单福利';
       } else if (prizeType === 'coupon') {
         // 优惠券：抵扣中奖时算出的优惠金额
         discountAmount = Math.min(

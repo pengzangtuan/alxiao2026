@@ -99,7 +99,7 @@ export default function LotteryRecordsPage() {
   // 选择抽奖方式弹窗状态
   const [choiceOpen, setChoiceOpen] = useState(false)
   const [choiceOrder, setChoiceOrder] = useState<Order | null>(null)
-  // 组队玩法情报：团长必得奖品与成团人数，用于「想怎么抽」弹窗的诱惑文案
+  // 组队玩法情报：团长专享奖品与成团人数，用于「想怎么抽」弹窗的诱惑文案
   const [teamPerk, setTeamPerk] = useState<{ enabled: boolean; leaderPrizeName: string; teamSize: number }>({
     enabled: false,
     leaderPrizeName: '',
@@ -188,7 +188,7 @@ export default function LotteryRecordsPage() {
       return
     }
     if (hidesPrizeRedemption(record)) {
-      Taro.showToast({ title: '霸王餐已返现，无需核销', icon: 'none' })
+      Taro.showToast({ title: '免单福利已返现，无需核销', icon: 'none' })
       return
     }
     setCurrentRecord(record)
@@ -236,7 +236,7 @@ export default function LotteryRecordsPage() {
     const map: Record<string, string> = {
       coupon: '优惠券',
       product: '商品',
-      free_meal: '霸王餐',
+      free_meal: '免单福利',
     }
     return map[type] || type
   }
@@ -253,7 +253,7 @@ export default function LotteryRecordsPage() {
   const isRedeemed = (record?: LotteryRecord | null) =>
     !!record && (record.refund_status === 'redeemed' || record.refund_status === 'completed')
 
-  // 打开「想怎么抽」弹窗前拉取组队玩法情报（团长必得奖品 / 成团人数）
+  // 打开「想怎么抽」弹窗前拉取组队玩法情报（团长专享奖品 / 成团人数）
   useEffect(() => {
     const merchantId = choiceOrder?.merchant_id
     if (!merchantId) return
@@ -349,7 +349,7 @@ export default function LotteryRecordsPage() {
   const isTeamDrawed = (record: LotteryRecord) =>
     record.lottery_type === 'team' && (record.team_status === 'drawed' || !!record.prize_id)
 
-  // 团长/普通抽奖霸王餐已直接返现，不展示核销码；团长退款后整队奖品同样不展示
+  // 团长/普通抽奖免单福利已直接返现，不展示核销码；团长退款后整队奖品同样不展示
   const hidesPrizeRedemption = (record?: LotteryRecord | null) =>
     !!record &&
     (record.lottery_type === 'team' && (record.leader_refunded || record.refund_status === 'voided')
@@ -553,7 +553,7 @@ export default function LotteryRecordsPage() {
                               </View>
                             )}
                             {record.prize_type === 'free_meal' && record.product_name && (
-                              <Text className="block text-sm text-[#5b3a3d]">霸王餐商品：{record.product_name}</Text>
+                              <Text className="block text-sm text-[#5b3a3d]">免单福利商品：{record.product_name}</Text>
                             )}
                             {(record.prize_type === 'free_meal' || record.prize_type === 'coupon') && Number(record.refund_amount) > 0 && (
                               <Text className="block text-sm text-emerald-500 font-bold">
@@ -795,16 +795,16 @@ export default function LotteryRecordsPage() {
           <Text className="block text-sm text-[#8a6a6e] text-center mt-1 leading-6">
             「{choiceOrder?.package_name || choiceOrder?.shop_name || '该订单'}」两种玩法二选一，选好就不能反悔咯
           </Text>
-          {/* 诱惑点：团长必得奖品 */}
+          {/* 诱惑点：团长专享奖品 */}
           {teamPerk.enabled && teamPerk.leaderPrizeName && (
             <View className="w-full mt-3 rounded-2xl px-3 py-2 flex flex-row items-center bg-[#FFF7EA] border border-[#FFE0A3]">
               <Gift size={16} color="#D97706" />
               <View className="flex flex-col ml-2">
                 <Text className="block text-xs font-black text-[#B45309]">
-                  当团长 100% 必得：{teamPerk.leaderPrizeName}
+                  当团长 固定可得：{teamPerk.leaderPrizeName}
                 </Text>
                 <Text className="block text-xs text-[#b98a4e] mt-1">
-                  凑满 {teamPerk.teamSize} 人立刻开盒，队员随机抽、人人有奖
+                  凑满 {teamPerk.teamSize} 人立刻开盒，队员随机抽、队友也可领券
                 </Text>
               </View>
             </View>
@@ -819,11 +819,11 @@ export default function LotteryRecordsPage() {
                   <Users size={18} color="#ffffff" />
                 </View>
                 <View className="flex-1 min-w-0">
-                  <Text className="block text-sm font-black text-white">组队抽 · 团长必得</Text>
+                  <Text className="block text-sm font-black text-white">组队抽 · 团长专享</Text>
                   <Text className="block text-xs mt-1 leading-5" style={{ color: 'rgba(255,255,255,0.86)' }}>
                     {teamPerk.leaderPrizeName
-                      ? `当团长必得「${teamPerk.leaderPrizeName}」，队友进队人人有奖`
-                      : '当团长必得专属团长奖，队友进队人人有奖'}
+                      ? `当团长专享「${teamPerk.leaderPrizeName}」，队友进队队友也可领券`
+                      : '当团长专享专属团长奖，队友进队队友也可领券'}
                   </Text>
                 </View>
               </View>

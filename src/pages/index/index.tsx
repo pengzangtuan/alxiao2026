@@ -254,13 +254,13 @@ const IndexPage = () => {
   const fetchRankShops = async () => {
     try {
       const res = await Network.request({ url: '/api/merchants/free-meal-rank' });
-      console.log('[首页] 霸王餐人气榜:', res.data);
+      console.log('[首页] 免单福利榜:', res.data);
       const raw = (res.data as any)?.data;
       const data = Array.isArray(raw) ? raw : [];
       setRankShops(data);
       persistHomeCache({ rankShops: data });
     } catch (err) {
-      console.error('获取霸王餐人气榜失败:', err);
+      console.error('获取免单福利榜失败:', err);
     }
   };
 
@@ -363,7 +363,7 @@ const IndexPage = () => {
           <Text className="block text-xs text-gray-400 mt-1">给生活来点小惊喜 · 每单都有好运 ✨</Text>
         </View>
 
-        {/* ===== 霸王餐人气榜（年轻活泼风格） ===== */}
+        {/* ===== 免单福利榜（年轻活泼风格） ===== */}
         {rankShops.length > 0 && (
           <View className="px-4 mt-2">
             <View
@@ -373,7 +373,7 @@ const IndexPage = () => {
               {/* 标题栏 */}
               <View className="flex flex-row items-center gap-2 mb-3 px-1">
                 <Trophy size={18} color="#FF6B9D" />
-                <Text className="block text-base font-bold text-pink-500">霸王餐人气榜</Text>
+                <Text className="block text-base font-bold text-pink-500">免单福利榜</Text>
                 <Text className="block text-xs text-gray-400 ml-auto">🎉 好运正在派送</Text>
               </View>
 
@@ -407,7 +407,7 @@ const IndexPage = () => {
                   <Text className="block text-sm font-bold text-gray-800" numberOfLines={1}>{rankShops[0].name}</Text>
                   <View className="flex flex-row items-center gap-1 mt-1">
                     <Text className="block text-lg font-bold text-pink-500">{rankShops[0].freeMealWins}</Text>
-                    <Text className="block text-xs text-gray-400">份霸王餐</Text>
+                    <Text className="block text-xs text-gray-400">份免单福利</Text>
                   </View>
                 </View>
                 <ChevronRight size={16} color="#FF6B9D" />
@@ -449,7 +449,7 @@ const IndexPage = () => {
                           </View>
                           <View className="flex-1 overflow-hidden">
                             <Text className="block text-xs font-bold text-gray-800" numberOfLines={1}>{shop.name}</Text>
-                            <Text className="block text-xs text-pink-500 font-semibold mt-1">{shop.freeMealWins} 份霸王餐</Text>
+                            <Text className="block text-xs text-pink-500 font-semibold mt-1">{shop.freeMealWins} 份免单福利</Text>
                           </View>
                         </View>
                       );
@@ -588,7 +588,7 @@ const IndexPage = () => {
                       {/* 抽奖提示（果冻胶囊，带内高光） */}
                       <View className="flex flex-row items-center gap-1 bg-primary-container rounded-full px-3 py-1 mt-2 self-start">
                         <Gift size={14} color="#FF4757" />
-                        <Text className="block text-xs text-primary font-bold">下单抽霸王餐</Text>
+                        <Text className="block text-xs text-primary font-bold">下单抽免单福利</Text>
                       </View>
 
                       {/* 价格行 */}

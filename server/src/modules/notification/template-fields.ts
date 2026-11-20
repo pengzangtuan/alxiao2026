@@ -62,7 +62,7 @@ const TIP_TEXT: Record<string, string> = {
   withdraw_arrived: '请注意查收',
   withdraw_submitted: '请耐心等待审核',
   withdraw_rejected: '可重新申请提现',
-  order_created: '去抽奖赢霸王餐',
+  order_created: '去参与门店摇奖活动',
   order_paid: '感谢您的购买',
   order_verified: '欢迎下次光临',
   order_verify_revoked: '如有疑问请联系门店',

@@ -221,7 +221,7 @@ const AdminLotteryRecordsPage = () => {
           <View className="flex-1 items-center">
             <View className="flex flex-row items-center justify-center gap-1 mb-1">
               <UtensilsCrossed size={14} color="#fecaca" />
-              <Text className="block text-red-100 text-xs">霸王餐</Text>
+              <Text className="block text-red-100 text-xs">免单福利</Text>
             </View>
             <Text className="block text-white text-2xl font-bold text-center w-full">{stats.freeMealCount}</Text>
           </View>
@@ -334,10 +334,10 @@ const AdminLotteryRecordsPage = () => {
                   </View>
                 )}
 
-                {/* 霸王餐返还金额 */}
+                {/* 免单福利返还金额 */}
                 {record.is_winner && record.prize_type === 'free_meal' && record.refund_amount && (
                   <View className="bg-orange-50 rounded-lg px-3 py-2 mb-2">
-                    <Text className="block text-xs text-orange-600">霸王餐返还金额 ¥{record.refund_amount}</Text>
+                    <Text className="block text-xs text-orange-600">免单福利返还金额 ¥{record.refund_amount}</Text>
                   </View>
                 )}
 

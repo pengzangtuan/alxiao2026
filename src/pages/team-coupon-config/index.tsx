@@ -136,7 +136,7 @@ export default function TeamCouponConfigPage() {
   const [data, setData] = useState<ConfigData | null>(null)
 
   // 表单状态
-  const [title, setTitle] = useState('好券，热乎出炉')
+  const [title, setTitle] = useState('门店优惠活动')
   const [subtitle, setSubtitle] = useState('组队摇一摇，券券到手')
   const [startAt, setStartAt] = useState('')
   const [endAt, setEndAt] = useState('')
@@ -546,7 +546,7 @@ export default function TeamCouponConfigPage() {
                 className="w-full"
                 value={title}
                 onInput={(e) => setTitle(e.detail.value)}
-                placeholder="如：好券，热乎出炉"
+                placeholder="如：门店优惠活动"
               />
             </View>
             <View>

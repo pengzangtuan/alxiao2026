@@ -680,11 +680,11 @@ export default function TeamCouponPage() {
         <View>
           <Text className="block text-xl font-black text-gray-900">{status?.activity?.title || '组队摇券'}</Text>
           <Text className="block text-xs text-gray-500 mt-1">
-            {status?.merchant?.name ? `${status.merchant.name} · ` : ''}好友组队 · 摇出小确幸
+            {status?.merchant?.name ? `${status.merchant.name} · ` : ''}好友组队 · 一起参与门店活动
           </Text>
         </View>
         <Badge className="bg-[#F5CBA5] text-[#7A4B16] border-none rounded-full px-3 py-1">
-          <Text className="text-xs font-semibold">限时宠粉</Text>
+          <Text className="text-xs font-semibold">热门活动</Text>
         </Badge>
       </View>
 
@@ -698,7 +698,7 @@ export default function TeamCouponPage() {
                 <View className="sp-launch-wave sp-launch-wave-b" />
                 <Text className="sp-launch-emoji">📱</Text>
               </View>
-              <Text className="sp-launch-title">摇一摇手机 · 好券摇出来</Text>
+              <Text className="sp-launch-title">摇一摇手机 · 参与门店摇奖</Text>
             </View>
           </View>
 
@@ -804,7 +804,7 @@ export default function TeamCouponPage() {
                   disabled={busy || selectedTierUsedToday}
                   onClick={handleCreate}
                 >
-                  {busy ? '创建中…' : selectedTierUsedToday ? '今日该档位已参与，明天再来' : '发起组队，开摇！'}
+                  {busy ? '创建中…' : selectedTierUsedToday ? '今日该档位已参与，明天再来' : '发起组队'}
                 </Button>
               )}
               <Text className="block text-center text-xs text-gray-400 mt-3">
@@ -1024,7 +1024,7 @@ export default function TeamCouponPage() {
 
           <View className="flex flex-col gap-2 mt-4">
             {resultVouchers.length === 0 && (
-              <Text className="block text-center text-xs text-gray-400 py-6">本次没有摇到券，下次手气更好</Text>
+              <Text className="block text-center text-xs text-gray-400 py-6">本次没有摇到券，下次可再参与</Text>
             )}
             {resultVouchers.map((v) => (
               <View key={v.id} className="bg-white rounded-2xl p-4 ring-1 ring-gray-100 flex flex-row items-center gap-3 card-anim btn-spring" hoverClass="btn-spring-hover" hoverStayTime={120}>

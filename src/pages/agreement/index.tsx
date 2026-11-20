@@ -13,7 +13,7 @@ export default function AgreementPage() {
 
       <Text className="block text-base font-semibold text-gray-900 mt-4 mb-2">一、服务范围</Text>
       <Text className="block text-sm text-gray-700 leading-relaxed mb-3">
-        1.1 本小程序为用户提供商家团购套餐展示、在线下单、订单查询、到店核销、霸王餐活动、果园任务及优惠券领取等服务。
+        1.1 本小程序为用户提供商家团购套餐展示、在线下单、订单查询、到店核销、免单福利活动、果园任务及优惠券领取等服务。
       </Text>
       <Text className="block text-sm text-gray-700 leading-relaxed mb-3">
         1.2 我们可能会根据业务发展需要对服务内容进行调整，调整后的内容将在本小程序内公布，恕不另行通知。
@@ -40,7 +40,7 @@ export default function AgreementPage() {
         4.1 用户下单后可在「我的订单」中查看订单状态，并按页面提示到店核销。
       </Text>
       <Text className="block text-sm text-gray-700 leading-relaxed mb-3">
-        4.2 退款/售后规则以具体团购套餐页面说明为准；霸王餐等特殊活动退款规则以活动规则为准。
+        4.2 退款/售后规则以具体团购套餐页面说明为准；免单福利等特殊活动退款规则以活动规则为准。
       </Text>
 
       <Text className="block text-base font-semibold text-gray-900 mt-4 mb-2">五、知识产权</Text>

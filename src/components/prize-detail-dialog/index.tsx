@@ -30,7 +30,7 @@ const toNum = (v: number | string | null | undefined): number => {
 }
 
 const TYPE_META: Record<string, { label: string; badgeBg: string }> = {
-  free_meal: { label: '霸王餐', badgeBg: 'linear-gradient(135deg, #FF9F2E 0%, #FF7A1A 100%)' },
+  free_meal: { label: '免单福利', badgeBg: 'linear-gradient(135deg, #FF9F2E 0%, #FF7A1A 100%)' },
   coupon: { label: '优惠券', badgeBg: 'linear-gradient(135deg, #3BC96F 0%, #24B653 100%)' },
   product: { label: '实物商品', badgeBg: 'linear-gradient(135deg, #FF5A71 0%, #F43F5E 100%)' },
 }

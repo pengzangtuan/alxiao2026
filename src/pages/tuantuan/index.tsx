@@ -190,7 +190,7 @@ export default function GameHallPage() {
   })
 
   useShareAppMessage(() => ({
-    title: '团团游戏大厅上线啦，玩小游戏赢霸王餐',
+    title: '团团游戏大厅上线啦，玩小游戏赢免单福利',
     path: '/pages/tuantuan/index'
   }))
 
@@ -266,7 +266,7 @@ export default function GameHallPage() {
                 className="block text-3xl font-black"
                 style={{ color: '#fff', letterSpacing: 1, textShadow: '0 3px 10px rgba(180,26,48,0.28)' }}
               >
-                玩游戏 赢霸王餐
+                玩游戏 赢免单福利
               </Text>
               <Text className="block text-sm mt-2" style={{ color: 'rgba(255,255,255,0.9)' }}>
                 每局都有奖，越玩越上瘾
@@ -626,7 +626,7 @@ export default function GameHallPage() {
             </Text>
           </View>
           <Text className="block text-xs mt-2 leading-5" style={{ color: '#A39699' }}>
-            转盘、拼团、集卡等营销玩法会陆续加入游戏大厅，玩得越多攒得越多，霸王餐领奖机会也越大。
+            转盘、拼团、集卡等营销玩法会陆续加入游戏大厅，玩得越多攒得越多，免单福利领奖机会也越大。
           </Text>
         </View>
       </View>

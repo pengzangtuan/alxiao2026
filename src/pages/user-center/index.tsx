@@ -232,7 +232,7 @@ const UserCenterPage = () => {
     {
       icon: <Gamepad2 size={20} color="#6B7280" />,
       label: '游戏大厅',
-      desc: '玩小游戏赢霸王餐，果园也在这里',
+      desc: '玩小游戏赢免单福利，果园也在这里',
       onClick: () => Taro.switchTab({ url: '/pages/tuantuan/index' })
     },
     {
@@ -328,7 +328,7 @@ const UserCenterPage = () => {
           <View className="flex flex-col">
             {[
               { icon: <ShoppingBag size={18} color="#FF4757" />, text: '查看订单与团购券，到店扫码核销' },
-              { icon: <Ticket size={18} color="#F97316" />, text: '参与霸王餐活动，下单即领' },
+              { icon: <Ticket size={18} color="#F97316" />, text: '参与免单福利活动，下单即领' },
               { icon: <Sprout size={18} color="#22C55E" />, text: '每日浇水种树，收获兑换优惠券' },
             ].map((it) => (
               <View key={it.text} className="flex items-center py-2">
@@ -472,7 +472,7 @@ const UserCenterPage = () => {
           <View className="flex-1 py-4 flex flex-col items-center" onClick={goToLotteryRecords}>
             <View className="flex items-center mb-1">
               <UtensilsCrossed size={16} color="#EF4444" />
-              <Text className="text-xs text-gray-500 ml-1">累计中霸王餐</Text>
+              <Text className="text-xs text-gray-500 ml-1">累计中免单福利</Text>
             </View>
             <Text className="text-xl font-bold text-red-500 block">
               {freeMealCount}<Text className="text-sm"> 次</Text>

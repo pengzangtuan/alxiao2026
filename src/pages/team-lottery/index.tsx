@@ -122,7 +122,7 @@ export default function TeamLotteryPage() {
   // 未登录点邀请链接/开团/入队的拦截提示
   const [loginTip, setLoginTip] = useState('')
 
-  // 中奖核销二维码（霸王餐/商品）
+  // 中奖核销二维码（免单福利/商品）
   const [winnerQrUrl, setWinnerQrUrl] = useState('')
   const [winnerQrLoading, setWinnerQrLoading] = useState(false)
 
@@ -582,7 +582,7 @@ export default function TeamLotteryPage() {
     return hasPrize && me.prize_name ? me : null
   }, [me, leaderPrizeReady])
 
-  // 中奖霸王餐 / 商品时，拉取核销二维码；优惠券无需二维码，走「去门店下单」引导
+  // 中奖免单福利 / 商品时，拉取核销二维码；优惠券无需二维码，走「去门店下单」引导
   useEffect(() => {
     const needQr = !!winnerMember?.id && !!winnerMember.redemption_code && winnerMember.prize_type !== 'coupon'
     if (!needQr) {
@@ -615,9 +615,9 @@ export default function TeamLotteryPage() {
       : (member.prize_name || '奖品')
 
   // 中奖结果内容：
-  // - 折扣券 + 有订单（团长必得奖 / 已下单成员）→ 按折扣面额原路退还现金，不发券、无需下单
+  // - 折扣券 + 有订单（团长专享奖 / 已下单成员）→ 按折扣面额原路退还现金，不发券、无需下单
   // - 折扣券 + 免费入队（队员）→ 发放门店优惠券，引导到店下单抵扣
-  // - 霸王餐 / 实物 → 核销二维码
+  // - 免单福利 / 实物 → 核销二维码
   const renderPrizeContent = (member: Member) => {
     if (member.prize_type === 'coupon') {
       const refundYuan = Number(member.refund_amount || 0)
@@ -844,7 +844,7 @@ export default function TeamLotteryPage() {
             <Text className="brand-subtitle block mt-3 text-center">
               {isPreviewMode
                 ? `${displayGroup?.members.length || 1} 位小伙伴已经在队里，就等你啦`
-                : `凑满 ${displayGroup?.team_size || teamStatus?.team_size || 2} 人就开盒 · 团长有专属好礼 · 人人有份`}
+                : `凑满 ${displayGroup?.team_size || teamStatus?.team_size || 2} 人就开盒 · 团长有专属好礼 · 组队成员均可领券`}
             </Text>
           )}
         </View>
@@ -987,7 +987,7 @@ export default function TeamLotteryPage() {
               <View className="bg-rose-50 rounded-2xl p-3 mb-4">
                 <View className="flex items-center gap-2">
                   <Gift size={18} color="#FF4757" />
-                  <Text className="block text-sm text-[#be123c] font-bold">队员人人有奖（随机开盒）</Text>
+                  <Text className="block text-sm text-[#be123c] font-bold">队员队友也可领券（随机开盒）</Text>
                 </View>
                 <View className="flex flex-row flex-wrap gap-2 mt-2">
                   {memberPrizes.map((p) => (
@@ -1130,7 +1130,7 @@ export default function TeamLotteryPage() {
                   <View className="flex-1 min-w-0">
                     <Text className="block text-sm font-black text-[#2b1417] mb-1">{leaderPrize.name}</Text>
                     <View className="pop-chip bg-amber-100 text-amber-700">
-                      <Text className="text-[10px] font-black">👑 队长必得</Text>
+                      <Text className="text-[10px] font-black">👑 队长专享</Text>
                     </View>
                   </View>
                 </View>

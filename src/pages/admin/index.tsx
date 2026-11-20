@@ -453,7 +453,7 @@ const AdminPage = () => {
           <View className="flex-1 bg-orange-50 rounded-xl p-3">
             <View className="flex flex-row items-center gap-2 mb-1">
               <UtensilsCrossed size={14} color="#f97316" />
-              <Text className="block text-xs text-orange-600">霸王餐发放</Text>
+              <Text className="block text-xs text-orange-600">免单福利发放</Text>
             </View>
             <Text className="block text-lg font-bold text-orange-600">{merchantStats.rangeFreeMealWinners}</Text>
             <Text className="block text-xs text-orange-300 mt-1">人</Text>

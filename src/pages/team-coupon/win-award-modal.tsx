@@ -63,7 +63,7 @@ interface Theme {
 const THEMES: Record<'cash' | 'goods' | 'discount', Theme> = {
   cash: {
     heroBg: 'linear-gradient(135deg,#8B5CF6 0%,#EC4899 52%,#FB923C 100%)',
-    badgeText: '手气真顶',
+    badgeText: '恭喜中得',
     headline: '这波直接回血，白捡的快乐',
     subline: '券已经躺进你的券包，下单自动抵扣，不用自己算',
     bigValue: '',
@@ -76,7 +76,7 @@ const THEMES: Record<'cash' | 'goods' | 'discount', Theme> = {
   },
   goods: {
     heroBg: 'linear-gradient(135deg,#059669 0%,#06B6D4 52%,#3B82F6 100%)',
-    badgeText: '欧气值拉满',
+    badgeText: '恭喜获得',
     headline: '摇中啦！这份直接请你吃',
     subline: '订单已经生成，到店把核销码给老板扫一下就行',
     bigValue: '免费',
@@ -89,7 +89,7 @@ const THEMES: Record<'cash' | 'goods' | 'discount', Theme> = {
   },
   discount: {
     heroBg: 'linear-gradient(135deg,#6366F1 0%,#A855F7 52%,#F472B6 100%)',
-    badgeText: '欧气十足',
+    badgeText: '奖励到账',
     headline: '指定好物，直接给你打折',
     subline: '券已到账，买指定商品自动抵扣，结账时直接用',
     bigValue: '',

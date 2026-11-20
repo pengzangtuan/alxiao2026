@@ -41,7 +41,7 @@ interface Prize {
 const PRIZE_TYPE_OPTIONS = [
   { value: 'coupon', label: '优惠券模式' },
   { value: 'product', label: '商品模式' },
-  { value: 'free_meal', label: '霸王餐模式' },
+  { value: 'free_meal', label: '免单福利模式' },
 ] as const;
 
 export default function PrizeManagePage() {
@@ -203,7 +203,7 @@ export default function PrizeManagePage() {
         product_name: prizeForm.product_name, product_value: Number(prizeForm.product_value) || 0,
         image_url: prizeForm.image_url || null,
       };
-      // 所有类型（含优惠券/商品/霸王餐）：有效期（小时），留空表示使用全局默认
+      // 所有类型（含优惠券/商品/免单福利）：有效期（小时），留空表示使用全局默认
       payload.validity_hours = prizeForm.validity_hours ? Number(prizeForm.validity_hours) : null;
       // 可用门店：null 表示全部门店通用；商家账号固定为本店
       payload.merchant_id = merchantId ?? formMerchantId;
@@ -437,7 +437,7 @@ export default function PrizeManagePage() {
                         {prize.is_active ? '启用' : '停用'}
                       </Badge>
                       <Badge variant="outline">
-                        {prize.prize_type === 'coupon' ? '优惠券' : prize.prize_type === 'product' ? '商品' : '霸王餐'}
+                        {prize.prize_type === 'coupon' ? '优惠券' : prize.prize_type === 'product' ? '商品' : '免单福利'}
                       </Badge>
                       {prize.is_fallback && (
                         <Badge variant="secondary">兜底奖</Badge>
@@ -553,7 +553,7 @@ export default function PrizeManagePage() {
                     {prizeForm.is_fallback && <Check size={12} color="#ffffff" />}
                   </View>
                 </View>
-                {/* 所有类型（含优惠券/商品/霸王餐）：奖品有效期（小时），留空使用全局默认 */}
+                {/* 所有类型（含优惠券/商品/免单福利）：奖品有效期（小时），留空使用全局默认 */}
                 <View>
                   <Text className="block text-sm text-gray-700 font-medium mb-1">奖品有效期（小时）</Text>
                   <View className="bg-white rounded-xl px-3 py-2 border border-gray-200">
