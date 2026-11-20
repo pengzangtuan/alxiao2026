@@ -611,7 +611,7 @@ export default function MerchantPage() {
               <View
                 className="flex-1 rounded-2xl px-3 py-3 card-anim btn-spring"
                 hoverClass="btn-spring-hover"
-                hoverStayTime={120}
+                hoverStayTime={0}
                 style={{ background: 'linear-gradient(135deg, #FF8FB3 0%, #FF4757 60%, #FFB86B 100%)', boxShadow: '0 6px 16px rgba(255,71,87,0.22)', animationDelay: '80ms' }}
                 onClick={() => {
                   Taro.navigateTo({ url: `/pages/team-coupon/index?merchant_id=${merchant.id}` })
@@ -639,7 +639,7 @@ export default function MerchantPage() {
             <View
               className="flex-1 rounded-2xl px-3 py-3 card-anim btn-spring"
               hoverClass="btn-spring-hover"
-              hoverStayTime={120}
+              hoverStayTime={0}
               style={{ background: 'linear-gradient(135deg, #FFB347 0%, #FF6B35 60%, #FF8FB3 100%)', boxShadow: '0 6px 16px rgba(255,107,53,0.22)', animationDelay: '140ms' }}
               onClick={handleJoinFanGroup}
             >
@@ -821,7 +821,7 @@ export default function MerchantPage() {
                       key={pkg.id}
                       className="flex flex-row bg-gray-50 rounded-xl overflow-hidden btn-spring"
                       hoverClass="btn-spring-hover"
-                      hoverStayTime={120}
+                      hoverStayTime={0}
                       onClick={() => handleGoPackage(pkg.id)}
                     >
                       {pkg.cover_image ? (
@@ -881,7 +881,7 @@ export default function MerchantPage() {
                         key={pkg.id}
                         className="shrink-0 w-40 bg-gray-50 rounded-xl overflow-hidden card-anim btn-spring"
                         hoverClass="btn-spring-hover"
-                        hoverStayTime={120}
+                        hoverStayTime={0}
                         onClick={() => handleGoPackage(pkg.id)}
                       >
                         <View className="w-full h-32 bg-white">
@@ -996,7 +996,7 @@ export default function MerchantPage() {
             <View
               className="w-full h-11 mt-2 bg-gradient-to-r from-[#FF6B81] to-[#FF4757] rounded-full flex flex-row items-center justify-center gap-2 btn-spring"
               hoverClass="btn-spring-hover"
-              hoverStayTime={120}
+              hoverStayTime={0}
               onClick={() => {
                 if (!isMiniApp) {
                   Taro.showToast({ title: '请在小程序中生成分享海报', icon: 'none' })

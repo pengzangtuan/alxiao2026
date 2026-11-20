@@ -51,7 +51,7 @@ const Button = React.forwardRef<React.ElementRef<typeof View>, ButtonProps>(
   ({ className, variant, size, asChild = false, disabled, openType, onGetPhoneNumber, onChooseAvatar, children, ...props }, ref) => {
     const tabIndex = (props as { tabIndex?: number }).tabIndex ?? (disabled ? -1 : 0)
     const cls = cn(
-      buttonVariants({ variant, size, className }),
+      buttonVariants({ variant, size, className: cn("btn-spring", className) }),
       disabled && "opacity-50 pointer-events-none"
     )
 
@@ -61,7 +61,13 @@ const Button = React.forwardRef<React.ElementRef<typeof View>, ButtonProps>(
       // 必须先解构出用户传入的 style，否则 { ...props } 会覆盖内部 position: 'relative'
       const { style: userStyle, ...viewProps } = props
       return (
-        <View className={cls} style={{ position: 'relative', ...(userStyle as object) }} {...viewProps}>
+        <View
+          className={cls}
+          style={{ position: 'relative', ...(userStyle as object) }}
+          hoverClass={disabled ? undefined : 'btn-spring-hover'}
+          hoverStayTime={0}
+          {...viewProps}
+        >
           <TaroButton
             openType={openType}
             disabled={disabled}
@@ -83,8 +89,9 @@ const Button = React.forwardRef<React.ElementRef<typeof View>, ButtonProps>(
         hoverClass={
           disabled
             ? undefined
-            : "border-ring ring-2 ring-ring ring-offset-2 ring-offset-background"
+            : "btn-spring-hover"
         }
+        hoverStayTime={0}
         {...props}
       >
         {children}

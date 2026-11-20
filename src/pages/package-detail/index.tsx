@@ -993,7 +993,7 @@ export default function PackageDetail() {
             <View
               className="flex flex-row items-start gap-3 btn-spring"
               hoverClass="btn-spring-hover"
-              hoverStayTime={120}
+              hoverStayTime={0}
               onClick={() => {
                 Taro.navigateTo({ url: `/pages/merchant/index?id=${merchant.id}` })
               }}
@@ -1047,7 +1047,7 @@ export default function PackageDetail() {
             onClick={handleBuy}
             className={`px-8 py-3 rounded-full btn-spring ${buying ? 'bg-[#ffaab3]' : 'bg-[#FF4757]'}`}
             hoverClass="btn-spring-hover"
-            hoverStayTime={120}
+            hoverStayTime={0}
           >
             <Text className="block text-base font-semibold text-white">
               {buying ? '购买中...' : '立即购买'}
@@ -1148,7 +1148,7 @@ export default function PackageDetail() {
                 onClick={handleConfirmBuy}
                 className={`px-8 py-3 rounded-full btn-spring ${buying || checking || (checkResult && !checkResult.can_buy) ? 'bg-gray-300' : 'bg-[#FF4757]'}`}
                 hoverClass="btn-spring-hover"
-                hoverStayTime={120}
+                hoverStayTime={0}
               >
                 <Text className="block text-base font-semibold text-white">
                   {buying ? '提交中...' : checking ? '校验中...' : '确认购买'}

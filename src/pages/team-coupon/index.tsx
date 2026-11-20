@@ -734,7 +734,7 @@ export default function TeamCouponPage() {
                       onClick={() => setSelectedTier(i)}
                       className={`flex-1 rounded-2xl p-3 items-center bg-white btn-spring ${selectedTier === i ? 'ring-2 ring-primary' : 'ring-1 ring-gray-100'} ${usedToday ? 'opacity-50' : ''}`}
                       hoverClass="btn-spring-hover"
-                      hoverStayTime={120}
+                      hoverStayTime={0}
                     >
                       <Text className="block text-center text-xl font-black text-gray-900">
                         {t.member_count}

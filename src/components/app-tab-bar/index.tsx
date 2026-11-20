@@ -63,6 +63,9 @@ export default function AppTabBar({ current }: AppTabBarProps) {
       >
         {/* 首页 */}
         <View
+          className="btn-spring"
+          hoverClass="btn-spring-hover"
+          hoverStayTime={0}
           style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}
           onClick={() => go(HOME_PATH)}
         >
@@ -82,6 +85,9 @@ export default function AppTabBar({ current }: AppTabBarProps) {
 
         {/* 团团（中间渐变凸起 logo + 呼吸光效） */}
         <View
+          className="btn-spring"
+          hoverClass="btn-spring-hover"
+          hoverStayTime={0}
           style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', position: 'relative', height: '100%' }}
           onClick={() => go(TUANTUAN_PATH)}
         >
@@ -123,6 +129,9 @@ export default function AppTabBar({ current }: AppTabBarProps) {
 
         {/* 我的 */}
         <View
+          className="btn-spring"
+          hoverClass="btn-spring-hover"
+          hoverStayTime={0}
           style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}
           onClick={() => go(MINE_PATH)}
         >

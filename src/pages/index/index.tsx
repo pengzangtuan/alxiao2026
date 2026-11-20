@@ -381,7 +381,7 @@ const IndexPage = () => {
               <View
                 className="bg-white rounded-2xl px-3 py-3 flex flex-row items-center gap-3 relative shadow-sm mb-2 card-anim btn-spring"
                 hoverClass="btn-spring-hover"
-                hoverStayTime={120}
+                hoverStayTime={0}
                 onClick={() => Taro.navigateTo({ url: `/pages/merchant/index?id=${rankShops[0].id}` })}
               >
                 <View className="absolute top-2 right-2 bg-gradient-to-r from-yellow-400 to-amber-500 rounded-full px-2 py-1">
@@ -428,7 +428,7 @@ const IndexPage = () => {
                           key={shop.id}
                           className="flex-1 bg-white rounded-2xl px-2 py-2 flex flex-row items-center gap-2 shadow-sm btn-spring"
                           hoverClass="btn-spring-hover"
-                          hoverStayTime={120}
+                          hoverStayTime={0}
                           onClick={() => Taro.navigateTo({ url: `/pages/merchant/index?id=${shop.id}` })}
                         >
                           <View className="relative flex-shrink-0">
@@ -481,7 +481,7 @@ const IndexPage = () => {
                       key={item.name}
                       className={`flex flex-row items-center gap-1 px-3 py-2 rounded-full btn-spring ${active ? 'bg-white' : 'bg-white'}`}
                       hoverClass="btn-spring-hover"
-                      hoverStayTime={120}
+                      hoverStayTime={0}
                       style={active ? undefined : { opacity: 0.9, backgroundColor: 'rgba(255,255,255,0.22)' }}
                       onClick={() => setActiveIndustry(item.name)}
                     >
@@ -532,7 +532,7 @@ const IndexPage = () => {
                   key={pkg.id}
                   className="bg-card rounded-3xl mb-4 overflow-hidden shadow-card ring-1 ring-white p-3 card-anim btn-spring"
                   hoverClass="btn-spring-hover"
-                  hoverStayTime={120}
+                  hoverStayTime={0}
                   style={{ animationDelay: `${Math.min(pkgIdx, 8) * 60}ms` }}
                   onClick={() => Taro.navigateTo({ url: `/pages/package-detail/index?id=${pkg.id}` })}
                 >

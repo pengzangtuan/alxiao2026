@@ -387,13 +387,14 @@ button[plain] {
   }
 }
 
-/* 参与活动按钮：弹簧效果（柔和下压，渐进回弹，过冲幅度收敛） */
-/* 用法：className 加 btn-spring，同时设置 hoverClass="btn-spring-hover" */
+/* 全局按钮：弹簧按压效果（下压明显，松手弹性回跳） */
+/* 用法：className 加 btn-spring，同时设置 hoverClass="btn-spring-hover" hoverStayTime={0} */
 .btn-spring {
-  transition: transform 0.5s cubic-bezier(0.26, 1.25, 0.48, 1);
+  transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.55s ease;
   will-change: transform;
 }
 .btn-spring-hover {
-  transform: scale(0.96);
-  transition: transform 0.18s cubic-bezier(0.3, 0.6, 0.4, 1);
+  transform: scale(0.9);
+  opacity: 0.88;
+  transition: transform 0.14s ease-out, opacity 0.14s ease-out;
 }
