@@ -106,37 +106,6 @@
 
 .sp-progress-on { background: linear-gradient(90deg, #ff4757 0%, #ff9f43 100%); }
 
-.sp-prizes {
-  display: flex;
-  flex-direction: row;
-  justify-content: center;
-  gap: 16px;
-  width: 100%;
-  max-width: 560px;
-  margin-top: 22px;
-}
-
-.sp-prize {
-  flex: 1;
-  min-width: 0;
-  max-width: 200px;
-  min-height: 128px;
-  box-sizing: border-box;
-  background: rgba(255, 255, 255, 0.86);
-  border: 2px solid rgba(247, 227, 194, 0.9);
-  border-radius: 22px;
-  padding: 18px 12px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 10px 22px rgba(214, 158, 46, 0.12);
-}
-
-.sp-prize-icon { font-size: 48px; line-height: 1.2; }
-.sp-prize-name { font-size: 18px; color: #7c5b34; margin-top: 9px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; font-weight: 700; }
-.sp-prize-empty { font-size: 15px; color: #b3a48c; padding: 18px 0; }
-
 .sp-stage {
   position: relative;
   width: 100%;
@@ -309,14 +278,14 @@
 
 .sp-launch-hero {
   position: relative;
-  width: 150px;
-  height: 150px;
+  width: 220px;
+  height: 220px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
-.sp-launch-emoji { font-size: 64px; animation: sp-launch-sway 2.4s ease-in-out infinite; }
+.sp-launch-emoji { font-size: 112px; animation: sp-launch-sway 2.4s ease-in-out infinite; }
 
 @keyframes sp-launch-sway {
   0%, 100% { transform: rotate(-8deg); }
@@ -327,12 +296,11 @@
   position: absolute;
   border-radius: 999px;
   border: 2px solid rgba(255, 197, 61, 0.55);
-  width: 110px;
-  height: 110px;
+  width: 168px;
+  height: 168px;
   animation: sp-ripple 2.4s ease-out infinite;
 }
 
 .sp-launch-wave-b { animation-delay: 1.2s; }
 
-.sp-launch-title { font-size: 15px; font-weight: 700; color: #4a3a28; margin: 6px 0 12px; }
-.sp-prizes-launch { padding: 0 24px; }
+.sp-launch-title { font-size: 20px; font-weight: 700; color: #4a3a28; margin: 8px 0 4px; }

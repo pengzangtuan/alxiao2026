@@ -16,9 +16,6 @@ interface ShakePanelProps {
   remaining: number
   secondsLeft: number
   isMiniApp: boolean
-  prizes: ShakePrizeItem[]
-  prizeIcon: (kind?: string) => string
-  prizeLabel: (title?: string) => string
   onRetryRecovery: () => void
 }
 
@@ -43,9 +40,6 @@ export function ShakePanel({
   remaining,
   secondsLeft,
   isMiniApp,
-  prizes,
-  prizeIcon,
-  prizeLabel,
   onRetryRecovery,
 }: ShakePanelProps) {
   const busy = phase === 'submitting' || phase === 'unknown'
@@ -99,17 +93,6 @@ export function ShakePanel({
           {detail || (isMiniApp ? '拿稳手机，大幅摇动完成 2 次往返' : '请在微信或抖音小程序中开启摇一摇')}
         </Text>
         {swings > 0 && !busy && <Text className="sp-swings">已识别 {swings} 次有效往返</Text>}
-      </View>
-
-      {/* 奖池预览：只展示真实奖池配置，不做滚动与假定格 */}
-      <View className="sp-prizes">
-        {prizes.slice(0, 3).map((item) => (
-          <View key={item.id} className="sp-prize">
-            <Text className="sp-prize-icon">{prizeIcon(item.kind)}</Text>
-            <Text className="sp-prize-name">{prizeLabel(item.title)}</Text>
-          </View>
-        ))}
-        {prizes.length === 0 && <Text className="sp-prize-empty">本档位奖品以实际开奖结果为准</Text>}
       </View>
 
       <View className="sp-meta">

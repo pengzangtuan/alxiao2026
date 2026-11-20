@@ -134,20 +134,6 @@ function rewardTag(r: RewardInfo) {
   return '折扣券'
 }
 
-// ================= 摇杆抽奖机（CSS 图形） =================
-
-function prizeIcon(kind?: string) {
-  if (kind === 'goods') return '🍱'
-  if (kind === 'item_discount') return '🎟️'
-  return '🎫'
-}
-
-function prizeLabel(title?: string) {
-  if (!title) return '好礼'
-  return title.length > 5 ? `${title.slice(0, 5)}…` : title
-}
-
-
 // ================= 主页面 =================
 
 export default function TeamCouponPage() {
@@ -438,12 +424,6 @@ export default function TeamCouponPage() {
     }
   }
 
-  // 摇杆机展示的奖池（取当前小队对应档位的奖品）
-  const machineRewards = useMemo<RewardInfo[]>(() => {
-    const tier = status?.tiers?.find((t) => t.member_count === (team?.member_count || 3))
-    return tier?.rewards || status?.tiers?.[0]?.rewards || []
-  }, [status, team])
-
   /** 开奖结果落地：只呈现服务端结果，不在客户端决定概率、库存与中奖 */
   const applyDrawResult = (data: ShakeDrawPayload) => {
     const result = data.result
@@ -719,19 +699,8 @@ export default function TeamCouponPage() {
                 <Text className="sp-launch-emoji">📱</Text>
               </View>
               <Text className="sp-launch-title">摇一摇手机 · 好券摇出来</Text>
-              <View className="sp-prizes sp-prizes-launch">
-                {machineRewards.slice(0, 3).map((r) => (
-                  <View key={r.id} className="sp-prize">
-                    <Text className="sp-prize-icon">{prizeIcon(r.kind)}</Text>
-                    <Text className="sp-prize-name">{prizeLabel(r.title)}</Text>
-                  </View>
-                ))}
-              </View>
             </View>
           </View>
-          <Text className="block text-center text-xs text-gray-500 mt-1">
-            叫上饭搭子组队，成团后用力摇手机，券券到手
-          </Text>
 
           {!status ? (
             <View className="mx-5 mt-8 bg-white rounded-3xl p-8 items-center ring-1 ring-gray-100 card-anim">
@@ -997,9 +966,6 @@ export default function TeamCouponPage() {
             remaining={remainingAttempts}
             secondsLeft={secondsLeft}
             isMiniApp={isMiniApp}
-            prizes={machineRewards}
-            prizeIcon={prizeIcon}
-            prizeLabel={prizeLabel}
             onRetryRecovery={shake.retryRecovery}
           />
 
