@@ -661,11 +661,12 @@ const LoginPage: React.FC = () => {
 
       {/* Logo 区 */}
       <View className="flex flex-col items-center mt-24">
-        <View
-          className="w-24 h-24 rounded-full flex items-center justify-center login-logo-breathe"
-          style={{ background: 'linear-gradient(135deg,#FF4757,#FF8A5C)' }}
-        >
-          <Text className="text-4xl font-bold text-white">膨</Text>
+        <View className="login-logo-breathe">
+          <Image
+            src="https://coze-coding-project.tos.coze.site/coze_storage_7666397081875218472/pengzhangtuan-logo-512_19e50f2b.png?sign=2110544845-9189e30e46-0-000289128cdaea1519c785b916691f4cef0ade726f777b9ef83915e44e4ad2b3"
+            className="w-24 h-24 rounded-full"
+            mode="aspectFill"
+          />
         </View>
         <Text className="block text-2xl font-bold text-gray-900 mt-4">膨胀团</Text>
         <Text className="block text-sm text-gray-400 mt-1">给生活来点小惊喜 ✨</Text>
