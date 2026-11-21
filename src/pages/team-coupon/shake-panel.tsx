@@ -17,10 +17,6 @@ interface ShakePanelProps {
   secondsLeft: number
   isMiniApp: boolean
   onRetryRecovery: () => void
-  onRetrySensor: () => void
-  onOpenSensorSettings: () => void
-  /** 降级入口：传感器不可用 / 不便摇动时手动开奖 */
-  onManualPlay: () => void
 }
 
 const PHASE_BADGE: Record<ShakePhase, string> = {
@@ -32,7 +28,7 @@ const PHASE_BADGE: Record<ShakePhase, string> = {
   unknown: '结果确认中',
   result: '开奖完成',
   exhausted: '机会已用完',
-  'sensor-error': '可手动摇奖',
+  'sensor-error': '摇一摇不可用',
 }
 
 export function ShakePanel({
@@ -45,25 +41,10 @@ export function ShakePanel({
   secondsLeft,
   isMiniApp,
   onRetryRecovery,
-  onRetrySensor,
-  onOpenSensorSettings,
-  onManualPlay,
 }: ShakePanelProps) {
   const busy = phase === 'submitting' || phase === 'unknown'
-  const swinging = phase === 'swinging'
-  /** 悬念等待：抽奖请求已发出、结果未知，进入蓄力揭晓动画 */
-  const conjuring = phase === 'submitting' || phase === 'unknown'
-  const showRipple = intensity > 0.25 || swinging || conjuring
-  /** 降级入口：当前环境摇一摇不可用时显示 */
-  const manualVisible = !busy && phase === 'sensor-error' && remaining > 0
-
-  /** 实时摇动反馈：强度驱动手机倾斜与动效线亮度（hook 已做 120ms 节流） */
-  const tilt = Math.min(1, intensity) * 12
-  const phoneTilt = !swinging && !conjuring && tilt > 0.6 ? { transform: `rotate(${tilt.toFixed(1)}deg)` } : undefined
-  const motionOpacity = Math.min(1, 0.25 + intensity * 1.4)
-
-  const phoneEmoji = phase === 'unknown' ? '⏳' : phase === 'submitting' ? '🎁' : '📱'
-  const phoneText = phase === 'unknown' ? '确认中' : phase === 'submitting' ? '开奖中' : '摇一摇'
+  const shaking = phase === 'swinging' || phase === 'submitting'
+  const showRipple = intensity > 0.25 || shaking
 
   return (
     <View className="sp-wrap">
@@ -80,31 +61,22 @@ export function ShakePanel({
           </View>
         </View>
 
-        <View
-          className={`sp-stage ${swinging ? 'sp-stage-active' : ''}`}
-          onClick={phase === 'sensor-error' ? onManualPlay : undefined}
-          hoverClass={phase === 'sensor-error' ? 'btn-spring-hover' : 'none'}
-          hoverStayTime={0}
-        >
-          {conjuring && <View className="sp-conjure" />}
+        <View className={`sp-stage ${shaking ? 'sp-stage-active' : ''}`}>
           <View className={`sp-ripple ${showRipple ? 'sp-ripple-show' : ''}`} />
           <View className={`sp-ripple sp-ripple-late ${showRipple ? 'sp-ripple-show' : ''}`} />
-          <View className="sp-motion sp-motion-left" style={{ opacity: motionOpacity }}>
+          <View className="sp-motion sp-motion-left">
             <View className="sp-motion-line" />
             <View className="sp-motion-line sp-motion-line-short" />
           </View>
-          <View className="sp-motion sp-motion-right" style={{ opacity: motionOpacity }}>
+          <View className="sp-motion sp-motion-right">
             <View className="sp-motion-line" />
             <View className="sp-motion-line sp-motion-line-short" />
           </View>
-          <View
-            className={`sp-phone ${swinging ? 'sp-phone-shake' : ''} ${conjuring ? 'sp-phone-conjure' : ''}`}
-            style={phoneTilt}
-          >
+          <View className={`sp-phone ${shaking ? 'sp-phone-shake' : ''}`}>
             <View className="sp-phone-speaker" />
             <View className="sp-phone-screen">
-              <Text className="sp-phone-emoji">{phoneEmoji}</Text>
-              <Text className="sp-phone-text">{phoneText}</Text>
+              <Text className="sp-phone-emoji">{phase === 'submitting' ? '🎁' : '📱'}</Text>
+              <Text className="sp-phone-text">{phase === 'submitting' ? '开奖中' : '摇一摇'}</Text>
             </View>
             <View className="sp-phone-home" />
           </View>
@@ -116,45 +88,12 @@ export function ShakePanel({
           ))}
         </View>
 
-        <Text className="sp-message">{phase === 'sensor-error' ? '点手机，手动摇一把' : message}</Text>
+        <Text className="sp-message">{message}</Text>
         <Text className="sp-detail">
-          {phase === 'sensor-error' ? '无需传感器，摇动动画结束后自动开奖' : detail || '拿稳手机，大幅摇动完成 2 次往返'}
+          {detail || (isMiniApp ? '拿稳手机，大幅摇动完成 2 次往返' : '请在微信或抖音小程序中开启摇一摇')}
         </Text>
         {swings > 0 && !busy && <Text className="sp-swings">已识别 {swings} 次有效往返</Text>}
       </View>
-
-      {/* 降级入口：传感器不可用 / 非小程序环境，手动触发同一开奖流程 */}
-      {manualVisible && (
-        <View className="sp-sensor-actions">
-          <View
-            className="sp-manual-action"
-            hoverClass="btn-spring-hover"
-            hoverStayTime={0}
-            onClick={onManualPlay}
-          >
-            <Text className="sp-manual-text">手动摇一把</Text>
-            <Text className="sp-manual-sub">摇动两次自动开奖 · 每把最多一份奖品</Text>
-          </View>
-          <View
-            className="sp-sensor-retry"
-            hoverClass="btn-spring-hover"
-            hoverStayTime={0}
-            onClick={onRetrySensor}
-          >
-            <Text className="sp-sensor-retry-text">重新检测传感器</Text>
-          </View>
-          {isMiniApp && (
-            <View
-              className="sp-sensor-settings"
-              hoverClass="btn-spring-hover"
-              hoverStayTime={0}
-              onClick={onOpenSensorSettings}
-            >
-              <Text className="sp-sensor-settings-text">打开权限设置</Text>
-            </View>
-          )}
-        </View>
-      )}
 
       <View className="sp-meta">
         <Text className="sp-meta-text">剩余 {Math.max(0, remaining)} 次机会</Text>

@@ -1007,9 +1007,6 @@ export default function TeamCouponPage() {
             secondsLeft={secondsLeft}
             isMiniApp={isMiniApp}
             onRetryRecovery={shake.retryRecovery}
-            onRetrySensor={shake.retrySensor}
-            onOpenSensorSettings={shake.openSensorSettings}
-            onManualPlay={shake.manualPlay}
           />
 
           <View className="flex flex-row justify-center gap-4 mt-2">
