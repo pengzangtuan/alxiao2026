@@ -700,7 +700,7 @@ export default function MerchantPage() {
                   <Text className="block text-sm mt-3" style={{ color: '#9AA0A6' }}>商家正在筹备奖品，敬请期待</Text>
                 </View>
               ) : (
-                <View className="rounded-2xl border-2 border-[#FF4757] bg-white p-2">
+                <View className="rounded-2xl border-2 border-[#FF4757] bg-white p-2 overflow-hidden">
                 <ScrollView
                   scrollX
                   enhanced
