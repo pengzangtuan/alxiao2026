@@ -105,6 +105,8 @@ export function useShakeDraw({ sessionId, active, isMiniApp, sensitivity, onSett
   const lastUiUpdateRef = useRef(0)
   const recoveryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const settledTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const manualTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([])
+  const manualPlayingRef = useRef(false)
   const onSettledRef = useRef(onSettled)
   const onExhaustedRef = useRef(onExhausted)
 
@@ -133,6 +135,9 @@ export function useShakeDraw({ sessionId, active, isMiniApp, sensitivity, onSett
 
   const stopSensor = useCallback(() => {
     sensorRef.current?.stop()
+    manualPlayingRef.current = false
+    manualTimersRef.current.forEach((timer) => clearTimeout(timer))
+    manualTimersRef.current = []
   }, [])
 
   const queryDrawByRequest = useCallback(async (pending: PendingDraw) => {
@@ -187,6 +192,7 @@ export function useShakeDraw({ sessionId, active, isMiniApp, sensitivity, onSett
   )
 
   const submit = useCallback(async () => {
+    manualPlayingRef.current = false
     const sid = sessionRef.current
     if (!sid || busyRef.current || !activeRef.current) return
     if (phaseRef.current === 'exhausted' || phaseRef.current === 'submitting') return
@@ -216,6 +222,11 @@ export function useShakeDraw({ sessionId, active, isMiniApp, sensitivity, onSett
       setDetail('')
       vibrate('medium')
       onSettledRef.current(payload)
+      if (payload.max_wins_reached) {
+        settledTimerRef.current = setTimeout(() => {
+          onExhaustedRef.current('本场已获得一份奖品，请查看我的奖品')
+        }, 1800)
+      }
     } catch (error) {
       const classified = classifyError(error)
       if (classified.kind === 'unknown') {
@@ -241,10 +252,29 @@ export function useShakeDraw({ sessionId, active, isMiniApp, sensitivity, onSett
     }
   }, [recover, setSafePhase, vibrate])
 
+  /** 无传感器时也能完整参与：两次摇动动画结束后，只提交一次抽奖请求 */
+  const manualPlay = useCallback(() => {
+    if (!activeRef.current || !sessionRef.current || busyRef.current || manualPlayingRef.current) return
+    if (['submitting', 'unknown', 'result', 'exhausted'].includes(phaseRef.current)) return
+    sensorRef.current?.stop()
+    manualPlayingRef.current = true
+    setSafePhase('swinging')
+    setMessage('手动摇起来！')
+    setDetail('左右摇动两次，马上为你开奖')
+    setSwings(0)
+    setIntensity(0.65)
+    manualTimersRef.current.forEach((timer) => clearTimeout(timer))
+    manualTimersRef.current = [
+      setTimeout(() => { if (mountedRef.current) setSwings(1) }, 300),
+      setTimeout(() => { if (mountedRef.current) setSwings(2) }, 600),
+      setTimeout(() => { void submit() }, 850),
+    ]
+  }, [setSafePhase, submit])
+
   /** 传感器回调：只负责识别摇动，不参与概率与库存 */
   const handleSample = useCallback(
     (res: { x: number; y: number; z: number }) => {
-      if (!activeRef.current || busyRef.current) return
+      if (!activeRef.current || busyRef.current || manualPlayingRef.current) return
       const detector = detectorRef.current
       if (!detector) return
       const now = Date.now()
@@ -433,6 +463,7 @@ export function useShakeDraw({ sessionId, active, isMiniApp, sensitivity, onSett
     retryRecovery,
     retrySensor,
     openSensorSettings,
+    manualPlay,
     /** 降级入口：传感器不可用 / 不便摇动时手动触发同一抽奖流程 */
     submit,
   }

@@ -986,6 +986,10 @@ export class TeamCouponService {
     if (now >= new Date(session.ends_at).getTime()) {
       throw new GoneException('本次摇券时间已结束');
     }
+    // 每一场摇券最多获得一份奖品，中奖后立即结束本场。
+    if (session.won_count >= 1 || session.status !== 'running') {
+      throw new GoneException('本场已获得奖品，请查看我的奖品');
+    }
     if (session.attempt_count >= activity.max_attempts) {
       throw new HttpException('本次摇券次数已用完', HttpStatus.TOO_MANY_REQUESTS);
     }
@@ -994,6 +998,23 @@ export class TeamCouponService {
       now - new Date(session.last_draw_at).getTime() < activity.draw_interval_ms
     ) {
       throw new HttpException('摇动太快了，请稍后再试', HttpStatus.TOO_MANY_REQUESTS);
+    }
+
+    // 先条件占位：同一时刻只允许一个请求处理该场次，避免重复请求/多点点击并发发奖。
+    const reservedAt = this.nowIso();
+    const { data: reserved, error: reserveError } = await this.client
+      .from('team_coupon_sessions')
+      .update({ attempt_count: session.attempt_count + 1, last_draw_at: reservedAt })
+      .eq('id', sessionId)
+      .eq('user_id', userId)
+      .eq('status', 'running')
+      .eq('won_count', 0)
+      .eq('attempt_count', session.attempt_count)
+      .select('id')
+      .maybeSingle();
+    if (reserveError) throw new BadRequestException(reserveError.message);
+    if (!reserved) {
+      throw new HttpException('本场抽奖正在处理中或已经结束', HttpStatus.TOO_MANY_REQUESTS);
     }
 
     const tierRewards = (await this.listRewards(activity.id)).filter(
@@ -1132,7 +1153,7 @@ export class TeamCouponService {
         attempt_count: nextAttempt,
         won_count: nextWon,
         last_draw_at: this.nowIso(),
-        status: now >= new Date(session.ends_at).getTime() ? 'ended' : 'running',
+        status: voucher || now >= new Date(session.ends_at).getTime() ? 'ended' : 'running',
       })
       .eq('id', sessionId);
 
@@ -1145,7 +1166,7 @@ export class TeamCouponService {
       // 未中奖时返回兜底/谢谢惠顾文案，前端直接展示
       miss_title: voucher ? null : thanksTitle,
       miss_subtitle: voucher ? null : thanksSubtitle,
-      max_wins_reached: !voucher && nextWon >= activity.max_wins,
+      max_wins_reached: Boolean(voucher) || nextWon >= 1,
       server_time: this.nowIso(),
     };
   }
@@ -1262,6 +1283,7 @@ export class TeamCouponService {
       session: session ? this.toSessionView(session) : null,
       miss_title: missTitle,
       miss_subtitle: missSubtitle,
+      max_wins_reached: Boolean(voucher) || Number(session?.won_count || 0) >= 1,
       server_time: this.nowIso(),
       replayed: true,
     };

@@ -853,7 +853,7 @@ export default function TeamCouponPage() {
                 </Button>
               )}
               <Text className="block text-center text-xs text-gray-400 mt-3">
-                队伍满员后，每人有独立 30 秒摇券时间，最多可中 {status.activity.max_wins || 3} 份
+                队伍满员后，每人有独立 30 秒摇券时间，每场最多获得 1 份奖品
               </Text>
               <Text className="block text-center text-xs text-gray-400 mt-1">
                 3 人 / 5 人 / 10 人三档，每档每人每天各 1 次机会
@@ -1009,7 +1009,7 @@ export default function TeamCouponPage() {
             onRetryRecovery={shake.retryRecovery}
             onRetrySensor={shake.retrySensor}
             onOpenSensorSettings={shake.openSensorSettings}
-            onManualDraw={shake.submit}
+            onManualPlay={shake.manualPlay}
           />
 
           <View className="flex flex-row justify-center gap-4 mt-2">

@@ -20,7 +20,7 @@ interface ShakePanelProps {
   onRetrySensor: () => void
   onOpenSensorSettings: () => void
   /** 降级入口：传感器不可用 / 不便摇动时手动开奖 */
-  onManualDraw: () => void
+  onManualPlay: () => void
 }
 
 const PHASE_BADGE: Record<ShakePhase, string> = {
@@ -32,7 +32,7 @@ const PHASE_BADGE: Record<ShakePhase, string> = {
   unknown: '结果确认中',
   result: '开奖完成',
   exhausted: '机会已用完',
-  'sensor-error': '摇一摇不可用',
+  'sensor-error': '可手动摇奖',
 }
 
 export function ShakePanel({
@@ -47,7 +47,7 @@ export function ShakePanel({
   onRetryRecovery,
   onRetrySensor,
   onOpenSensorSettings,
-  onManualDraw,
+  onManualPlay,
 }: ShakePanelProps) {
   const busy = phase === 'submitting' || phase === 'unknown'
   const swinging = phase === 'swinging'
@@ -80,7 +80,12 @@ export function ShakePanel({
           </View>
         </View>
 
-        <View className={`sp-stage ${swinging ? 'sp-stage-active' : ''}`}>
+        <View
+          className={`sp-stage ${swinging ? 'sp-stage-active' : ''}`}
+          onClick={phase === 'sensor-error' ? onManualPlay : undefined}
+          hoverClass={phase === 'sensor-error' ? 'btn-spring-hover' : 'none'}
+          hoverStayTime={0}
+        >
           {conjuring && <View className="sp-conjure" />}
           <View className={`sp-ripple ${showRipple ? 'sp-ripple-show' : ''}`} />
           <View className={`sp-ripple sp-ripple-late ${showRipple ? 'sp-ripple-show' : ''}`} />
@@ -111,9 +116,9 @@ export function ShakePanel({
           ))}
         </View>
 
-        <Text className="sp-message">{message}</Text>
+        <Text className="sp-message">{phase === 'sensor-error' ? '点手机，手动摇一把' : message}</Text>
         <Text className="sp-detail">
-          {detail || (isMiniApp ? '拿稳手机，大幅摇动完成 2 次往返' : '请在微信或抖音小程序中开启摇一摇')}
+          {phase === 'sensor-error' ? '无需传感器，摇动动画结束后自动开奖' : detail || '拿稳手机，大幅摇动完成 2 次往返'}
         </Text>
         {swings > 0 && !busy && <Text className="sp-swings">已识别 {swings} 次有效往返</Text>}
       </View>
@@ -121,6 +126,23 @@ export function ShakePanel({
       {/* 降级入口：传感器不可用 / 非小程序环境，手动触发同一开奖流程 */}
       {manualVisible && (
         <View className="sp-sensor-actions">
+          <View
+            className="sp-manual-action"
+            hoverClass="btn-spring-hover"
+            hoverStayTime={0}
+            onClick={onManualPlay}
+          >
+            <Text className="sp-manual-text">手动摇一把</Text>
+            <Text className="sp-manual-sub">摇动两次自动开奖 · 每把最多一份奖品</Text>
+          </View>
+          <View
+            className="sp-sensor-retry"
+            hoverClass="btn-spring-hover"
+            hoverStayTime={0}
+            onClick={onRetrySensor}
+          >
+            <Text className="sp-sensor-retry-text">重新检测传感器</Text>
+          </View>
           {isMiniApp && (
             <View
               className="sp-sensor-settings"
@@ -131,23 +153,6 @@ export function ShakePanel({
               <Text className="sp-sensor-settings-text">打开权限设置</Text>
             </View>
           )}
-          <View
-            className="sp-sensor-retry"
-            hoverClass="btn-spring-hover"
-            hoverStayTime={0}
-            onClick={onRetrySensor}
-          >
-            <Text className="sp-sensor-retry-text">重新检测传感器</Text>
-          </View>
-          <View
-            className="sp-manual-action"
-            hoverClass="btn-spring-hover"
-            hoverStayTime={0}
-            onClick={onManualDraw}
-          >
-            <Text className="sp-manual-text">点我开奖</Text>
-            <Text className="sp-manual-sub">传感器不可用也能继续参与</Text>
-          </View>
         </View>
       )}
 
