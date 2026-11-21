@@ -652,16 +652,56 @@ export default function TeamCouponPage() {
 
   if (inviteError) {
     const teamFinished = /过期|满员|用完|结束|失效|不存在/.test(inviteError)
+    const reloadInviteTeam = () => {
+      setLoading(true)
+      void loadShareTeam(params.code)
+    }
+    const startFreshTeam = () => {
+      const mid = Number(params.merchant_id || team?.merchant_id || status?.merchant?.id || 0)
+      setInviteError('')
+      setTeam(null)
+      setView('launch')
+      setParams(mid ? { merchant_id: String(mid) } : {})
+      setLoading(true)
+      setRefreshKey((value) => value + 1)
+    }
     return (
-      <View className="min-h-screen bg-background p-5">
-        <Text className="block text-base font-semibold">
-          {teamFinished ? '该组别今天已组队完成' : '暂时无法进入队伍'}
-        </Text>
-        <Text className="block text-sm text-muted-foreground mt-2">
-          {teamFinished ? '今日该组别已组队完成，不可再组队，明天 0 点后再来' : inviteError}
-        </Text>
-        <Button className="mt-4 w-full" onClick={() => { setLoading(true); void loadShareTeam(params.code) }}>重新加载队伍</Button>
-        <Button className="mt-3 w-full bg-primary text-white" onClick={() => Taro.reLaunch({ url: `/pages/team-coupon/index?merchant_id=${merchantId}` })}>去发起新的组队</Button>
+      <View className="invite-error-page">
+        <View className="invite-error-orb invite-error-orb-a" />
+        <View className="invite-error-orb invite-error-orb-b" />
+        <View className="invite-error-content">
+          <View className="invite-error-icon">
+            <Text className="invite-error-emoji">{teamFinished ? '🎉' : '🧭'}</Text>
+          </View>
+          <View className="invite-error-tag">
+            <Text className="invite-error-tag-text">{teamFinished ? '今日组队已完成' : '队伍暂不可用'}</Text>
+          </View>
+          <Text className="invite-error-title">
+            {teamFinished ? '今天先到这里啦' : '暂时没能加入队伍'}
+          </Text>
+          <Text className="invite-error-description">
+            {teamFinished
+              ? '今日该组别已完成组队，明天再来看看新的活动吧。'
+              : inviteError || '检查网络后可以重新加载，或直接发起新的组队。'}
+          </Text>
+          <View className="invite-error-actions">
+            <Button
+              className="invite-error-primary"
+              onClick={startFreshTeam}
+            >
+              <Text className="invite-error-primary-label">发起新的组队</Text>
+              <Text className="invite-error-primary-icon">→</Text>
+            </Button>
+            <Button
+              className="invite-error-secondary"
+              variant="outline"
+              onClick={reloadInviteTeam}
+            >
+              <Text className="invite-error-secondary-label">重新加载队伍</Text>
+            </Button>
+          </View>
+          <Text className="invite-error-footnote">好友一起参与门店活动，继续发现新体验</Text>
+        </View>
       </View>
     )
   }
