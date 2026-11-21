@@ -745,7 +745,7 @@ export default function TeamCouponPage() {
                 <View className="sp-launch-device">
                   <Image
                     className="sp-launch-device-img"
-                    src="https://coze-coding-project.tos.coze.site/coze_storage_7666397081875218472/assets/shake-device-1795275326296_262e8fe1.png?sign=2110635326-5e760db6ce-0-c7a0c3898fd2e687313b648c9a74a36217d946a48dab2d5f8a502f05bb04a8c6"
+                    src="https://coze-coding-project.tos.coze.site/coze_storage_7666397081875218472/assets/shake-device-v2-1795275715586_3d5fad36.png?sign=2110635715-f7e1829cdb-0-d0e5d5e396f0ea74ab206ffedfe9b9490bd2ec8bddd88e30b40bedb4aed0388b"
                     mode="aspectFit"
                   />
                 </View>
