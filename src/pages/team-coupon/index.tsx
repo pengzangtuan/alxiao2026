@@ -1007,6 +1007,8 @@ export default function TeamCouponPage() {
             secondsLeft={secondsLeft}
             isMiniApp={isMiniApp}
             onRetryRecovery={shake.retryRecovery}
+            onRetrySensor={shake.retrySensor}
+            onOpenSensorSettings={shake.openSensorSettings}
             onManualDraw={shake.submit}
           />
 

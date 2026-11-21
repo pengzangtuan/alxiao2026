@@ -17,6 +17,8 @@ interface ShakePanelProps {
   secondsLeft: number
   isMiniApp: boolean
   onRetryRecovery: () => void
+  onRetrySensor: () => void
+  onOpenSensorSettings: () => void
   /** 降级入口：传感器不可用 / 不便摇动时手动开奖 */
   onManualDraw: () => void
 }
@@ -43,6 +45,8 @@ export function ShakePanel({
   secondsLeft,
   isMiniApp,
   onRetryRecovery,
+  onRetrySensor,
+  onOpenSensorSettings,
   onManualDraw,
 }: ShakePanelProps) {
   const busy = phase === 'submitting' || phase === 'unknown'
@@ -116,14 +120,34 @@ export function ShakePanel({
 
       {/* 降级入口：传感器不可用 / 非小程序环境，手动触发同一开奖流程 */}
       {manualVisible && (
-        <View
-          className="sp-manual-action"
-          hoverClass="btn-spring-hover"
-          hoverStayTime={0}
-          onClick={onManualDraw}
-        >
-          <Text className="sp-manual-text">点我开奖</Text>
-          <Text className="sp-manual-sub">不方便摇动时，点这里同样可以参与</Text>
+        <View className="sp-sensor-actions">
+          {isMiniApp && (
+            <View
+              className="sp-sensor-settings"
+              hoverClass="btn-spring-hover"
+              hoverStayTime={0}
+              onClick={onOpenSensorSettings}
+            >
+              <Text className="sp-sensor-settings-text">打开权限设置</Text>
+            </View>
+          )}
+          <View
+            className="sp-sensor-retry"
+            hoverClass="btn-spring-hover"
+            hoverStayTime={0}
+            onClick={onRetrySensor}
+          >
+            <Text className="sp-sensor-retry-text">重新检测传感器</Text>
+          </View>
+          <View
+            className="sp-manual-action"
+            hoverClass="btn-spring-hover"
+            hoverStayTime={0}
+            onClick={onManualDraw}
+          >
+            <Text className="sp-manual-text">点我开奖</Text>
+            <Text className="sp-manual-sub">传感器不可用也能继续参与</Text>
+          </View>
         </View>
       )}
 

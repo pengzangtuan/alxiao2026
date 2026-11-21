@@ -467,10 +467,47 @@
 
 .sp-recovery-text { font-size: 16px; color: #ff4757; font-weight: 700; }
 
-/* 降级入口：手动开奖 */
+/* 降级入口：权限引导 + 重新检测 + 手动开奖 */
+.sp-sensor-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  margin-top: 4px;
+  width: 100%;
+}
+
+.sp-sensor-settings {
+  width: 100%;
+  padding: 13px 0;
+  border-radius: 999px;
+  background: #fff8ec;
+  border: 1px solid #ffe0b3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.sp-sensor-settings-text { font-size: 15px; color: #b66a20; font-weight: 700; }
+
+.sp-sensor-retry {
+  width: 100%;
+  padding: 13px 0;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 10px 24px rgba(141, 133, 120, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.sp-sensor-retry-text { font-size: 15px; color: #6e5b52; font-weight: 700; }
+
 .sp-manual-action {
   width: 100%;
-  margin-top: 4px;
+  margin-top: 2px;
   padding: 16px 0;
   border-radius: 999px;
   background: linear-gradient(135deg, #ff6b2a 0%, #ff4757 100%);

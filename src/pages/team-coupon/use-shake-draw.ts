@@ -287,6 +287,46 @@ export function useShakeDraw({ sessionId, active, isMiniApp, sensitivity, onSett
     [setSafePhase, submit, vibrate],
   )
 
+  const retrySensor = useCallback(async () => {
+    const sensor = sensorRef.current
+    if (!sensor || !activeRef.current || busyRef.current) return
+    setSafePhase('calibrating')
+    setMessage('正在重新连接传感器')
+    setDetail('请保持手机静止片刻')
+    detectorRef.current?.reset(Date.now())
+    const result = await sensor.start(handleSample)
+    if (!mountedRef.current || !activeRef.current) return
+    if (result.ok) {
+      setSafePhase('calibrating')
+      setMessage('拿稳手机校准中')
+      setDetail('传感器已连接，请保持手机静止片刻')
+    } else {
+      setSafePhase('sensor-error')
+      setMessage('摇一摇权限未开启')
+      setDetail(result.reason || '可前往微信设置授权，或使用手动开奖')
+    }
+  }, [handleSample, setSafePhase])
+
+  const openSensorSettings = useCallback(() => {
+    if (!isMiniApp) {
+      setMessage('请使用微信小程序真机预览')
+      setDetail('当前环境不支持传感器设置；仍可点“点我开奖”参与')
+      return
+    }
+    try {
+      Taro.openSetting({
+        success: () => setTimeout(() => void retrySensor(), 300),
+        fail: () => {
+          setMessage('暂时无法打开权限设置')
+          setDetail('可直接使用下方“点我开奖”，不影响本次参与')
+        },
+      })
+    } catch {
+      setMessage('暂时无法打开权限设置')
+      setDetail('可直接使用下方“点我开奖”，不影响本次参与')
+    }
+  }, [isMiniApp, retrySensor])
+
   const retryRecovery = useCallback(() => {
     const pending = readPending()
     if (!pending) {
@@ -391,6 +431,8 @@ export function useShakeDraw({ sessionId, active, isMiniApp, sensitivity, onSett
     busy: phase === 'submitting' || phase === 'unknown',
     canShake: !busyRef.current && phase !== 'exhausted' && phase !== 'submitting' && phase !== 'unknown',
     retryRecovery,
+    retrySensor,
+    openSensorSettings,
     /** 降级入口：传感器不可用 / 不便摇动时手动触发同一抽奖流程 */
     submit,
   }
