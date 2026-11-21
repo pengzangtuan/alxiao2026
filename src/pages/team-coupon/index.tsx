@@ -741,7 +741,17 @@ export default function TeamCouponPage() {
               <View className="sp-launch-hero">
                 <View className="sp-launch-wave sp-launch-wave-a" />
                 <View className="sp-launch-wave sp-launch-wave-b" />
-                <Text className="sp-launch-emoji">📱</Text>
+                <View className="sp-launch-glow" />
+                <View className="sp-launch-device">
+                  <Image
+                    className="sp-launch-device-img"
+                    src="https://coze-coding-project.tos.coze.site/coze_storage_7666397081875218472/assets/shake-device-1795275326296_262e8fe1.png?sign=2110635326-5e760db6ce-0-c7a0c3898fd2e687313b648c9a74a36217d946a48dab2d5f8a502f05bb04a8c6"
+                    mode="aspectFit"
+                  />
+                </View>
+                <View className="sp-launch-fly sp-launch-fly-a" />
+                <View className="sp-launch-fly sp-launch-fly-b" />
+                <View className="sp-launch-fly sp-launch-fly-c" />
               </View>
               <Text className="sp-launch-title">摇一摇手机 · 参与门店摇奖</Text>
             </View>

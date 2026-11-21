@@ -403,11 +403,46 @@
   justify-content: center;
 }
 
-.sp-launch-emoji { font-size: 168px; animation: sp-launch-sway 2.4s ease-in-out infinite; }
+.sp-launch-device { position: relative; z-index: 3; animation: sp-launch-device-sway 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite; transform-origin: 50% 78%; }
 
-@keyframes sp-launch-sway {
-  0%, 100% { transform: rotate(-8deg); }
-  50% { transform: rotate(8deg); }
+.sp-launch-device-img { width: 240px; height: 240px; }
+
+@keyframes sp-launch-device-sway {
+  0%, 100% { transform: rotate(-11deg) scale(0.985); }
+  50% { transform: rotate(11deg) scale(1.03); }
+}
+
+/* 屏幕光晕：跟随手机节奏明暗呼吸 */
+.sp-launch-glow {
+  position: absolute;
+  width: 258px;
+  height: 258px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(122, 205, 255, 0.34) 0%, rgba(255, 214, 92, 0.24) 44%, rgba(255, 214, 92, 0) 72%);
+  z-index: 2;
+  animation: sp-launch-glow-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes sp-launch-glow-pulse {
+  0%, 100% { transform: scale(0.86); opacity: 0.65; }
+  50% { transform: scale(1.1); opacity: 1; }
+}
+
+/* 飞出的奖球/礼物粒子，呼应屏幕开奖动画 */
+.sp-launch-fly { position: absolute; z-index: 1; animation: sp-launch-fly 2.4s ease-in-out infinite; opacity: 0; }
+.sp-launch-fly-a { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ffb02e'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3C/svg%3E"); width: 24px; height: 24px; border-radius: 999px; }
+.sp-launch-fly-b { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%237acdf7'%3E%3Crect x='4' y='8' width='16' height='12' rx='2'/%3E%3Cpath d='M12 2 21 8H3z'/%3E%3C/svg%3E"); width: 24px; height: 24px; }
+.sp-launch-fly-c { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23ff8fa3'%3E%3Cpath d='M12 21s-7-4.6-9.3-9A5.4 5.4 0 0 1 12 6.2 5.4 5.4 0 0 1 21.3 12C19 16.4 12 21 12 21z'/%3E%3C/svg%3E"); width: 24px; height: 24px; }
+
+.sp-launch-fly-a { top: 34%; left: 14%; animation-delay: 0.2s; }
+.sp-launch-fly-b { top: 26%; right: 16%; animation-delay: 1.1s; }
+.sp-launch-fly-c { top: 58%; right: 10%; animation-delay: 1.9s; }
+
+@keyframes sp-launch-fly {
+  0% { transform: translate(0, 10px) scale(0.6); opacity: 0; }
+  30% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(0, -46px) scale(1.1) rotate(18deg); opacity: 0; }
 }
 
 .sp-launch-wave {
@@ -416,12 +451,17 @@
   border: 2px solid rgba(255, 197, 61, 0.55);
   width: 236px;
   height: 236px;
-  animation: sp-ripple 2.4s ease-out infinite;
+  animation: sp-ripple 1.6s ease-out infinite;
 }
 
-.sp-launch-wave-b { animation-delay: 1.2s; }
+.sp-launch-wave-b { animation-delay: 0.8s; }
 
-.sp-launch-title { font-size: 22px; font-weight: 700; color: #4a3a28; margin: 10px 0 4px; }
+.sp-launch-title { font-size: 22px; font-weight: 700; color: #4a3a28; margin: 10px 0 4px; animation: sp-launch-title-pop 3.2s ease-in-out infinite; }
+
+@keyframes sp-launch-title-pop {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
 
 /* 结果确认中的重试按钮 */
 .sp-recovery-action {
