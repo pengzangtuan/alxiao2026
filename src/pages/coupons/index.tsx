@@ -21,6 +21,7 @@ interface TeamVoucher {
   discount_bps: number
   discount_cap_cent: number
   product_names: string[]
+  product_id?: string | null
   order_id?: string | null
   status: string
   code: string
@@ -261,8 +262,15 @@ function TeamVoucherCard({ voucher, delay }: { voucher: TeamVoucher; delay?: num
   const zhe = voucher.discount_bps > 0 ? (voucher.discount_bps / 1000).toFixed(voucher.discount_bps % 1000 === 0 ? 0 : 1) : ''
   // 商品券对应一笔组队摇券订单，点击卡片直达订单详情（核销码/门店信息都在订单页）
   const openOrder = () => {
-    if (!isGoods || !voucher.order_id) return
-    Taro.navigateTo({ url: `/pages/order-detail/index?id=${voucher.order_id}` })
+    if (voucher.status !== 'unused') return
+    // 指定商品券：直达商品详情页，可直接下单购买
+    if (voucher.kind === 'item_discount' && voucher.product_id) {
+      Taro.navigateTo({ url: `/pages/package-detail/index?id=${voucher.product_id}` })
+      return
+    }
+    if (isGoods && voucher.order_id) {
+      Taro.navigateTo({ url: `/pages/order-detail/index?id=${voucher.order_id}` })
+    }
   }
 
   return (
@@ -322,6 +330,11 @@ function TeamVoucherCard({ voucher, delay }: { voucher: TeamVoucher; delay?: num
             ) : (
               <Text className="block text-xs text-gray-400 mt-1">券码 {voucher.code}</Text>
             )}
+            {voucher.kind === 'item_discount' && voucher.product_id && voucher.status === 'unused' ? (
+              <Text className="block text-xs mt-1 font-medium" style={{ color: '#FF4757' }}>
+                点击卡片选购该商品，下单自动抵扣 →
+              </Text>
+            ) : null}
             <Text className="block text-xs text-gray-400 mt-1">
               {voucher.expires_at ? `有效期至 ${formatDateTime(voucher.expires_at)}` : '长期有效'}
             </Text>

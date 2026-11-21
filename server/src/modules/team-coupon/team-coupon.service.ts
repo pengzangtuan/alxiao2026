@@ -1406,6 +1406,11 @@ export class TeamCouponService {
       discount_cap_cent: v.discount_cap_cent,
       product_ids: v.product_ids || [],
       product_names: v.product_names || [],
+      // 指定商品折扣券绑定首个商品 id，供「我的优惠券」点击直达商品详情下单
+      product_id:
+        v.kind === 'item_discount' && Array.isArray(v.product_ids) && v.product_ids.length
+          ? String(v.product_ids[0])
+          : null,
       // 商品券发奖时会生成一笔订单（id = tc_<voucherId>），供前端直达订单详情
       order_id: v.kind === 'goods' ? `tc_${v.id}` : null,
       status,
