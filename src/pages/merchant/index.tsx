@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import Taro, { useRouter, useShareAppMessage, useShareTimeline } from '@tarojs/taro'
-import { View, Text, Swiper, SwiperItem, ScrollView } from '@tarojs/components'
+import { View, Text, Swiper, SwiperItem, ScrollView, Image } from '@tarojs/components'
 import { Network } from '@/network'
 import { formatPrice, calcDistanceMeters, formatDistanceText } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -126,6 +126,8 @@ export default function MerchantPage() {
   }, [])
   const [prizes, setPrizes] = useState<Prize[]>([])
   const [teamCouponOn, setTeamCouponOn] = useState(false)
+  const [community, setCommunity] = useState<{ enabled?: boolean; title?: string; subtitle?: string; button_text?: string; qrcode_url?: string | null } | null>(null)
+  const [showCommunity, setShowCommunity] = useState(false)
   const [detailPrize, setDetailPrize] = useState<Prize | null>(null)
   const [packages, setPackages] = useState<Package[]>([])
   const [loading, setLoading] = useState(true)
@@ -152,9 +154,17 @@ export default function MerchantPage() {
     Taro.showToast({ title: '商家暂未开通在线预约，可电话联系到店', icon: 'none' })
   }
 
-  /** 商家粉丝群暂无运营能力：如实提示 */
+  /** 商家粉丝群：对接社群营销模块配置，已配置二维码时弹窗展示入群引导 */
   const handleJoinFanGroup = () => {
-    Taro.showToast({ title: '商家粉丝群暂未开放，敬请期待', icon: 'none' })
+    if (!community?.enabled) {
+      Taro.showToast({ title: '商家粉丝群暂未开放，敬请期待', icon: 'none' })
+      return
+    }
+    if (!community.qrcode_url) {
+      Taro.showToast({ title: '商家暂未上传群二维码', icon: 'none' })
+      return
+    }
+    setShowCommunity(true)
   }
 
   /** 签到领券暂未上线：如实提示 */
@@ -234,6 +244,16 @@ export default function MerchantPage() {
         setTeamCouponOn(!!data?.enabled)
       })
       .catch(() => setTeamCouponOn(false))
+  }, [merchantId])
+
+  // 商家粉丝群：读取社群营销模块配置，决定入口文案与入群二维码弹窗
+  useEffect(() => {
+    Network.request({ url: `/api/merchants/${merchantId}/community-marketing`, method: 'GET' })
+      .then((res) => {
+        const data = (res.data as { data?: { enabled?: boolean; title?: string; subtitle?: string; button_text?: string; qrcode_url?: string | null } | null })?.data
+        setCommunity(data || null)
+      })
+      .catch(() => setCommunity(null))
   }, [merchantId])
 
   useEffect(() => {
@@ -605,52 +625,62 @@ export default function MerchantPage() {
             </View>
           </View>
 
-          {/* M03 双列运营横幅：组队摇好券 + 商家粉丝群 */}
+          {/* M03 双列运营横幅：组队摇好券 + 商家粉丝群（社群营销模块） */}
           <View className="px-4 mt-3 flex flex-row gap-3">
             {teamCouponOn ? (
               <View
-                className="flex-1 rounded-2xl px-3 py-3 card-anim btn-spring"
+                className="relative flex-1 rounded-2xl px-3 py-3 card-anim btn-spring overflow-hidden"
                 hoverClass="btn-spring-hover"
                 hoverStayTime={0}
-                style={{ background: 'linear-gradient(135deg, #FF8FB3 0%, #FF4757 60%, #FFB86B 100%)', boxShadow: '0 6px 16px rgba(255,71,87,0.22)', animationDelay: '80ms' }}
+                style={{ background: 'linear-gradient(140deg, #FF9EBE 0%, #FF4D6A 48%, #FF8A3D 100%)', boxShadow: '0 10px 24px rgba(255,77,106,0.30), inset 0 1px 0 rgba(255,255,255,0.35)', animationDelay: '80ms' }}
                 onClick={() => {
                   Taro.navigateTo({ url: `/pages/team-coupon/index?merchant_id=${merchant.id}` })
                     .catch((e) => console.error('[Merchant] 跳转组队摇券失败', e))
                 }}
               >
-                <View className="flex flex-row items-center gap-2">
-                  <Egg size={16} color="#fff" strokeWidth={2.5} />
-                  <Text className="text-sm font-black text-white">组队摇好券</Text>
-                  <View className="px-2 py-1 rounded-full" style={{ backgroundColor: '#FDE68A' }}>
-                    <Text className="text-xs font-bold" style={{ color: '#92400E', lineHeight: 1 }}>HOT</Text>
+                <View className="absolute -top-6 -right-4 w-20 h-20 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0) 70%)' }} />
+                <View className="absolute inset-x-0 top-0 h-1/2 pointer-events-none" style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0) 100%)' }} />
+                <View className="relative flex flex-row items-center gap-2">
+                  <View className="w-7 h-7 rounded-full flex items-center justify-center" style={{ backgroundColor: 'rgba(255,255,255,0.24)', boxShadow: '0 0 0 3px rgba(255,255,255,0.15)' }}>
+                    <Egg size={15} color="#fff" strokeWidth={2.5} />
+                  </View>
+                  <Text className="text-sm font-black text-white" style={{ textShadow: '0 1px 2px rgba(0,0,0,0.12)' }}>组队摇好券</Text>
+                  <View className="px-2 py-1 rounded-full" style={{ backgroundColor: '#FFF3C4', boxShadow: '0 2px 5px rgba(0,0,0,0.12)' }}>
+                    <Text className="text-xs font-black" style={{ color: '#B45309', lineHeight: 1 }}>HOT</Text>
                   </View>
                 </View>
-                <Text className="block text-xs mt-2" style={{ color: 'rgba(255,255,255,0.9)' }}>邀请好友组队 · 完成后摇奖领券</Text>
+                <Text className="block text-xs mt-2 font-medium" style={{ color: 'rgba(255,255,255,0.95)', textShadow: '0 1px 2px rgba(0,0,0,0.15)' }}>邀请好友组队 · 完成后摇奖领券</Text>
               </View>
             ) : (
-              <View className="flex-1 rounded-2xl px-3 py-3 border border-dashed border-gray-200 card-anim" style={{ backgroundColor: 'rgba(255,255,255,0.7)', animationDelay: '80ms' }}>
-                <View className="flex flex-row items-center gap-2">
-                  <Egg size={16} color="#9ca3af" strokeWidth={2.5} />
+              <View className="relative flex-1 rounded-2xl px-3 py-3 border border-dashed border-gray-200 card-anim overflow-hidden" style={{ backgroundColor: 'rgba(255,255,255,0.7)', animationDelay: '80ms' }}>
+                <View className="relative flex flex-row items-center gap-2">
+                  <View className="w-7 h-7 rounded-full flex items-center justify-center" style={{ backgroundColor: 'rgba(156,163,175,0.14)' }}>
+                    <Egg size={15} color="#9ca3af" strokeWidth={2.5} />
+                  </View>
                   <Text className="text-sm font-black text-gray-500">组队摇好券</Text>
                 </View>
                 <Text className="block text-xs mt-2 text-gray-400">门店活动暂未开启 · 敬请期待</Text>
               </View>
             )}
             <View
-              className="flex-1 rounded-2xl px-3 py-3 card-anim btn-spring"
+              className="relative flex-1 rounded-2xl px-3 py-3 card-anim btn-spring overflow-hidden"
               hoverClass="btn-spring-hover"
               hoverStayTime={0}
-              style={{ background: 'linear-gradient(135deg, #FFB347 0%, #FF6B35 60%, #FF8FB3 100%)', boxShadow: '0 6px 16px rgba(255,107,53,0.22)', animationDelay: '140ms' }}
+              style={{ background: community?.enabled ? 'linear-gradient(140deg, #7CF5C9 0%, #34D399 48%, #22C1A8 100%)' : 'linear-gradient(140deg, #FFB347 0%, #FF6B35 48%, #FF8FB3 100%)', boxShadow: community?.enabled ? '0 10px 24px rgba(52,211,153,0.30), inset 0 1px 0 rgba(255,255,255,0.35)' : '0 10px 24px rgba(255,107,53,0.28), inset 0 1px 0 rgba(255,255,255,0.35)', animationDelay: '140ms' }}
               onClick={handleJoinFanGroup}
             >
-              <View className="flex flex-row items-center gap-2">
-                <UsersRound size={16} color="#fff" strokeWidth={2.5} />
-                <Text className="text-sm font-black text-white">商家粉丝群</Text>
-                <View className="px-2 py-1 rounded-full" style={{ backgroundColor: 'rgba(255,255,255,0.3)' }}>
-                  <Text className="text-xs font-bold text-white" style={{ lineHeight: 1 }}>专属</Text>
+              <View className="absolute -top-6 -right-4 w-20 h-20 rounded-full pointer-events-none" style={{ background: 'radial-gradient(circle, rgba(255,255,255,0.32) 0%, rgba(255,255,255,0) 70%)' }} />
+              <View className="absolute inset-x-0 top-0 h-1/2 pointer-events-none" style={{ background: 'linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0) 100%)' }} />
+              <View className="relative flex flex-row items-center gap-2">
+                <View className="w-7 h-7 rounded-full flex items-center justify-center" style={{ backgroundColor: 'rgba(255,255,255,0.24)', boxShadow: '0 0 0 3px rgba(255,255,255,0.15)' }}>
+                  <UsersRound size={15} color="#fff" strokeWidth={2.5} />
+                </View>
+                <Text className="text-sm font-black text-white" style={{ textShadow: '0 1px 2px rgba(0,0,0,0.12)' }}>商家粉丝群</Text>
+                <View className="px-2 py-1 rounded-full" style={{ backgroundColor: community?.enabled ? 'rgba(255,255,255,0.9)' : 'rgba(255,255,255,0.28)', boxShadow: '0 2px 5px rgba(0,0,0,0.10)' }}>
+                  <Text className="text-xs font-bold" style={{ color: community?.enabled ? '#0F9F6E' : '#fff', lineHeight: 1 }}>{community?.enabled ? '已开放' : '暂未开放'}</Text>
                 </View>
               </View>
-              <Text className="block text-xs mt-2" style={{ color: 'rgba(255,255,255,0.9)' }}>入群福利 · 暂未开放</Text>
+              <Text className="block text-xs mt-2 font-medium" style={{ color: 'rgba(255,255,255,0.95)', textShadow: '0 1px 2px rgba(0,0,0,0.15)' }}>{community?.enabled ? (community.title || '进群领福利') : '入群福利 · 暂未开放'}</Text>
             </View>
           </View>
 
@@ -1037,6 +1067,30 @@ export default function MerchantPage() {
                   {openRule?.desc}
                 </DialogDescription>
               </DialogHeader>
+            </DialogContent>
+          </Dialog>
+
+          {/* 商家粉丝群入群引导弹窗（社群营销模块配置） */}
+          <Dialog open={showCommunity} onOpenChange={(open) => { if (!open) setShowCommunity(false) }}>
+            <DialogContent className="rounded-2xl max-w-sm mx-auto">
+              <DialogHeader>
+                <DialogTitle className="text-center text-base font-bold text-gray-900">{community?.title || '加入商家粉丝群'}</DialogTitle>
+                <DialogDescription className="text-center text-sm text-gray-600 leading-6">
+                  {community?.subtitle || '扫码加入，第一时间获取门店优惠与活动'}
+                </DialogDescription>
+              </DialogHeader>
+              {community?.qrcode_url ? (
+                <View className="flex flex-col items-center gap-3 py-3">
+                  <View className="rounded-2xl p-2" style={{ backgroundColor: '#fff', boxShadow: '0 8px 20px rgba(0,0,0,0.08)' }}>
+                    <Image src={community.qrcode_url} className="w-44 h-44" mode="aspectFit" showMenuByLongpress />
+                  </View>
+                  <Text className="block text-xs text-gray-400">{community.button_text || '长按识别二维码加店长'}</Text>
+                </View>
+              ) : (
+                <View className="py-6 flex items-center justify-center">
+                  <Text className="block text-sm text-gray-400">商家暂未上传群二维码</Text>
+                </View>
+              )}
             </DialogContent>
           </Dialog>
 
