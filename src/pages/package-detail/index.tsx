@@ -430,11 +430,6 @@ export default function PackageDetail() {
       ? currentPrice
       : 0
   const leaderPrice = Math.max(0, Math.round((currentPrice - leaderDiscount) * 100) / 100)
-  const leaderPrizeLabel = leaderPrize?.prize_type === 'free_meal'
-    ? '团长免单'
-    : leaderPrize?.prize_type === 'coupon'
-      ? `${leaderPrize.discount_rate || 0}折返现`
-      : leaderPrize?.name || '团长专享奖励'
 
   // 计算套餐原价（合计价）- 与管理页逻辑一致：几选几取前N个最高价商品
   const originalPrice = (pkg.combinations || []).reduce((sum, combo) => {
@@ -1070,12 +1065,11 @@ export default function PackageDetail() {
           {teamLotteryEnabled && (
             <View
               onClick={handleBuy}
-              className="team-lottery-entry flex flex-col items-center justify-center rounded-full px-4 py-2 text-white"
+              className="team-lottery-entry flex flex-row items-center justify-center rounded-full px-4 py-3 text-white whitespace-nowrap"
               hoverClass="team-lottery-entry-hover"
               hoverStayTime={0}
             >
-              <Text className="block text-sm font-bold text-white">发起组队抽奖 · 团长奖品</Text>
-              <Text className="block text-xs text-white">{leaderPrizeLabel} · 团长预计实付 ¥{formatPrice(leaderPrice)}</Text>
+              <Text className="block text-sm font-bold text-white whitespace-nowrap">组队抽奖 · 团长到手 ¥{formatPrice(leaderPrice)}</Text>
             </View>
           )}
           <View
