@@ -318,6 +318,12 @@ export default function PackageDetail() {
     checkPurchase(newQty)
   }
 
+  const handleStepperChange = (delta: number) => {
+    const newQty = Math.max(0, quantity + delta)
+    setQuantity(newQty)
+    if (newQty > 0) checkPurchase(newQty)
+  }
+
   // 确认购买
   const handleConfirmBuy = async () => {
     if (!pkg || buying) return
@@ -1042,18 +1048,35 @@ export default function PackageDetail() {
             <Text className="block text-sm text-gray-400 line-through pb-1">¥{formatPrice(originalPrice)}</Text>
           )}
         </View>
-        <View className="flex flex-row items-center gap-2">
-          <View
-            onClick={handleBuy}
-            className={`px-8 py-3 rounded-full btn-spring ${buying ? 'bg-[#ffaab3]' : 'bg-[#FF4757]'}`}
-            hoverClass="btn-spring-hover"
-            hoverStayTime={0}
-          >
-            <Text className="block text-base font-semibold text-white">
-              {buying ? '购买中...' : '立即购买'}
-            </Text>
+          <View className="flex flex-row items-center gap-2">
+            {quantity === 0 ? (
+              <View onClick={() => handleStepperChange(1)} className="h-11 w-11 items-center justify-center rounded-full bg-[#FF4757] btn-spring" hoverClass="btn-spring-hover" hoverStayTime={0}>
+                <Plus size={21} color="#ffffff" />
+              </View>
+            ) : (
+              <View className="flex flex-row items-center justify-between overflow-hidden rounded-full bg-[#FF4757] px-2 text-white" style={{ width: '156px', height: '44px', transition: 'width 420ms cubic-bezier(0.34,1.36,0.5,1)' }}>
+                <View onClick={() => handleStepperChange(-1)} className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: 'rgba(255,255,255,0.2)', opacity: Math.min(1, quantity), transition: 'opacity 180ms ease' }}>
+                  <Minus size={18} color="#ffffff" />
+                </View>
+                <View className="flex-1 overflow-hidden text-center" style={{ opacity: Math.min(1, quantity), transition: 'opacity 180ms ease' }}>
+                  <Text key={quantity} className="block animate-stepper-number text-base font-bold text-white">{quantity}</Text>
+                </View>
+                <View onClick={() => handleStepperChange(1)} className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: 'rgba(255,255,255,0.2)' }}>
+                  <Plus size={18} color="#ffffff" />
+                </View>
+              </View>
+            )}
+            <View
+              onClick={handleBuy}
+              className={`px-8 py-3 rounded-full btn-spring ${buying ? 'bg-[#ffaab3]' : 'bg-[#FF4757]'}`}
+              hoverClass="btn-spring-hover"
+              hoverStayTime={0}
+            >
+              <Text className="block text-base font-semibold text-white">
+                {buying ? '购买中...' : '立即购买'}
+              </Text>
+            </View>
           </View>
-        </View>
       </View>
 
       {/* 购买确认弹窗 */}

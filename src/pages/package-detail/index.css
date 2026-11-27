@@ -7,20 +7,21 @@
   height: auto;
 }
 
-/* 图片卡片：1rpx 极细描边（内联 px 描边在高清屏上显得偏粗） */
 .pkg-detail-card {
   box-sizing: border-box;
   border: 1rpx solid rgba(17, 24, 39, 0.05);
 }
 
-/* 奖品卡片滚动入场动画：从右侧滑入并淡入，带轻微回弹 */
 @keyframes prizeSlideIn {
-  from {
-    opacity: 0;
-    transform: translateX(32px) scale(0.94);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0) scale(1);
-  }
+  from { opacity: 0; transform: translateX(32px) scale(0.94); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+@keyframes stepperNumberIn {
+  from { opacity: 0; transform: translateY(65%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-stepper-number {
+  animation: stepperNumberIn 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
