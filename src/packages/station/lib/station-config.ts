@@ -12,25 +12,21 @@
 import Taro from '@tarojs/taro'
 
 /* ==================== 部署配置清单（上线前必须替换/核对） ====================
- * 1. 官方小程序跳转 appId（查件方案 = navigateToMiniProgram 跳官方小程序，非 web-view）
+ * 1. 官方小程序跳转 appId（查件方案 = 用户主动点击后 navigateToMiniProgram 跳官方小程序）
  *    ① PDD_MINI_PROGRAM_APP_ID —— 拼多多官方小程序 appId
  *       当前值 wx32540bd863b27570，联网搜索自微信开放社区开发者帖
  *       （developers.weixin.qq.com，navigateToMiniProgram 实际传参）等多来源交叉验证；
  *       部署前建议真机实测复核（若跳转失败说明对方已更换 appId，需替换）
  *    ② CAINIAO_MINI_PROGRAM_APP_ID —— 菜鸟裹裹官方小程序 appId
- *       ⚠️ 联网搜索未找到可靠公开值，当前留空 → 运行时自动降级为「复制链接」兜底；
+ *       ⚠️ 联网搜索未找到可靠公开值，当前留空 → 运行时给出「渠道未开通」中性提示；
  *       部署时获取：手机微信搜「菜鸟裹裹」→ 右上角菜单 → 小程序资料页查看 appId 后替换
  *    ③ 对方小程序查件 path（可选；均查不到可靠公开值，空 = 跳对方小程序首页）
  *
- * 2. 微信流量主广告位（开通流量主后替换，空字符串 = 走模拟广告）
- *    ① BANNER_AD_UNIT_ID       —— 驿站首页 banner 广告位
- *    ② INTERSTITIAL_AD_UNIT_ID —— 跳转过渡页插屏广告位
- *
- * 3. GROUP_BUY_DETAIL_PATH —— 附近好店团购卡片跳转路径（主包真实路由）
+ * 2. GROUP_BUY_DETAIL_PATH —— 附近好店团购卡片跳转路径（主包真实路由）
  *    ▶ 当前已对接 /pages/package-detail/index（接收 ?id= 参数）
  *    ▶ 若主包路由变更只需改这里
  *
- * 4. ADMIN_PASSWORD —— 管理配置页口令（当前 '8888'，上线前务必修改）
+ * 3. ADMIN_PASSWORD —— 管理配置页口令（当前 '8888'，上线前务必修改）
  * ========================================================================== */
 export const DEPLOY = {
   /** 拼多多官方小程序 appId（来源：微信开放社区开发者帖等多来源交叉验证，部署时真机复核） */
@@ -41,10 +37,6 @@ export const DEPLOY = {
   PDD_MINI_PROGRAM_PATH: '',
   /** 跳菜鸟裹裹小程序目标 path（空 = 对方小程序首页） */
   CAINIAO_MINI_PROGRAM_PATH: '',
-  /** 流量主 banner 广告位 id（部署时替换，空 = 模拟广告） */
-  BANNER_AD_UNIT_ID: '',
-  /** 流量主插屏广告位 id（部署时替换，空 = 模拟广告） */
-  INTERSTITIAL_AD_UNIT_ID: '',
   /** 团购详情页路径（主包膨胀团真实路由，?id=团购ID） */
   GROUP_BUY_DETAIL_PATH: '/pages/package-detail/index',
   /** 管理配置页口令（上线前务必修改） */
@@ -53,7 +45,7 @@ export const DEPLOY = {
 
 /** 查件跳转目标（Taro.navigateToMiniProgram 参数） */
 export interface MiniProgramTarget {
-  /** 官方小程序 appId（空 = 未配置，页面层降级为复制链接兜底） */
+  /** 官方小程序 appId（空 = 该渠道未开通，页面层给出中性提示） */
   appId: string
   /** 目标小程序页面路径（空 = 对方小程序首页） */
   path: string
@@ -150,30 +142,6 @@ export const DEFAULT_GROUP_BUYS: GroupBuyItem[] = [
   { id: 'gb-004', title: '轻食星球 · 3 日健身餐', description: '低卡主食 + 高蛋白套餐', price: 29.9, originalPrice: 60, tag: '低卡' },
   { id: 'gb-005', title: '邻里理发 · 精剪 1 次', description: '总监级剪发 + 肩颈放松', price: 25, originalPrice: 58, tag: '限时' },
 ]
-
-/** 模拟广告（轮播）——开通流量主后由 <Ad> 组件替代（见 DEPLOY.BANNER_AD_UNIT_ID） */
-export interface MockAd {
-  id: string
-  brand: string
-  title: string
-  subtitle: string
-  emoji: string
-  gradient: string
-}
-
-export const MOCK_ADS: MockAd[] = [
-  { id: 'ad-1', brand: '鲜果时光', title: '夏日果茶第二杯半价', subtitle: '驿站旁 50 米 · 到店自提', emoji: '🧋', gradient: 'linear-gradient(120deg, #FFB347, #FF6B35)' },
-  { id: 'ad-2', brand: '小鹿便利', title: '新客专享立减 5 元', subtitle: '全场满 15 可用 · 凭取件码核销', emoji: '🛒', gradient: 'linear-gradient(120deg, #F6D365, #FDA085)' },
-  { id: 'ad-3', brand: '轻食星球', title: '健身轻食 3 日卡 29.9', subtitle: '低卡饱腹 · 取件顺路带走', emoji: '🥗', gradient: 'linear-gradient(120deg, #84E8A4, #2FB86B)' },
-]
-
-/** 拼多多查件 H5 链接（复制链接兜底出口：跳转小程序失败 / appId 未配置 / 用户偏好浏览器时使用） */
-export const buildPddUrl = (stationCode: string): string =>
-  `https://mdkd.pinduoduo.com/weixin/package?station_code=${encodeURIComponent(stationCode)}`
-
-/** 菜鸟查件 H5 链接（复制链接兜底出口，station_code / cainiao_station_id 动态替换） */
-export const buildCainiaoUrl = (cainiaoStationId: string): string =>
-  `https://market.m.taobao.com/app/cn-yz/package-list/index.html#/?stationId=${encodeURIComponent(cainiaoStationId)}&source=scanPickup&activity=service&pickupType=SCAN_PICK_ALL`
 
 /** 今日取件高峰提示（高峰时段 11:00-13:00 / 17:00-19:00） */
 export interface PeakStatus {

@@ -1,16 +1,16 @@
-/* 跳转过渡页 · 仅动画类样式（倒计时数字脉冲 + 广告大图脉冲） */
+/* 查件渠道说明页 · 仅动画类样式（说明卡轻微呼吸） */
 
-@keyframes station-ad-pulse {
+@keyframes station-card-pulse {
   0%,
   100% {
     opacity: 1;
     transform: scale(1);
   }
   50% {
-    opacity: 0.92;
-    transform: scale(1.015);
+    opacity: 0.96;
+    transform: scale(1.01);
   }
 }
-.station-ad-pulse {
-  animation: station-ad-pulse 1.4s ease-in-out infinite;
+.station-card-pulse {
+  animation: station-card-pulse 1.8s ease-in-out infinite;
 }

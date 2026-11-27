@@ -28,7 +28,12 @@ const StationNearbyShopsPage = () => {
     setGroupBuys(loadGroupBuys(station.code).slice(0, MAX_GROUP_BUYS))
   })
 
+  /** 示例数据（gb-* mock ID）未替换为真实套餐前不跳转，避免落入空详情页 */
   const openDetail = (item: GroupBuyItem) => {
+    if (/^gb-\d+$/i.test(item.id)) {
+      Taro.showToast({ title: '该团购正在筹备中，敬请期待', icon: 'none' })
+      return
+    }
     Taro.navigateTo({ url: `${DEPLOY.GROUP_BUY_DETAIL_PATH}?id=${item.id}` })
   }
 

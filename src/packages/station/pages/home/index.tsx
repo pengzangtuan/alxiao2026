@@ -1,4 +1,4 @@
-import { View, Text, ScrollView, Swiper, SwiperItem } from '@tarojs/components'
+import { View, Text, ScrollView } from '@tarojs/components'
 import { useState } from 'react'
 import Taro, { useDidShow, useShareAppMessage, useShareTimeline } from '@tarojs/taro'
 import { Button } from '@/components/ui/button'
@@ -9,7 +9,6 @@ import { buildStationShare, trackShare } from '@/lib/share'
 import {
   DEPLOY,
   MAX_GROUP_BUYS,
-  MOCK_ADS,
   getPeakStatus,
   loadGroupBuys,
   loadStationConfig,
@@ -22,7 +21,7 @@ import './index.css'
 /**
  * 驿站首页（独立分包 · 快递查件流量入口）
  * - 不使用主包 Network / 账号体系 / 全局状态，数据全部来自本地存储
- * - 查件入口 → 确认弹窗 → 过渡页（倒计时 + 跳转官方小程序 + 复制链接兜底）
+ * - 查件入口 → 确认弹窗 → 过渡页（用户主动点击后跳转官方小程序）
  * - 入口位置：系统管理员账号的「管理后台」菜单（pages/admin，roleCode===2 可见），
  *   普通用户与商家账号不展示入口
  */
@@ -32,7 +31,6 @@ const StationHomePage = () => {
     loadGroupBuys(loadStationConfig().code).slice(0, MAX_GROUP_BUYS)
   )
   const [confirmType, setConfirmType] = useState<QueryType | null>(null)
-  const [currentAd, setCurrentAd] = useState(0)
 
   const peak = getPeakStatus()
   const cainiaoAvailable = !!station.cainiaoStationId
@@ -79,8 +77,12 @@ const StationHomePage = () => {
     Taro.navigateTo({ url: `/packages/station/pages/transition/index?type=${type}` })
   }
 
-  /** 对接主包真实团购详情路由（本分包唯一业务出口） */
+  /** 对接主包真实团购详情路由（本分包唯一业务出口）；示例数据未替换前不跳转，避免落入空详情页 */
   const openGroupBuyDetail = (id: string) => {
+    if (/^gb-\d+$/i.test(id)) {
+      Taro.showToast({ title: '该团购正在筹备中，敬请期待', icon: 'none' })
+      return
+    }
     Taro.navigateTo({ url: `${DEPLOY.GROUP_BUY_DETAIL_PATH}?id=${id}` })
   }
 
@@ -108,55 +110,23 @@ const StationHomePage = () => {
           </View>
         </View>
 
-        {/* ===== 广告轮播（3 张模拟广告，自动轮播 + 指示器） ===== */}
+        {/* ===== 站点服务公告（合规说明：不展示模拟/虚构广告） ===== */}
         <View className="px-4 -mt-12 station-float-in">
-          <View className="bg-white rounded-3xl p-3 shadow-lg">
-            <View className="rounded-2xl overflow-hidden">
-              <Swiper
-                className="h-36"
-                autoplay
-                circular
-                interval={3500}
-                duration={500}
-                onChange={(e) => setCurrentAd(e.detail.current)}
-              >
-                {MOCK_ADS.map((ad) => (
-                  <SwiperItem key={ad.id}>
-                    <View
-                      className="w-full h-full px-4 py-3 flex flex-row items-center justify-between"
-                      style={{ background: ad.gradient }}
-                    >
-                      <View className="flex-1 min-w-0">
-                        <Text className="text-xs text-white" style={{ opacity: 0.85 }}>
-                          {ad.brand} · 广告
-                        </Text>
-                        <Text className="block text-base font-bold text-white mt-1">{ad.title}</Text>
-                        <Text className="block text-xs text-white mt-1" style={{ opacity: 0.8 }}>
-                          {ad.subtitle}
-                        </Text>
-                      </View>
-                      <Text className="text-4xl flex-shrink-0">{ad.emoji}</Text>
-                    </View>
-                  </SwiperItem>
-                ))}
-              </Swiper>
+          <View className="bg-white rounded-3xl p-4 shadow-lg">
+            <View className="flex flex-row items-center gap-2">
+              <Megaphone size={15} color="#FF6B35" />
+              <Text className="block text-sm font-bold text-gray-800">站点公告</Text>
             </View>
-            {/* 指示器 */}
-            <View className="flex flex-row justify-center items-center gap-2 mt-3">
-              {MOCK_ADS.map((ad, i) => (
-                <View
-                  key={ad.id}
-                  className={`h-2 rounded-full transition-all ${i === currentAd ? 'w-4 bg-[#FF6B35]' : 'w-2 bg-gray-200'}`}
-                />
-              ))}
+            <Text className="block text-xs text-gray-500 mt-2 leading-relaxed">{station.intro}</Text>
+            <View className="flex flex-row items-center gap-2 mt-3">
+              <Clock size={11} color="#9CA3AF" />
+              <Text className="text-xs text-gray-400">高峰时段建议错峰取件，感谢理解</Text>
             </View>
           </View>
         </View>
 
-        {/* ▶▶ 预留：微信流量主 banner 广告位（部署时替换上方模拟轮播）
-            1. 小程序后台开通「流量主」→ 广告位管理 → 创建 banner 广告位
-            2. 将 DEPLOY.BANNER_AD_UNIT_ID（lib/station-config.ts）替换为真实广告位 id
-            3. 用 Taro 原生 <Ad unit-id={DEPLOY.BANNER_AD_UNIT_ID} /> 组件渲染真实广告 */}
+        {/* ▶▶ 预留：微信流量主 banner 广告位（开通流量主并创建广告位后接入）
+            使用 Taro 原生 <Ad unit-id={广告位id} /> 渲染真实广告，不使用任何模拟广告占位 */}
 
         {/* ===== 核心查件入口（呼吸动效 + 确认弹窗） ===== */}
         <View className="px-4 mt-5">
@@ -241,12 +211,9 @@ const StationHomePage = () => {
           </View>
         </View>
 
-        {/* ===== 底部：广告声明 + 反馈入口 ===== */}
+        {/* ===== 底部：服务声明 + 反馈入口 ===== */}
         <View className="mt-8 pb-10 flex flex-col items-center gap-3">
-          <View className="flex flex-row items-center gap-1">
-            <Megaphone size={12} color="#9CA3AF" />
-            <Text className="text-xs text-gray-400">广告由 {station.name} 提供支持</Text>
-          </View>
+          <Text className="text-xs text-gray-400">查件服务由对应官方小程序提供</Text>
           <View className="flex flex-row items-center gap-5">
             <Text
               className="text-xs text-[#FF6B35]"
