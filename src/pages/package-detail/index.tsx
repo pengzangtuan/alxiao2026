@@ -1065,16 +1065,17 @@ export default function PackageDetail() {
           {teamLotteryEnabled && (
             <View
               onClick={handleBuy}
-              className="team-lottery-entry flex flex-row items-center justify-center rounded-full px-4 py-3 text-white whitespace-nowrap"
+              className="team-lottery-entry flex flex-col items-center justify-center rounded-full px-3 py-2 text-white"
               hoverClass="team-lottery-entry-hover"
               hoverStayTime={0}
             >
-              <Text className="block text-sm font-bold text-white whitespace-nowrap">组队抽奖 · 团长到手 ¥{formatPrice(leaderPrice)}</Text>
+              <Text className="block whitespace-nowrap text-xs font-bold text-white">组团购买</Text>
+              <Text className="block whitespace-nowrap text-xs font-bold text-white">团长到手价 ¥{formatPrice(leaderPrice)}</Text>
             </View>
           )}
           <View
             onClick={handleBuy}
-            className={`px-8 py-3 rounded-full btn-spring ${buying ? 'bg-[#ffaab3]' : 'bg-[#FF4757]'}`}
+            className={`flex-shrink-0 whitespace-nowrap px-8 py-3 rounded-full btn-spring ${buying ? 'bg-[#ffaab3]' : 'bg-[#FF4757]'}`}
             hoverClass="btn-spring-hover"
             hoverStayTime={0}
           >
