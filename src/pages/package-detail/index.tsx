@@ -108,6 +108,7 @@ export default function PackageDetail() {
   const { id } = router.params
   const [pkg, setPkg] = useState<Package | null>(null)
   const [merchant, setMerchant] = useState<Merchant | null>(null)
+  const [teamLotteryEnabled, setTeamLotteryEnabled] = useState(false)
   const [prizes, setPrizes] = useState<Prize[]>([])
   const [prizeTitleImg, setPrizeTitleImg] = useState('')
 
@@ -181,10 +182,15 @@ export default function PackageDetail() {
 
   const loadMerchant = async (merchantId: string) => {
     try {
-      const res = await Network.request({
-        url: `/api/merchants/${merchantId}/detail`,
-      })
-      const data = res.data?.data || res.data
+      const [merchantRes, lotteryRes] = await Promise.all([
+        Network.request({ url: `/api/merchants/${merchantId}/detail`, method: 'GET' }),
+        Network.request({ url: `/api/team-lottery/merchants/${merchantId}/status?package_id=${encodeURIComponent(id || '')}`, method: 'GET' }),
+      ])
+      console.log('[PackageDetail] 商家详情请求', { url: `/api/merchants/${merchantId}/detail`, method: 'GET', params: {}, response: merchantRes.data })
+      console.log('[PackageDetail] 组队抽奖状态请求', { url: `/api/team-lottery/merchants/${merchantId}/status`, method: 'GET', params: { package_id: id }, response: lotteryRes.data })
+      const data = merchantRes.data?.data || merchantRes.data
+      const lotteryData = lotteryRes.data?.data || lotteryRes.data
+      setTeamLotteryEnabled(lotteryData?.enabled === true)
       if (data) {
         setMerchant(data.merchant)
         // 奖品排序：免单福利优先，其他随机
@@ -197,7 +203,8 @@ export default function PackageDetail() {
         setPrizes(sortedPrizes)
       }
     } catch (err) {
-      console.error('加载商家失败:', err)
+      console.error('[PackageDetail] 加载商家或组队营销状态失败:', err)
+      setTeamLotteryEnabled(false)
     }
   }
 
@@ -1040,6 +1047,17 @@ export default function PackageDetail() {
           )}
         </View>
         <View className="flex flex-row items-center gap-2">
+          {teamLotteryEnabled && (
+            <View
+              onClick={handleBuy}
+              className="team-lottery-entry flex flex-col items-center justify-center rounded-full px-4 py-2 text-white"
+              hoverClass="team-lottery-entry-hover"
+              hoverStayTime={0}
+            >
+              <Text className="block text-sm font-bold text-white">组队抽奖</Text>
+              <Text className="block text-xs text-white">团长专享好礼</Text>
+            </View>
+          )}
           <View
             onClick={handleBuy}
             className={`px-8 py-3 rounded-full btn-spring ${buying ? 'bg-[#ffaab3]' : 'bg-[#FF4757]'}`}

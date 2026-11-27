@@ -1,3 +1,16 @@
+/* 组队抽奖宣传入口：珊瑚红渐变与金色团长权益提示，沿用全局弹簧反馈 */
+.team-lottery-entry {
+  min-width: 116px;
+  background: linear-gradient(135deg, #ff8a4c 0%, #ff4757 100%);
+  box-shadow: 0 5px 12px rgba(255, 71, 87, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transform-origin: center;
+}
+
+.team-lottery-entry-hover {
+  transform: scale(0.94);
+  opacity: 0.92;
+}
+
 /* 图片详情：按容器宽度自适应高度，长图完整展示不裁切
    小程序端靠 Image 的 widthFix；H5 端 taro-image-core 内部的 img 需要兜底 height:auto */
 .pkg-detail-img,
