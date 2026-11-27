@@ -4,9 +4,9 @@
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  width: 44px;
-  height: 44px;
-  padding: 0 5px;
+  width: 52px;
+  height: 52px;
+  padding: 0 6px;
   box-sizing: border-box;
   overflow: hidden;
   border-radius: 9999px;
@@ -16,7 +16,7 @@
   transform: translateZ(0);
 }
 .ats-expanded {
-  width: 156px;
+  width: 180px;
   border-radius: 9999px;
   box-shadow: 0 7px 18px rgba(255, 71, 87, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
@@ -24,11 +24,11 @@
   position: relative;
   z-index: 2;
   display: flex;
-  flex: 0 0 34px;
+  flex: 0 0 42px;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 42px;
+  height: 42px;
   border-radius: 9999px;
   transition: opacity 220ms ease, transform 300ms cubic-bezier(.34,1.36,.5,1);
 }
@@ -51,7 +51,7 @@
   align-items: center;
   justify-content: center;
   min-width: 0;
-  height: 28px;
+  height: 36px;
   overflow: hidden;
   opacity: 0;
   transform: translateY(5px);
@@ -63,9 +63,9 @@
 }
 .ats-count-value {
   color: #fff;
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 700;
-  line-height: 28px;
+  line-height: 36px;
   animation: ats-count-roll 240ms cubic-bezier(.2,.8,.2,1);
 }
 .ats-add-hit {
@@ -79,7 +79,7 @@
 }
 .ats-add-mark {
   color: #fff;
-  font-size: 25px;
+  font-size: 30px;
   font-weight: 500;
   line-height: 1;
 }

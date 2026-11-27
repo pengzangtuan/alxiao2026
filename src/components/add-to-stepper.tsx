@@ -55,13 +55,13 @@ export function AddToStepper({
       aria-label={ariaLabel}
     >
       <View className="ats-control ats-minus" onClick={remove}>
-        <Minus size={17} color="#ffffff" strokeWidth={2.5} />
+        <Minus size={21} color="#ffffff" strokeWidth={2.5} />
       </View>
       <View className="ats-count-window">
         <View key={value} className="ats-count-value">{value}</View>
       </View>
       <View className="ats-control ats-plus" onClick={add}>
-        <Plus size={17} color="#ffffff" strokeWidth={2.5} />
+        <Plus size={21} color="#ffffff" strokeWidth={2.5} />
       </View>
       {!showStepper && (
         <View className="ats-add-hit" onClick={add}>
