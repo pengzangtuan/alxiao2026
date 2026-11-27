@@ -283,7 +283,7 @@ export class TeamLotteryService {
     if (!validIds.length) return [];
     const { data, error } = await this.client
       .from('prizes')
-      .select('id, name, probability, image_url, prize_type')
+      .select('id, name, probability, image_url, prize_type, product_value, coupon_amount, coupon_min_spend, discount_rate, discount_cap')
       .in('id', validIds)
       .eq('is_active', true);
     if (error) throw new Error(`查询奖品详情失败: ${error.message}`);
@@ -294,6 +294,10 @@ export class TeamLotteryService {
       probability: Number(p.probability || 0),
       image_url: p.image_url || null,
       prize_type: p.prize_type || 'coupon',
+      value: Number(p.product_value || p.coupon_amount || p.discount_cap || 0),
+      discount_rate: Number(p.discount_rate || 0),
+      discount_cap: Number(p.discount_cap || 0),
+      coupon_min_spend: Number(p.coupon_min_spend || 0),
     }));
   }
 

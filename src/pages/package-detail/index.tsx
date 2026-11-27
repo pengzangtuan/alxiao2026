@@ -109,6 +109,7 @@ export default function PackageDetail() {
   const [pkg, setPkg] = useState<Package | null>(null)
   const [merchant, setMerchant] = useState<Merchant | null>(null)
   const [teamLotteryEnabled, setTeamLotteryEnabled] = useState(false)
+  const [leaderPrize, setLeaderPrize] = useState<{ name?: string; prize_type?: string; value?: number; discount_rate?: number; discount_cap?: number; coupon_min_spend?: number } | null>(null)
   const [prizes, setPrizes] = useState<Prize[]>([])
   const [prizeTitleImg, setPrizeTitleImg] = useState('')
 
@@ -191,6 +192,7 @@ export default function PackageDetail() {
       const data = merchantRes.data?.data || merchantRes.data
       const lotteryData = lotteryRes.data?.data || lotteryRes.data
       setTeamLotteryEnabled(lotteryData?.enabled === true)
+      setLeaderPrize(lotteryData?.leader_prize || null)
       if (data) {
         setMerchant(data.merchant)
         // 奖品排序：免单福利优先，其他随机
@@ -205,6 +207,7 @@ export default function PackageDetail() {
     } catch (err) {
       console.error('[PackageDetail] 加载商家或组队营销状态失败:', err)
       setTeamLotteryEnabled(false)
+      setLeaderPrize(null)
     }
   }
 
@@ -415,6 +418,23 @@ export default function PackageDetail() {
   }
 
   const currentPrice = parseFloat(String(pkg.price || 0)) || 0
+  const leaderPrizeRate = Number(leaderPrize?.discount_rate || 0)
+  const leaderDiscount = leaderPrize?.prize_type === 'coupon' && leaderPrizeRate > 0
+    ? Math.min(
+        Math.max(0, Math.round(currentPrice * (leaderPrizeRate > 10
+          ? (100 - leaderPrizeRate) / 100
+          : (10 - leaderPrizeRate) / 10) * 100) / 100),
+        Number(leaderPrize.discount_cap || 0) > 0 ? Number(leaderPrize.discount_cap) : Number.POSITIVE_INFINITY,
+      )
+    : leaderPrize?.prize_type === 'free_meal'
+      ? currentPrice
+      : 0
+  const leaderPrice = Math.max(0, Math.round((currentPrice - leaderDiscount) * 100) / 100)
+  const leaderPrizeLabel = leaderPrize?.prize_type === 'free_meal'
+    ? '团长免单'
+    : leaderPrize?.prize_type === 'coupon'
+      ? `${leaderPrize.discount_rate || 0}折返现`
+      : leaderPrize?.name || '团长专享奖励'
 
   // 计算套餐原价（合计价）- 与管理页逻辑一致：几选几取前N个最高价商品
   const originalPrice = (pkg.combinations || []).reduce((sum, combo) => {
@@ -1054,8 +1074,8 @@ export default function PackageDetail() {
               hoverClass="team-lottery-entry-hover"
               hoverStayTime={0}
             >
-              <Text className="block text-sm font-bold text-white">组队抽奖</Text>
-              <Text className="block text-xs text-white">团长专享好礼</Text>
+              <Text className="block text-sm font-bold text-white">发起组队抽奖 · 团长奖品</Text>
+              <Text className="block text-xs text-white">{leaderPrizeLabel} · 团长预计实付 ¥{formatPrice(leaderPrice)}</Text>
             </View>
           )}
           <View
