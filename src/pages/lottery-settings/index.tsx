@@ -1,16 +1,16 @@
 import { View, Text, ScrollView } from '@tarojs/components';
 import { useState, useEffect } from 'react';
 import Taro from '@tarojs/taro';
-import { Minus, Plus } from 'lucide-react-taro';
 import { Network } from '@/network';
+import { AddToStepper } from '@/components/add-to-stepper';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { Button } from '@/components/ui/button';
+
 
 /** 权重最小值与步进粒度 */
 const MIN_WEIGHT = 0.5;
-const WEIGHT_STEP = 0.5;
+
 
 /** 将权重字符串规整为 0.5 粒度的展示值（1 -> "1"，1.5 -> "1.5"） */
 const fmtWeight = (v?: string): string => {
@@ -28,30 +28,17 @@ interface WeightStepperProps {
 /** 权重加减步进器：点一次 ±0.5，最小 0.5 */
 function WeightStepper({ label, value, onStep }: WeightStepperProps) {
   const current = parseFloat(fmtWeight(value));
-  const isMin = current <= MIN_WEIGHT;
   return (
     <View className="flex flex-row items-center justify-between">
       <Text className="text-xs text-gray-500">{label}</Text>
-      <View className="flex flex-row items-center gap-3">
-        <Button
-          variant="outline"
-          size="icon"
-          className="h-8 w-8 rounded-full"
-          disabled={isMin}
-          onClick={() => { if (!isMin) onStep(-WEIGHT_STEP); }}
-        >
-          <Minus size={14} color={isMin ? '#9CA3AF' : '#374151'} />
-        </Button>
-        <Text className="w-10 text-center text-sm font-semibold text-black">{fmtWeight(value)}</Text>
-        <Button
-          variant="outline"
-          size="icon"
-          className="h-8 w-8 rounded-full"
-          onClick={() => onStep(WEIGHT_STEP)}
-        >
-          <Plus size={14} color="#374151" />
-        </Button>
-      </View>
+      <AddToStepper
+        value={current}
+        min={MIN_WEIGHT}
+        initialValue={MIN_WEIGHT}
+        accentColor="#FF4757"
+        ariaLabel={`${label}权重`}
+        onChange={(next) => onStep(next - current)}
+      />
     </View>
   );
 }

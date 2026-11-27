@@ -10,6 +10,7 @@ import { buildPackageShare, buildBrandShare, trackShare } from '@/lib/share'
 import { withTimeout } from '@/lib/with-timeout'
 import { PrizeDetailDialog } from '@/components/prize-detail-dialog'
 import { SmartImage } from '@/components/smart-image'
+import { AddToStepper } from '@/components/add-to-stepper'
 import {
   Phone,
   Clock,
@@ -19,8 +20,6 @@ import {
   Gift,
   RefreshCw,
   FileText,
-  Minus,
-  Plus,
   X,
   Crown,
   Tag,
@@ -312,11 +311,9 @@ export default function PackageDetail() {
   }
 
   // 修改份数时重新校验
-  const handleQuantityChange = (delta: number) => {
-    const newQty = Math.max(1, quantity + delta)
-    setQuantity(newQty)
-    checkPurchase(newQty)
-  }
+  useEffect(() => {
+    if (pkg && quantity > 1) checkPurchase(quantity)
+  }, [quantity, pkg])
 
   // 确认购买
   const handleConfirmBuy = async () => {
@@ -1093,21 +1090,15 @@ export default function PackageDetail() {
             {/* 份数选择 */}
             <View className="flex flex-row items-center justify-between py-4 border-t border-gray-100">
               <Text className="block text-sm text-gray-700">购买份数</Text>
-              <View className="flex flex-row items-center gap-3">
-                <View
-                  onClick={() => handleQuantityChange(-1)}
-                  className={`w-8 h-8 rounded-full flex items-center justify-center ${quantity <= 1 ? 'bg-gray-100' : 'bg-gray-200'}`}
-                >
-                  <Minus size={16} color={quantity <= 1 ? '#d1d5db' : '#374151'} />
-                </View>
-                <Text className="block text-base font-bold text-gray-900 w-8 text-center">{quantity}</Text>
-                <View
-                  onClick={() => handleQuantityChange(1)}
-                  className={`w-8 h-8 rounded-full flex items-center justify-center ${checkResult && !checkResult.can_buy && quantity >= (checkResult.remaining || 1) ? 'bg-gray-100' : 'bg-[#FF4757]'}`}
-                >
-                  <Plus size={16} color={checkResult && !checkResult.can_buy && quantity >= (checkResult.remaining || 1) ? '#d1d5db' : '#ffffff'} />
-                </View>
-              </View>
+              <AddToStepper
+                value={quantity}
+                min={1}
+                max={checkResult && !checkResult.can_buy ? checkResult.remaining || 1 : Number.POSITIVE_INFINITY}
+                initialValue={1}
+                accentColor="#FF4757"
+                ariaLabel="购买份数"
+                onChange={setQuantity}
+              />
             </View>
 
             {/* 限购提示 - 仅在限制购买模式下显示 */}

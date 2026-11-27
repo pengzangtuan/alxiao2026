@@ -6,6 +6,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { RevokeDialog } from '@/components/revoke-dialog';
+import { AddToStepper } from '@/components/add-to-stepper';
+
 import { preloadSubscribeTemplates, requestSubscribeByScene } from '@/utils/subscribe-message';
 import { ScanLine, ClipboardList, FileText, RotateCcw, MessageSquare, Store, Search, ChevronRight, ListOrdered } from 'lucide-react-taro';
 
@@ -405,15 +407,15 @@ export default function VerificationPage() {
               </Text>
               <View className="flex flex-row items-center justify-between mt-4 bg-gray-50 rounded-xl px-4 py-3">
                 <Text className="block text-sm text-gray-600">本次核销份数</Text>
-                <View className="flex flex-row items-center gap-3">
-                  <View className={`w-8 h-8 rounded-full flex items-center justify-center ${verifyCount <= 1 ? 'bg-gray-200' : 'bg-red-100'}`} onClick={() => { if (verifyCount > 1) setVerifyCount(verifyCount - 1); }}>
-                    <Text className={`text-base font-bold ${verifyCount <= 1 ? 'text-gray-400' : 'text-[#FF4757]'}`}>-</Text>
-                  </View>
-                  <Text className="text-lg font-bold text-gray-800 w-8 text-center">{verifyCount}</Text>
-                  <View className={`w-8 h-8 rounded-full flex items-center justify-center ${verifyCount >= (verifyTarget.quantity || 1) - (verifyTarget.verified_count || 0) - (verifyTarget.refunded_quantity || 0) ? 'bg-gray-200' : 'bg-red-100'}`} onClick={() => { const max = (verifyTarget.quantity || 1) - (verifyTarget.verified_count || 0) - (verifyTarget.refunded_quantity || 0); if (verifyCount < max) setVerifyCount(verifyCount + 1); }}>
-                    <Text className={`text-base font-bold ${verifyCount >= (verifyTarget.quantity || 1) - (verifyTarget.verified_count || 0) - (verifyTarget.refunded_quantity || 0) ? 'text-gray-400' : 'text-[#FF4757]'}`}>+</Text>
-                  </View>
-                </View>
+                <AddToStepper
+                  value={verifyCount}
+                  min={1}
+                  max={(verifyTarget.quantity || 1) - (verifyTarget.verified_count || 0) - (verifyTarget.refunded_quantity || 0)}
+                  initialValue={1}
+                  accentColor="#FF4757"
+                  ariaLabel="本次核销份数"
+                  onChange={setVerifyCount}
+                />
               </View>
             </View>
             <View className="flex flex-row border-t border-gray-100">

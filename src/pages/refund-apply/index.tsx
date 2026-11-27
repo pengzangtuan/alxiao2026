@@ -4,7 +4,8 @@ import Taro, { useRouter } from '@tarojs/taro'
 import { Network } from '@/network'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { Minus, Plus, ChevronRight, CircleCheck, CircleX, ShieldCheck } from 'lucide-react-taro'
+import { ChevronRight, CircleCheck, CircleX, ShieldCheck } from 'lucide-react-taro'
+import { AddToStepper } from '@/components/add-to-stepper'
 import './index.css'
 
 interface OrderInfo {
@@ -196,27 +197,15 @@ export default function RefundApplyPage() {
           {/* 退款份数 */}
           <View className="flex flex-row items-center justify-between py-4 border-b border-gray-50">
             <Text className="block text-sm font-medium text-gray-800">退款份数</Text>
-            <View className="flex flex-row items-center gap-3">
-              <Button
-                variant="outline"
-                size="icon"
-                className="w-7 h-7 rounded-lg border-gray-200"
-                disabled={refundQty <= 1}
-                onClick={() => setRefundQty((q) => Math.max(1, q - 1))}
-              >
-                <Minus size={14} color={refundQty <= 1 ? '#CCCCCC' : '#333333'} />
-              </Button>
-              <Text className="block text-base font-semibold text-gray-900 w-6 text-center">{refundQty}</Text>
-              <Button
-                variant="outline"
-                size="icon"
-                className="w-7 h-7 rounded-lg border-gray-200"
-                disabled={refundQty >= maxQty}
-                onClick={() => setRefundQty((q) => Math.min(maxQty, q + 1))}
-              >
-                <Plus size={14} color={refundQty >= maxQty ? '#CCCCCC' : '#333333'} />
-              </Button>
-            </View>
+            <AddToStepper
+              value={refundQty}
+              min={1}
+              max={maxQty}
+              initialValue={1}
+              accentColor="#FF4757"
+              ariaLabel="退款份数"
+              onChange={setRefundQty}
+            />
           </View>
           {refundable && refundable.quantity > 1 && (
             <View className="py-2 border-b border-gray-50">
