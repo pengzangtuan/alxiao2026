@@ -203,8 +203,6 @@ export default function OrderDetail() {
   const [order, setOrder] = useState<Order | null>(null)
   const [packageInfo, setPackageInfo] = useState<PackageInfo | null>(null)
   const [qrcode, setQrcode] = useState<string>('')
-  /** 二维码加载失败态：真机偶发图片拉取失败时给出重试入口，避免白屏 */
-  const [qrLoadFailed, setQrLoadFailed] = useState(false)
   const [loading, setLoading] = useState(true)
   const [refreshingQR, setRefreshingQR] = useState(false)
   const [prepayInfo, setPrepayInfo] = useState<PrepayInfo | null>(null)
@@ -642,13 +640,9 @@ export default function OrderDetail() {
       const data = res.data?.data || res.data
       if (data?.qrcode) {
         setQrcode(data.qrcode)
-        setQrLoadFailed(false)
-      } else {
-        setQrLoadFailed(true)
       }
     } catch (err) {
       console.error('[OrderDetail] 加载二维码失败:', err)
-      setQrLoadFailed(true)
     }
   }
 
@@ -1231,25 +1225,14 @@ export default function OrderDetail() {
         {isPaid && (
           <View className="mx-4 rounded-2xl bg-white overflow-hidden">
             <View className="flex flex-col items-center px-6 pt-6 pb-2">
-              {qrcode && !qrLoadFailed ? (
+              {qrcode ? (
                 <View className="p-4 rounded-2xl" style={{ boxShadow: '0 2px 12px rgba(0,0,0,0.08)' }}>
                   <Image
                     src={qrcode}
                     style={{ width: '170px', height: '170px' }}
                     mode="aspectFit"
-                    onError={() => {
-                      console.warn('[OrderDetail] 核销二维码加载失败，展示重试入口')
-                      setQrLoadFailed(true)
-                    }}
+                    onError={handleImageError('qrcode')}
                   />
-                </View>
-              ) : qrLoadFailed ? (
-                <View
-                  className="w-44 h-44 bg-gray-50 rounded-2xl flex flex-col items-center justify-center"
-                  onClick={loadQRCode}
-                >
-                  <Text className="block text-gray-400 text-sm">二维码加载失败</Text>
-                  <Text className="block text-xs text-[#FF4757] mt-2">点击重试</Text>
                 </View>
               ) : (
                 <View className="w-44 h-44 bg-gray-50 rounded-2xl flex items-center justify-center">
