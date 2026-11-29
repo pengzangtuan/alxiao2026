@@ -3,11 +3,12 @@ import { View, Text, Image } from '@tarojs/components';
 import Taro, { useLoad } from '@tarojs/taro';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Network } from '@/network';
 import { uploadMiniAppImage } from '@/lib/upload-image';
 import { consumeLoginRedirect } from '@/utils/login-redirect';
-import { ChevronLeft, Camera, Phone, Lock, User } from 'lucide-react-taro';
+import { ChevronLeft, Camera, Phone, Lock, User, Eye, EyeOff } from 'lucide-react-taro';
 import './index.css';
 
 type UserRole = 'platform_admin' | 'merchant_admin' | 'user';
@@ -74,6 +75,25 @@ const LoginPage: React.FC = () => {
   const finishedRef = useRef(false);
   // 从消消乐等营销模块跳来时的登录提示
   const [loginHint, setLoginHint] = useState('');
+
+  // ===== 登录输入交互动画（纯视觉，不影响功能）=====
+  // 每个输入框的聚焦态 key：'phone' | 'password'（浮动标签）
+  const [focusedField, setFocusedField] = useState('');
+  // 校验失败后抖动的字段：'phone' | 'password'
+  const [shakeField, setShakeField] = useState('');
+  // 密码可见切换（小眼睛）
+  const [showPassword, setShowPassword] = useState(false);
+  // 字段级错误文案（从输入框下方滑出）
+  const [phoneError, setPhoneError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+
+  /** 触发某字段抖动 + 下方滑出错误提示（约 0.45s 后自动复位抖动状态） */
+  const triggerShake = (field: 'phone' | 'password', message: string) => {
+    if (field === 'phone') setPhoneError(message);
+    else setPasswordError(message);
+    setShakeField(field);
+    setTimeout(() => setShakeField(''), 450);
+  };
 
   useLoad(() => {
     // 检查是否从消消乐等营销模块跳来，显示引导提示
@@ -357,16 +377,19 @@ const LoginPage: React.FC = () => {
 
   /** 商家登录：手机号 + 密码，校验商家身份后直进后台 */
   const handleMerchantLogin = async () => {
+    // 校验失败时同步触发输入框抖动 + 下方错误滑出（校验规则与提示不变）
+    let firstError: 'phone' | 'password' | null = null;
     if (!agreed) {
       Taro.showToast({ title: '请先勾选并同意协议', icon: 'none' });
-      return;
+    } else if (!/^1\d{10}$/.test(pwdPhone.trim())) {
+      triggerShake('phone', '请输入正确的11位手机号');
+      firstError = 'phone';
+    } else if (!password || password.length < 6) {
+      triggerShake('password', '请输入至少6位密码');
+      firstError = 'password';
     }
-    if (!/^1\d{10}$/.test(pwdPhone.trim())) {
-      Taro.showToast({ title: '请输入正确的11位手机号', icon: 'none' });
-      return;
-    }
-    if (!password || password.length < 6) {
-      Taro.showToast({ title: '请输入至少6位密码', icon: 'none' });
+    if (!agreed || firstError) {
+      if (!agreed) return;
       return;
     }
     setLoading(true);
@@ -421,29 +444,101 @@ const LoginPage: React.FC = () => {
   };
 
   // 带图标输入框（白底淡红边框 + 深色文字，输入内容清晰可见）
+  // 新增纯视觉交互：聚焦浮动标签、校验失败抖动+错误滑出、密码小眼睛
   const renderField = (
     icon: React.ReactNode,
     placeholder: string,
     value: string,
     onChange: (v: string) => void,
-    options?: { password?: boolean; number?: boolean; maxLength?: number }
-  ) => (
-    <InputGroup className="h-12 rounded-full border-2 border-[#FFD6DC] bg-white">
-      <InputGroupAddon align="inline-start" className="pl-4">
-        {icon}
-      </InputGroupAddon>
-      <InputGroupInput
-        className="text-base text-gray-900"
-        placeholderClass="text-gray-400"
-        placeholder={placeholder}
-        password={options?.password}
-        type={options?.number ? 'number' : 'text'}
-        maxlength={options?.maxLength}
-        value={value}
-        onInput={(e) => onChange(e.detail.value)}
-      />
-    </InputGroup>
-  );
+    options?: { password?: boolean; number?: boolean; maxLength?: number; field?: 'phone' | 'password'; error?: string }
+  ) => {
+    const field = options?.field;
+    const isFocused = !!field && focusedField === field;
+    const isShaking = !!field && shakeField === field;
+    const hasError = !!(field && options?.error);
+    const hasValue = String(value).length > 0;
+    // 浮动标签：聚焦或已有内容时上移缩小
+    const floated = isFocused || hasValue;
+    const errorText = field ? options?.error || '' : '';
+
+    return (
+      <View>
+        <View
+          className={`relative h-12 rounded-full border-2 bg-white ${isShaking ? 'login-field-shake' : ''}`}
+          style={{
+            borderColor: hasError ? '#FF4757' : isFocused ? '#FF4757' : '#FFD6DC',
+            boxShadow: isFocused ? '0 0 0 3px rgba(255, 71, 87, 0.12)' : 'none'
+          }}
+        >
+          <View className="absolute left-4 top-0 h-12 flex items-center">
+            {icon}
+          </View>
+          {/* 浮动标签 */}
+          {field && (
+            <Text
+              className="absolute pointer-events-none login-field-label"
+              style={{
+                left: '44px',
+                top: floated ? '4px' : '14px',
+                fontSize: floated ? '10px' : '15px',
+                color: hasError ? '#FF4757' : floated ? '#FF8A5C' : '#9ca3af',
+                fontWeight: floated ? 600 : 400,
+                transition: 'all 0.22s cubic-bezier(0.34, 1.2, 0.5, 1)'
+              }}
+            >
+              {placeholder}
+            </Text>
+          )}
+          <View
+            className="flex items-center h-full"
+            style={{ paddingLeft: field ? '40px' : undefined, paddingRight: options?.password ? '44px' : undefined }}
+          >
+            <Input
+              className="flex-1 h-full text-base text-gray-900"
+              placeholderClass={field ? 'placeholder-transparent' : 'text-gray-400'}
+              placeholder={field ? '' : placeholder}
+              password={options?.password ? !showPassword : undefined}
+              type={options?.number ? 'number' : 'text'}
+              maxlength={options?.maxLength}
+              value={value}
+              onInput={(e) => onChange(e.detail.value)}
+              onFocus={() => field && setFocusedField(field)}
+              onBlur={() => field && setFocusedField((prev) => (prev === field ? '' : prev))}
+            />
+          </View>
+          {/* 密码小眼睛 */}
+          {options?.password && (
+            <View
+              className="absolute right-3 top-0 h-12 flex items-center justify-center px-1"
+              onClick={() => setShowPassword((prev) => !prev)}
+              style={{ zIndex: 2 }}
+            >
+              {showPassword ? (
+                <Eye size={18} color="#9ca3af" />
+              ) : (
+                <EyeOff size={18} color="#9ca3af" />
+              )}
+            </View>
+          )}
+        </View>
+        {/* 错误提示：从下方滑出 */}
+        {field && (
+          <View
+            className="overflow-hidden"
+            style={{
+              maxHeight: hasError ? '22px' : '0px',
+              opacity: hasError ? 1 : 0,
+              transition: 'all 0.25s cubic-bezier(0.34, 1.2, 0.5, 1)'
+            }}
+          >
+            <Text className="block text-xs pl-4 pt-1" style={{ color: '#FF4757' }}>
+              {errorText}
+            </Text>
+          </View>
+        )}
+      </View>
+    );
+  };
 
   // 协议勾选（各视图复用）：整条可点，直接 JSX + 内联颜色，规避小程序端类名转义与组件边界事件问题
   const renderAgreement = (suffix?: string, marginClass = 'mt-8') => (
@@ -567,15 +662,21 @@ const LoginPage: React.FC = () => {
             <Phone size={18} color="#FF4757" />,
             '请输入商家手机号',
             pwdPhone,
-            setPwdPhone,
-            { number: true, maxLength: 11 }
+            (v) => {
+              setPwdPhone(v);
+              if (phoneError) setPhoneError('');
+            },
+            { number: true, maxLength: 11, field: 'phone', error: phoneError }
           )}
           {renderField(
             <Lock size={18} color="#FF4757" />,
             '请输入密码（至少6位）',
             password,
-            setPassword,
-            { password: true }
+            (v) => {
+              setPassword(v);
+              if (passwordError) setPasswordError('');
+            },
+            { password: true, field: 'password', error: passwordError }
           )}
 
           <Button
@@ -617,15 +718,21 @@ const LoginPage: React.FC = () => {
             <Phone size={18} color="#FF4757" />,
             '请输入手机号',
             pwdPhone,
-            setPwdPhone,
-            { number: true, maxLength: 11 }
+            (v) => {
+              setPwdPhone(v);
+              if (phoneError) setPhoneError('');
+            },
+            { number: true, maxLength: 11, field: 'phone', error: phoneError }
           )}
           {renderField(
             <Lock size={18} color="#FF4757" />,
             '请输入密码（至少6位）',
             password,
-            setPassword,
-            { password: true }
+            (v) => {
+              setPassword(v);
+              if (passwordError) setPasswordError('');
+            },
+            { password: true, field: 'password', error: passwordError }
           )}
           {renderField(
             <User size={18} color="#FF4757" />,

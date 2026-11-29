@@ -31,3 +31,27 @@
 .login-logo-breathe {
   animation: loginLogoBreathe 2.4s ease-in-out infinite;
 }
+
+/* 登录输入框校验失败抖动（左右 2-3 次） */
+@keyframes loginFieldShake {
+  0%, 100% { transform: translateX(0); }
+  15% { transform: translateX(-7px); }
+  30% { transform: translateX(6px); }
+  45% { transform: translateX(-5px); }
+  60% { transform: translateX(4px); }
+  75% { transform: translateX(-2px); }
+}
+
+.login-field-shake {
+  animation: loginFieldShake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+/* 浮动标签基线（内联样式控制位移，这里只负责防换行） */
+.login-field-label {
+  white-space: nowrap;
+}
+
+/* 隐藏浮动标签模式下的原生占位符 */
+.placeholder-transparent {
+  color: transparent;
+}
