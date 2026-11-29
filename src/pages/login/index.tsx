@@ -467,7 +467,27 @@ const LoginPage: React.FC = () => {
     const errorText = field ? options?.error || '' : '';
 
     return (
-      <View>
+      <View className={`login-field-group relative ${field ? 'pt-5' : ''}`}>
+        {/* 浮动标签：聚焦或有内容时上移到输入框外面（框外上方） */}
+        {field && (
+          <Text
+            className="absolute pointer-events-none login-field-float"
+            style={{
+              left: '18px',
+              right: '18px',
+              top: floated ? '0px' : '12px',
+              fontSize: floated ? '11px' : '13px',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              color: hasError ? '#FF4757' : '#FF8A5C',
+              fontWeight: 600,
+              opacity: floated ? 1 : 0,
+              transition: 'all 0.24s cubic-bezier(0.34, 1.2, 0.5, 1)'
+            }}
+          >
+            {placeholder}
+          </Text>
+        )}
         <View
           className={`login-field-wrap relative h-12 rounded-full border-2 bg-white ${isShaking ? 'login-field-shake' : ''}`}
           style={{
@@ -475,28 +495,10 @@ const LoginPage: React.FC = () => {
             boxShadow: isFocused ? '0 0 0 3px rgba(255, 71, 87, 0.12)' : 'none'
           }}
         >
-          <View className="absolute left-4 top-0 h-12 flex items-center">
-            {icon}
-          </View>
-          {/* 浮动标签：聚焦或有内容时上移缩小；静止态交给原生占位符，避免文字叠字 */}
-          {field && (
-            <Text
-              className="absolute pointer-events-none login-field-float"
-              style={{
-                left: '44px',
-                right: options?.password ? '50px' : '20px',
-                top: floated ? '5px' : '16px',
-                fontSize: floated ? '10px' : '15px',
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                color: hasError ? '#FF4757' : '#FF8A5C',
-                fontWeight: 600,
-                opacity: floated ? 1 : 0,
-                transition: 'all 0.22s cubic-bezier(0.34, 1.2, 0.5, 1)'
-              }}
-            >
-              {placeholder}
-            </Text>
+          {icon && (
+            <View className="absolute left-4 top-0 h-12 flex items-center">
+              {icon}
+            </View>
           )}
           <View
             className="flex items-center h-full"
@@ -649,7 +651,7 @@ const LoginPage: React.FC = () => {
   // ===== 视图三：商家登录（手机号 + 密码）=====
   if (view === 'merchant') {
     return (
-      <View className="min-h-screen bg-gradient-to-b from-[#FFECEF] via-white to-white">
+      <View className="min-h-screen" style={{ background: 'linear-gradient(180deg, #FFE6EA 0%, #FFF8F9 40%, #FFFFFF 100%)' }}>
         {/* 说明（标题由顶部导航栏展示，去掉页内重复的返回标题行） */}
         <View className="px-8 mt-8">
           <Text className="block text-base font-semibold text-gray-900">商家账号由平台运营开通</Text>
@@ -709,7 +711,7 @@ const LoginPage: React.FC = () => {
   // ===== 视图二：手机号密码登录 =====
   if (view === 'password') {
     return (
-      <View className="min-h-screen bg-gradient-to-b from-[#FFECEF] via-white to-white">
+      <View className="min-h-screen" style={{ background: 'linear-gradient(180deg, #FFE6EA 0%, #FFF8F9 40%, #FFFFFF 100%)' }}>
         {/* 顶部返回 */}
         <View className="flex flex-row items-center px-4 pt-4">
           <View className="p-2" onClick={() => setView('select')}>
@@ -765,7 +767,7 @@ const LoginPage: React.FC = () => {
 
   // ===== 视图一：登录方式选择（年轻活泼首页）=====
   return (
-    <View className="min-h-screen bg-gradient-to-b from-[#FFECEF] via-white to-white flex flex-col relative overflow-hidden">
+    <View className="min-h-screen flex flex-col relative overflow-hidden" style={{ background: 'linear-gradient(180deg, #FFE6EA 0%, #FFF8F9 40%, #FFFFFF 100%)' }}>
       {/* 漂浮 emoji 装饰 */}
       <Text className="absolute login-float" style={{ top: '72px', left: '28px', fontSize: '24px' }}>🎈</Text>
       <Text className="absolute login-float-delay" style={{ top: '52px', right: '32px', fontSize: '22px' }}>🎉</Text>

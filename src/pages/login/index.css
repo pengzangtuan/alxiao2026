@@ -61,10 +61,10 @@
   height: 100% !important;
 }
 
-/* 浮动标签 H5 兜底：聚焦或已有内容时自动上移显示，防止自动填充时文字叠在一起 */
-.login-field-wrap:focus-within .login-field-float,
-.login-field-wrap:has(input:not(:placeholder-shown)) .login-field-float {
-  top: 5px !important;
-  font-size: 10px !important;
+/* 浮动标签 H5 兜底：聚焦或已有内容时自动上移到框外显示，防止自动填充时文字叠在一起 */
+.login-field-group:focus-within .login-field-float,
+.login-field-group:has(input:not(:placeholder-shown)) .login-field-float {
+  top: 0 !important;
+  font-size: 11px !important;
   opacity: 1 !important;
 }
