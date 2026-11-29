@@ -46,12 +46,25 @@
   animation: loginFieldShake 0.45s cubic-bezier(0.36, 0.07, 0.19, 0.97);
 }
 
-/* 浮动标签基线（内联样式控制位移，这里只负责防换行） */
-.login-field-label {
-  white-space: nowrap;
+/* 去掉输入框内部的原生边框/底色/内边距，避免“框里加框” */
+.login-field-wrap .login-field-native,
+.login-field-wrap input,
+.login-field-wrap .taro-input,
+.login-field-wrap taro-input {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  height: 100% !important;
 }
 
-/* 隐藏浮动标签模式下的原生占位符 */
-.placeholder-transparent {
-  color: transparent;
+/* 浮动标签 H5 兜底：聚焦或已有内容时自动上移显示，防止自动填充时文字叠在一起 */
+.login-field-wrap:focus-within .login-field-float,
+.login-field-wrap:has(input:not(:placeholder-shown)) .login-field-float {
+  top: 5px !important;
+  font-size: 10px !important;
+  opacity: 1 !important;
 }

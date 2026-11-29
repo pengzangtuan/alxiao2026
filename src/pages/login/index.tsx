@@ -469,7 +469,7 @@ const LoginPage: React.FC = () => {
     return (
       <View>
         <View
-          className={`relative h-12 rounded-full border-2 bg-white ${isShaking ? 'login-field-shake' : ''}`}
+          className={`login-field-wrap relative h-12 rounded-full border-2 bg-white ${isShaking ? 'login-field-shake' : ''}`}
           style={{
             borderColor: hasError ? '#FF4757' : isFocused ? '#FF4757' : '#FFD6DC',
             boxShadow: isFocused ? '0 0 0 3px rgba(255, 71, 87, 0.12)' : 'none'
@@ -478,19 +478,20 @@ const LoginPage: React.FC = () => {
           <View className="absolute left-4 top-0 h-12 flex items-center">
             {icon}
           </View>
-          {/* 浮动标签 */}
+          {/* 浮动标签：聚焦或有内容时上移缩小；静止态交给原生占位符，避免文字叠字 */}
           {field && (
             <Text
-              className="absolute pointer-events-none login-field-label"
+              className="absolute pointer-events-none login-field-float"
               style={{
                 left: '44px',
-                right: options?.password ? '48px' : '20px',
-                top: floated ? '4px' : '14px',
+                right: options?.password ? '50px' : '20px',
+                top: floated ? '5px' : '16px',
                 fontSize: floated ? '10px' : '15px',
                 whiteSpace: 'nowrap',
                 overflow: 'hidden',
-                color: hasError ? '#FF4757' : floated ? '#FF8A5C' : '#9ca3af',
-                fontWeight: floated ? 600 : 400,
+                color: hasError ? '#FF4757' : '#FF8A5C',
+                fontWeight: 600,
+                opacity: floated ? 1 : 0,
                 transition: 'all 0.22s cubic-bezier(0.34, 1.2, 0.5, 1)'
               }}
             >
@@ -502,9 +503,9 @@ const LoginPage: React.FC = () => {
             style={{ paddingLeft: field ? '44px' : undefined, paddingRight: options?.password ? '48px' : undefined }}
           >
             <Input
-              className="flex-1 h-full text-base text-gray-900 border-0 rounded-none bg-transparent px-0 py-0 shadow-none ring-0 ring-offset-0 focus-within:ring-0 focus-within:border-transparent"
-              placeholderClass={field ? 'placeholder-transparent' : 'text-gray-400'}
-              placeholder={field ? '' : placeholder}
+              className="login-field-native flex-1 h-full text-base text-gray-900"
+              placeholderClass="text-gray-400"
+              placeholder={floated ? '' : placeholder}
               password={options?.password ? !showPassword : undefined}
               type={options?.number ? 'number' : 'text'}
               maxlength={options?.maxLength}
@@ -650,9 +651,9 @@ const LoginPage: React.FC = () => {
     return (
       <View className="min-h-screen bg-gradient-to-b from-[#FFECEF] via-white to-white">
         {/* 说明（标题由顶部导航栏展示，去掉页内重复的返回标题行） */}
-        <View className="px-8 mt-10">
+        <View className="px-8 mt-8">
           <Text className="block text-base font-semibold text-gray-900">商家账号由平台运营开通</Text>
-          <Text className="block text-xs text-gray-400 leading-5 mt-1">
+          <Text className="block text-sm text-gray-400 leading-6 mt-2">
             使用开通时登记的手机号登录，登录后进入商家后台
           </Text>
         </View>
