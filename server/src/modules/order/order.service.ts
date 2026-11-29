@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { S3Storage } from 'coze-coding-dev-sdk';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import * as QRCode from 'qrcode';
 import { NotificationService } from '../notification/notification.service';
@@ -79,6 +80,15 @@ const CONSUME_POINTS_RATE = (() => {
 @Injectable()
 export class OrderService {
   private client = getSupabaseClient();
+
+  /** 对象存储：核销二维码生成后落地成 https 图片，避免真机加载 base64 失败 */
+  private storage = new S3Storage({
+    endpointUrl: process.env.COZE_BUCKET_ENDPOINT_URL,
+    accessKey: '',
+    secretKey: '',
+    bucketName: process.env.COZE_BUCKET_NAME,
+    region: 'cn-beijing',
+  });
 
   constructor(
     private readonly notificationService: NotificationService,
@@ -722,12 +732,29 @@ export class OrderService {
     const order = await this.findOne(id);
     if (!order.verification_code) throw new BadRequestException('该订单无核销码');
 
-    const qrDataUrl = await QRCode.toDataURL(order.verification_code, {
+    const qrOptions = {
       width: 400,
       margin: 2,
       color: { dark: '#000000', light: '#ffffff' },
-    });
+    } as const;
 
+    // 优先上传对象存储返回 https 图片地址（真机 Image 对超长 base64 数据地址兼容性差，容易白屏）
+    try {
+      const buffer = await QRCode.toBuffer(order.verification_code, { ...qrOptions, type: 'png' });
+      const key = await this.storage.uploadFile({
+        fileContent: buffer,
+        fileName: `order-qrcode-${id}-${Date.now()}.png`,
+        contentType: 'image/png',
+      });
+      const url = await this.storage.generatePresignedUrl({ key, expireTime: 315360000 });
+      if (url) {
+        return { qrcode: url, verification_code: order.verification_code };
+      }
+    } catch (err: any) {
+      console.warn('[OrderService] 上传核销二维码失败，回退 base64:', err?.message || err);
+    }
+
+    const qrDataUrl = await QRCode.toDataURL(order.verification_code, qrOptions);
     return { qrcode: qrDataUrl, verification_code: order.verification_code };
   }
 
