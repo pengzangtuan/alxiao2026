@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Image } from '@tarojs/components';
 import Taro, { useLoad } from '@tarojs/taro';
 import { Button } from '@/components/ui/button';
@@ -443,6 +443,11 @@ const LoginPage: React.FC = () => {
     Taro.navigateTo({ url });
   };
 
+  // 视图切换时同步导航栏标题：商家登录视图导航栏显示「商家登录」
+  useEffect(() => {
+    Taro.setNavigationBarTitle({ title: view === 'merchant' ? '商家登录' : '登录' }).catch(() => {});
+  }, [view]);
+
   // 带图标输入框（白底淡红边框 + 深色文字，输入内容清晰可见）
   // 新增纯视觉交互：聚焦浮动标签、校验失败抖动+错误滑出、密码小眼睛
   const renderField = (
@@ -479,8 +484,11 @@ const LoginPage: React.FC = () => {
               className="absolute pointer-events-none login-field-label"
               style={{
                 left: '44px',
+                right: options?.password ? '48px' : '20px',
                 top: floated ? '4px' : '14px',
                 fontSize: floated ? '10px' : '15px',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
                 color: hasError ? '#FF4757' : floated ? '#FF8A5C' : '#9ca3af',
                 fontWeight: floated ? 600 : 400,
                 transition: 'all 0.22s cubic-bezier(0.34, 1.2, 0.5, 1)'
@@ -491,10 +499,10 @@ const LoginPage: React.FC = () => {
           )}
           <View
             className="flex items-center h-full"
-            style={{ paddingLeft: field ? '40px' : undefined, paddingRight: options?.password ? '44px' : undefined }}
+            style={{ paddingLeft: field ? '44px' : undefined, paddingRight: options?.password ? '48px' : undefined }}
           >
             <Input
-              className="flex-1 h-full text-base text-gray-900"
+              className="flex-1 h-full text-base text-gray-900 border-0 rounded-none bg-transparent px-0 py-0 shadow-none ring-0 ring-offset-0 focus-within:ring-0 focus-within:border-transparent"
               placeholderClass={field ? 'placeholder-transparent' : 'text-gray-400'}
               placeholder={field ? '' : placeholder}
               password={options?.password ? !showPassword : undefined}
@@ -641,18 +649,11 @@ const LoginPage: React.FC = () => {
   if (view === 'merchant') {
     return (
       <View className="min-h-screen bg-gradient-to-b from-[#FFECEF] via-white to-white">
-        {/* 顶部返回 */}
-        <View className="flex flex-row items-center px-4 pt-4">
-          <View className="p-2" onClick={() => setView('select')}>
-            <ChevronLeft size={24} color="#1F2937" />
-          </View>
-          <Text className="text-lg font-semibold text-gray-900 ml-2">商家登录</Text>
-        </View>
-
-        {/* 说明 */}
-        <View className="px-8 mt-6">
-          <Text className="block text-sm text-gray-500 leading-5">
-            商家账号由平台运营开通，使用开通时登记的手机号登录，登录后进入商家后台
+        {/* 说明（标题由顶部导航栏展示，去掉页内重复的返回标题行） */}
+        <View className="px-8 mt-10">
+          <Text className="block text-base font-semibold text-gray-900">商家账号由平台运营开通</Text>
+          <Text className="block text-xs text-gray-400 leading-5 mt-1">
+            使用开通时登记的手机号登录，登录后进入商家后台
           </Text>
         </View>
 
@@ -660,7 +661,7 @@ const LoginPage: React.FC = () => {
         <View className="px-8 mt-6 flex flex-col gap-4">
           {renderField(
             <Phone size={18} color="#FF4757" />,
-            '请输入商家手机号',
+            '商家手机号',
             pwdPhone,
             (v) => {
               setPwdPhone(v);
@@ -670,7 +671,7 @@ const LoginPage: React.FC = () => {
           )}
           {renderField(
             <Lock size={18} color="#FF4757" />,
-            '请输入密码（至少6位）',
+            '登录密码（至少6位）',
             password,
             (v) => {
               setPassword(v);
@@ -691,6 +692,10 @@ const LoginPage: React.FC = () => {
           <View className="flex flex-row items-center justify-center mt-2" onClick={openEnrollDialog}>
             <Text className="text-xs text-gray-400">还不是商家？</Text>
             <Text className="text-xs text-[#FF4757] font-medium">申请入驻</Text>
+          </View>
+
+          <View className="flex flex-row items-center justify-center mt-1" onClick={() => setView('select')}>
+            <Text className="text-xs text-gray-400">返回其他登录方式</Text>
           </View>
         </View>
 
@@ -716,7 +721,7 @@ const LoginPage: React.FC = () => {
         <View className="px-8 mt-8 flex flex-col gap-4">
           {renderField(
             <Phone size={18} color="#FF4757" />,
-            '请输入手机号',
+            '手机号',
             pwdPhone,
             (v) => {
               setPwdPhone(v);
@@ -726,7 +731,7 @@ const LoginPage: React.FC = () => {
           )}
           {renderField(
             <Lock size={18} color="#FF4757" />,
-            '请输入密码（至少6位）',
+            '登录密码（至少6位）',
             password,
             (v) => {
               setPassword(v);
@@ -736,7 +741,7 @@ const LoginPage: React.FC = () => {
           )}
           {renderField(
             <User size={18} color="#FF4757" />,
-            '昵称（选填，注册时使用）',
+            '昵称（选填）',
             pwdNickName,
             setPwdNickName
           )}
