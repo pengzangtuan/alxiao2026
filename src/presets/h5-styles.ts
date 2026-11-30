@@ -29,6 +29,7 @@ vite-error-overlay::part(window) {
 }
 
 .taro_page {
+  box-sizing: border-box;
   overflow: auto;
 }
 

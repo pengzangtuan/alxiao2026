@@ -91,7 +91,8 @@
   min-height: 100vh;
 }
 
-/* H5 端顶部有 44px 固定导航占位，扣除后不会再出现多余滚动条 */
+/* H5 端铺满页面容器的实际可用高度，兼容预览手机框与动态视口。
+   顶部间距由 h5-styles 的 padding-top 统一提供，不能再使用完整 100vh。 */
 .taro_page .login-page-root {
-  min-height: calc(100vh - 44px);
+  min-height: 100%;
 }
