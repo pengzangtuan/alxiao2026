@@ -64,3 +64,24 @@
 /* 浮动标签 H5 兜底：聚焦或已有内容时自动上移到框外显示，防止自动填充时文字叠在一起。
    注意：`:has()` / `:focus-within` 会让 miniprogram-ci 的 WXSS 编译报错（error at token `:`），
    小程序端浮动标签由 JS 状态驱动（focusedField / 表单值），无需此兜底。 */
+
+/* 输入框内部：占满整条胶囊并垂直居中，修正光标与文字上下偏移 */
+.login-field-native {
+  height: 100% !important;
+  min-height: 100% !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  align-items: center !important;
+}
+
+.login-field-native .taro-input,
+.login-field-native taro-input,
+.login-field-native input {
+  height: 100% !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}

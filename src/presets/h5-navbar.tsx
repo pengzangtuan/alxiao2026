@@ -233,7 +233,8 @@ export const H5NavBar = () => {
           {navState.title}
         </Text>
       </View>
-      <View className="h-11 shrink-0" />
+      {/* 占位条与导航栏同色，避免出现一条白色横条 */}
+      <View className="h-11 shrink-0" style={getBgStyle()} />
     </>
   );
 };
