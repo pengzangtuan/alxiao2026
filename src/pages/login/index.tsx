@@ -651,7 +651,7 @@ const LoginPage: React.FC = () => {
   // ===== 视图三：商家登录（手机号 + 密码）=====
   if (view === 'merchant') {
     return (
-      <View className="min-h-screen" style={{ background: 'linear-gradient(180deg, #FFE6EA 0%, #FFF8F9 40%, #FFFFFF 100%)' }}>
+      <View className="login-page-root relative" style={{ background: 'linear-gradient(180deg, #FFE6EA 0%, #FFF8F9 40%, #FFFFFF 100%)' }}>
         {/* 说明（标题由顶部导航栏展示，去掉页内重复的返回标题行） */}
         <View className="px-8 mt-8">
           <Text className="block text-base font-semibold text-gray-900">商家账号由平台运营开通</Text>
@@ -711,7 +711,7 @@ const LoginPage: React.FC = () => {
   // ===== 视图二：手机号密码登录 =====
   if (view === 'password') {
     return (
-      <View className="min-h-screen" style={{ background: 'linear-gradient(180deg, #FFE6EA 0%, #FFF8F9 40%, #FFFFFF 100%)' }}>
+      <View className="login-page-root relative" style={{ background: 'linear-gradient(180deg, #FFE6EA 0%, #FFF8F9 40%, #FFFFFF 100%)' }}>
         {/* 顶部返回 */}
         <View className="flex flex-row items-center px-4 pt-4">
           <View className="p-2" onClick={() => setView('select')}>
@@ -767,7 +767,7 @@ const LoginPage: React.FC = () => {
 
   // ===== 视图一：登录方式选择（年轻活泼首页）=====
   return (
-    <View className="min-h-screen flex flex-col relative overflow-hidden" style={{ background: 'linear-gradient(180deg, #FFE6EA 0%, #FFF8F9 40%, #FFFFFF 100%)' }}>
+    <View className="login-page-root flex flex-col relative overflow-hidden" style={{ background: 'linear-gradient(180deg, #FFE6EA 0%, #FFF8F9 40%, #FFFFFF 100%)' }}>
       {/* 漂浮 emoji 装饰 */}
       <Text className="absolute login-float" style={{ top: '72px', left: '28px', fontSize: '24px' }}>🎈</Text>
       <Text className="absolute login-float-delay" style={{ top: '52px', right: '32px', fontSize: '22px' }}>🎉</Text>
