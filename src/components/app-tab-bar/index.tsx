@@ -50,7 +50,7 @@ export default function AppTabBar({ current }: AppTabBarProps) {
       }}
     >
       <View
-        className="bg-white rounded-3xl"
+        className="app-tabbar-shell bg-white rounded-3xl"
         style={{
           flex: 1,
           display: 'flex',
@@ -58,7 +58,6 @@ export default function AppTabBar({ current }: AppTabBarProps) {
           alignItems: 'center',
           height: '54px',
           position: 'relative',
-          boxShadow: '0 8px 30px rgba(255, 71, 87, 0.14), 0 2px 8px rgba(0, 0, 0, 0.05)',
         }}
       >
         {/* 首页 */}

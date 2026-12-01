@@ -16,6 +16,8 @@ interface SmartImageProps {
   mode?: 'aspectFill' | 'aspectFit' | 'widthFix' | 'scaleToFill'
   /** 点击预览大图（可选） */
   onPreview?: (src: string) => void
+  /** 直连与代理均失败后的回调（可选） */
+  onError?: (src: string) => void
   /** 加载/错误态占位背景类名 */
   placeholderClass?: string
 }
@@ -31,6 +33,7 @@ export function SmartImage({
   style,
   mode = 'aspectFill',
   onPreview,
+  onError,
   placeholderClass = 'bg-gray-100',
 }: SmartImageProps) {
   const [currentSrc, setCurrentSrc] = useState(src)
@@ -55,8 +58,9 @@ export function SmartImage({
       setCurrentSrc(proxySrc)
       return
     }
-    // 代理也失败或非七牛图：保持原地址（触发默认的加载失败视觉）
+    // 代理也失败或非七牛图：保持原地址，并通知调用方展示兜底内容
     console.warn('[SmartImage] 代理通道也不可用或非七牛图片:', src)
+    onError?.(src)
   }
 
   return (

@@ -1,4 +1,10 @@
-/* H5 端底部导航动效（小程序端使用 custom-tab-bar，互不影响） */
+/* 底部导航轻量动效：保留团团形象，收敛光晕与阴影 */
+
+.app-tabbar-shell {
+  box-shadow:
+    0 6rpx 22rpx rgba(46, 31, 33, 0.08),
+    0 1rpx 3rpx rgba(46, 31, 33, 0.04);
+}
 
 .app-tabbar-pop {
   animation: app-tabbar-pop 0.28s ease;
@@ -9,25 +15,17 @@
     transform: scale(0.75);
   }
   55% {
-    transform: scale(1.18);
+    transform: scale(1.1);
   }
   100% {
     transform: scale(1);
   }
 }
 
-/* 中间 logo：渐变描边 + 呼吸光效 */
+/* 中央团团：纯白底座 + 单层淡红细边，不再呼吸闪烁 */
 .app-tabbar-logo {
-  background: linear-gradient(135deg, #ff4757, #ff6b9d, #ffa502);
-  animation: app-tabbar-breathe 2.6s ease-in-out infinite;
-}
-
-@keyframes app-tabbar-breathe {
-  0%,
-  100% {
-    box-shadow: 0 6px 16px rgba(255, 71, 87, 0.35);
-  }
-  50% {
-    box-shadow: 0 6px 26px rgba(255, 107, 157, 0.6);
-  }
+  background: #ffffff;
+  box-shadow:
+    0 0 0 1rpx rgba(255, 71, 87, 0.12),
+    0 6rpx 16rpx rgba(46, 31, 33, 0.1);
 }

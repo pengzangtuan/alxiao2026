@@ -1,11 +1,12 @@
 import { View, Text, Image, ScrollView } from '@tarojs/components';
 import { SmartImage } from '@/components/smart-image';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import Taro, { useDidShow } from '@tarojs/taro';
 import { Network } from '@/network';
 import { PopAlert } from '@/components/pop-alert'
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { getNavSafeAreaTop } from '@/lib/utils';
 import { isRealLogin } from '@/utils/auth-guard';
 import AppTabBar from '@/components/app-tab-bar';
@@ -49,19 +50,35 @@ interface UserPermissions {
   can_manage_own_store: boolean;
 }
 
+/** 手机号仅做展示层脱敏，不改动接口与存储中的原始数据 */
+const maskPhone = (phone?: string | null) => {
+  const raw = String(phone || '').replace(/\s+/g, '');
+  if (!raw) return '';
+  if (raw.length >= 11) return `${raw.slice(0, 3)}****${raw.slice(-4)}`;
+  if (raw.length > 4) return `${raw.slice(0, 2)}***${raw.slice(-2)}`;
+  return raw;
+};
+
 const UserCenterPage = () => {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [stats, setStats] = useState<UserStats | null>(null);
   const [lotteryCount, setLotteryCount] = useState(0);
   const [freeMealCount, setFreeMealCount] = useState(0);
+  const [recordsLoaded, setRecordsLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
+  const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
   const [nickName, setNickName] = useState('');
   const [permissions, setPermissions] = useState<UserPermissions | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
   const [showCustomerService, setShowCustomerService] = useState(false);
   const [agreed, setAgreed] = useState(false);
+
+  // 头像地址变化时重置加载失败态，避免旧失败状态影响新头像
+  useEffect(() => {
+    setAvatarLoadFailed(false);
+  }, [avatarUrl]);
 
   const fetchProfile = useCallback(async (uid: string) => {
     try {
@@ -120,6 +137,7 @@ const UserCenterPage = () => {
         const winners = records.filter((r: any) => r.is_winner);
         setLotteryCount(winners.length);
         setFreeMealCount(winners.filter((r: any) => r.prize_type === 'free_meal').length);
+        setRecordsLoaded(true);
       }
     } catch (e) {
       console.error('获取抽奖记录失败:', e);
@@ -188,85 +206,187 @@ const UserCenterPage = () => {
     Taro.navigateTo({ url: '/pages/profile-edit/index' });
   };
 
-  const roleLabelMap: Record<string, { label: string; color: string }> = {
-    consumer: { label: '普通', color: 'bg-gray-100 text-gray-600' },
-    merchant: { label: '商家', color: 'bg-amber-100 text-amber-700' },
-    admin: { label: '系统', color: 'bg-red-100 text-red-600' }
+  const roleLabelMap: Record<string, string> = {
+    consumer: '普通',
+    merchant: '商家',
+    admin: '系统'
   };
 
-  const level = roleLabelMap[permissions?.role || 'consumer'] || roleLabelMap.consumer;
+  const roleLabel = roleLabelMap[permissions?.role || 'consumer'] || roleLabelMap.consumer;
+  const maskedPhone = maskPhone(profile?.phone);
 
   const goToAdmin = () => {
     Taro.navigateTo({ url: '/pages/admin/index' });
   };
 
-  const menuItems = [
+  const benefitMenuItems = [
+    {
+      icon: <Trophy size={18} color="#6B7280" strokeWidth={1.8} />,
+      label: '领券记录',
+      desc: '历史领券与未参与订单',
+      onClick: goToLotteryRecords
+    },
+    {
+      icon: <Ticket size={18} color="#6B7280" strokeWidth={1.8} />,
+      label: '我的优惠券',
+      desc: '下单抵扣',
+      onClick: () => Taro.navigateTo({ url: '/pages/coupons/index' })
+    },
+    {
+      icon: <Gamepad2 size={18} color="#6B7280" strokeWidth={1.8} />,
+      label: '游戏大厅',
+      desc: '小游戏与果园',
+      onClick: () => Taro.switchTab({ url: '/pages/tuantuan/index' })
+    }
+  ];
+
+  const operationsMenuItems = [
     ...(permissions?.can_access_admin ? [{
-      icon: <Store size={20} color="#6B7280" />,
+      icon: <Store size={18} color="#6B7280" strokeWidth={1.8} />,
       label: '管理后台',
       desc: permissions?.can_view_all_merchants ? '全平台数据管理' : '本店数据管理',
       onClick: goToAdmin
     }] : []),
     {
-      icon: <Trophy size={20} color="#6B7280" />,
-      label: '领券记录',
-      desc: '历史领券 & 未参与订单',
-      onClick: goToLotteryRecords
-    },
-    {
-      icon: <Ticket size={20} color="#6B7280" />,
-      label: '我的优惠券',
-      desc: '优惠券，下单抵扣',
-      onClick: () => Taro.navigateTo({ url: '/pages/coupons/index' })
-    },
-    {
-      icon: <HandCoins size={20} color="#6B7280" />,
+      icon: <HandCoins size={18} color="#6B7280" strokeWidth={1.8} />,
       label: '带货合伙人',
-      desc: '绑定门店，分享可得带货奖励',
+      desc: '绑定门店，分享得奖励',
       onClick: () => {
         Taro.redirectTo({ url: '/pages/store-partner/index' }).catch((error) => {
           console.error('[UserCenter] open store partner failed', error)
           Taro.showToast({ title: '页面打开失败，请重试', icon: 'none' })
         })
       }
-    },
+    }
+  ];
+
+  const accountMenuItems = [
     {
-      icon: <Gamepad2 size={20} color="#6B7280" />,
-      label: '游戏大厅',
-      desc: '玩小游戏赢免单福利，果园也在这里',
-      onClick: () => Taro.switchTab({ url: '/pages/tuantuan/index' })
-    },
-    {
-      icon: <Pencil size={20} color="#6B7280" />,
+      icon: <Pencil size={18} color="#6B7280" strokeWidth={1.8} />,
       label: '编辑资料',
-      desc: '昵称、头像、手机号',
+      desc: '头像、昵称与手机号',
       onClick: goToProfileEdit
     },
     {
-      icon: <Phone size={20} color="#6B7280" />,
+      icon: <Phone size={18} color="#6B7280" strokeWidth={1.8} />,
       label: '联系客服',
-      desc: '扫码加企微，随时撩',
+      desc: '',
       onClick: () => setShowCustomerService(true)
     },
     {
-      icon: <Settings size={20} color="#6B7280" />,
+      icon: <Settings size={18} color="#6B7280" strokeWidth={1.8} />,
       label: '设置',
-      desc: '隐私、通知、通用',
+      desc: '功能即将上线',
       onClick: () => Taro.showToast({ title: '设置功能即将上线', icon: 'none' })
     },
     {
-      icon: <Info size={20} color="#6B7280" />,
+      icon: <Info size={18} color="#6B7280" strokeWidth={1.8} />,
       label: '关于我们',
-      desc: '版本信息与协议',
+      desc: '版本与协议',
       onClick: () => Taro.showToast({ title: '关于我们即将上线', icon: 'none' })
+    }
+  ];
+
+  const menuGroups = [
+    { title: '我的权益', items: benefitMenuItems },
+    { title: '经营工具', items: operationsMenuItems },
+    { title: '账户与支持', items: accountMenuItems }
+  ].filter((group) => group.items.length > 0);
+
+  const orderEntries = [
+    {
+      label: '待支付',
+      count: stats?.unpaid_orders ?? '—',
+      status: 'created',
+      icon: <Wallet size={19} color="#6B7280" strokeWidth={1.8} />
+    },
+    {
+      label: '待使用',
+      count: stats?.pending_orders ?? '—',
+      status: 'paid',
+      icon: <Ticket size={19} color="#FF4757" strokeWidth={1.9} />,
+      emphasized: true
+    },
+    {
+      label: '已使用',
+      count: stats?.used_orders ?? '—',
+      status: 'used',
+      icon: <CircleCheck size={19} color="#6B7280" strokeWidth={1.8} />
+    },
+    {
+      label: '已退款',
+      count: stats?.refunded_orders ?? '—',
+      status: 'refunded',
+      icon: <ShoppingBag size={19} color="#6B7280" strokeWidth={1.8} />
+    },
+    {
+      label: '全部订单',
+      count: stats?.total_orders ?? '—',
+      status: '',
+      icon: <ClipboardList size={19} color="#6B7280" strokeWidth={1.8} />
     }
   ];
 
   if (loading) {
     return (
-      <View className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <Text className="text-gray-400">加载中...</Text>
-      </View>
+      <>
+        <ScrollView scrollY className="min-h-screen bg-background">
+          <View className="bg-primary px-5 pb-7" style={{ paddingTop: getNavSafeAreaTop() }}>
+            <View className="flex flex-row items-center justify-center pb-1">
+              <Text className="block text-lg font-semibold text-white">个人中心</Text>
+            </View>
+            <View className="mt-4 flex flex-row items-center">
+              <Skeleton className="h-16 w-16 shrink-0 rounded-full bg-white bg-opacity-20" />
+              <View className="ml-3 flex min-w-0 flex-1 flex-col items-start">
+                <Skeleton className="h-5 w-28 rounded-full bg-white bg-opacity-25" />
+                <Skeleton className="mt-2 h-3 w-24 rounded-full bg-white bg-opacity-20" />
+                <Skeleton className="mt-2 h-5 w-20 rounded-full bg-white bg-opacity-20" />
+              </View>
+            </View>
+          </View>
+          <View className="mx-4 -mt-4 rounded-2xl bg-white px-2 py-4">
+            <View className="flex flex-row">
+              {[0, 1, 2, 3, 4].map((item) => (
+                <View key={item} className="flex flex-1 flex-col items-center">
+                  <Skeleton className="h-8 w-8 rounded-full" />
+                  <Skeleton className="mt-2 h-4 w-8 rounded-full" />
+                  <Skeleton className="mt-2 h-3 w-10 rounded-full" />
+                </View>
+              ))}
+            </View>
+          </View>
+          <View className="mx-4 mt-3 flex flex-row overflow-hidden rounded-2xl bg-white px-4 py-4">
+            <View className="flex flex-1 flex-row items-center">
+              <Skeleton className="h-7 w-7 shrink-0 rounded-full" />
+              <View className="ml-2 flex-1">
+                <Skeleton className="h-3 w-16 rounded-full" />
+                <Skeleton className="mt-2 h-4 w-10 rounded-full" />
+              </View>
+            </View>
+            <View className="flex flex-1 flex-row items-center">
+              <Skeleton className="h-7 w-7 shrink-0 rounded-full" />
+              <View className="ml-2 flex-1">
+                <Skeleton className="h-3 w-20 rounded-full" />
+                <Skeleton className="mt-2 h-4 w-10 rounded-full" />
+              </View>
+            </View>
+          </View>
+          <View className="mx-4 mt-3 overflow-hidden rounded-2xl bg-white px-4 pb-3 pt-2">
+            <Skeleton className="h-3 w-16 rounded-full" />
+            {[0, 1, 2].map((item) => (
+              <View key={item} className="mt-3 flex flex-row items-center">
+                <Skeleton className="h-8 w-8 shrink-0 rounded-lg" />
+                <View className="ml-3 flex-1">
+                  <Skeleton className="h-4 w-24 rounded-full" />
+                  <Skeleton className="mt-2 h-3 w-32 rounded-full" />
+                </View>
+                <Skeleton className="h-4 w-4 rounded-full" />
+              </View>
+            ))}
+          </View>
+        </ScrollView>
+        <AppTabBar current="/pages/user-center/index" />
+      </>
     );
   }
 
@@ -345,228 +465,203 @@ const UserCenterPage = () => {
 
   return (
     <>
-    <ScrollView scrollY className="min-h-screen bg-gray-50">
-      {/* 自定义导航栏（动态避让状态栏与胶囊按钮） */}
-      <View className="bg-[#FF4757] flex flex-row items-center px-4 pb-3" style={{ paddingTop: getNavSafeAreaTop() }}>
-        <View style={{ width: 36 }} />
-        <Text className="block text-white text-lg font-semibold flex-1 text-center">个人中心</Text>
-        <View
-          className="profile-icon-press flex items-center justify-center"
-          style={{ width: 36, height: 36, position: 'relative' }}
-          hoverClass="profile-icon-press-active"
-          hoverStartTime={10}
-          hoverStayTime={80}
-          onClick={() => Taro.navigateTo({ url: '/pages/notification-center/index' })}
-        >
-          <Bell size={22} color="#FFFFFF" />
-          {unreadCount > 0 ? (
-            <View
-              className="flex items-center justify-center"
-              style={{
-                position: 'absolute',
-                top: 0,
-                right: -2,
-                minWidth: 16,
-                height: 16,
-                borderRadius: 8,
-                paddingLeft: 4,
-                paddingRight: 4,
-                backgroundColor: '#FFFFFF'
-              }}
-            >
-              <Text className="block font-bold leading-4" style={{ fontSize: 10, color: '#FF4757' }}>
-                {unreadCount > 99 ? '99+' : unreadCount}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-      </View>
-
-      {/* 顶部用户区域 */}
-      <View className="bg-[#FF4757] px-5 pt-6 pb-8">
-        <View className="flex items-center">
-          {/* 头像 */}
+    <ScrollView scrollY className="min-h-screen bg-background">
+      <View className="bg-primary">
+        {/* 自定义导航栏（动态避让状态栏与胶囊按钮） */}
+        <View className="flex flex-row items-center px-4 pb-2" style={{ paddingTop: getNavSafeAreaTop() }}>
+          <View className="w-9 shrink-0" />
+          <Text className="block flex-1 text-center text-lg font-semibold text-white">个人中心</Text>
           <View
-            className="profile-avatar-press mr-4"
+            className="profile-icon-press relative flex h-9 w-9 shrink-0 items-center justify-center"
+            hoverClass="profile-icon-press-active"
+            hoverStartTime={10}
+            hoverStayTime={80}
+            onClick={() => Taro.navigateTo({ url: '/pages/notification-center/index' })}
+          >
+            <Bell size={21} color="#FFFFFF" strokeWidth={1.9} />
+            {unreadCount > 0 ? (
+              <View className="absolute -right-1 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-white px-1">
+                <Text className="block text-xs font-bold leading-none text-primary">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        </View>
+
+        {/* 顶部用户区域：昵称优先，联系方式与积分降级为辅助信息 */}
+        <View className="flex flex-row items-center px-5 pb-6 pt-1">
+          <View
+            className="profile-avatar-press shrink-0"
             hoverClass="profile-avatar-press-active"
             hoverStartTime={10}
             hoverStayTime={80}
             onClick={avatarUrl ? goToProfileEdit : handleLogin}
           >
-            {avatarUrl ? (
+            {avatarUrl && !avatarLoadFailed ? (
               <SmartImage
                 src={avatarUrl}
-                className="w-16 h-16 rounded-full border-2 border-white"
+                className="w-16 h-16 rounded-full border-2 border-white border-opacity-80"
                 imgClass="w-full h-full"
                 mode="aspectFill"
+                onError={() => setAvatarLoadFailed(true)}
               />
             ) : (
-              <View className="w-16 h-16 rounded-full bg-white bg-opacity-20 border-2 border-white flex items-center justify-center">
-                <User size={32} color="#FFFFFF" />
+              <View className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-white border-opacity-80 bg-white bg-opacity-15">
+                <User size={30} color="#FFFFFF" />
               </View>
             )}
           </View>
 
-          {/* 用户信息 */}
-          <View className="flex-1">
-            <View className="flex items-center">
-              <Text className="text-white text-lg font-bold">{nickName || '未设置昵称'}</Text>
-              <Badge className={`ml-2 ${level.color} border-0 text-xs`}>
-                {level.label}
+          <View className="ml-3 flex min-w-0 flex-1 flex-col items-start">
+            <View className="flex w-full min-w-0 flex-row items-center">
+              <Text className="block min-w-0 truncate text-lg font-semibold text-white">
+                {nickName || '未设置昵称'}
+              </Text>
+              <Badge className="ml-2 shrink-0 border-0 bg-white bg-opacity-15 px-2 text-xs font-normal text-white">
+                {roleLabel}
               </Badge>
             </View>
-            {profile?.phone && (
-              <Text className="text-white text-sm block mt-1" style={{ opacity: 0.7 }}>{profile.phone}</Text>
-            )}
-            <View className="flex items-center mt-1">
-              <Sparkles size={14} color="#FDE68A" />
-              <Text className="text-amber-200 text-xs ml-1">积分：{profile?.points || 0}</Text>
+            <Text className="mt-1 block text-xs text-white text-opacity-75">
+              {maskedPhone || '未绑定手机号'}
+            </Text>
+            <View
+              className="profile-icon-press mt-2 flex flex-row items-center rounded-full bg-white bg-opacity-15 px-3 py-1"
+              hoverClass="profile-icon-press-active"
+              hoverStartTime={10}
+              hoverStayTime={80}
+              onClick={() => Taro.navigateTo({ url: '/pages/orchard-points/index' })}
+            >
+              <Sparkles size={12} color="#FFFFFF" />
+              <Text className="ml-1 block text-xs leading-none text-white">{profile?.points || 0} 积分</Text>
+              <ChevronRight size={12} color="rgba(255,255,255,0.75)" />
             </View>
           </View>
         </View>
       </View>
 
-      {/* 订单统计 */}
-      <View className="mx-4 -mt-4 bg-white rounded-2xl overflow-hidden card-anim shadow-sm card-anim" style={{ animationDelay: '120ms' }}>
+      {/* 订单入口：五列保持原口径，仅突出待使用 */}
+      <View className="mx-4 -mt-4 overflow-hidden rounded-2xl border border-[#F1F2F4] bg-white shadow-sm">
+        {!stats ? (
+          <View className="border-b border-[#F1F2F4] px-4 py-2">
+            <Text className="block text-xs text-muted-foreground">订单数据暂未加载，可稍后返回重试</Text>
+          </View>
+        ) : null}
         <View className="flex flex-row">
+          {orderEntries.map((entry) => (
             <View
-              className="profile-press flex-1 py-4 flex flex-col items-center"
+              key={entry.label}
+              className={`profile-press profile-order-press flex flex-1 flex-col items-center px-1 pb-3 pt-3 ${
+                entry.emphasized ? 'bg-primary bg-opacity-5' : ''
+              }`}
               hoverClass="profile-press-active"
               hoverStartTime={10}
               hoverStayTime={80}
-              onClick={() => goToOrderList('created')}
+              onClick={() => goToOrderList(entry.status || undefined)}
             >
-            <View className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center mb-2">
-              <Wallet size={20} color="#FF4757" />
+              <View className={`flex h-8 w-8 items-center justify-center rounded-full ${entry.emphasized ? 'bg-primary bg-opacity-10' : ''}`}>
+                {entry.icon}
+              </View>
+              <Text className="mt-1 block whitespace-nowrap text-lg font-semibold leading-none text-foreground">
+                {entry.count}
+              </Text>
+              <View className="mt-1 flex flex-row items-center justify-center">
+                {entry.emphasized ? (
+                  <View className="mr-1 h-1 w-1 rounded-full bg-primary" />
+                ) : null}
+                <Text
+                  className={`block whitespace-nowrap text-xs leading-none ${
+                    entry.emphasized ? 'font-semibold text-primary' : 'text-muted-foreground'
+                  }`}
+                >
+                  {entry.label}
+                </Text>
+              </View>
             </View>
-            <Text className="text-lg font-bold text-gray-800 block">{stats?.unpaid_orders || 0}</Text>
-            <Text className="text-xs text-gray-500 block">待支付</Text>
-          </View>
-            <View
-              className="profile-press flex-1 py-4 flex flex-col items-center"
-              hoverClass="profile-press-active"
-              hoverStartTime={10}
-              hoverStayTime={80}
-              onClick={() => goToOrderList('paid')}
-            >
-            <View className="w-10 h-10 rounded-full bg-orange-50 flex items-center justify-center mb-2">
-              <Ticket size={20} color="#F97316" />
-            </View>
-            <Text className="text-lg font-bold text-gray-800 block">{stats?.pending_orders || 0}</Text>
-            <Text className="text-xs text-gray-500 block">待使用</Text>
-          </View>
-            <View
-              className="profile-press flex-1 py-4 flex flex-col items-center"
-              hoverClass="profile-press-active"
-              hoverStartTime={10}
-              hoverStayTime={80}
-              onClick={() => goToOrderList('used')}
-            >
-            <View className="w-10 h-10 rounded-full bg-green-50 flex items-center justify-center mb-2">
-              <CircleCheck size={20} color="#22C55E" />
-            </View>
-            <Text className="text-lg font-bold text-gray-800 block">{stats?.used_orders || 0}</Text>
-            <Text className="text-xs text-gray-500 block">已使用</Text>
-          </View>
-            <View
-              className="profile-press flex-1 py-4 flex flex-col items-center"
-              hoverClass="profile-press-active"
-              hoverStartTime={10}
-              hoverStayTime={80}
-              onClick={() => goToOrderList('refunded')}
-            >
-            <View className="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center mb-2">
-              <ShoppingBag size={20} color="#9CA3AF" />
-            </View>
-            <Text className="text-lg font-bold text-gray-800 block">{stats?.refunded_orders || 0}</Text>
-            <Text className="text-xs text-gray-500 block">已退款</Text>
-          </View>
-            <View
-              className="profile-press flex-1 py-4 flex flex-col items-center"
-              hoverClass="profile-press-active"
-              hoverStartTime={10}
-              hoverStayTime={80}
-              onClick={() => goToOrderList()}
-            >
-            <View className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center mb-2">
-              <ClipboardList size={20} color="#FF4757" />
-            </View>
-            <Text className="text-lg font-bold text-gray-800 block">{stats?.total_orders || 0}</Text>
-            <Text className="text-xs text-gray-500 block">全部订单</Text>
-          </View>
+          ))}
         </View>
       </View>
 
-      {/* 消费数据 */}
-      <View className="mx-4 mt-3 bg-white rounded-2xl overflow-hidden card-anim">
+      {/* 权益摘要：紧凑双列，零数据不使用强调色 */}
+      <View className="mx-4 mt-3 overflow-hidden rounded-2xl border border-[#F1F2F4] bg-white">
         <View className="flex flex-row">
           <View
-            className="profile-press flex-1 py-4 flex flex-col items-center border-r border-gray-50"
+            className="profile-press flex flex-1 flex-row items-center px-4 py-2"
             hoverClass="profile-press-active"
             hoverStartTime={10}
             hoverStayTime={80}
             onClick={goToLotteryRecords}
           >
-            <View className="flex items-center mb-1">
-              <Trophy size={16} color="#F97316" />
-              <Text className="text-xs text-gray-500 ml-1">领券记录</Text>
+            <View className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted">
+              <Trophy size={15} color="#6B7280" strokeWidth={1.8} />
             </View>
-            <Text className="text-xl font-bold text-gray-800 block">
-              {lotteryCount}<Text className="text-sm"> 次领券</Text>
-            </Text>
+            <View className="ml-2 min-w-0">
+              <Text className="block text-xs text-muted-foreground">领券记录</Text>
+              <Text className="mt-1 block text-lg font-semibold leading-tight text-foreground">
+                {recordsLoaded ? lotteryCount : '—'}<Text className="text-xs font-normal text-muted-foreground"> 次</Text>
+              </Text>
+            </View>
           </View>
-            <View
-              className="profile-press flex-1 py-4 flex flex-col items-center"
-              hoverClass="profile-press-active"
-              hoverStartTime={10}
-              hoverStayTime={80}
-              onClick={goToLotteryRecords}
-            >
-            <View className="flex items-center mb-1">
-              <UtensilsCrossed size={16} color="#EF4444" />
-              <Text className="text-xs text-gray-500 ml-1">累计中免单福利</Text>
+          <View className="my-3 w-px bg-[#F1F2F4]" />
+          <View
+            className="profile-press flex flex-1 flex-row items-center px-4 py-2"
+            hoverClass="profile-press-active"
+            hoverStartTime={10}
+            hoverStayTime={80}
+            onClick={goToLotteryRecords}
+          >
+            <View className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted">
+              <UtensilsCrossed size={15} color="#6B7280" strokeWidth={1.8} />
             </View>
-            <Text className="text-xl font-bold text-red-500 block">
-              {freeMealCount}<Text className="text-sm"> 次</Text>
-            </Text>
+            <View className="ml-2 min-w-0">
+              <Text className="block text-xs text-muted-foreground">累计免单福利</Text>
+              <Text className="mt-1 block text-lg font-semibold leading-tight text-foreground">
+                {recordsLoaded ? freeMealCount : '—'}<Text className="text-xs font-normal text-muted-foreground"> 次</Text>
+              </Text>
+            </View>
           </View>
         </View>
       </View>
 
-      {/* 功能菜单 */}
-      <View className="mx-4 mt-3 bg-white rounded-2xl overflow-hidden card-anim">
-        {menuItems.map((item, index) => (
-          <View key={item.label}>
-            <View
-              className="profile-press flex items-center px-4 py-4"
-              hoverClass="profile-press-active"
-              hoverStartTime={10}
-              hoverStayTime={80}
-              onClick={item.onClick}
-            >
-              <View className="mr-3">{item.icon}</View>
-              <View className="flex-1">
-                <View className="flex flex-row items-center">
-                  <Text className="text-sm font-medium text-gray-800">{item.label}</Text>
-                  {(item as any).badge > 0 && (
-                    <View className="ml-2 px-1 h-4 min-w-4 rounded-full bg-[#FF4757] flex items-center justify-center">
-                      <Text className="text-xs text-white">{(item as any).badge > 99 ? '99+' : (item as any).badge}</Text>
-                    </View>
+      {/* 功能菜单：按场景分组，空分组不渲染 */}
+      {menuGroups.map((group) => (
+        <View
+          key={group.title}
+          className="mx-4 mt-3 overflow-hidden rounded-2xl border border-[#F1F2F4] bg-white"
+        >
+          <View className="px-4 pb-1 pt-2">
+            <Text className="block text-xs font-medium text-muted-foreground">{group.title}</Text>
+          </View>
+          {group.items.map((item, index) => (
+            <View key={item.label}>
+              <View
+                className="profile-press profile-row-press flex items-center px-4 py-2"
+                hoverClass="profile-press-active"
+                hoverStartTime={10}
+                hoverStayTime={80}
+                onClick={item.onClick}
+              >
+                <View className="mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted">
+                  {item.icon}
+                </View>
+                <View className="min-w-0 flex-1">
+                  <Text className="block text-sm font-medium text-foreground">{item.label}</Text>
+                  {!!item.desc && (
+                    <Text className="mt-1 block text-xs text-muted-foreground">{item.desc}</Text>
                   )}
                 </View>
-                <Text className="text-xs text-gray-400 block mt-1">{item.desc}</Text>
+                <ChevronRight size={16} color="#C4C8CE" />
               </View>
-              <ChevronRight size={18} color="#D1D5DB" />
+              {index < group.items.length - 1 && <View className="mx-4 h-px bg-[#F1F2F4]" />}
             </View>
-            {index < menuItems.length - 1 && <View className="h-px bg-gray-50 mx-4" />}
-          </View>
-        ))}
-      </View>
+          ))}
+        </View>
+      ))}
 
       {/* 底部退出 */}
-      <View className="mx-4 mt-4 mb-8">
+      <View className="mx-4 mt-3">
         <View
-          className="profile-press profile-danger-press bg-white rounded-2xl py-3 flex items-center justify-center"
+          className="profile-press profile-row-press flex items-center justify-center overflow-hidden rounded-2xl border border-[#F1F2F4] bg-white py-3"
           hoverClass="profile-danger-press-active"
           hoverStartTime={10}
           hoverStayTime={80}
@@ -593,19 +688,18 @@ const UserCenterPage = () => {
             });
           }}
         >
-          <LogOut size={18} color="#EF4444" />
-          <Text className="text-[#FF4757] text-sm font-medium ml-2">退出登录</Text>
+          <LogOut size={17} color="#FF4757" strokeWidth={1.8} />
+          <Text className="ml-2 block text-sm font-medium text-primary">退出登录</Text>
         </View>
       </View>
 
-      {/* 底部标语与版本信息 */}
-      <View className="py-4 flex flex-col items-center justify-center">
-        <Text className="block text-xs text-gray-400" style={{ letterSpacing: '2px' }}>- 给生活来点小惊喜 -</Text>
-        <Text className="block text-xs text-gray-300 mt-1">膨胀团 v1.0.0</Text>
+      {/* 底部标语与安全区占位，避免被悬浮导航遮挡 */}
+      <View className="flex flex-col items-center justify-center pb-28 pt-5">
+        <Text className="block text-xs text-muted-foreground" style={{ letterSpacing: '1px' }}>
+          给生活来点小惊喜
+        </Text>
+        <Text className="mt-1 block text-xs text-muted-foreground text-opacity-70">膨胀团 v1.0.0</Text>
       </View>
-
-      {/* 底部占位（避让悬浮 TabBar） */}
-      <View className="h-28" />
     </ScrollView>
 
     {/* 客服弹窗 */}
