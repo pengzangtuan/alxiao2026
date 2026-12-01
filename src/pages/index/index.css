@@ -1,1 +1,59 @@
-/* 页面样式 - 已使用 Tailwind，此文件可保留为空 */
+/* 首页：暖纸面 / 红榜单 / 票根视觉体系 */
+.home-page {
+  background-color: #f8f5f1;
+  color: #201c18;
+}
+
+.home-card {
+  background-color: #ffffff;
+  border: 1px solid #ede5dc;
+}
+
+.home-press {
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 160ms ease-out;
+}
+
+.home-press-active {
+  transform: scale(0.99);
+  background-color: #faf4ee;
+}
+
+.home-card-press {
+  transition:
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms ease-out;
+}
+
+.home-card-press-active {
+  transform: scale(0.997);
+  opacity: 0.97;
+}
+
+.home-ticket {
+  position: relative;
+  background-color: #fff7f3;
+  border: 1px dashed #e7c7c1;
+}
+
+.home-ticket::before,
+.home-ticket::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  background-color: #ffffff;
+  border: 1px solid #ede5dc;
+  border-radius: 999px;
+}
+
+.home-ticket::before {
+  left: -6px;
+}
+
+.home-ticket::after {
+  right: -6px;
+}

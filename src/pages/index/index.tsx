@@ -9,7 +9,7 @@ import { SmartImage } from '@/components/smart-image';
 import AppTabBar from '@/components/app-tab-bar';
 import { TuantuanLoader, TuantuanEmpty } from '@/components/tuantuan-loader';
 import {
-  ChevronRight, Clock, Dices, Flame, Gift, Trophy, Store
+  ChevronRight, Clock, Trophy, Store, Ticket
 } from 'lucide-react-taro';
 import LotteryAnimation from './components/lottery-animation';
 import './index.css';
@@ -325,180 +325,122 @@ const IndexPage = () => {
   };
 
   // ===== 行业分类导航：按套餐大类聚合（category 形如"餐饮美食 · 火锅烧烤"） =====
-  const industryEmoji = (name: string): string => {
-    if (/餐饮|美食|火锅|烧烤|饮品|小吃/.test(name)) return '🍜';
-    if (/购物|超市|便利|百货/.test(name)) return '🛒';
-    if (/休闲|娱乐|KTV|电影|游戏/.test(name)) return '🎮';
-    if (/丽人|美容|美发|美甲/.test(name)) return '💅';
-    if (/酒店|住宿|旅游/.test(name)) return '🏨';
-    if (/运动|健身|瑜伽/.test(name)) return '💪';
-    if (/教育|亲子|培训/.test(name)) return '🎨';
-    if (/宠物/.test(name)) return '🐾';
-    return '🎈';
-  };
-
   const industries: string[] = [];
   packages.forEach(p => {
     const major = p.category?.split('·')[0]?.trim();
     if (major && !industries.includes(major)) industries.push(major);
   });
 
-  const industryTabs = [{ name: '全部', emoji: '🎈' }, ...industries.map(n => ({ name: n, emoji: industryEmoji(n) }))];
+  const industryTabs = ['全部', ...industries];
 
   const filteredPackages = activeIndustry === '全部'
     ? packages
     : packages.filter(p => p.category?.startsWith(activeIndustry));
 
+
   return (
   <>
-    <View className="min-h-screen bg-gray-50">
-      {/* ===== 状态栏固定背景（与页面背景同色 #F9FAFB，完全融合；不随页面滚动） ===== */}
+    <View className="home-page min-h-screen">
+      {/* ===== 状态栏固定背景（与页面底色融合；不随页面滚动） ===== */}
       <View
-        style={{ position: 'fixed', top: 0, left: 0, right: 0, height: getNavSafeAreaTop(), zIndex: 100, backgroundColor: '#F9FAFB' }}
+        style={{ position: 'fixed', top: 0, left: 0, right: 0, height: getNavSafeAreaTop(), zIndex: 100, backgroundColor: '#F8F5F1' }}
       />
       <ScrollView className="flex-1" scrollY>
-        {/* ===== 顶部品牌区（居中极简，动态避让状态栏与胶囊按钮） ===== */}
-        <View className="px-5 pb-4 flex flex-col items-center" style={{ paddingTop: getNavSafeAreaTop() }}>
-          <Text className="block text-2xl font-bold text-[#FF4757]">膨胀团</Text>
-          <Text className="block text-xs text-gray-400 mt-1">给生活来点小惊喜 · 每单都有好运 ✨</Text>
+        {/* ===== 顶部品牌区 ===== */}
+        <View className="px-4" style={{ paddingTop: getNavSafeAreaTop() }}>
+          <View className="pb-6 pt-2">
+            <View className="flex flex-row items-center gap-2">
+              <View className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary">
+                <Text className="block text-sm font-semibold text-white">团</Text>
+              </View>
+              <Text className="block text-2xl font-semibold text-primary">膨胀团</Text>
+            </View>
+            <Text className="mt-1 block text-xs text-[#5F574D]">低价套餐，每单可抽免单</Text>
+          </View>
         </View>
 
-        {/* ===== 免单福利榜（年轻活泼风格） ===== */}
+        {/* ===== 免单福利榜 ===== */}
         {rankShops.length > 0 && (
-          <View className="px-4 mt-2">
-            <View
-              className="rounded-3xl overflow-hidden px-3 py-3 card-anim"
-              style={{ background: 'linear-gradient(135deg, #FFE5EC 0%, #F3E8FF 50%, #E0F2FE 100%)' }}
-            >
-              {/* 标题栏 */}
-              <View className="flex flex-row items-center gap-2 mb-3 px-1">
-                <Trophy size={18} color="#FF6B9D" />
-                <Text className="block text-base font-bold text-pink-500">免单福利榜</Text>
-                <Text className="block text-xs text-gray-400 ml-auto">🎉 好运正在派送</Text>
+          <View className="px-4">
+            <View className="home-card rounded-xl shadow-sm overflow-hidden">
+              <View className="flex flex-row items-center justify-between border-b border-[#F0E9E1] px-4 py-3">
+                <View className="flex flex-row items-center gap-2">
+                  <Trophy size={17} color="#C62F43" strokeWidth={1.7} />
+                  <Text className="block text-base font-medium text-[#201C18]">免单福利榜</Text>
+                </View>
+                <Text className="block text-xs text-[#83796D] tabular-nums">TOP {Math.min(rankShops.length, 5)}</Text>
               </View>
-
-              {/* 冠军卡 */}
-              <View
-                className="bg-white rounded-2xl px-3 py-3 flex flex-row items-center gap-3 relative shadow-sm mb-2 card-anim btn-spring"
-                hoverClass="btn-spring-hover"
-                hoverStayTime={0}
-                onClick={() => Taro.navigateTo({ url: `/pages/merchant/index?id=${rankShops[0].id}` })}
-              >
-                <View className="absolute top-2 right-2 bg-gradient-to-r from-yellow-400 to-amber-500 rounded-full px-2 py-1">
-                  <Text className="block text-xs font-bold text-white">人气王</Text>
-                </View>
-                <View className="relative flex-shrink-0">
-                  {rankShops[0].logo ? (
-                    <SmartImage 
-                      src={rankShops[0].logo} 
-                      className="w-14 h-14 rounded-2xl" 
-                      mode="aspectFill" 
-                    />
-                  ) : (
-                    <View className="w-14 h-14 rounded-2xl bg-pink-50 flex items-center justify-center">
-                      <Store size={28} color="#FF6B9D" />
-                    </View>
-                  )}
-                  <View className="absolute -top-1 -left-1 w-6 h-6 rounded-full bg-gradient-to-br from-yellow-400 to-amber-500 flex items-center justify-center shadow">
-                    <Text className="block text-xs font-bold text-white">1</Text>
-                  </View>
-                </View>
-                <View className="flex-1">
-                  <Text className="block text-sm font-bold text-gray-800" numberOfLines={1}>{rankShops[0].name}</Text>
-                  <View className="flex flex-row items-center gap-1 mt-1">
-                    <Text className="block text-lg font-bold text-pink-500">{rankShops[0].freeMealWins}</Text>
-                    <Text className="block text-xs text-gray-400">份免单福利</Text>
-                  </View>
-                </View>
-                <ChevronRight size={16} color="#FF6B9D" />
-              </View>
-
-              {/* 2-5 名：双列卡片 */}
-              {[
-                rankShops.slice(1, 3),
-                rankShops.slice(3, 5),
-              ].map((row, rowIdx) => (
-                row.length > 0 && (
-                  <View key={rowIdx} className="flex flex-row gap-2 mt-2">
-                    {row.map((shop) => {
-                      const rank = rankShops.indexOf(shop) + 1;
-                      const medalColor = rank === 2 ? 'from-gray-300 to-gray-400' : rank === 3 ? 'from-amber-300 to-amber-500' : 'from-gray-200 to-gray-300';
-                      return (
-                        <View
-                          key={shop.id}
-                          className="flex-1 bg-white rounded-2xl px-2 py-2 flex flex-row items-center gap-2 shadow-sm btn-spring"
-                          hoverClass="btn-spring-hover"
-                          hoverStayTime={0}
-                          onClick={() => Taro.navigateTo({ url: `/pages/merchant/index?id=${shop.id}` })}
-                        >
-                          <View className="relative flex-shrink-0">
-                            {shop.logo ? (
-                              <SmartImage 
-                                src={shop.logo} 
-                                className="w-10 h-10 rounded-xl" 
-                                mode="aspectFill"
-                              />
-                            ) : (
-                              <View className="w-10 h-10 rounded-xl bg-pink-50 flex items-center justify-center">
-                                <Store size={20} color="#FF6B9D" />
-                              </View>
-                            )}
-                            <View className={`absolute -top-1 -left-1 w-5 h-5 rounded-full bg-gradient-to-br ${medalColor} flex items-center justify-center`}>
-                              <Text className="block text-xs font-bold text-white">{rank}</Text>
-                            </View>
-                          </View>
-                          <View className="flex-1 overflow-hidden">
-                            <Text className="block text-xs font-bold text-gray-800" numberOfLines={1}>{shop.name}</Text>
-                            <Text className="block text-xs text-pink-500 font-semibold mt-1">{shop.freeMealWins} 份免单福利</Text>
-                          </View>
+              {rankShops.slice(0, 5).map((shop, index) => {
+                const rowCount = Math.min(rankShops.length, 5);
+                return (
+                  <View
+                    key={shop.id}
+                    className={`home-press flex h-14 flex-row items-center px-4 ${index === 0 ? 'bg-[#FFF7F3]' : ''} ${index < rowCount - 1 ? 'border-b border-[#F3EDE7]' : ''}`}
+                    hoverClass="home-press-active"
+                    hoverStayTime={80}
+                    onClick={() => Taro.navigateTo({ url: `/pages/merchant/index?id=${shop.id}` })}
+                  >
+                    <Text className={`block w-6 shrink-0 text-center text-sm tabular-nums ${index === 0 ? 'font-semibold text-[#C62F43]' : 'text-[#83796D]'}`}>{index + 1}</Text>
+                    <View className="ml-2 h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-[#F5F0EA]">
+                      {shop.logo ? (
+                        <SmartImage
+                          src={shop.logo}
+                          className="h-full w-full"
+                          mode="aspectFill"
+                        />
+                      ) : (
+                        <View className="flex h-full w-full items-center justify-center">
+                          <Store size={17} color="#83796D" strokeWidth={1.6} />
                         </View>
-                      );
-                    })}
+                      )}
+                    </View>
+                    <View className="ml-3 min-w-0 flex-1">
+                      <View className="flex flex-row items-center gap-2">
+                        <Text className="block truncate text-sm font-medium text-[#201C18]">{shop.name}</Text>
+                        {index === 0 && <Text className="shrink-0 text-xs text-[#C62F43]">人气</Text>}
+                      </View>
+                      <Text className="mt-1 block text-xs text-[#83796D] tabular-nums">{shop.freeMealWins} 份免单</Text>
+                    </View>
+                    <ChevronRight size={16} color="#B3A89D" strokeWidth={1.5} />
                   </View>
-                )
-              ))}
+                );
+              })}
             </View>
           </View>
         )}
 
-        {/* ===== 行业分类导航（红色氛围区） ===== */}
-        <View className="px-4 mt-5 mb-4">
-          <View
-            className="bg-gradient-to-br from-[#FF4757] via-[#FF5C6C] to-[#FF8FA3] rounded-2xl shadow-lg px-3 py-3 card-anim"
-            style={{ animationDelay: '100ms' }}
-          >
-            <View className="flex flex-row items-center gap-1 px-1 mb-2">
-              <Text className="block text-sm">🧭</Text>
-              <Text className="block text-sm font-bold text-white">逛一逛</Text>
-              <Text className="block text-xs text-white ml-1" style={{ opacity: 0.8 }}>按行业找好店</Text>
-            </View>
-            <ScrollView scrollX className="whitespace-nowrap" showScrollbar={false}>
-              <View className="flex flex-row gap-2">
-                {industryTabs.map((item) => {
-                  const active = activeIndustry === item.name;
-                  return (
-                    <View
-                      key={item.name}
-                      className={`flex flex-row items-center gap-1 px-3 py-2 rounded-full btn-spring ${active ? 'bg-white' : 'bg-white'}`}
-                      hoverClass="btn-spring-hover"
-                      hoverStayTime={0}
-                      style={active ? undefined : { opacity: 0.9, backgroundColor: 'rgba(255,255,255,0.22)' }}
-                      onClick={() => setActiveIndustry(item.name)}
-                    >
-                      <Text className="block text-sm">{item.emoji}</Text>
-                      <Text className={`block text-xs font-semibold ${active ? 'text-[#FF4757]' : 'text-white'}`}>{item.name}</Text>
-                    </View>
-                  );
-                })}
-              </View>
-            </ScrollView>
+        {/* ===== 行业分类 ===== */}
+        <View className="mt-6 px-4">
+          <View className="flex flex-row items-end justify-between px-1">
+            <Text className="block text-lg font-medium text-[#201C18]">按行业找店</Text>
+            {industries.length > 0 && (
+              <Text className="block text-xs text-[#83796D] tabular-nums">{industries.length} 个分类</Text>
+            )}
           </View>
+          <ScrollView scrollX className="mt-3 whitespace-nowrap" showScrollbar={false}>
+            <View className="flex flex-row gap-2">
+              {industryTabs.map((name) => {
+                const active = activeIndustry === name;
+                return (
+                  <View
+                    key={name}
+                    className={`home-press flex h-8 shrink-0 flex-row items-center justify-center rounded-lg border px-3 ${active ? 'border-[#201C18] bg-[#201C18]' : 'border-[#E7DED5] bg-white'}`}
+                    hoverClass="home-press-active"
+                    hoverStayTime={80}
+                    onClick={() => setActiveIndustry(name)}
+                  >
+                    <Text className={`block text-xs font-medium ${active ? 'text-white' : 'text-[#5F574D]'}`}>{name}</Text>
+                  </View>
+                );
+              })}
+            </View>
+          </ScrollView>
         </View>
 
         {/* ===== 套餐列表 ===== */}
-        <View className="px-4 mt-4">
+        <View className="mt-6 px-4">
           {filteredPackages.length === 0 ? (
-            <View className="bg-white rounded-2xl">
+            <View className="home-card rounded-xl shadow-sm">
               {pkgLoading ? (
                 <TuantuanLoader size={104} />
               ) : (
@@ -510,126 +452,86 @@ const IndexPage = () => {
               )}
             </View>
           ) : (
-            filteredPackages.map((pkg, pkgIdx) => {
+            filteredPackages.map((pkg) => {
               const features = parseFeatures(pkg.features);
               const today = new Date();
               today.setHours(0, 0, 0, 0);
               const startDate = pkg.sale_start_date ? new Date(pkg.sale_start_date) : null;
               const isPresale = startDate && startDate > today;
-              // 奖池已抢比例（E3 果冻充能条）：后端按门店奖品「已发放 ÷（剩余库存 + 已发放）」计算
+              // 奖池已抢比例（后端按门店奖品「已发放 ÷（剩余库存 + 已发放）」计算）
               const poolPercent = Math.min(100, Math.max(0, Math.round(pkg.prize_pool_percent || 0)));
-              // 稀有度贴纸：预售→R 预售款；折扣力度 ≥90% → SSR 超级稀有；其余 → SR 超值
               const orig = Number(pkg.original_price);
               const cur = Number(pkg.price);
-              const isSsr = orig > cur && (orig - cur) / orig >= 0.9;
-              const stickerCls = isPresale
-                ? 'bg-surface-container-highest text-muted-foreground'
-                : isSsr ? 'bg-primary text-white' : 'bg-secondary text-secondary-foreground';
-              const stickerText = isPresale ? 'R 预售款' : isSsr ? 'SSR 超级稀有' : 'SR 超值';
+              const discountRate = orig > cur && orig > 0 ? (orig - cur) / orig : 0;
+              const isSsr = discountRate >= 0.9;
+              const displayBadge = isPresale ? '预售' : (pkg.badge || (isSsr ? '超值好价' : '限时套餐'));
+              const featureText = features.slice(0, 2).join(' · ');
 
               return (
                 <View
                   key={pkg.id}
-                  className="bg-card rounded-3xl mb-4 overflow-hidden shadow-card ring-1 ring-white p-3 card-anim btn-spring"
-                  hoverClass="btn-spring-hover"
-                  hoverStayTime={0}
-                  style={{ animationDelay: `${Math.min(pkgIdx, 8) * 60}ms` }}
+                  className="home-card home-card-press rounded-xl shadow-sm mb-4 overflow-hidden"
+                  hoverClass="home-card-press-active"
+                  hoverStayTime={80}
                   onClick={() => Taro.navigateTo({ url: `/pages/package-detail/index?id=${pkg.id}` })}
                 >
-                  {/* 果冻内框：白色渐变到淡粉 */}
-                  <View className="rounded-2xl bg-gradient-to-b from-white to-primary-container p-2">
-                    {/* 封面图 + 贴纸 + 果冻抽徽章 */}
-                    <View className="relative">
-                      <View className="w-full aspect-[4/3] rounded-xl overflow-hidden ring-[3px] ring-white">
-                        <SmartImage
-                          src={pkg.cover_image || DEFAULT_COVER}
-                          className="w-full h-full"
-                          mode="aspectFill"
+                  <View className="relative">
+                    <View className="aspect-[4/3] w-full overflow-hidden">
+                      <SmartImage
+                        src={pkg.cover_image || DEFAULT_COVER}
+                        className="h-full w-full"
+                        mode="aspectFill"
+                      />
+                    </View>
+                    <View className="absolute left-3 top-3 rounded-md bg-[#201C18] px-2 py-1">
+                      <Text className="block text-xs font-medium text-white">{displayBadge}</Text>
+                    </View>
+                  </View>
+
+                  <View className="p-4">
+                    <Text className="block text-base font-medium leading-snug text-[#201C18]" numberOfLines={2}>{pkg.name}</Text>
+                    {pkg.description && (
+                      <Text className="mt-1 block text-xs leading-relaxed text-[#6F665C]" numberOfLines={2}>{pkg.description}</Text>
+                    )}
+                    {featureText && (
+                      <Text className="mt-2 block text-xs text-[#83796D]" numberOfLines={1}>{featureText}</Text>
+                    )}
+
+                    <View className="home-ticket rounded-lg mt-3 px-3 py-2">
+                      <View className="flex flex-row items-center justify-between">
+                        <View className="flex flex-row items-center gap-2">
+                          <Ticket size={15} color="#C62F43" strokeWidth={1.7} />
+                          <Text className="block text-xs font-medium text-[#8F3A3F]">下单可抽免单</Text>
+                        </View>
+                        <Text className="block text-xs font-medium tabular-nums text-[#8F3A3F]">已抽走 {poolPercent}%</Text>
+                      </View>
+                      <View className="mt-2 h-1 overflow-hidden rounded-full bg-[#F0D9D5]">
+                        <View
+                          className="h-full rounded-full bg-[#C62F43]"
+                          style={{ width: `${Math.max(poolPercent, 4)}%` }}
                         />
-                      </View>
-                      {/* 稀有度糖果贴纸 */}
-                      <View className={`absolute top-2 left-2 z-20 -rotate-6 rounded-full ring-2 ring-white px-3 py-1 ${stickerCls}`}>
-                        <Text className="block text-xs font-bold">{stickerText}</Text>
-                      </View>
-                      {/* 预售 / 徽章贴纸（右上角） */}
-                      {(isPresale || pkg.badge) && (
-                        <View className="absolute top-2 right-2 z-20 rounded-full bg-primary px-3 py-1">
-                          <Text className="block text-xs text-white font-bold">{isPresale ? '预售' : pkg.badge}</Text>
-                        </View>
-                      )}
-                      {/* 「抽」果冻球徽章（跨图片与信息区交界） */}
-                      <View className="absolute -bottom-6 right-3 z-20 flex flex-col items-center">
-                        <View className="relative w-14 h-14 rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center shadow-[0_6px_16px_rgba(255,71,87,0.35)]">
-                          <View className="absolute top-2 left-2 w-5 h-3 rounded-full" style={{ backgroundColor: 'rgba(255,255,255,0.6)' }} />
-                          <Dices className="relative" size={24} color="#ffffff" />
-                        </View>
-                        <Text className="block text-xs font-bold text-primary mt-1 rounded-full px-2 py-1" style={{ backgroundColor: 'rgba(255,255,255,0.9)' }}>下单抽</Text>
                       </View>
                     </View>
 
-                    {/* 信息区 */}
-                    <View className="p-1 pt-3">
-                      <Text className="block text-base font-bold text-gray-800 leading-snug pr-16" numberOfLines={2}>{pkg.name}</Text>
-                      {pkg.description && (
-                        <Text className="block text-xs text-gray-400 leading-relaxed mt-1" numberOfLines={2}>{pkg.description}</Text>
-                      )}
-
-                      {/* 特性标签 */}
-                      {features.length > 0 && (
-                        <View className="flex flex-row flex-wrap gap-1 mt-2">
-                          {features.slice(0, 2).map((f, i) => (
-                            <View key={i} className="bg-muted rounded-full px-2 py-1">
-                              <Text className="block text-xs text-muted-foreground">{f}</Text>
-                            </View>
-                          ))}
-                        </View>
-                      )}
-
-                      {/* 抽奖提示（果冻胶囊，带内高光） */}
-                      <View className="flex flex-row items-center gap-1 bg-primary-container rounded-full px-3 py-1 mt-2 self-start">
-                        <Gift size={14} color="#FF4757" />
-                        <Text className="block text-xs text-primary font-bold">下单抽免单福利</Text>
+                    <View className="mt-3 flex flex-row items-end justify-between gap-2">
+                      <View className="flex min-w-0 flex-1 flex-row items-end gap-2">
+                        <Text className="block shrink-0 text-3xl font-semibold leading-none tabular-nums text-[#C62F43]">¥{formatPrice(pkg.price)}</Text>
+                        {orig > cur && (
+                          <Text className="block shrink-0 pb-1 text-xs text-[#A3988C] line-through tabular-nums">¥{formatPrice(pkg.original_price || 0)}</Text>
+                        )}
                       </View>
+                      <Text className="block shrink-0 pb-1 text-xs text-[#83796D] tabular-nums">已售 {pkg.sales_count || 0}</Text>
+                    </View>
 
-                      {/* 价格行 */}
-                      <View className="flex flex-row items-end justify-between mt-3 gap-2">
-                        <View className="flex flex-row items-end gap-2 flex-1 min-w-0">
-                          <Text className="block text-3xl font-bold text-primary leading-none shrink-0">¥{formatPrice(pkg.price)}</Text>
-                          {Number(pkg.original_price) > Number(pkg.price) && (
-                            <Text className="block text-xs text-gray-400 line-through shrink-0">¥{formatPrice(pkg.original_price || 0)}</Text>
-                          )}
-                        </View>
-                        <View className="flex flex-row items-center gap-1 bg-muted rounded-full px-2 py-1 shrink-0">
-                          <Flame size={14} color="#FF4757" />
-                          <Text className="block text-xs text-muted-foreground font-semibold whitespace-nowrap">已售 {pkg.sales_count || 0}</Text>
-                        </View>
+                    <View className="mt-3 flex flex-row items-center justify-between">
+                      <View className="flex flex-row items-center gap-1">
+                        <Clock size={13} color="#8E8377" strokeWidth={1.5} />
+                        <Text className="block text-xs text-[#83796D]">
+                          {isPresale ? `${startDate?.getMonth()! + 1}月${startDate?.getDate()}日开售` : '长期有效'}
+                        </Text>
                       </View>
-
-                      {/* 果冻充能条 */}
-                      <View className="mt-3">
-                        <View className="flex flex-row items-center justify-between mb-2">
-                          <Text className="block text-xs font-semibold text-gray-400">本期奖池 · 已抢</Text>
-                          <Text className="block text-xs font-bold text-primary">{poolPercent}%</Text>
-                        </View>
-                        <View className="h-2 rounded-full bg-muted overflow-hidden">
-                          <View
-                            className="h-full rounded-full bg-gradient-to-r from-secondary to-primary"
-                            style={{ width: `${Math.max(poolPercent, 6)}%` }}
-                          />
-                        </View>
-                      </View>
-
-                      {/* 底部：有效期 + 立即抢购 */}
-                      <View className="flex flex-row items-center justify-between mt-3">
-                        <View className="flex flex-row items-center gap-1">
-                          <Clock size={14} color="#999" />
-                          <Text className="block text-xs font-semibold text-gray-400">
-                            {isPresale ? `${startDate?.getMonth()! + 1}月${startDate?.getDate()}日开售` : '长期有效'}
-                          </Text>
-                        </View>
-                        <View className="h-11 px-5 rounded-full bg-primary flex items-center justify-center shadow-[0_8px_18px_rgba(255,71,87,0.35)]">
-                          <Text className="block text-sm text-white font-bold">立即抢购</Text>
-                        </View>
+                      <View className="flex h-9 items-center justify-center rounded-lg bg-[#C62F43] px-4">
+                        <Text className="block text-xs font-medium text-white">查看套餐</Text>
                       </View>
                     </View>
                   </View>
@@ -639,21 +541,14 @@ const IndexPage = () => {
           )}
         </View>
 
-        {/* ===== 往期中奖名单（年轻活泼风格） ===== */}
+        {/* ===== 近期获奖名单 ===== */}
         {winners.length > 0 && (
-          <View className="px-4 mt-5 mb-6">
-            {/* 标题栏 */}
-            <View className="flex flex-row items-center gap-2 mb-3 px-1">
-              <Text className="block text-base font-bold text-gray-800">往期获奖名单</Text>
-              <View className="bg-gradient-to-r from-pink-100 to-purple-100 rounded-full px-2 py-1">
-                <Text className="block text-xs text-pink-500">🍀 好运接力中</Text>
-              </View>
+          <View className="mt-6 px-4">
+            <View className="flex flex-row items-end justify-between px-1">
+              <Text className="block text-lg font-medium text-[#201C18]">近期获奖</Text>
+              <Text className="block text-xs text-[#83796D] tabular-nums">{winners.length} 条记录</Text>
             </View>
-            {/* 渐变背景容器 */}
-            <View
-              className="rounded-2xl px-2 py-2 overflow-hidden"
-              style={{ background: 'linear-gradient(135deg, #FFF0F5 0%, #F3E8FF 50%, #EFF6FF 100%)' }}
-            >
+            <View className="home-card rounded-xl shadow-sm mt-3 overflow-hidden">
               <Swiper
                 className="h-52"
                 vertical
@@ -664,19 +559,22 @@ const IndexPage = () => {
               >
                 {winnerGroups.map((group, gi) => (
                   <SwiperItem key={gi}>
-                    <View className="flex flex-col gap-1">
-                      {group.map((w) => (
-                        <View key={w.id} className="flex flex-row items-center bg-white rounded-full px-3 h-10 shadow-sm">
+                    <View className="flex flex-col">
+                      {group.map((w, idx) => (
+                        <View
+                          key={w.id}
+                          className={`flex h-10 flex-row items-center px-4 ${idx < group.length - 1 ? 'border-b border-[#F3EDE7]' : ''}`}
+                        >
                           <Avatar className="h-6 w-6">
                             {w.avatar_url ? <AvatarImage src={w.avatar_url} /> : null}
-                            <AvatarFallback className="bg-pink-50 flex items-center justify-center">
-                              <Text className="block text-xs font-semibold text-pink-500">{(w.nick_name || '客').charAt(0)}</Text>
+                            <AvatarFallback className="bg-[#F5F0EA] flex items-center justify-center">
+                              <Text className="block text-xs font-medium text-[#83796D]">{(w.nick_name || '客').charAt(0)}</Text>
                             </AvatarFallback>
                           </Avatar>
-                          <Text className="block text-xs text-gray-600 ml-2">
-                            {w.nick_name}
-                            <Text className="text-pink-500"> 获得 </Text>
-                            <Text className="text-gray-800 font-semibold">{w.prize_name}</Text>
+                          <Text className="ml-2 block flex-1 truncate text-xs text-[#5F574D]">
+                            <Text className="font-medium text-[#201C18]">{w.nick_name}</Text>
+                            <Text className="text-[#83796D]"> 获得 </Text>
+                            <Text className="font-medium text-[#C62F43]">{w.prize_name}</Text>
                           </Text>
                         </View>
                       ))}
@@ -689,8 +587,8 @@ const IndexPage = () => {
         )}
 
         {/* 底部文案 */}
-        <View className="py-4 text-center">
-          <Text className="block text-sm text-gray-400">- 给生活来点小惊喜 -</Text>
+        <View className="py-6 text-center">
+          <Text className="block text-xs text-[#83796D]">给生活来点小惊喜</Text>
         </View>
 
         {/* 底部占位（避让悬浮 TabBar） */}
