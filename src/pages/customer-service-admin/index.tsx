@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { uploadLocalImage, chooseImageH5, isMiniAppEnv, ensurePrivacyAuthorized } from '@/lib/upload-image';
-import { Headphones, ImagePlus, RefreshCw } from 'lucide-react-taro';
+import { ImagePlus, RefreshCw } from 'lucide-react-taro';
 
 interface CustomerServiceConfig {
   enabled: boolean;
@@ -162,18 +162,7 @@ const CustomerServiceAdminPage = () => {
 
   return (
     <View className="min-h-screen bg-gray-50 pb-10">
-      {/* 头部 */}
-      <View className="px-5 pt-6 pb-4" style={{ background: 'linear-gradient(135deg,#FF6B9D 0%,#A06BFF 100%)' }}>
-        <View className="flex items-center gap-2">
-          <Headphones size={24} color="#fff" />
-          <Text className="text-xl font-bold text-white">客服配置</Text>
-        </View>
-        <Text className="block text-xs mt-1" style={{ color: 'rgba(255,255,255,0.9)' }}>
-          配置个人中心「联系客服」弹窗的企微二维码与文案
-        </Text>
-      </View>
-
-      <View className="px-4 mt-4 flex flex-col gap-4">
+      <View className="px-4 pt-4 flex flex-col gap-4">
         {/* 启用开关 */}
         <View className="bg-white rounded-2xl p-4 shadow-sm flex flex-row items-center justify-between">
           <View>
