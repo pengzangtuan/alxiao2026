@@ -336,11 +336,11 @@ const UserCenterPage = () => {
               <Text className="block text-lg font-semibold text-white">个人中心</Text>
             </View>
             <View className="mt-4 flex flex-row items-center">
-              <Skeleton className="h-16 w-16 shrink-0 rounded-full bg-white bg-opacity-20" />
+              <Skeleton className="profile-skeleton-white h-16 w-16 shrink-0 rounded-full" />
               <View className="ml-3 flex min-w-0 flex-1 flex-col items-start">
-                <Skeleton className="h-5 w-28 rounded-full bg-white bg-opacity-25" />
-                <Skeleton className="mt-2 h-3 w-24 rounded-full bg-white bg-opacity-20" />
-                <Skeleton className="mt-2 h-5 w-20 rounded-full bg-white bg-opacity-20" />
+                <Skeleton className="profile-skeleton-white h-5 w-28 rounded-full" />
+                <Skeleton className="profile-skeleton-white mt-2 h-3 w-24 rounded-full" />
+                <Skeleton className="profile-skeleton-white mt-2 h-5 w-20 rounded-full" />
               </View>
             </View>
           </View>
@@ -501,13 +501,13 @@ const UserCenterPage = () => {
             {avatarUrl && !avatarLoadFailed ? (
               <SmartImage
                 src={avatarUrl}
-                className="w-16 h-16 rounded-full border-2 border-white border-opacity-80"
+                className="profile-avatar-ring w-16 h-16 rounded-full"
                 imgClass="w-full h-full"
                 mode="aspectFill"
                 onError={() => setAvatarLoadFailed(true)}
               />
             ) : (
-              <View className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-white border-opacity-80 bg-white bg-opacity-15">
+              <View className="profile-avatar-ring profile-white-glass flex h-16 w-16 items-center justify-center rounded-full">
                 <User size={30} color="#FFFFFF" />
               </View>
             )}
@@ -518,15 +518,15 @@ const UserCenterPage = () => {
               <Text className="block min-w-0 truncate text-lg font-semibold text-white">
                 {nickName || '未设置昵称'}
               </Text>
-              <Badge className="ml-2 shrink-0 border-0 bg-white bg-opacity-15 px-2 text-xs font-normal text-white">
+              <Badge className="profile-role-badge ml-2 shrink-0 px-2 text-xs font-normal">
                 {roleLabel}
               </Badge>
             </View>
-            <Text className="mt-1 block text-xs text-white text-opacity-75">
+            <Text className="profile-secondary-text mt-1 block text-xs">
               {maskedPhone || '未绑定手机号'}
             </Text>
             <View
-              className="profile-icon-press mt-2 flex flex-row items-center rounded-full bg-white bg-opacity-15 px-3 py-1"
+              className="profile-icon-press profile-white-glass mt-2 flex flex-row items-center rounded-full px-3 py-1"
               hoverClass="profile-icon-press-active"
               hoverStartTime={10}
               hoverStayTime={80}
@@ -552,14 +552,14 @@ const UserCenterPage = () => {
             <View
               key={entry.label}
               className={`profile-press profile-order-press flex flex-1 flex-col items-center px-1 pb-3 pt-3 ${
-                entry.emphasized ? 'bg-primary bg-opacity-5' : ''
+                entry.emphasized ? 'profile-tile-emphasis' : ''
               }`}
               hoverClass="profile-press-active"
               hoverStartTime={10}
               hoverStayTime={80}
               onClick={() => goToOrderList(entry.status || undefined)}
             >
-              <View className={`flex h-8 w-8 items-center justify-center rounded-full ${entry.emphasized ? 'bg-primary bg-opacity-10' : ''}`}>
+              <View className={`flex h-8 w-8 items-center justify-center rounded-full ${entry.emphasized ? 'profile-icon-emphasis' : ''}`}>
                 {entry.icon}
               </View>
               <Text className="mt-1 block whitespace-nowrap text-lg font-semibold leading-none text-foreground">
@@ -698,7 +698,7 @@ const UserCenterPage = () => {
         <Text className="block text-xs text-muted-foreground" style={{ letterSpacing: '1px' }}>
           给生活来点小惊喜
         </Text>
-        <Text className="mt-1 block text-xs text-muted-foreground text-opacity-70">膨胀团 v1.0.0</Text>
+        <Text className="mt-1 block text-xs text-muted-foreground">膨胀团 v1.0.0</Text>
       </View>
     </ScrollView>
 

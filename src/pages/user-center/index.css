@@ -162,3 +162,43 @@
     inset 0 3rpx 10rpx rgba(193, 70, 80, 0.08),
     inset 0 1rpx 0 rgba(255, 255, 255, 0.92);
 }
+
+/* 微信端稳定使用的半透明材质，替代部分端不生成样式的 Tailwind opacity 组合 */
+.profile-white-glass {
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+.profile-avatar-ring {
+  border: 2px solid rgba(255, 255, 255, 0.82);
+}
+
+.profile-role-badge {
+  border: none;
+  background-color: rgba(255, 255, 255, 0.18) !important;
+  color: #ffffff !important;
+}
+
+.profile-secondary-text {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.profile-skeleton-white {
+  background-color: rgba(255, 255, 255, 0.24) !important;
+}
+
+.profile-tile-emphasis {
+  background-color: rgba(255, 71, 87, 0.05);
+}
+
+.profile-icon-emphasis {
+  background-color: rgba(255, 71, 87, 0.1);
+}
+
+.profile-icon-press.profile-white-glass.profile-icon-press-active {
+  background-color: rgba(255, 255, 255, 0.28);
+}
+
+.profile-press.profile-tile-emphasis.profile-press-active {
+  background-color: #ffe9eb;
+}
+
