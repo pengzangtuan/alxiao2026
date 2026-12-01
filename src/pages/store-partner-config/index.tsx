@@ -5,6 +5,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent } from '@/components/ui/card'
 import { Switch } from '@/components/ui/switch'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
+import { Label } from '@/components/ui/label'
+import { ArrowUpRight, BadgePercent, ChevronDown, ChevronUp, Copy, Download, QrCode, RefreshCw, ShieldCheck, Sparkles, Store, UsersRound } from 'lucide-react-taro'
 import { Network } from '@/network'
 import { PopAlert } from '@/components/pop-alert'
 import SharePosterModal from '@/components/share-poster-modal'
@@ -250,156 +254,336 @@ export default function StorePartnerConfigPage() {
   const totals = overview?.totals
   const partners = overview?.partners || []
 
-  return <View className="min-h-screen bg-[#faf7f2] px-4 py-5">
-    <Card className="mb-4 rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5">
-      <View className="flex flex-row items-start justify-between">
-        <View>
-          <Text className="block text-2xl font-bold text-[#202027]">推广数据</Text>
-          <Text className="mt-1 block text-xs text-[#77747d]">
-            {overview ? `统计日期 ${overview.stat_date} · 数据每日更新一次` : '正在统计推广数据…'}
-          </Text>
-        </View>
-        <Text
-          className="text-sm text-[#ff563f]"
-          onClick={() => { if (merchantId) { void loadOverview(merchantId, true) } }}
-        >
-          {overviewLoading ? '刷新中…' : '刷新'}
-        </Text>
-      </View>
+  return (
+    <View className="partner-config-page min-h-screen overflow-hidden pb-10">
+      <View className="relative overflow-hidden bg-[#171917] px-5 pb-16 pt-6">
+        <View className="absolute -right-20 -top-24 h-64 w-64 rounded-full border border-[#34382f]" />
+        <View className="absolute -right-8 -top-12 h-40 w-40 rounded-full border border-[#34382f]" />
+        <View className="absolute bottom-8 right-8 h-3 w-3 rounded-full bg-[#dfff72]" />
 
-      <View className="mt-4 flex flex-row">
-        <View className="mr-2 flex-1 rounded-2xl bg-[#fff7f1] p-3">
-          <Text className="block text-xs text-[#77747d]">推广合伙人</Text>
-          <Text className="mt-1 block text-xl font-bold text-[#202027]">{totals?.partner_count ?? 0}</Text>
-          <Text className="mt-1 block text-xs text-[#c08a5a]">团队 {totals?.level2_count ?? 0} 人</Text>
+        <View className="relative flex flex-row items-center justify-between">
+          <Badge variant="outline" className="rounded-full border-[#454a3e] bg-transparent px-3 py-1 text-[#dfff72]">
+            <Sparkles size={13} color="#dfff72" />
+            <Text className="ml-2 text-xs font-semibold tracking-widest">PARTNER STUDIO</Text>
+          </Badge>
+          <View className="flex flex-row items-center rounded-full bg-[#292c25] px-3 py-2">
+            <View className={`mr-2 h-2 w-2 rounded-full ${enabled ? 'bg-[#dfff72]' : 'bg-[#8b9084]'}`} />
+            <Text className="text-xs text-white">{enabled ? '计划进行中' : '计划已暂停'}</Text>
+          </View>
         </View>
-        <View className="ml-2 flex-1 rounded-2xl bg-[#fff7f1] p-3">
-          <Text className="block text-xs text-[#77747d]">推广订单</Text>
-          <Text className="mt-1 block text-xl font-bold text-[#202027]">{totals?.order_count ?? 0}</Text>
-          <Text className="mt-1 block text-xs text-[#c08a5a]">今日 {totals?.today_order_count ?? 0} 单</Text>
-        </View>
-      </View>
 
-      <View className="mt-3 flex flex-row">
-        <View className="mr-2 flex-1 rounded-2xl bg-[#fff3dc] p-3">
-          <Text className="block text-xs text-[#765619]">推广销售额</Text>
-          <Text className="mt-1 block text-xl font-bold text-[#202027]">¥{fmtMoney(totals?.order_amount)}</Text>
-          <Text className="mt-1 block text-xs text-[#765619]">今日 ¥{fmtMoney(totals?.today_order_amount)}</Text>
-        </View>
-        <View className="ml-2 flex-1 rounded-2xl bg-[#fff3dc] p-3">
-          <Text className="block text-xs text-[#765619]">佣金支出</Text>
-          <Text className="mt-1 block text-xl font-bold text-[#202027]">¥{fmtMoney(totals?.commission_amount)}</Text>
-          <Text className="mt-1 block text-xs text-[#765619]">今日 ¥{fmtMoney(totals?.today_commission_amount)}</Text>
+        <View className="relative mt-8">
+          <View className="flex flex-row items-center">
+            <Store size={17} color="#aeb4a4" />
+            <Text className="ml-2 text-sm text-[#aeb4a4]">{merchantName || '我的门店'}</Text>
+          </View>
+          <Text className="mt-4 block text-4xl font-black leading-tight tracking-tight text-white">带货增长</Text>
+          <Text className="mt-1 block text-4xl font-black leading-tight tracking-tight text-[#dfff72]">控制台</Text>
+          <Text className="mt-4 block max-w-xs text-sm leading-6 text-[#aeb4a4]">奖励规则、推广物料与团队业绩，都在这里清晰掌控。</Text>
         </View>
       </View>
 
-      <Text className="mt-3 block text-xs text-[#77747d]">
-        今日新增合伙人 {totals?.today_new_partner_count ?? 0} 人 · 有效合伙人 {totals?.active_partner_count ?? 0} 人
-      </Text>
-    </CardContent></Card>
-
-    <Card className="mb-4 rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5">
-      <Text className="block text-2xl font-bold text-[#202027]">合伙人推广明细</Text>
-      <Text className="mt-1 block text-xs text-[#77747d]">按推广成交金额排序，可展开查看团队成员与业绩</Text>
-      {partners.length === 0 ? (
-        <Text className="mt-4 block text-xs text-[#77747d]">
-          {overviewLoading ? '加载中…' : '还没有伙伴加入，把上面的门店码放到台卡或海报里，顾客扫码即可成为推广伙伴。'}
-        </Text>
-      ) : partners.map((partner) => (
-        <View key={partner.user_id} className="mt-3 rounded-2xl bg-[#fff7f1] p-4">
+      <Card className="relative z-10 mx-4 -mt-9 rounded-3xl border-0 bg-[#fbfcf8] shadow-lg">
+        <CardContent className="p-5">
           <View className="flex flex-row items-center justify-between">
-            <Text className="block font-bold text-[#202027]">{partner.nick_name}</Text>
-            <Text
-              className="text-xs text-[#c08a5a]"
-              onClick={() => setExpandedPartner(expandedPartner === partner.user_id ? '' : partner.user_id)}
+            <View>
+              <Text className="block text-xs font-semibold tracking-widest text-[#858b7d]">OVERVIEW</Text>
+              <Text className="mt-1 block text-xl font-bold text-[#171917]">推广概览</Text>
+            </View>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-10 w-10 rounded-full bg-[#eceee7] text-[#171917]"
+              disabled={overviewLoading}
+              onClick={() => { if (merchantId) { void loadOverview(merchantId, true) } }}
             >
-              团队 {partner.level2_count} 人{partner.level2_count > 0 ? (expandedPartner === partner.user_id ? ' 收起' : ' 展开') : ''}
-            </Text>
+              <RefreshCw size={17} color="#171917" className={overviewLoading ? 'partner-config-refreshing' : ''} />
+            </Button>
           </View>
-          <Text className="mt-1 block text-xs text-[#77747d]">
-            加入 {formatDay(partner.joined_at)}{partner.is_active ? '' : ' · 已停用'}
+          <Text className="mt-2 block text-xs text-[#858b7d]">
+            {overview ? `统计日期 ${overview.stat_date} · 每日更新` : '正在同步门店推广数据…'}
           </Text>
-          <View className="mt-3 flex flex-row">
-            <View className="flex-1">
-              <Text className="block text-xs text-[#77747d]">推广订单</Text>
-              <Text className="mt-1 block font-bold text-[#202027]">{partner.order_count} 单</Text>
+
+          <View className="mt-5 grid grid-cols-2 gap-3">
+            <View className="rounded-3xl bg-[#171917] p-4">
+              <View className="flex flex-row items-center justify-between">
+                <Text className="text-xs text-[#b6bcae]">推广销售额</Text>
+                <ArrowUpRight size={16} color="#dfff72" />
+              </View>
+              <Text className="mt-4 block text-2xl font-black tracking-tight text-white">¥{fmtMoney(totals?.order_amount)}</Text>
+              <Text className="mt-2 block text-xs text-[#b6bcae]">今日 ¥{fmtMoney(totals?.today_order_amount)}</Text>
             </View>
-            <View className="flex-1">
-              <Text className="block text-xs text-[#77747d]">成交金额</Text>
-              <Text className="mt-1 block font-bold text-[#202027]">¥{fmtMoney(partner.order_amount)}</Text>
-            </View>
-            <View className="flex-1">
-              <Text className="block text-xs text-[#77747d]">佣金</Text>
-              <Text className="mt-1 block font-bold text-[#202027]">¥{fmtMoney(partner.commission_amount)}</Text>
-            </View>
-          </View>
-          <View className="mt-3 flex flex-row rounded-2xl bg-white p-3">
-            <View className="flex-1">
-              <Text className="block text-xs text-[#77747d]">团队业绩</Text>
-              <Text className="mt-1 block text-sm font-bold text-[#202027]">
-                {partner.level2_order_count} 单 · ¥{fmtMoney(partner.level2_order_amount)}
-              </Text>
-            </View>
-            <View className="flex-1">
-              <Text className="block text-xs text-[#77747d]">团队佣金</Text>
-              <Text className="mt-1 block text-sm font-bold text-[#202027]">¥{fmtMoney(partner.level2_commission_amount)}</Text>
+            <View className="rounded-3xl bg-[#dfff72] p-4">
+              <View className="flex flex-row items-center justify-between">
+                <Text className="text-xs text-[#4d592d]">佣金支出</Text>
+                <ArrowUpRight size={16} color="#171917" />
+              </View>
+              <Text className="mt-4 block text-2xl font-black tracking-tight text-[#171917]">¥{fmtMoney(totals?.commission_amount)}</Text>
+              <Text className="mt-2 block text-xs text-[#4d592d]">今日 ¥{fmtMoney(totals?.today_commission_amount)}</Text>
             </View>
           </View>
-          {expandedPartner === partner.user_id && (partner.children?.length || 0) > 0 ? (
-            <View className="mt-3 rounded-2xl bg-white p-3">
-              <Text className="block text-xs text-[#77747d]">团队成员明细</Text>
-              {(partner.children || []).map((child) => (
-                <View key={child.user_id} className="mt-2 flex flex-row items-center justify-between">
-                  <View style={{ flex: 1 }}>
-                    <Text className="block text-sm text-[#202027]">{child.nick_name}</Text>
-                    <Text className="mt-1 block text-xs text-[#a39c92]">加入 {formatDay(child.joined_at)}</Text>
-                  </View>
-                  <View>
-                    <Text className="block text-xs text-[#202027] text-right">
-                      {child.order_count} 单 · ¥{fmtMoney(child.order_amount)}
-                    </Text>
-                    <Text className="mt-1 block text-xs text-[#c08a5a] text-right">
-                      佣金 ¥{fmtMoney(child.commission_amount)}
-                    </Text>
-                  </View>
-                </View>
-              ))}
+
+          <View className="mt-3 grid grid-cols-2 gap-3">
+            <View className="rounded-2xl border border-[#e4e7dd] bg-white p-4">
+              <Text className="block text-xs text-[#858b7d]">推广合伙人</Text>
+              <View className="mt-2 flex flex-row items-end justify-between">
+                <Text className="text-2xl font-black text-[#171917]">{totals?.partner_count ?? 0}</Text>
+                <Text className="pb-1 text-xs text-[#858b7d]">团队 {totals?.level2_count ?? 0} 人</Text>
+              </View>
             </View>
-          ) : null}
+            <View className="rounded-2xl border border-[#e4e7dd] bg-white p-4">
+              <Text className="block text-xs text-[#858b7d]">推广订单</Text>
+              <View className="mt-2 flex flex-row items-end justify-between">
+                <Text className="text-2xl font-black text-[#171917]">{totals?.order_count ?? 0}</Text>
+                <Text className="pb-1 text-xs text-[#858b7d]">今日 {totals?.today_order_count ?? 0} 单</Text>
+              </View>
+            </View>
+          </View>
+          <Text className="mt-4 block text-xs leading-5 text-[#858b7d]">
+            今日新增 {totals?.today_new_partner_count ?? 0} 人 · 当前有效合伙人 {totals?.active_partner_count ?? 0} 人
+          </Text>
+        </CardContent>
+      </Card>
+
+      <View className="px-4 pt-8">
+        <View className="flex flex-row items-end justify-between">
+          <View>
+            <Text className="block text-xs font-semibold tracking-widest text-[#858b7d]">PARTNER NETWORK</Text>
+            <Text className="mt-1 block text-2xl font-black text-[#171917]">合伙人明细</Text>
+          </View>
+          <Badge className="border-transparent bg-[#e3e6dc] px-3 py-1 text-[#53594c]">{partners.length} 位伙伴</Badge>
         </View>
-      ))}
-    </CardContent></Card>
-    <Card className="rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5">
-      <Text className="block text-2xl font-bold text-[#202027]">门店合伙人码</Text>
-      <Text className="mt-2 block text-sm text-[#77747d]">把这个码放在台卡或海报上，顾客扫码即可与本店建立带货关系。</Text>
-      <View className="mt-4 rounded-2xl bg-[#fff7f1] p-4">
-        <Text className="block text-sm text-[#77747d]">当前门店合伙人码</Text>
-        <Text
-          className="mt-2 block text-3xl font-bold text-[#202027]"
-          userSelect
-          onClick={() => { void copyCode() }}
-        >
-          {partnerCode || (qrLoading ? '生成中…' : '—')}
-        </Text>
-        <Text className="mt-2 block text-xs text-[#77747d]">顾客在「带货合伙人 → 绑定门店」里扫码或输入此码即可绑定，点击码可直接复制</Text>
+        <Text className="mt-2 block text-sm text-[#858b7d]">按成交金额排序，团队成员与业绩可展开查看。</Text>
+
+        {partners.length === 0 ? (
+          <Card className="mt-4 rounded-3xl border border-[#e3e6dc] bg-white shadow-none">
+            <CardContent className="flex flex-col items-center px-6 py-10 text-center">
+              <View className="flex h-16 w-16 items-center justify-center rounded-full bg-[#eff2e8]">
+                <UsersRound size={28} color="#69725c" />
+              </View>
+              <Text className="mt-4 block text-lg font-bold text-[#171917]">{overviewLoading ? '正在加载伙伴…' : '等待第一位伙伴加入'}</Text>
+              <Text className="mt-2 block text-sm leading-6 text-[#858b7d]">把门店码放到台卡或海报里，顾客扫码即可成为推广伙伴。</Text>
+            </CardContent>
+          </Card>
+        ) : partners.map((partner) => (
+          <Card key={partner.user_id} className="mt-4 overflow-hidden rounded-3xl border border-[#e3e6dc] bg-white shadow-none">
+            <CardContent className="p-5">
+              <View className="flex flex-row items-center">
+                <Avatar className="h-12 w-12 rounded-2xl bg-[#eff2e8]">
+                  <AvatarImage src={partner.avatar_url} mode="aspectFill" />
+                  <AvatarFallback className="rounded-2xl bg-[#eff2e8] text-lg font-bold text-[#69725c]">
+                    <Text>{partner.nick_name?.slice(0, 1) || '友'}</Text>
+                  </AvatarFallback>
+                </Avatar>
+                <View className="ml-3 flex-1">
+                  <View className="flex flex-row items-center">
+                    <Text className="mr-2 max-w-xs truncate text-base font-bold text-[#171917]">{partner.nick_name}</Text>
+                    {!partner.is_active ? <Badge className="border-transparent bg-[#eceee7] px-2 py-0 text-xs text-[#858b7d]">已停用</Badge> : null}
+                  </View>
+                  <Text className="mt-1 block text-xs text-[#858b7d]">加入于 {formatDay(partner.joined_at)}</Text>
+                </View>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-9 rounded-full bg-[#f0f2eb] px-3 text-xs text-[#53594c]"
+                  onClick={() => setExpandedPartner(expandedPartner === partner.user_id ? '' : partner.user_id)}
+                >
+                  <Text>团队 {partner.level2_count} 人</Text>
+                  {partner.level2_count > 0 ? (expandedPartner === partner.user_id ? <ChevronUp size={14} color="#53594c" /> : <ChevronDown size={14} color="#53594c" />) : null}
+                </Button>
+              </View>
+
+              <View className="mt-5 grid grid-cols-3 rounded-2xl bg-[#f5f6f2] px-2 py-4">
+                <View className="px-2">
+                  <Text className="block text-xs text-[#858b7d]">推广订单</Text>
+                  <Text className="mt-2 block text-base font-bold text-[#171917]">{partner.order_count} 单</Text>
+                </View>
+                <View className="border-l border-[#e1e5da] px-3">
+                  <Text className="block text-xs text-[#858b7d]">成交金额</Text>
+                  <Text className="mt-2 block text-base font-bold text-[#171917]">¥{fmtMoney(partner.order_amount)}</Text>
+                </View>
+                <View className="border-l border-[#e1e5da] px-3">
+                  <Text className="block text-xs text-[#858b7d]">直接佣金</Text>
+                  <Text className="mt-2 block text-base font-bold text-[#171917]">¥{fmtMoney(partner.commission_amount)}</Text>
+                </View>
+              </View>
+
+              <View className="mt-3 flex flex-row items-center justify-between rounded-2xl bg-[#171917] p-4">
+                <View>
+                  <Text className="block text-xs text-[#aeb4a4]">团队业绩</Text>
+                  <Text className="mt-2 block text-sm font-bold text-white">{partner.level2_order_count} 单 · ¥{fmtMoney(partner.level2_order_amount)}</Text>
+                </View>
+                <View className="items-end">
+                  <Text className="block text-right text-xs text-[#aeb4a4]">团队佣金</Text>
+                  <Text className="mt-2 block text-right text-sm font-bold text-[#dfff72]">¥{fmtMoney(partner.level2_commission_amount)}</Text>
+                </View>
+              </View>
+
+              {expandedPartner === partner.user_id && (partner.children?.length || 0) > 0 ? (
+                <View className="mt-4 rounded-2xl border border-[#e3e6dc] p-4">
+                  <Text className="block text-xs font-semibold tracking-wider text-[#858b7d]">TEAM MEMBERS · 团队成员</Text>
+                  {(partner.children || []).map((child) => (
+                    <View key={child.user_id} className="mt-4 flex flex-row items-center justify-between border-t border-[#eef0e9] pt-4">
+                      <View className="flex-1">
+                        <Text className="block text-sm font-semibold text-[#171917]">{child.nick_name}</Text>
+                        <Text className="mt-1 block text-xs text-[#92988a]">加入 {formatDay(child.joined_at)}</Text>
+                      </View>
+                      <View>
+                        <Text className="block text-right text-xs font-semibold text-[#171917]">{child.order_count} 单 · ¥{fmtMoney(child.order_amount)}</Text>
+                        <Text className="mt-1 block text-right text-xs text-[#69725c]">佣金 ¥{fmtMoney(child.commission_amount)}</Text>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+            </CardContent>
+          </Card>
+        ))}
       </View>
-      {qrCodeUrl ? <View className="mt-4 flex flex-col items-center"><Image src={qrCodeUrl} className="h-48 w-48 rounded-2xl bg-white" mode="aspectFit" /><Text className="mt-2 block text-xs text-[#77747d]">微信扫码直达绑定页</Text></View> : null}
-      <View className="mt-4 flex flex-col gap-3">
-        <Button className="w-full rounded-2xl bg-[#ff563f] text-white" disabled={qrLoading} onClick={openPoster}>保存门店合伙人二维码推广海报</Button>
-        <Button className="w-full rounded-2xl border border-[#e6e1d9] bg-white text-[#202027]" disabled={qrLoading} onClick={copyCode}>{qrLoading ? '生成中…' : '复制合伙人码'}</Button>
+
+      <View className="px-4 pt-8">
+        <Text className="block text-xs font-semibold tracking-widest text-[#858b7d]">SHARE TOOLKIT</Text>
+        <Text className="mt-1 block text-2xl font-black text-[#171917]">推广物料</Text>
+        <Text className="mt-2 block text-sm text-[#858b7d]">一个门店码，连接每一位新的带货伙伴。</Text>
+
+        <Card className="mt-4 overflow-hidden rounded-3xl border-0 bg-[#171917] shadow-lg">
+          <CardContent className="p-5">
+            <View className="flex flex-row items-center justify-between">
+              <View className="flex flex-row items-center">
+                <QrCode size={18} color="#dfff72" />
+                <Text className="ml-2 text-sm font-semibold text-white">门店合伙人码</Text>
+              </View>
+              <Text className="text-xs text-[#8f9687]">点击码即可复制</Text>
+            </View>
+            <View className="mt-5 rounded-3xl border border-[#3c4136] bg-[#22251f] px-5 py-6" onClick={() => { void copyCode() }}>
+              <Text className="block text-xs tracking-widest text-[#8f9687]">INVITATION CODE</Text>
+              <Text className="partner-config-code mt-3 block text-3xl font-black text-[#dfff72]" userSelect>
+                {partnerCode || (qrLoading ? '生成中…' : '—')}
+              </Text>
+              <Text className="mt-3 block text-xs leading-5 text-[#aeb4a4]">扫码或在「带货合伙人 → 绑定门店」中输入此码。</Text>
+            </View>
+
+            {qrCodeUrl ? (
+              <View className="mt-4 flex flex-col items-center rounded-3xl bg-[#f3f4ef] px-5 py-6">
+                <View className="rounded-3xl bg-white p-4 shadow-sm">
+                  <Image src={qrCodeUrl} className="h-44 w-44 rounded-2xl bg-white" mode="aspectFit" />
+                </View>
+                <Text className="mt-4 block text-sm font-semibold text-[#171917]">微信扫码，直达门店绑定页</Text>
+                <Text className="mt-1 block text-xs text-[#858b7d]">适合放置在收银台、台卡与社群海报</Text>
+              </View>
+            ) : null}
+
+            <View className="mt-5 flex flex-col gap-3">
+              <Button className="h-12 w-full rounded-2xl bg-[#dfff72] text-base font-bold text-[#171917]" disabled={qrLoading} onClick={openPoster}>
+                <Download size={18} color="#171917" />
+                <Text>保存推广海报</Text>
+              </Button>
+              <Button variant="outline" className="h-12 w-full rounded-2xl border-[#454a3e] bg-transparent text-white" disabled={qrLoading} onClick={copyCode}>
+                <Copy size={17} color="#ffffff" />
+                <Text>{qrLoading ? '生成中…' : '复制合伙人码'}</Text>
+              </Button>
+            </View>
+            {!merchantId ? <Text className="mt-4 block text-xs leading-5 text-[#ffb4a8]">未获取到门店信息，请从「门店管理 → 营销模块管理 → 门店带货合伙人」重新进入。</Text> : null}
+          </CardContent>
+        </Card>
       </View>
-      {!merchantId ? <Text className="mt-3 block text-xs text-[#e4572e]">未获取到门店信息，请从「门店管理 → 营销模块管理 → 门店带货合伙人」重新进入。</Text> : null}
-    </CardContent></Card>
-    <Card className="mt-4 rounded-3xl border border-[#eee9e1] bg-white shadow-sm"><CardContent className="p-5"><Text className="block text-2xl font-bold text-[#202027]">门店带货合伙人</Text><Text className="mt-2 block text-sm text-[#77747d]">配置本店独立关系链的奖励规则，最多支持两层。</Text><View className="mt-5 flex items-center justify-between rounded-2xl bg-[#fff7f1] p-4"><View><Text className="block font-bold">开启门店带货</Text><Text className="mt-1 block text-xs text-[#77747d]">关闭后不再产生新的门店奖励</Text></View><Switch checked={enabled} onCheckedChange={setEnabled} /></View><Text className="mt-5 block font-bold">直接分享奖励比例（%）</Text><View className="mt-2 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full" type="digit" value={level1Rate} onInput={(event) => setLevel1Rate(event.detail.value)} /></View><Text className="mt-4 block font-bold">二层好友奖励比例（%）</Text><View className="mt-2 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full" type="digit" value={level2Rate} onInput={(event) => setLevel2Rate(event.detail.value)} /></View><Text className="mt-4 block font-bold">最低提现金额（元）</Text><View className="mt-2 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full" type="digit" value={minAmount} onInput={(event) => setMinAmount(event.detail.value)} /></View><Text className="mt-4 block font-bold">售后观察期（天）</Text><View className="mt-2 rounded-2xl border border-[#e6e1d9] px-4 py-3"><Input className="w-full" type="number" value={settlementDays} onInput={(event) => setSettlementDays(event.detail.value)} /></View><View className="mt-4 rounded-2xl bg-[#fff3dc] p-4"><Text className="block text-sm text-[#765619]">当前两层比例合计 {Number(level1Rate || 0) + Number(level2Rate || 0)}%，建议不超过 50%。</Text></View><Button className="mt-5 w-full rounded-2xl bg-[#ff563f] text-white" disabled={loading} onClick={save}>保存配置</Button></CardContent></Card>
-    <SharePosterModal
-      visible={posterVisible}
-      onClose={() => setPosterVisible(false)}
-      title="门店带货合伙人"
-      subtitle="顾客扫码即可绑定本店"
-      storeName={merchantName}
-      mode="partner"
-      page="pages/store-partner/index"
-      pageParams={{ partner_code: partnerCode }}
-    />
-  </View>
+
+      <View className="px-4 pt-8">
+        <Text className="block text-xs font-semibold tracking-widest text-[#858b7d]">REWARD RULES</Text>
+        <Text className="mt-1 block text-2xl font-black text-[#171917]">奖励规则</Text>
+        <Text className="mt-2 block text-sm text-[#858b7d]">为本店设置独立的两层关系链与结算标准。</Text>
+
+        <Card className="mt-4 rounded-3xl border border-[#e3e6dc] bg-white shadow-none">
+          <CardContent className="p-5">
+            <View className="flex flex-row items-center justify-between rounded-3xl bg-[#f1f3ec] p-4">
+              <View className="flex-1 pr-4">
+                <Text className="block text-base font-bold text-[#171917]">开启门店带货</Text>
+                <Text className="mt-1 block text-xs leading-5 text-[#858b7d]">关闭后不再产生新的门店奖励</Text>
+              </View>
+              <Switch checked={enabled} onCheckedChange={setEnabled} className={enabled ? 'bg-[#a8cf48]' : 'bg-[#cdd2c5]'} />
+            </View>
+
+            <View className="mt-7 flex flex-row items-center">
+              <View className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#eff5df]">
+                <BadgePercent size={18} color="#617432" />
+              </View>
+              <View className="ml-3">
+                <Text className="block text-base font-bold text-[#171917]">分享奖励比例</Text>
+                <Text className="mt-1 block text-xs text-[#858b7d]">按实际订单金额计算</Text>
+              </View>
+            </View>
+            <View className="mt-4 grid grid-cols-2 gap-3">
+              <View className="rounded-2xl bg-[#f5f6f2] p-4">
+                <Label className="block text-xs font-medium text-[#69705f]">直接分享奖励</Label>
+                <View className="mt-3 flex flex-row items-end border-b border-[#d9ded1] pb-2">
+                  <Input className="partner-config-input flex-1" type="digit" value={level1Rate} onInput={(event) => setLevel1Rate(event.detail.value)} />
+                  <Text className="pb-1 text-sm font-semibold text-[#858b7d]">%</Text>
+                </View>
+              </View>
+              <View className="rounded-2xl bg-[#f5f6f2] p-4">
+                <Label className="block text-xs font-medium text-[#69705f]">二层好友奖励</Label>
+                <View className="mt-3 flex flex-row items-end border-b border-[#d9ded1] pb-2">
+                  <Input className="partner-config-input flex-1" type="digit" value={level2Rate} onInput={(event) => setLevel2Rate(event.detail.value)} />
+                  <Text className="pb-1 text-sm font-semibold text-[#858b7d]">%</Text>
+                </View>
+              </View>
+            </View>
+
+            <View className="mt-5 rounded-3xl bg-[#eff5df] p-4">
+              <View className="flex flex-row items-end justify-between">
+                <View>
+                  <Text className="block text-xs text-[#69705f]">当前两层比例合计</Text>
+                  <Text className="mt-2 block text-2xl font-black text-[#171917]">{Number(level1Rate || 0) + Number(level2Rate || 0)}%</Text>
+                </View>
+                <Badge className="border-transparent bg-[#dce8bd] px-3 py-1 text-[#53642e]">建议不超过 50%</Badge>
+              </View>
+            </View>
+
+            <View className="mt-7 flex flex-row items-center">
+              <View className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#eff2e8]">
+                <ShieldCheck size={18} color="#69725c" />
+              </View>
+              <View className="ml-3">
+                <Text className="block text-base font-bold text-[#171917]">提现与结算</Text>
+                <Text className="mt-1 block text-xs text-[#858b7d]">奖励经售后观察期后解冻</Text>
+              </View>
+            </View>
+            <View className="mt-4 grid grid-cols-2 gap-3">
+              <View className="rounded-2xl bg-[#f5f6f2] p-4">
+                <Label className="block text-xs font-medium text-[#69705f]">最低提现金额</Label>
+                <View className="mt-3 flex flex-row items-end border-b border-[#d9ded1] pb-2">
+                  <Input className="partner-config-input flex-1" type="digit" value={minAmount} onInput={(event) => setMinAmount(event.detail.value)} />
+                  <Text className="pb-1 text-sm font-semibold text-[#858b7d]">元</Text>
+                </View>
+              </View>
+              <View className="rounded-2xl bg-[#f5f6f2] p-4">
+                <Label className="block text-xs font-medium text-[#69705f]">售后观察期</Label>
+                <View className="mt-3 flex flex-row items-end border-b border-[#d9ded1] pb-2">
+                  <Input className="partner-config-input flex-1" type="number" value={settlementDays} onInput={(event) => setSettlementDays(event.detail.value)} />
+                  <Text className="pb-1 text-sm font-semibold text-[#858b7d]">天</Text>
+                </View>
+              </View>
+            </View>
+
+            <Button className="mt-7 h-14 w-full rounded-2xl bg-[#171917] text-base font-bold text-white" disabled={loading} onClick={save}>
+              <Text>{loading ? '保存中…' : '保存配置'}</Text>
+              {!loading ? <ArrowUpRight size={19} color="#dfff72" /> : null}
+            </Button>
+            <Text className="mt-3 block text-center text-xs leading-5 text-[#92988a]">保存后新规则立即生效，历史订单与已产生奖励不受影响。</Text>
+          </CardContent>
+        </Card>
+      </View>
+
+      <SharePosterModal
+        visible={posterVisible}
+        onClose={() => setPosterVisible(false)}
+        title="门店带货合伙人"
+        subtitle="顾客扫码即可绑定本店"
+        storeName={merchantName}
+        mode="partner"
+        page="pages/store-partner/index"
+        pageParams={{ partner_code: partnerCode }}
+      />
+    </View>
+  )
 }
