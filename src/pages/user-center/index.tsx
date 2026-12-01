@@ -286,7 +286,7 @@ const UserCenterPage = () => {
           </Text>
         </View>
         <View className="mx-4 -mt-6 bg-white rounded-2xl p-5 shadow-sm card-anim">
-          <Button className="profile-cta w-full rounded-full h-12" style={{ backgroundColor: '#FF4757', color: '#fff' }} onClick={handleLogin}>
+          <Button className="profile-cta w-full rounded-full h-12" onClick={handleLogin}>
             立即登录
           </Button>
           <View
