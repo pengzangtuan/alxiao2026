@@ -221,12 +221,6 @@ const UserCenterPage = () => {
 
   const benefitMenuItems = [
     {
-      icon: <Trophy size={18} color="#6B7280" strokeWidth={1.8} />,
-      label: '领券记录',
-      desc: '历史领券与未参与订单',
-      onClick: goToLotteryRecords
-    },
-    {
       icon: <Ticket size={18} color="#6B7280" strokeWidth={1.8} />,
       label: '我的优惠券',
       desc: '下单抵扣',
