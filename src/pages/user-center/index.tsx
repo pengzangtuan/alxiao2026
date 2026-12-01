@@ -17,6 +17,7 @@ import {
   ShoppingBag, CircleCheck, Ticket, Sparkles, User, Phone, Trophy, Store, UtensilsCrossed, Wallet, Bell, HandCoins, Sprout, Gamepad2,
   Check
 } from 'lucide-react-taro';
+import './index.css';
 
 interface UserProfile {
   id: string;
@@ -285,7 +286,7 @@ const UserCenterPage = () => {
           </Text>
         </View>
         <View className="mx-4 -mt-6 bg-white rounded-2xl p-5 shadow-sm card-anim">
-          <Button className="w-full rounded-full h-12" style={{ backgroundColor: '#FF4757', color: '#fff' }} onClick={handleLogin}>
+          <Button className="profile-cta w-full rounded-full h-12" style={{ backgroundColor: '#FF4757', color: '#fff' }} onClick={handleLogin}>
             立即登录
           </Button>
           <View
@@ -350,8 +351,11 @@ const UserCenterPage = () => {
         <View style={{ width: 36 }} />
         <Text className="block text-white text-lg font-semibold flex-1 text-center">个人中心</Text>
         <View
-          className="flex items-center justify-center"
+          className="profile-icon-press flex items-center justify-center"
           style={{ width: 36, height: 36, position: 'relative' }}
+          hoverClass="profile-icon-press-active"
+          hoverStartTime={10}
+          hoverStayTime={80}
           onClick={() => Taro.navigateTo({ url: '/pages/notification-center/index' })}
         >
           <Bell size={22} color="#FFFFFF" />
@@ -382,7 +386,13 @@ const UserCenterPage = () => {
       <View className="bg-[#FF4757] px-5 pt-6 pb-8">
         <View className="flex items-center">
           {/* 头像 */}
-          <View className="mr-4" onClick={avatarUrl ? goToProfileEdit : handleLogin}>
+          <View
+            className="profile-avatar-press mr-4"
+            hoverClass="profile-avatar-press-active"
+            hoverStartTime={10}
+            hoverStayTime={80}
+            onClick={avatarUrl ? goToProfileEdit : handleLogin}
+          >
             {avatarUrl ? (
               <SmartImage
                 src={avatarUrl}
@@ -419,35 +429,65 @@ const UserCenterPage = () => {
       {/* 订单统计 */}
       <View className="mx-4 -mt-4 bg-white rounded-2xl overflow-hidden card-anim shadow-sm card-anim" style={{ animationDelay: '120ms' }}>
         <View className="flex flex-row">
-          <View className="flex-1 py-4 flex flex-col items-center" onClick={() => goToOrderList('created')}>
+            <View
+              className="profile-press flex-1 py-4 flex flex-col items-center"
+              hoverClass="profile-press-active"
+              hoverStartTime={10}
+              hoverStayTime={80}
+              onClick={() => goToOrderList('created')}
+            >
             <View className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center mb-2">
               <Wallet size={20} color="#FF4757" />
             </View>
             <Text className="text-lg font-bold text-gray-800 block">{stats?.unpaid_orders || 0}</Text>
             <Text className="text-xs text-gray-500 block">待支付</Text>
           </View>
-          <View className="flex-1 py-4 flex flex-col items-center" onClick={() => goToOrderList('paid')}>
+            <View
+              className="profile-press flex-1 py-4 flex flex-col items-center"
+              hoverClass="profile-press-active"
+              hoverStartTime={10}
+              hoverStayTime={80}
+              onClick={() => goToOrderList('paid')}
+            >
             <View className="w-10 h-10 rounded-full bg-orange-50 flex items-center justify-center mb-2">
               <Ticket size={20} color="#F97316" />
             </View>
             <Text className="text-lg font-bold text-gray-800 block">{stats?.pending_orders || 0}</Text>
             <Text className="text-xs text-gray-500 block">待使用</Text>
           </View>
-          <View className="flex-1 py-4 flex flex-col items-center" onClick={() => goToOrderList('used')}>
+            <View
+              className="profile-press flex-1 py-4 flex flex-col items-center"
+              hoverClass="profile-press-active"
+              hoverStartTime={10}
+              hoverStayTime={80}
+              onClick={() => goToOrderList('used')}
+            >
             <View className="w-10 h-10 rounded-full bg-green-50 flex items-center justify-center mb-2">
               <CircleCheck size={20} color="#22C55E" />
             </View>
             <Text className="text-lg font-bold text-gray-800 block">{stats?.used_orders || 0}</Text>
             <Text className="text-xs text-gray-500 block">已使用</Text>
           </View>
-          <View className="flex-1 py-4 flex flex-col items-center" onClick={() => goToOrderList('refunded')}>
+            <View
+              className="profile-press flex-1 py-4 flex flex-col items-center"
+              hoverClass="profile-press-active"
+              hoverStartTime={10}
+              hoverStayTime={80}
+              onClick={() => goToOrderList('refunded')}
+            >
             <View className="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center mb-2">
               <ShoppingBag size={20} color="#9CA3AF" />
             </View>
             <Text className="text-lg font-bold text-gray-800 block">{stats?.refunded_orders || 0}</Text>
             <Text className="text-xs text-gray-500 block">已退款</Text>
           </View>
-          <View className="flex-1 py-4 flex flex-col items-center" onClick={() => goToOrderList()}>
+            <View
+              className="profile-press flex-1 py-4 flex flex-col items-center"
+              hoverClass="profile-press-active"
+              hoverStartTime={10}
+              hoverStayTime={80}
+              onClick={() => goToOrderList()}
+            >
             <View className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center mb-2">
               <ClipboardList size={20} color="#FF4757" />
             </View>
@@ -460,7 +500,13 @@ const UserCenterPage = () => {
       {/* 消费数据 */}
       <View className="mx-4 mt-3 bg-white rounded-2xl overflow-hidden card-anim">
         <View className="flex flex-row">
-          <View className="flex-1 py-4 flex flex-col items-center border-r border-gray-50" onClick={goToLotteryRecords}>
+          <View
+            className="profile-press flex-1 py-4 flex flex-col items-center border-r border-gray-50"
+            hoverClass="profile-press-active"
+            hoverStartTime={10}
+            hoverStayTime={80}
+            onClick={goToLotteryRecords}
+          >
             <View className="flex items-center mb-1">
               <Trophy size={16} color="#F97316" />
               <Text className="text-xs text-gray-500 ml-1">领券记录</Text>
@@ -469,7 +515,13 @@ const UserCenterPage = () => {
               {lotteryCount}<Text className="text-sm"> 次领券</Text>
             </Text>
           </View>
-          <View className="flex-1 py-4 flex flex-col items-center" onClick={goToLotteryRecords}>
+            <View
+              className="profile-press flex-1 py-4 flex flex-col items-center"
+              hoverClass="profile-press-active"
+              hoverStartTime={10}
+              hoverStayTime={80}
+              onClick={goToLotteryRecords}
+            >
             <View className="flex items-center mb-1">
               <UtensilsCrossed size={16} color="#EF4444" />
               <Text className="text-xs text-gray-500 ml-1">累计中免单福利</Text>
@@ -486,7 +538,10 @@ const UserCenterPage = () => {
         {menuItems.map((item, index) => (
           <View key={item.label}>
             <View
-              className="flex items-center px-4 py-4 active:bg-gray-50"
+              className="profile-press flex items-center px-4 py-4"
+              hoverClass="profile-press-active"
+              hoverStartTime={10}
+              hoverStayTime={80}
               onClick={item.onClick}
             >
               <View className="mr-3">{item.icon}</View>
@@ -511,7 +566,10 @@ const UserCenterPage = () => {
       {/* 底部退出 */}
       <View className="mx-4 mt-4 mb-8">
         <View
-          className="bg-white rounded-2xl py-3 flex items-center justify-center active:bg-gray-50"
+          className="profile-press profile-danger-press bg-white rounded-2xl py-3 flex items-center justify-center"
+          hoverClass="profile-danger-press-active"
+          hoverStartTime={10}
+          hoverStayTime={80}
           onClick={() => {
             PopAlert.confirm({
               title: '要退出登录吗？',
