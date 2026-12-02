@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import Taro, { useRouter, useShareAppMessage, useShareTimeline } from '@tarojs/taro'
 import { View, Text, Swiper, SwiperItem, ScrollView, Image } from '@tarojs/components'
 import { Network } from '@/network'
@@ -10,7 +10,8 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import AppTabBar from '@/components/app-tab-bar'
 import SharePosterModal from '@/components/share-poster-modal'
-import { PrizeDetailDialog } from '@/components/prize-detail-dialog'
+import { PrizeHeroTransition, capturePrizeCardRect } from '@/components/prize-hero-transition'
+import type { PrizeHeroOrigin } from '@/components/prize-hero-transition'
 import { SmartImage } from '@/components/smart-image'
 import { buildMerchantShare, trackShare } from '@/lib/share'
 import {
@@ -128,7 +129,29 @@ export default function MerchantPage() {
   const [teamCouponOn, setTeamCouponOn] = useState(false)
   const [community, setCommunity] = useState<{ enabled?: boolean; title?: string; subtitle?: string; button_text?: string; qrcode_url?: string | null } | null>(null)
   const [showCommunity, setShowCommunity] = useState(false)
-  const [detailPrize, setDetailPrize] = useState<Prize | null>(null)
+  const [heroPrize, setHeroPrize] = useState<Prize | null>(null)
+  const [heroOrigin, setHeroOrigin] = useState<PrizeHeroOrigin | null>(null)
+  const [heroClosing, setHeroClosing] = useState(false)
+  const heroClosingRef = useRef(false)
+
+  // 奖品共享元素转场：捕获卡片位置后展开为全屏详情，背景同步缩放
+  const openPrizeHero = useCallback(async (prize: Prize) => {
+    const rect = await capturePrizeCardRect(prize.id)
+    setHeroOrigin(rect)
+    setHeroPrize(prize)
+  }, [])
+
+  const closePrizeHero = useCallback(() => {
+    if (heroClosingRef.current) return
+    heroClosingRef.current = true
+    setHeroClosing(true)
+    setTimeout(() => {
+      setHeroPrize(null)
+      setHeroOrigin(null)
+      setHeroClosing(false)
+      heroClosingRef.current = false
+    }, 320)
+  }, [])
   const [packages, setPackages] = useState<Package[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -389,7 +412,14 @@ export default function MerchantPage() {
 
   return (
     <>
-      <View className="min-h-screen bg-[#FFF8EA] pb-8">
+      <View
+        className="min-h-screen bg-[#FFF8EA] pb-8"
+        style={heroPrize ? {
+          transform: heroClosing ? 'scale(1)' : 'scale(0.96)',
+          transition: `transform ${heroClosing ? 280 : 380}ms cubic-bezier(0.22, 1, 0.36, 1)`,
+          transformOrigin: 'center top',
+        } : undefined}
+      >
       {loading ? (
         <View>
           <Skeleton className="w-full h-64 rounded-none" />
@@ -749,9 +779,10 @@ export default function MerchantPage() {
                       return (
                         <View
                           key={prize.id}
+                          id={`prize-card-${prize.id}`}
                           className="relative shrink-0 rounded-xl overflow-hidden"
                           style={{ width: '42%', minWidth: '42%', boxShadow: '0 10px 20px rgba(255,128,60,0.12)', animation: `prizeSlideIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) ${idx * 0.08}s both` }}
-                          onClick={() => setDetailPrize(prize)}
+                          onClick={() => openPrizeHero(prize)}
                         >
                           <View className="relative w-full" style={{ aspectRatio: 0.82 }}>
                             {/* 奖品图：全框铺满，不留边框 */}
@@ -1051,13 +1082,6 @@ export default function MerchantPage() {
             page="pages/merchant/index"
           />
 
-          {/* 奖品详情弹窗 */}
-          <PrizeDetailDialog
-            prize={detailPrize}
-            open={!!detailPrize}
-            onOpenChange={(open) => { if (!open) setDetailPrize(null) }}
-          />
-
           {/* 规则说明弹窗：商家未配置自定义规则时展示通用说明 */}
           <Dialog open={!!openRule} onOpenChange={(open) => { if (!open) setOpenRule(null) }}>
             <DialogContent className="rounded-2xl max-w-sm mx-auto">
@@ -1104,6 +1128,14 @@ export default function MerchantPage() {
         </View>
       )}
     </View>
+      {heroPrize && (
+        <PrizeHeroTransition
+          prize={heroPrize}
+          origin={heroOrigin}
+          closing={heroClosing}
+          onClose={closePrizeHero}
+        />
+      )}
     <AppTabBar current="/pages/merchant/index" />
   </>
   )

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import Taro, { useRouter, useDidShow, useShareAppMessage, useShareTimeline } from '@tarojs/taro'
 import { View, Text, ScrollView } from '@tarojs/components'
 import { Network } from '@/network'
@@ -8,7 +8,8 @@ import { formatPrice, calcDistanceMeters, formatDistanceText } from '@/lib/utils
 import { goLoginPage } from '@/utils/login-redirect'
 import { buildPackageShare, buildBrandShare, trackShare } from '@/lib/share'
 import { withTimeout } from '@/lib/with-timeout'
-import { PrizeDetailDialog } from '@/components/prize-detail-dialog'
+import { PrizeHeroTransition, capturePrizeCardRect } from '@/components/prize-hero-transition'
+import type { PrizeHeroOrigin } from '@/components/prize-hero-transition'
 import { SmartImage } from '@/components/smart-image'
 import { AddToStepper } from '@/components/add-to-stepper'
 import {
@@ -121,7 +122,29 @@ export default function PackageDetail() {
       })
       .catch(() => {})
   }, [])
-  const [detailPrize, setDetailPrize] = useState<Prize | null>(null)
+  const [heroPrize, setHeroPrize] = useState<Prize | null>(null)
+  const [heroOrigin, setHeroOrigin] = useState<PrizeHeroOrigin | null>(null)
+  const [heroClosing, setHeroClosing] = useState(false)
+  const heroClosingRef = useRef(false)
+
+  // 奖品共享元素转场：捕获卡片位置后展开为全屏详情，背景同步缩放
+  const openPrizeHero = useCallback(async (prize: Prize) => {
+    const rect = await capturePrizeCardRect(prize.id)
+    setHeroOrigin(rect)
+    setHeroPrize(prize)
+  }, [])
+
+  const closePrizeHero = useCallback(() => {
+    if (heroClosingRef.current) return
+    heroClosingRef.current = true
+    setHeroClosing(true)
+    setTimeout(() => {
+      setHeroPrize(null)
+      setHeroOrigin(null)
+      setHeroClosing(false)
+      heroClosingRef.current = false
+    }, 320)
+  }, [])
   const [loading, setLoading] = useState(true)
   const [distanceText, setDistanceText] = useState('')
   const [locationDenied, setLocationDenied] = useState(false)
@@ -475,6 +498,14 @@ export default function PackageDetail() {
 
   return (
     <View className="min-h-screen bg-gray-50 pb-24">
+      {/* 转场期间背景内容轻微缩小，与遮罩配合形成页面退后效果 */}
+      <View
+        style={heroPrize ? {
+          transform: heroClosing ? 'scale(1)' : 'scale(0.96)',
+          transition: `transform ${heroClosing ? 280 : 380}ms cubic-bezier(0.22, 1, 0.36, 1)`,
+          transformOrigin: 'center top',
+        } : undefined}
+      >
       <ScrollView scrollY className="h-screen">
         {/* 头图：点击可放大预览 */}
         <View className="w-full h-72 bg-gray-100 relative">
@@ -620,9 +651,10 @@ export default function PackageDetail() {
                       return (
                         <View
                           key={prize.id}
+                          id={`prize-card-${prize.id}`}
                           className="relative shrink-0 rounded-xl overflow-hidden"
                           style={{ width: '42%', minWidth: '42%', boxShadow: '0 10px 20px rgba(255,128,60,0.12)', animation: `prizeSlideIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) ${idx * 0.08}s both` }}
-                          onClick={() => setDetailPrize(prize)}
+                          onClick={() => openPrizeHero(prize)}
                         >
                           <View className="relative w-full" style={{ aspectRatio: 0.82 }}>
                             {/* 奖品图：全框铺满，不留边框 */}
@@ -1049,6 +1081,7 @@ export default function PackageDetail() {
         {/* 底部留白 */}
         <View className="h-4" />
       </ScrollView>
+      </View>
 
       {/* 底部购买栏 */}
       <View style={{ position: 'fixed', bottom: 0, left: 0, right: 0, display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', backgroundColor: '#fff', borderTop: '1px solid #e5e7eb', zIndex: 100 }}>
@@ -1183,12 +1216,15 @@ export default function PackageDetail() {
         </View>
       )}
 
-      {/* 奖品详情弹窗 */}
-      <PrizeDetailDialog
-        prize={detailPrize}
-        open={!!detailPrize}
-        onOpenChange={(open) => { if (!open) setDetailPrize(null) }}
-      />
+      {/* 奖品共享元素转场详情 */}
+      {heroPrize && (
+        <PrizeHeroTransition
+          prize={heroPrize}
+          origin={heroOrigin}
+          closing={heroClosing}
+          onClose={closePrizeHero}
+        />
+      )}
     </View>
   )
 }
