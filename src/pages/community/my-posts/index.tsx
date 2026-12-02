@@ -174,12 +174,31 @@ export default function MyPostsPage() {
               <View key={post.id} className="mb-3">
                 <View className="mb-1 flex flex-row items-center justify-between px-1">
                   <Text className="block text-xs text-[#A29E9A]">已发布 · {post.timeText}</Text>
-                  {post.type === 'need' ? (
-                    <Text className={`block text-xs ${post.status === 'resolved' ? 'text-[#15803D]' : 'text-[#D97706]'}`}>
-                      {post.status === 'resolved' ? '已解决' : '待回应'}
-                    </Text>
-                  ) : null}
+                  <View className="flex flex-row items-center" style={{ gap: '6px' }}>
+                    {post.type === 'need' ? (
+                      <Text className={`block text-xs ${post.status === 'resolved' ? 'text-[#15803D]' : 'text-[#D97706]'}`}>
+                        {post.status === 'resolved' ? '已解决' : '待回应'}
+                      </Text>
+                    ) : null}
+                    {post.auditStatus === 'manual' ? (
+                      <Text className="block text-xs text-[#D97706]">审核中</Text>
+                    ) : post.auditStatus === 'rejected' ? (
+                      <Text className="block text-xs text-[#E11D48]">未通过</Text>
+                    ) : null}
+                  </View>
                 </View>
+                {post.auditStatus === 'manual' ? (
+                  <View className="mb-1 rounded-lg bg-[#FFF7ED] px-3 py-2">
+                    <Text className="block text-xs text-[#D97706]">
+                      内容审核中，通过后邻居才能看到{post.auditReason && post.auditReason !== '无' ? `（${post.auditReason}）` : ''}
+                    </Text>
+                  </View>
+                ) : null}
+                {post.auditStatus === 'rejected' ? (
+                  <View className="mb-1 rounded-lg bg-[#FFF1F2] px-3 py-2">
+                    <Text className="block text-xs text-[#E11D48]">审核未通过：{post.auditReason || '内容不符合社区规范'}，可编辑后重新提交</Text>
+                  </View>
+                ) : null}
                 <PostCard post={post} onOpen={openPost} onLike={like} onMore={more} onAuthor={() => undefined} />
               </View>
             ))

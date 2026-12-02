@@ -35,6 +35,9 @@ export const TEMPLATE_TYPE_LABELS: Record<NotificationType, string> = {
   prize_redeemed: '奖品核销成功通知（用户）',
   customer_refund_success: '退款成功通知（用户）',
   merchant_enroll_apply: '商家报名待审核提醒（平台管理员）',
+  community_audit_manual: '社区内容待人工审核（平台管理员）',
+  community_audit_approved: '社区内容审核通过（作者）',
+  community_audit_rejected: '社区内容审核未通过（作者）',
 };
 
 /** 单条模板配置（含已同步的关键字规则） */

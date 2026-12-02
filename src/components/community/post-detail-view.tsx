@@ -188,6 +188,15 @@ export function PostDetailView({ postId, mode }: PostDetailViewProps) {
     <View className="min-h-screen bg-[#FAF9F7]" style={{ paddingBottom: '112px' }}>
       {/* 正文主体 */}
       <View className="bg-white px-4 pb-4 pt-4">
+        {post.auditStatus && post.auditStatus !== 'approved' ? (
+          <View className={`mb-3 rounded-lg px-3 py-2 ${post.auditStatus === 'rejected' ? 'bg-[#FFF1F2]' : 'bg-[#FFF7ED]'}`}>
+            <Text className={`block text-xs ${post.auditStatus === 'rejected' ? 'text-[#E11D48]' : 'text-[#D97706]'}`}>
+              {post.auditStatus === 'rejected'
+                ? `审核未通过：${post.auditReason || '内容不符合社区规范'}，可编辑后重新提交`
+                : '内容审核中，通过后邻居才能看到'}
+            </Text>
+          </View>
+        ) : null}
         <View
           className="flex flex-row items-center"
           onClick={() => Taro.navigateTo({ url: `/pages/community/profile/index?userId=${post.author.id}` })}

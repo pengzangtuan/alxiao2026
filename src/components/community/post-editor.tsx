@@ -5,7 +5,7 @@ import { Plus, X, Gift } from 'lucide-react-taro';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { CommunityApi, CommunityPost, CommunityPostType } from '@/lib/community-api';
+import { CommunityApi, CommunityPost, CommunityPostType, CommunityTag } from '@/lib/community-api';
 import {
   chooseImageH5,
   ensurePrivacyAuthorized,
@@ -56,6 +56,10 @@ export function PostEditor({ type, post: initialPost, postId }: PostEditorProps)
   const [submitting, setSubmitting] = useState(false);
   const [draftTip, setDraftTip] = useState('');
   const draftRequestRef = useRef<Promise<void> | null>(null);
+  const [tags, setTags] = useState<CommunityTag[]>([]);
+  const [selectedTag, setSelectedTag] = useState(initialPost?.tagName || '');
+  const [customTag, setCustomTag] = useState('');
+  const [customMode, setCustomMode] = useState(false);
 
   const editing = !!post;
   const isMerchantEvent = type === 'merchant_event';
@@ -96,11 +100,20 @@ export function PostEditor({ type, post: initialPost, postId }: PostEditorProps)
           setNeedCategory(String(payload.needCategory || ''));
           setNeedBudget(String(payload.needBudget || ''));
           setNeedDeadline(String(payload.needDeadline || ''));
+          setSelectedTag(String(payload.tagName || ''));
           setDraftTip(`已恢复 ${res.draft?.timeText || ''} 的草稿`);
         }
       })
       .catch(() => undefined);
   }, [editing, postId, type]);
+
+  // 加载现有标签池（话题/需求），发布时可直接选择或交给系统智能归类
+  useEffect(() => {
+    if (isMerchantEvent) return;
+    CommunityApi.tags(type === 'need' ? 'need' : 'topic')
+      .then((res) => setTags(res.tags || []))
+      .catch(() => undefined);
+  }, [isMerchantEvent, type]);
 
   // 从活动选择页返回后接收选中的活动
   useDidShow(() => {
@@ -122,6 +135,7 @@ export function PostEditor({ type, post: initialPost, postId }: PostEditorProps)
         needCategory,
         needBudget,
         needDeadline,
+        tagName: customMode ? customTag.trim() : selectedTag,
         activityId: activity?.id,
       }).then(() => undefined).catch(() => undefined);
     draftRequestRef.current = request;
@@ -181,6 +195,7 @@ export function PostEditor({ type, post: initialPost, postId }: PostEditorProps)
         needCategory,
         needBudget,
         needDeadline,
+        tagName: customMode ? customTag.trim() : selectedTag,
         activityId: activity?.id,
       };
       const saved = editing && post
@@ -264,6 +279,76 @@ export function PostEditor({ type, post: initialPost, postId }: PostEditorProps)
         {draftTip ? <Text className="mt-2 block text-xs text-[#A29E9A]">{draftTip}</Text> : null}
       </View>
 
+      {/* 类型标签：可选现有标签，也可自定义，未选择时由系统智能归类 */}
+      {!isMerchantEvent ? (
+        <View className="mt-2 bg-white px-4 py-4">
+          <View className="flex flex-row items-center justify-between">
+            <Text className="block text-sm font-medium text-[#292524]">类型标签</Text>
+            <Text className="block text-xs text-[#A29E9A]">不选将根据内容智能归类</Text>
+          </View>
+          <View className="mt-2 flex flex-row flex-wrap" style={{ gap: '8px' }}>
+            {[
+              { name: '自动归类', value: '' },
+              ...tags.map((item) => ({ name: item.name, value: item.name })),
+              { name: '自定义', value: '__custom__' },
+            ].map((item) => {
+              const isCustom = item.value === '__custom__';
+              const active = isCustom ? customMode : !customMode && selectedTag === item.value;
+              const pick = () => {
+                if (isCustom) {
+                  setCustomMode(true);
+                  setSelectedTag('');
+                  return;
+                }
+                setCustomMode(false);
+                setCustomTag('');
+                setSelectedTag(item.value);
+              };
+              return (
+                <View
+                  key={item.value || 'auto'}
+                  className="rounded-full px-3 py-1"
+                  style={
+                    active
+                      ? { backgroundColor: '#FFF1F2', borderWidth: '1px', borderStyle: 'solid', borderColor: '#FF4757' }
+                      : { backgroundColor: '#FAF9F7', borderWidth: '1px', borderStyle: 'solid', borderColor: '#EFEDEA' }
+                  }
+                  onClick={pick}
+                >
+                  <Text className={"block text-xs " + (active ? "text-[#FF4757]" : "text-[#57534E]")}>{item.name}</Text>
+                </View>
+              );
+            })}
+          </View>
+          {customMode ? (
+            <View className="mt-3 flex flex-row items-center">
+              <View className="flex-1 rounded-lg bg-[#FAF9F7] px-3 py-2">
+                <Input
+                  className="w-full bg-transparent text-sm"
+                  placeholder="2-12 字标签，系统自动归类相近标签"
+                  value={customTag}
+                  maxlength={12}
+                  onInput={(e) => setCustomTag(e.detail.value)}
+                />
+              </View>
+              <Button
+                className="ml-2 rounded-md bg-[#FF4757] px-4 text-sm text-white"
+                onClick={() => {
+                  const name = customTag.trim();
+                  if (!name) {
+                    Taro.showToast({ title: '请输入标签名称', icon: 'none' });
+                    return;
+                  }
+                  setSelectedTag(name);
+                  setCustomMode(false);
+                }}
+              >
+                确定
+              </Button>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
       {/* 需求附加信息 */}
       {type === 'need' ? (
         <View className="mt-2 bg-white px-4 py-4">

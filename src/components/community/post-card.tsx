@@ -104,6 +104,11 @@ export function PostCard({ post, onOpen, onLike, onMore, onAuthor, onActivity }:
           <View className="flex flex-row items-center">
             <Text className="block text-sm font-medium text-[#292524]">{post.author.name}</Text>
             <BuildingTag building={post.author.building} merchant={isMerchantEvent} />
+            {!isMerchantEvent && post.tagName ? (
+              <View className="ml-1 rounded bg-[#FFF1F2] px-1 py-1">
+                <Text className="block text-xs leading-none text-[#E11D48]">{post.tagName}</Text>
+              </View>
+            ) : null}
             {isMerchantEvent && post.merchant ? (
               <Text className="ml-2 block text-xs text-[#A29E9A]">{post.merchant.name}</Text>
             ) : null}

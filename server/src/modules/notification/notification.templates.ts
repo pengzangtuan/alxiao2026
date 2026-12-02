@@ -35,7 +35,10 @@ export type NotificationType =
   | 'share_success'
   | 'prize_redeemed'
   | 'customer_refund_success'
-  | 'merchant_enroll_apply';
+  | 'merchant_enroll_apply'
+  | 'community_audit_manual'
+  | 'community_audit_approved'
+  | 'community_audit_rejected';
 
 export interface NotificationTemplate {
   /** 站内通知标题 */
@@ -136,6 +139,22 @@ export const NOTIFICATION_TEMPLATES: Record<NotificationType, NotificationTempla
     title: '有商家报名营销活动',
     render: (d) =>
       `${d.merchant_name ?? d.merchantName ?? '门店'} 提交了「${d.activity_name ?? '消消乐营销游戏'}」报名，必得奖池 ${d.guaranteed_count ?? 0} 个、盲盒奖池 ${d.blindbox_count ?? 0} 个、每日 ${d.daily_play_limit ?? 0} 次，请及时在「平台营销活动配置」中审核。`,
+    wechatTemplateId: '',
+  },
+  community_audit_manual: {
+    title: '社区内容待人工审核',
+    render: (d) =>
+      `内容「${d.post_title ?? '无标题'}」${d.reason ? `疑似${d.reason}` : '系统无法判断'}，请及时进入「社区内容审核」人工复核。`,
+    wechatTemplateId: '',
+  },
+  community_audit_approved: {
+    title: '内容审核通过',
+    render: (d) => `您发布的内容「${d.post_title ?? '无标题'}」已通过审核，邻居现在可以在邻里生活圈看到了。`,
+    wechatTemplateId: '',
+  },
+  community_audit_rejected: {
+    title: '内容审核未通过',
+    render: (d) => `您发布的内容「${d.post_title ?? '无标题'}」未通过审核${d.reason ? `，原因：${d.reason}` : ''}，可修改后重新发布。`,
     wechatTemplateId: '',
   },
 };

@@ -55,6 +55,9 @@ const STATUS_TEXT: Record<string, string> = {
   share_success: '已分享',
   merchant_refund_success: '已退款',
   customer_refund_success: '已退款',
+  community_audit_manual: '待审核',
+  community_audit_approved: '已通过',
+  community_audit_rejected: '未通过',
 };
 
 /** 温馨提示短语 */
@@ -74,6 +77,9 @@ const TIP_TEXT: Record<string, string> = {
   share_success: '继续分享可增加机会',
   merchant_refund_success: '退款已原路退回',
   customer_refund_success: '退款已原路退回',
+  community_audit_manual: '请及时人工复核',
+  community_audit_approved: '可查看邻里生活圈',
+  community_audit_rejected: '可修改后重新发布',
 };
 
 const pad = (n: number) => String(n).padStart(2, '0');

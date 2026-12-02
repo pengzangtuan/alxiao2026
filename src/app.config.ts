@@ -31,7 +31,8 @@ export default defineAppConfig({
         'profile/index',
         'my-posts/index',
         'notifications/index',
-        'search/index'
+        'search/index',
+        'audit/index'
       ]
     },
     // ===== 分包：用户服务（低频次级页面，控制主包体积）=====

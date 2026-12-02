@@ -45,6 +45,34 @@ export class CommunityController {
     return { code: 200, msg: 'success', data };
   }
 
+  /** 类型标签（话题/需求发布可选，支持智能归类） */
+  @Get('tags')
+  async tags(@Query('scope') scope: string) {
+    const data = await this.communityService.listTags(scope);
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 管理员审核队列（AI 转人工内容） */
+  @Get('admin/audit-queue')
+  @Authenticated()
+  async auditQueue(@CurrentUser() user: RequestUser, @Query('page') page: string) {
+    const data = await this.communityService.adminAuditQueue(user, page);
+    return { code: 200, msg: 'success', data };
+  }
+
+  /** 管理员审核操作：通过 / 拒绝 */
+  @Post('admin/audit-queue/:id/review')
+  @Authenticated()
+  @HttpCode(200)
+  async auditReview(
+    @CurrentUser() user: RequestUser,
+    @Param('id') id: string,
+    @Body() body: { action: 'approve' | 'reject'; reason?: string },
+  ) {
+    const data = await this.communityService.adminReviewPost(id, body, user);
+    return { code: 200, msg: 'success', data };
+  }
+
   /** 发布选项（商家可选活动） */
   @Get('publish-options')
   @Authenticated()

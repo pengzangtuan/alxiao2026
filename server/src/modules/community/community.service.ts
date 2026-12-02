@@ -7,6 +7,8 @@ import {
 } from '@nestjs/common';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 import { RequestUser } from '@/auth/decorators';
+import { NotificationService } from '../notification/notification.service';
+import { CommunityModerationService, PostReviewResult } from './community-moderation.service';
 
 export type CommunityPostType = 'topic' | 'need' | 'merchant_event';
 
@@ -23,6 +25,11 @@ interface RawPost {
   need_deadline: string | null;
   status: string;
   visibility: string;
+  tag_id: string | null;
+  tag_name: string | null;
+  audit_status: string | null;
+  audit_method: string | null;
+  audit_reason: string | null;
   merchant_id: number | null;
   activity: Record<string, any> | null;
   like_count: number;
@@ -114,6 +121,11 @@ function clampPageSize(size?: number | string): number {
 @Injectable()
 export class CommunityService {
   private readonly logger = new Logger(CommunityService.name);
+
+  constructor(
+    private readonly moderation: CommunityModerationService,
+    private readonly notificationService: NotificationService,
+  ) {}
 
   private client() {
     return getSupabaseClient();
@@ -225,6 +237,9 @@ export class CommunityService {
           deadline: row.need_deadline || '',
         },
         status: row.status || 'open',
+        tagName: row.tag_name || '',
+        auditStatus: row.audit_status || 'approved',
+        auditReason: row.audit_reason || '',
         author: {
           id: row.author_id,
           name: author?.name || '邻里用户',
@@ -315,7 +330,10 @@ export class CommunityService {
     if (tab === 'topic') query = query.eq('post_type', 'topic');
     if (tab === 'need') query = query.eq('post_type', 'need');
     if (tab === 'activity') query = query.eq('post_type', 'merchant_event');
+    const viewingOwn = !!options.authorId && options.authorId === options.user?.userId;
     if (options.authorId) query = query.eq('author_id', options.authorId);
+    // 未审核通过的内容仅发布者本人（及管理员详情兜底）可见
+    if (!viewingOwn) query = query.eq('audit_status', 'approved');
     if (keyword) query = query.or(`content.ilike.%${keyword}%,title.ilike.%${keyword}%`);
 
     const { data, error } = await query;
@@ -365,6 +383,10 @@ export class CommunityService {
     if (row.visibility !== 'public' && row.author_id !== user?.userId) {
       throw new ForbiddenException('内容不可见');
     }
+    const isOwnerOrAdmin = row.author_id === user?.userId || user?.role === 'admin' || user?.role === 'super_admin';
+    if ((row.audit_status || 'approved') !== 'approved' && !isOwnerOrAdmin) {
+      throw new ForbiddenException('内容审核中，暂不可见');
+    }
     void (async () => {
       try {
         await this.client()
@@ -377,6 +399,149 @@ export class CommunityService {
     })();
     const [decorated] = await this.decoratePosts([row], user);
     return decorated;
+  }
+
+  // ---------- 标签与审核 ----------
+
+  private normalizeTagName(input?: string | null): string {
+    return String(input || '').trim().replace(/\s+/g, ' ').slice(0, 12);
+  }
+
+  async listTags(scope?: string) {
+    const key = scope === 'need' ? 'need' : 'topic';
+    const { data } = await this.client()
+      .from('community_tags')
+      .select('id, scope, name, use_count')
+      .eq('scope', key)
+      .eq('status', 'active')
+      .order('use_count', { ascending: false })
+      .limit(30);
+    return {
+      scope: key,
+      tags: (data || []).map((row: Record<string, any>) => ({
+        id: String(row.id),
+        name: String(row.name || ''),
+        useCount: Number(row.use_count || 0),
+      })),
+    };
+  }
+
+  private async upsertTagUse(
+    scope: 'topic' | 'need',
+    name: string,
+    source: 'ai' | 'user',
+    userId: string,
+  ): Promise<{ tagId: string | null; tagName: string }> {
+    const clean = this.normalizeTagName(name);
+    if (!clean) return { tagId: null, tagName: '' };
+    const { data: existing } = await this.client()
+      .from('community_tags')
+      .select('id, use_count')
+      .eq('scope', scope)
+      .eq('name', clean)
+      .maybeSingle();
+    if (existing?.id) {
+      await this.client()
+        .from('community_tags')
+        .update({ use_count: Number(existing.use_count || 0) + 1, updated_at: new Date().toISOString() })
+        .eq('id', existing.id);
+      return { tagId: String(existing.id), tagName: clean };
+    }
+    const { data: created } = await this.client()
+      .from('community_tags')
+      .insert({ scope, name: clean, source, use_count: 1, created_by: userId })
+      .select('id')
+      .single();
+    return { tagId: created?.id || null, tagName: clean };
+  }
+
+  private async writeAuditLog(postId: string, action: string, operator: string, reason: string): Promise<void> {
+    try {
+      await this.client().from('community_audit_logs').insert({ post_id: postId, action, operator, reason });
+    } catch {
+      // 审核日志失败不阻断主流程
+    }
+  }
+
+  /** AI 审核 + 标签归类（同步执行，AI 不可用时兜底转人工） */
+  private async reviewAndTagPost(params: {
+    type: CommunityPostType;
+    title: string;
+    content: string;
+    userTag: string;
+    userId: string;
+  }): Promise<{ auditStatus: string; auditMethod: string; auditReason: string; tagId: string | null; tagName: string }> {
+    const scope: 'topic' | 'need' = params.type === 'need' ? 'need' : 'topic';
+    let result: PostReviewResult | null = null;
+    try {
+      const { tags } = await this.listTags(scope);
+      result = await this.moderation.reviewPost({
+        type: params.type,
+        title: params.title,
+        content: params.content,
+        userTag: params.userTag || undefined,
+        existingTags: tags.map((item) => item.name),
+      });
+    } catch {
+      result = null;
+    }
+
+    if (!result) {
+      const fallback = await this.upsertTagUse(scope, params.userTag, 'user', params.userId);
+      return {
+        auditStatus: 'manual',
+        auditMethod: 'system',
+        auditReason: 'AI 审核暂不可用，已转人工审核',
+        tagId: fallback.tagId,
+        tagName: fallback.tagName,
+      };
+    }
+
+    // 有相近标签自动归类到相近标签；没有则沿用/新建发布者或 AI 给出的标签
+    const finalTagName = params.userTag && result.tagMatched ? result.tagName : params.userTag || result.tagName;
+    const tagSource: 'ai' | 'user' = params.userTag && !result.tagMatched ? 'user' : 'ai';
+    const resolved = await this.upsertTagUse(scope, finalTagName, tagSource, params.userId);
+    return {
+      auditStatus: result.decision,
+      auditMethod: 'ai',
+      auditReason: result.reason,
+      tagId: resolved.tagId,
+      tagName: resolved.tagName,
+    };
+  }
+
+  /** 审核结果落地副作用：审核日志 + 站内/微信订阅消息通知 */
+  private afterAudit(
+    postId: string,
+    auditStatus: string,
+    auditReason: string,
+    titleForNotify: string,
+    authorId: string,
+  ): void {
+    if (auditStatus === 'manual') {
+      this.writeAuditLog(postId, 'to_manual', 'system', auditReason);
+      void this.notificationService
+        .notifyPlatformAdmins('community_audit_manual', {
+          post_title: titleForNotify.slice(0, 20) || '无标题',
+          post_excerpt: titleForNotify.slice(0, 50),
+          reason: auditReason || '系统无法判断内容',
+          page: '/pages/community/audit/index',
+        })
+        .catch(() => undefined);
+      return;
+    }
+    if (auditStatus === 'rejected') {
+      this.writeAuditLog(postId, 'rejected', 'system:ai', auditReason);
+      void this.pushNotification(
+        authorId,
+        'community_audit_rejected',
+        '内容审核未通过',
+        `「${titleForNotify.slice(0, 20)}」未通过审核：${auditReason}，可修改后重新发布`,
+        { post_id: postId },
+      );
+      return;
+    }
+    this.writeAuditLog(postId, 'approved', 'system:ai', auditReason);
   }
 
   // ---------- 发布 / 编辑 / 状态 ----------
@@ -433,6 +598,26 @@ export class CommunityService {
       };
     }
 
+    let auditStatus = 'approved';
+    let auditMethod: string | null = null;
+    let auditReason = '';
+    let tagId: string | null = null;
+    let tagName = '';
+    if (type === 'topic' || type === 'need') {
+      const reviewed = await this.reviewAndTagPost({
+        type,
+        title,
+        content,
+        userTag: this.normalizeTagName(body?.tagName),
+        userId: user.userId,
+      });
+      auditStatus = reviewed.auditStatus;
+      auditMethod = reviewed.auditMethod;
+      auditReason = reviewed.auditReason;
+      tagId = reviewed.tagId;
+      tagName = reviewed.tagName;
+    }
+
     const { data, error } = await this.client()
       .from('community_posts')
       .insert({
@@ -449,6 +634,12 @@ export class CommunityService {
         visibility: 'public',
         merchant_id: merchantId,
         activity,
+        tag_id: tagId,
+        tag_name: tagName || null,
+        audit_status: auditStatus,
+        audit_method: auditMethod,
+        audit_reason: auditReason || null,
+        reviewed_at: auditStatus === 'approved' || auditStatus === 'rejected' ? new Date().toISOString() : null,
         published_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })
@@ -475,6 +666,7 @@ export class CommunityService {
       }
     })();
     const [decorated] = await this.decoratePosts([data as RawPost], user);
+    this.afterAudit(String((data as RawPost).id), auditStatus, auditReason, title || content, user.userId);
     return decorated;
   }
 
@@ -507,6 +699,35 @@ export class CommunityService {
       if (body?.needBudget !== undefined) patch.need_budget = String(body.needBudget || '').trim() || null;
       if (body?.needDeadline !== undefined) patch.need_deadline = String(body.needDeadline || '').trim() || null;
     }
+
+    // 内容变更后重新走审核与归类流程
+    const type = normalizeType(row.post_type);
+    const rawRow = row as RawPost;
+    let auditStatus = rawRow.audit_status || 'approved';
+    let auditMethod: string | null = rawRow.audit_method || null;
+    let auditReason = rawRow.audit_reason || '';
+    let tagId = rawRow.tag_id || null;
+    let tagName = rawRow.tag_name || '';
+    if (type === 'topic' || type === 'need') {
+      const reviewed = await this.reviewAndTagPost({
+        type,
+        title: String(patch.title || ''),
+        content,
+        userTag: body?.tagName !== undefined ? this.normalizeTagName(body.tagName) : tagName,
+        userId: user.userId,
+      });
+      auditStatus = reviewed.auditStatus;
+      auditMethod = reviewed.auditMethod;
+      auditReason = reviewed.auditReason;
+      tagId = reviewed.tagId;
+      tagName = reviewed.tagName;
+      patch.tag_id = tagId;
+      patch.tag_name = tagName || null;
+      patch.audit_status = auditStatus;
+      patch.audit_method = auditMethod;
+      patch.audit_reason = auditReason || null;
+      patch.reviewed_at = auditStatus === 'approved' || auditStatus === 'rejected' ? new Date().toISOString() : null;
+    }
     const { data, error } = await this.client()
       .from('community_posts')
       .update(patch)
@@ -514,6 +735,9 @@ export class CommunityService {
       .select('*')
       .single();
     if (error || !data) throw new BadRequestException('保存失败，请稍后重试');
+    if (type === 'topic' || type === 'need') {
+      this.afterAudit(id, auditStatus, auditReason, String(patch.title || content), user.userId);
+    }
     const [decorated] = await this.decoratePosts([data as RawPost], user);
     return decorated;
   }
@@ -550,6 +774,78 @@ export class CommunityService {
       .update({ status, updated_at: new Date().toISOString() })
       .eq('id', id);
     return { success: true, status };
+  }
+
+  // ---------- 管理员人工审核 ----------
+
+  private assertAdminUser(user: RequestUser): void {
+    if (user.role !== 'admin' && user.role !== 'super_admin') {
+      throw new ForbiddenException('仅平台管理员可以审核内容');
+    }
+  }
+
+  async adminAuditQueue(user: RequestUser, page?: number | string) {
+    this.assertAdminUser(user);
+    const p = clampPage(page);
+    const size = clampPageSize(20);
+    const from = (p - 1) * size;
+    const to = from + size - 1;
+    const { data, error } = await this.client()
+      .from('community_posts')
+      .select('*')
+      .eq('visibility', 'public')
+      .is('deleted_at', null)
+      .in('audit_status', ['manual'])
+      .order('created_at', { ascending: false })
+      .range(from, to);
+    if (error) throw new BadRequestException('审核队列加载失败');
+    const rows = (data || []) as RawPost[];
+    const list = await this.decoratePosts(rows, user);
+    return { list, page: p, pageSize: size, hasMore: rows.length >= size };
+  }
+
+  async adminReviewPost(
+    id: string,
+    body: { action?: string; reason?: string },
+    user: RequestUser,
+  ): Promise<{ success: boolean; auditStatus: string }> {
+    this.assertAdminUser(user);
+    const action = String(body?.action || '');
+    if (!['approve', 'reject'].includes(action)) throw new BadRequestException('不支持的操作');
+    const { data: row } = await this.client()
+      .from('community_posts')
+      .select('*')
+      .eq('id', id)
+      .is('deleted_at', null)
+      .maybeSingle();
+    if (!row) throw new NotFoundException('内容不存在');
+    const approved = action === 'approve';
+    const reason =
+      String(body?.reason || '').trim() || (approved ? '人工审核通过' : '内容不符合社区规范，人工审核未通过');
+    const auditStatus = approved ? 'approved' : 'rejected';
+    await this.client()
+      .from('community_posts')
+      .update({
+        audit_status: auditStatus,
+        audit_method: 'manual',
+        audit_reason: reason,
+        reviewed_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id);
+    this.writeAuditLog(id, approved ? 'manual_approve' : 'manual_reject', user.userId, reason);
+    const rawRow = row as RawPost;
+    const titleForNotify = String(rawRow.title || rawRow.content || '').slice(0, 20);
+    void this.pushNotification(
+      rawRow.author_id,
+      approved ? 'community_audit_approved' : 'community_audit_rejected',
+      approved ? '内容审核通过' : '内容审核未通过',
+      approved
+        ? `您发布的内容「${titleForNotify}」已通过审核，邻居现在可以看到了`
+        : `您发布的内容「${titleForNotify}」未通过审核：${reason}，可修改后重新发布`,
+      { post_id: id },
+    );
+    return { success: true, auditStatus };
   }
 
   // ---------- 点赞 ----------

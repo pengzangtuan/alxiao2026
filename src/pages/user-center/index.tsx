@@ -16,7 +16,7 @@ import {
   ClipboardList, ChevronRight, Pencil,
   Settings, Info, LogOut,
   ShoppingBag, CircleCheck, Ticket, Sparkles, User, Phone, Trophy, Store, UtensilsCrossed, Wallet, Bell, HandCoins, Sprout, Gamepad2,
-  Check, FileText, MessagesSquare
+  Check, FileText, MessagesSquare, ShieldCheck
 } from 'lucide-react-taro';
 import './index.css';
 
@@ -255,6 +255,12 @@ const UserCenterPage = () => {
       label: '管理后台',
       desc: permissions?.can_view_all_merchants ? '全平台数据管理' : '本店数据管理',
       onClick: goToAdmin
+    }] : []),
+    ...(permissions?.role === 'admin' ? [{
+      icon: <ShieldCheck size={18} color="#6B7280" strokeWidth={1.8} />,
+      label: '社区内容审核',
+      desc: '复核 AI 转人工的内容',
+      onClick: () => Taro.navigateTo({ url: '/pages/community/audit/index' })
     }] : []),
     {
       icon: <HandCoins size={18} color="#6B7280" strokeWidth={1.8} />,

@@ -31,6 +31,9 @@ export interface CommunityPost {
   images: string[];
   need: { category: string; budget: string; deadline: string };
   status: string;
+  tagName: string;
+  auditStatus: 'approved' | 'manual' | 'rejected';
+  auditReason: string;
   author: CommunityAuthor;
   merchant: { id: number; name: string; logo: string | null; address: string | null } | null;
   activity: CommunityActivityRef | null;
@@ -41,6 +44,12 @@ export interface CommunityPost {
   isMine: boolean;
   publishedAt: string;
   timeText: string;
+}
+
+export interface CommunityTag {
+  id: string;
+  name: string;
+  useCount: number;
 }
 
 export interface CommunityComment {
@@ -239,6 +248,24 @@ export const CommunityApi = {
 
   clearDraft(type: CommunityPostType) {
     return request<{ success: boolean }>({ url: `/api/community/drafts/${type}`, method: 'DELETE' });
+  },
+
+  tags(scope: 'topic' | 'need') {
+    return request<{ scope: string; tags: CommunityTag[] }>({
+      url: `/api/community/tags?scope=${scope}`,
+    });
+  },
+
+  adminAuditQueue(page = 1) {
+    return request<FeedResult>({ url: `/api/community/admin/audit-queue?page=${page}` });
+  },
+
+  adminReview(id: string, action: 'approve' | 'reject', reason?: string) {
+    return request<{ success: boolean; auditStatus: string }>({
+      url: `/api/community/admin/audit-queue/${id}/review`,
+      method: 'POST',
+      data: { action, reason },
+    });
   },
 
   report(body: { targetType: 'post' | 'comment'; targetId: string; reason: string; detail?: string }) {
