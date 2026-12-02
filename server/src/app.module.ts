@@ -28,6 +28,7 @@ import { CouponsModule } from './modules/coupons/coupons.module';
 import { MatchGameModule } from './modules/match-game/match-game.module';
 import { TeamCouponModule } from './modules/team-coupon/team-coupon.module';
 import { MarketingAssetsModule } from './modules/marketing-assets/marketing-assets.module';
+import { CommunityModule } from './modules/community/community.module';
 
 @Module({
   imports: [
@@ -57,6 +58,7 @@ import { MarketingAssetsModule } from './modules/marketing-assets/marketing-asse
     MatchGameModule,
     TeamCouponModule,
     MarketingAssetsModule,
+    CommunityModule,
     QiniuModule,
   ],
   controllers: [AppController],

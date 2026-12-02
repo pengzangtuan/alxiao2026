@@ -16,7 +16,7 @@ import {
   ClipboardList, ChevronRight, Pencil,
   Settings, Info, LogOut,
   ShoppingBag, CircleCheck, Ticket, Sparkles, User, Phone, Trophy, Store, UtensilsCrossed, Wallet, Bell, HandCoins, Sprout, Gamepad2,
-  Check
+  Check, FileText, MessagesSquare
 } from 'lucide-react-taro';
 import './index.css';
 
@@ -234,6 +234,21 @@ const UserCenterPage = () => {
     }
   ];
 
+  const communityMenuItems = [
+    {
+      icon: <FileText size={18} color="#6B7280" strokeWidth={1.8} />,
+      label: '我的发布',
+      desc: '管理话题、需求与活动',
+      onClick: () => Taro.navigateTo({ url: '/pages/community/my-posts/index' })
+    },
+    {
+      icon: <MessagesSquare size={18} color="#6B7280" strokeWidth={1.8} />,
+      label: '互动消息',
+      desc: '点赞、评论与回复',
+      onClick: () => Taro.navigateTo({ url: '/pages/community/notifications/index' })
+    }
+  ];
+
   const operationsMenuItems = [
     ...(permissions?.can_access_admin ? [{
       icon: <Store size={18} color="#6B7280" strokeWidth={1.8} />,
@@ -283,6 +298,7 @@ const UserCenterPage = () => {
 
   const menuGroups = [
     { title: '我的权益', items: benefitMenuItems },
+    { title: '邻里互动', items: communityMenuItems },
     { title: '经营工具', items: operationsMenuItems },
     { title: '账户与支持', items: accountMenuItems }
   ].filter((group) => group.items.length > 0);

@@ -14,6 +14,26 @@ export default defineAppConfig({
     'pages/team-coupon/index'
   ],
   subPackages: [
+    // ===== 分包：旧版首页（改版前完整保留，后台备用版本，默认不进入）=====
+    { root: 'pages/legacy-home', pages: ['index'] },
+    // ===== 分包：邻里生活圈（社区动态/发布/消息）=====
+    {
+      root: 'pages/community',
+      pages: [
+        'post-topic/index',
+        'post-need/index',
+        'post-merchant/index',
+        'thread/index',
+        'editor-topic/index',
+        'editor-need/index',
+        'editor-merchant/index',
+        'activity-picker/index',
+        'profile/index',
+        'my-posts/index',
+        'notifications/index',
+        'search/index'
+      ]
+    },
     // ===== 分包：用户服务（低频次级页面，控制主包体积）=====
     { root: 'pages/profile-edit', pages: ['index'] },
     { root: 'pages/notification-center', pages: ['index'] },
