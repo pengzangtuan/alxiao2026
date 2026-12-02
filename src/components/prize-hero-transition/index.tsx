@@ -7,8 +7,8 @@ import type { CSSProperties } from 'react'
 
 /**
  * 奖品共享元素转场（Shared Element Transition）
- * 点击奖品卡片后，卡片容器连续平滑缩放为全屏奖品详情页，
- * 背景同步轻微缩小并淡出遮罩；关闭时按原路径反向回到卡片位置。
+ * 点击奖品卡片后，卡片容器连续平滑缩放为居中的奖品详情弹窗（尺寸与原 Dialog 一致），
+ * 背景同步轻微缩小并淡入遮罩；关闭时按原路径反向缩回卡片位置。
  */
 
 export interface PrizeHeroPrize {
@@ -34,9 +34,10 @@ export interface PrizeHeroOrigin {
   height: number
 }
 
-const ENTER_MS = 380
-const EXIT_MS = 280
-const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
+const ENTER_MS = 420
+const EXIT_MS = 320
+// Material emphasized 减速曲线：前段加速后段长缓冲，比线性/常规 ease 更顺滑
+const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)'
 
 const TYPE_META: Record<string, {
   label: string
@@ -116,6 +117,12 @@ export function capturePrizeCardRect(id: string): Promise<PrizeHeroOrigin | null
   })
 }
 
+interface HeroMetrics {
+  dialogW: number
+  heroH: number
+  radius: number
+}
+
 interface PrizeHeroTransitionProps {
   prize: PrizeHeroPrize
   origin: PrizeHeroOrigin | null
@@ -124,19 +131,75 @@ interface PrizeHeroTransitionProps {
 }
 
 export function PrizeHeroTransition({ prize, origin, closing, onClose }: PrizeHeroTransitionProps) {
+  const win = Taro.getSystemInfoSync()
+  const winW = win.windowWidth
+  const winH = win.windowHeight
+
   const [ready, setReady] = useState(false)
+  const [metrics, setMetrics] = useState<HeroMetrics | null>(null)
+  const [contentH, setContentH] = useState<number | null>(null)
   const [originRadius] = useState<number>(() => measureOriginRadius(prize.id))
 
   useEffect(() => {
     // 等待首帧按卡片原位绘制完成后再展开，保证动画起点准确
-    const timer = setTimeout(() => setReady(true), 60)
+    const timer = setTimeout(() => setReady(true), 80)
     return () => clearTimeout(timer)
   }, [])
 
-  const win = Taro.getSystemInfoSync()
-  const winW = win.windowWidth
-  const winH = win.windowHeight
-  const heroH = Math.round(winH * 0.44)
+  useEffect(() => {
+    let cancelled = false
+
+    const fallback: HeroMetrics = {
+      dialogW: Math.round(winW - 32),
+      heroH: Math.round(winH * 0.28),
+      radius: 16,
+    }
+
+    // 探针节点与原 Dialog 使用完全相同的宽度/头图高度/圆角类，
+    // 运行时实测出目标弹窗尺寸，保证跨端与旧弹窗大小一致
+    Taro.createSelectorQuery()
+      .select('#prize-hero-probe')
+      .boundingClientRect()
+      .exec((res) => {
+        if (cancelled) return
+        const r = res && res[0]
+        const measured: HeroMetrics =
+          r && r.width > 0 && r.height > 0
+            ? {
+                dialogW: Math.round(r.width),
+                heroH: Math.round(r.height),
+                radius: measureExpandedRadius(),
+              }
+            : fallback
+        setMetrics(measured)
+
+        // 内容按目标弹窗宽度布局后，再实测其自然高度，作为容器目标高度
+        setTimeout(() => {
+          if (cancelled) return
+          Taro.createSelectorQuery()
+            .select('#prize-hero-content')
+            .boundingClientRect()
+            .exec((res2) => {
+              if (cancelled) return
+              const c = res2 && res2[0]
+              setContentH(c && c.height > 0 ? Math.ceil(c.height) : 300)
+            })
+        }, 50)
+      })
+
+    // 测量异常兜底：600ms 后仍未就绪则按默认尺寸展开
+    const guard = setTimeout(() => {
+      if (cancelled) return
+      setMetrics((prev) => prev || fallback)
+      setContentH((prev) => (prev === null ? 300 : prev))
+    }, 600)
+
+    return () => {
+      cancelled = true
+      clearTimeout(guard)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // rect 捕获失败时兜底为屏幕居中的卡片尺寸，仍走同一转场
   const rect: PrizeHeroOrigin = origin || {
@@ -146,10 +209,18 @@ export function PrizeHeroTransition({ prize, origin, closing, onClose }: PrizeHe
     height: Math.round((winW * 0.42) / 0.82),
   }
 
-  const expanded = ready && !closing
+  const expanded = ready && metrics !== null && contentH !== null && !closing
   const ms = closing ? EXIT_MS : ENTER_MS
   const meta = TYPE_META[prize.prize_type] || TYPE_META.product
   const probability = Math.max(0, Math.min(100, toNum(prize.probability)))
+
+  const dialogW = metrics ? metrics.dialogW : Math.round(winW - 32)
+  const heroH = metrics ? metrics.heroH : Math.round(winH * 0.28)
+  const dialogH = Math.min(heroH + (contentH ?? 300), winH - 40)
+  // 内容超过可用高度时启用内滚
+  const scrollMode = heroH + (contentH ?? 0) > winH - 40
+  const dialogTop = Math.round((winH - dialogH) / 2)
+  const dialogLeft = Math.round((winW - dialogW) / 2)
 
   const rows: { label: string; value: string; highlight?: boolean }[] = []
   rows.push({ label: '发放概率', value: `${probability}%`, highlight: true })
@@ -170,17 +241,55 @@ export function PrizeHeroTransition({ prize, origin, closing, onClose }: PrizeHe
     flexDirection: 'column',
     overflow: 'hidden',
     backgroundColor: '#FFFFFF',
-    top: `${expanded ? 0 : rect.top}px`,
-    left: `${expanded ? 0 : rect.left}px`,
-    width: `${expanded ? winW : rect.width}px`,
-    height: `${expanded ? winH : rect.height}px`,
-    borderRadius: `${expanded ? 0 : originRadius}px`,
-    boxShadow: expanded ? 'none' : '0 10px 20px rgba(255,128,60,0.12)',
+    top: `${expanded ? dialogTop : rect.top}px`,
+    left: `${expanded ? dialogLeft : rect.left}px`,
+    width: `${expanded ? dialogW : rect.width}px`,
+    height: `${expanded ? dialogH : rect.height}px`,
+    borderRadius: `${expanded ? (metrics ? metrics.radius : 16) : originRadius}px`,
+    boxShadow: expanded ? '0 24px 64px rgba(25, 18, 10, 0.32)' : '0 10px 20px rgba(255,128,60,0.12)',
     transition: `all ${ms}ms ${EASE}`,
   }
 
+  const contentNode = (
+    <View
+      id="prize-hero-content"
+      className="px-5 pt-4 pb-8"
+      style={{ width: `${dialogW}px`, marginLeft: 'auto', marginRight: 'auto' }}
+    >
+      <View className="flex flex-row items-center gap-2">
+        <Text className="block text-lg font-bold text-[#202124] flex-1" numberOfLines={2}>{prize.name}</Text>
+        <View className="flex flex-row items-center gap-1 rounded-full pl-1 pr-2 py-1 shrink-0" style={{ background: meta.badgeBg }}>
+          <TypeIcon prizeType={prize.prize_type} size={13} />
+          <Text className="block text-xs font-bold text-white">{meta.detailLabel}</Text>
+        </View>
+      </View>
+
+      {prize.description ? (
+        <Text className="block text-sm leading-relaxed mt-2" style={{ color: '#6B7280' }}>{prize.description}</Text>
+      ) : null}
+
+      {rows.length > 0 && (
+        <View className="rounded-xl mt-3 px-4 py-2" style={{ backgroundColor: '#F7F8FA' }}>
+          {rows.map((r) => (
+            <View key={r.label} className="flex flex-row items-center justify-between py-2">
+              <Text className="block text-sm" style={{ color: '#8A8F98' }}>{r.label}</Text>
+              <Text className="block text-sm font-semibold" style={{ color: r.highlight ? '#FF4D5E' : '#202124' }}>{r.value}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+    </View>
+  )
+
   return (
     <View style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 300 }} catchMove>
+      {/* 尺寸探针：与原 Dialog 相同的宽度 / 头图高度 / 圆角，仅用于实测，不显示 */}
+      <View
+        id="prize-hero-probe"
+        className="h-56 w-[calc(100%_-_2rem)] max-w-lg rounded-2xl"
+        style={{ position: 'fixed', top: 0, left: 0, opacity: 0, pointerEvents: 'none', zIndex: -1 }}
+      />
+
       {/* 背景遮罩：随容器展开同步淡入 */}
       <View
         style={{
@@ -189,14 +298,14 @@ export function PrizeHeroTransition({ prize, origin, closing, onClose }: PrizeHe
           left: 0,
           right: 0,
           bottom: 0,
-          backgroundColor: 'rgba(24, 20, 16, 0.55)',
+          backgroundColor: 'rgba(24, 20, 16, 0.5)',
           opacity: expanded ? 1 : 0,
           transition: `opacity ${ms}ms ${EASE}`,
         }}
         onClick={onClose}
       />
 
-      {/* 共享元素容器：奖品卡片 → 全屏详情页 */}
+      {/* 共享元素容器：奖品卡片 → 居中的详情弹窗 */}
       <View style={containerStyle}>
         {/* 奖品图：从卡片尺寸连续缩放为详情头图 */}
         <View
@@ -219,7 +328,7 @@ export function PrizeHeroTransition({ prize, origin, closing, onClose }: PrizeHe
 
           {/* 卡片图层：展开后淡出，关闭时随容器还原为卡片形态 */}
           <View
-            className={`absolute top-2 left-2 right-2 flex flex-row items-center justify-between transition-opacity duration-200 ${expanded ? 'opacity-0' : 'opacity-100'}`}
+            className={`absolute top-2 left-2 right-2 flex flex-row items-center justify-between transition-opacity duration-150 ${expanded ? 'opacity-0' : 'opacity-100'}`}
           >
             <View className="flex flex-row items-center gap-1 rounded-full pl-1 pr-2 py-1" style={{ background: meta.badgeBg }}>
               <TypeIcon prizeType={prize.prize_type} size={13} />
@@ -232,7 +341,7 @@ export function PrizeHeroTransition({ prize, origin, closing, onClose }: PrizeHe
           </View>
 
           <View
-            className={`absolute left-2 right-2 bottom-2 flex flex-row items-center justify-between rounded-full pl-3 pr-2 py-1 transition-opacity duration-200 ${expanded ? 'opacity-0' : 'opacity-100'}`}
+            className={`absolute left-2 right-2 bottom-2 flex flex-row items-center justify-between rounded-full pl-3 pr-2 py-1 transition-opacity duration-150 ${expanded ? 'opacity-0' : 'opacity-100'}`}
             style={{ background: 'rgba(255,255,255,0.96)', boxShadow: '0 2px 8px rgba(0,0,0,0.08)' }}
           >
             <Text className="text-sm font-bold truncate" style={{ color: '#202124' }}>{prize.name}</Text>
@@ -242,39 +351,21 @@ export function PrizeHeroTransition({ prize, origin, closing, onClose }: PrizeHe
           </View>
         </View>
 
-        {/* 详情内容：容器展开到位后淡入 */}
-        <View className={`flex-1 overflow-hidden transition-all duration-300 ${expanded ? 'opacity-100 translate-y-0 delay-150' : 'opacity-0 translate-y-3'}`}>
-          <ScrollView scrollY style={{ height: '100%' }}>
-            <View className="px-5 pt-4 pb-10">
-              <View className="flex flex-row items-center gap-2">
-                <Text className="block text-lg font-bold text-[#202124] flex-1" numberOfLines={2}>{prize.name}</Text>
-                <View className="flex flex-row items-center gap-1 rounded-full pl-1 pr-2 py-1 shrink-0" style={{ background: meta.badgeBg }}>
-                  <TypeIcon prizeType={prize.prize_type} size={13} />
-                  <Text className="block text-xs font-bold text-white">{meta.detailLabel}</Text>
-                </View>
-              </View>
-
-              {prize.description ? (
-                <Text className="block text-sm leading-relaxed mt-2" style={{ color: '#6B7280' }}>{prize.description}</Text>
-              ) : null}
-
-              {rows.length > 0 && (
-                <View className="rounded-xl mt-3 px-4 py-2" style={{ backgroundColor: '#F7F8FA' }}>
-                  {rows.map((r) => (
-                    <View key={r.label} className="flex flex-row items-center justify-between py-2">
-                      <Text className="block text-sm" style={{ color: '#8A8F98' }}>{r.label}</Text>
-                      <Text className="block text-sm font-semibold" style={{ color: r.highlight ? '#FF4D5E' : '#202124' }}>{r.value}</Text>
-                    </View>
-                  ))}
-                </View>
-              )}
-            </View>
-          </ScrollView>
+        {/* 详情内容：容器展开过程中淡入；高度受限时启用内滚 */}
+        <View
+          className={`transition-all ${closing ? 'duration-150' : 'duration-300 delay-100'} ${expanded ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}`}
+          style={expanded && scrollMode ? { flex: 1, minHeight: 0, overflow: 'hidden' } : { flexShrink: 0 }}
+        >
+          {expanded && scrollMode ? (
+            <ScrollView scrollY style={{ height: '100%' }}>{contentNode}</ScrollView>
+          ) : (
+            contentNode
+          )}
         </View>
 
         {/* 关闭按钮 */}
         <View
-          className={`absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 ${expanded ? 'opacity-100 scale-100' : 'opacity-0 scale-75'}`}
+          className={`absolute top-3 right-3 w-8 h-8 rounded-full flex items-center justify-center transition-all duration-200 ${expanded ? 'opacity-100 scale-100' : 'opacity-0 scale-75'}`}
           style={{ background: 'rgba(255,255,255,0.92)', boxShadow: '0 2px 10px rgba(0,0,0,0.15)', zIndex: 5 }}
           onClick={onClose}
         >
@@ -283,4 +374,16 @@ export function PrizeHeroTransition({ prize, origin, closing, onClose }: PrizeHe
       </View>
     </View>
   )
+}
+
+// H5 端读取探针的圆角（rounded-2xl 在 H5 的换算值），保证展开帧与原弹窗圆角一致
+function measureExpandedRadius(): number {
+  if (Taro.getEnv() !== Taro.ENV_TYPE.WEB) return 16
+  try {
+    const el = document.getElementById('prize-hero-probe')
+    const r = el ? parseFloat(window.getComputedStyle(el).borderTopLeftRadius) : NaN
+    return Number.isFinite(r) && r > 0 ? r : 16
+  } catch {
+    return 16
+  }
 }
